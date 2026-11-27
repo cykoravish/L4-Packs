@@ -1,69 +1,74 @@
-import Image from "next/image";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import { FloatingRequest } from "@/components/layout/floating-request";
+import { SearchPalette } from "@/components/search/search-palette";
+import { Hero } from "@/components/home/hero";
+import { SearchDock } from "@/components/home/search-dock";
+import { FeatureStrip } from "@/components/home/feature-strip";
+import { CategoryTiles } from "@/components/home/category-tiles";
+import { TrendingTop10 } from "@/components/home/trending-top10";
+import { MarqueeBand } from "@/components/home/marquee-band";
+import { SourceRow } from "@/components/home/source-row";
+import { LatestPacks } from "@/components/home/latest-packs";
+import { RequestCta } from "@/components/home/request-cta";
+import { ToolsTeaser } from "@/components/home/tools-teaser";
+import { newThisWeek, sourcesByCategory } from "@/lib/mock-data";
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+    <>
+      <Navbar />
+      <main>
+        <Hero />
+        <SearchDock />
+        <FeatureStrip />
+
+        <div className="mt-16 space-y-16 sm:mt-20 sm:space-y-20">
+          <CategoryTiles />
+          <TrendingTop10 />
+          <MarqueeBand />
+          <SourceRow
+            eyebrow="Just dropped"
+            title="New this week"
+            href="/new"
+            sources={newThisWeek}
+          />
+          <LatestPacks />
+          <SourceRow
+            eyebrow="Anime"
+            title="Anime scenepacks"
+            href="/anime"
+            sources={sourcesByCategory("anime").slice(0, 12)}
+            showCategory={false}
+          />
+          <SourceRow
+            eyebrow="Movies"
+            title="Movie scenepacks"
+            href="/movies"
+            sources={sourcesByCategory("movie")}
+            showCategory={false}
+          />
+          <RequestCta />
+          <SourceRow
+            eyebrow="TV series"
+            title="Series scenepacks"
+            href="/series"
+            sources={sourcesByCategory("series")}
+            showCategory={false}
+          />
+          <SourceRow
+            eyebrow="Games"
+            title="Game cinematics"
+            href="/games"
+            sources={sourcesByCategory("game")}
+            showCategory={false}
+          />
+          <ToolsTeaser />
         </div>
       </main>
-    </div>
+      <Footer />
+      <FloatingRequest />
+      <SearchPalette />
+    </>
   );
 }
