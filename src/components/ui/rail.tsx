@@ -31,6 +31,25 @@ export function Rail({ title, meta, href, actions, children, trackClassName }: R
     setEdges({ start: el.scrollLeft <= 4, end: el.scrollLeft >= max - 4 });
   }, []);
 
+  // Row pehli baar screen pe aaye toh cards ek-ek karke fade-up hote hain. Jo rows load pe hi
+  // screen pe hain unko chhod dete hain, taaki dikhti hui cheez flicker na kare.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.dataset.cards = "pending";
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        el.dataset.cards = "visible";
+        io.disconnect();
+      },
+      { rootMargin: "0px 0px -10% 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
@@ -76,7 +95,8 @@ export function Rail({ title, meta, href, actions, children, trackClassName }: R
       <div
         ref={trackRef}
         className={cn(
-          "no-scrollbar rail-pad mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pt-1 pb-1 sm:gap-4",
+          // pt/pb hover lift + shadow ke liye jagah hai (horizontal scroller upar-neeche bhi clip karta hai)
+          "no-scrollbar rail-pad mt-1.5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pt-3.5 pb-3 sm:gap-4",
           trackClassName,
         )}
       >

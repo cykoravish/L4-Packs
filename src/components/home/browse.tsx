@@ -3,35 +3,43 @@
 import Link from "next/link";
 import { Clock, Film, Flame, MessageSquarePlus, Scissors, Search, Wrench } from "lucide-react";
 import { categories, type CategoryId } from "@/lib/mock-data";
-import { CategoryIcon } from "@/components/ui/category-icon";
+import { resources, type ResourceId } from "@/lib/mock-resources";
+import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { cn, openSearch } from "@/lib/utils";
+import { cn, formatCount, openSearch } from "@/lib/utils";
 
-const quickLinks = [
+const resourceNotes: Record<ResourceId, string> = {
+  "voice-lines": "lines",
+  music: "tracks",
+  sfx: "sounds",
+  pictures: "pictures",
+};
+
+const shortcuts = [
   { label: "Scenepacks", note: "Full scenes", href: "/packs?type=scenepack", icon: Film },
   { label: "Clip packs", note: "Short cuts", href: "/packs?type=clippack", icon: Scissors },
   { label: "Trending", note: "This week", href: "/trending", icon: Flame },
   { label: "New", note: "Just dropped", href: "/new", icon: Clock },
   { label: "Request", note: "Ask for a pack", href: "/request", icon: MessageSquarePlus },
-  { label: "Tools", note: "Soon", href: "/tools", icon: Wrench, soon: true },
 ];
 
 type BrowseProps = {
-  /** Highlights this category's tile (category pages) */
-  active?: CategoryId;
-  /** The homepage shows a heading + search; category pages show just the tiles */
+  /** Is category / resource ka tile highlight hoga */
+  active?: CategoryId | ResourceId | "tools";
+  /** Homepage pe heading + search; baaki pages pe sirf tiles */
   heading?: boolean;
 };
 
 /**
- * "Browse" block like editpacks: one row of icon tiles — the four categories first,
- * then quick links. Shared by the homepage and every category page.
+ * "Browse" block: row 1 = saari categories (rounded squares), row 2 = resources, Tools aur
+ * shortcuts (circles). Homepage, category pages aur resources hub sab yahi use karte hain.
+ * Phone pe har row side mein scroll hoti hai; lg se upar har row poori width ka 10-column grid hai.
  */
 export function Browse({ active, heading = true }: BrowseProps) {
   return (
     <section id="browse" aria-label={heading ? undefined : "Browse categories"} className="scroll-mt-24">
       {heading && (
-        <div className="shell mb-5">
+        <div className="shell mb-6">
           <SectionHeading
             title="Browse"
             actions={
@@ -52,22 +60,51 @@ export function Browse({ active, heading = true }: BrowseProps) {
         </div>
       )}
 
-      <div className="no-scrollbar rail-pad flex snap-x gap-3 overflow-x-auto pb-1 sm:gap-4 xl:justify-between">
-        {categories.map((c) => (
-          <Tile key={c.id} href={c.href} label={c.plural} note={`${c.titles} titles`} active={c.id === active}>
-            <CategoryIcon id={c.id} className="size-6" />
-          </Tile>
-        ))}
+      <div className="space-y-5 sm:space-y-6">
+        <TileRow label="Categories">
+          {categories.map((c) => (
+            <Tile key={c.id} href={c.href} label={c.plural} note={`${c.titles} titles`} active={c.id === active}>
+              <CategoryIcon id={c.id} className="size-[22px] sm:size-6" />
+            </Tile>
+          ))}
+        </TileRow>
 
-        <span aria-hidden className="mx-1 my-3 w-px shrink-0 self-stretch bg-white/[0.07] max-sm:hidden" />
-
-        {quickLinks.map((l) => (
-          <Tile key={l.label} href={l.href} label={l.label} note={l.note} muted={l.soon}>
-            <l.icon className="size-6" />
+        <TileRow label="Resources and shortcuts">
+          {resources.map((r) => (
+            <Tile
+              key={r.id}
+              round
+              href={r.href}
+              label={r.label}
+              note={`${formatCount(r.count)} ${resourceNotes[r.id]}`}
+              active={r.id === active}
+            >
+              <ResourceIcon id={r.id} className="size-[22px] sm:size-6" />
+            </Tile>
+          ))}
+          <Tile round href="/tools" label="Tools" note="Soon" muted active={active === "tools"}>
+            <Wrench className="size-[22px] sm:size-6" />
           </Tile>
-        ))}
+          {shortcuts.map((s) => (
+            <Tile key={s.label} round href={s.href} label={s.label} note={s.note}>
+              <s.icon className="size-[22px] sm:size-6" />
+            </Tile>
+          ))}
+        </TileRow>
       </div>
     </section>
+  );
+}
+
+function TileRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div
+      role="list"
+      aria-label={label}
+      className="no-scrollbar rail-pad flex snap-x gap-3 overflow-x-auto pt-1 pb-1 sm:gap-4 lg:grid lg:grid-cols-10 lg:gap-x-3 lg:overflow-visible"
+    >
+      {children}
+    </div>
   );
 }
 
@@ -77,6 +114,7 @@ function Tile({
   note,
   muted,
   active,
+  round,
   children,
 }: {
   href: string;
@@ -84,39 +122,54 @@ function Tile({
   note: string;
   muted?: boolean;
   active?: boolean;
+  round?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className="group flex w-[84px] shrink-0 snap-start flex-col items-center gap-2.5 outline-none sm:w-[96px] lg:w-[104px]"
-    >
-      <span
-        className={cn(
-          "grid aspect-square w-full place-items-center rounded-[22px] border transition-colors duration-300",
-          "group-focus-visible:ring-2 group-focus-visible:ring-accent-400",
-          active
-            ? "border-accent-400/50 bg-accent-400/10 text-accent-300"
-            : cn(
-                "border-white/[0.08] bg-white/[0.03] group-hover:border-white/20 group-hover:bg-white/[0.06] group-hover:text-accent-300",
-                muted ? "text-white/40" : "text-white/80",
-              ),
-        )}
+    <div role="listitem" className="shrink-0 snap-start lg:flex lg:justify-center">
+      <Link
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className="group/tile flex w-[78px] flex-col items-center gap-2.5 outline-none sm:w-[90px] lg:w-full lg:max-w-[112px]"
       >
-        {children}
-      </span>
-      <span className="text-center">
         <span
           className={cn(
-            "block text-[13px] leading-tight font-medium group-hover:text-white",
-            active ? "text-white" : "text-white/85",
+            "relative grid aspect-square w-full place-items-center overflow-hidden border",
+            round ? "rounded-full" : "rounded-[22px]",
+            "transition-[transform,border-color,background-color,color,box-shadow] duration-500 ease-(--ease-out-expo)",
+            "group-hover/tile:-translate-y-1 group-active/tile:translate-y-0 group-active/tile:scale-[0.96]",
+            "group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-accent-400",
+            active
+              ? "border-accent-400/50 bg-accent-400/10 text-accent-300 shadow-[0_10px_30px_-12px_rgb(195_239_46/0.35)]"
+              : cn(
+                  "border-white/[0.08] bg-white/[0.03]",
+                  "group-hover/tile:border-accent-400/35 group-hover/tile:bg-white/[0.06] group-hover/tile:text-accent-300",
+                  "group-hover/tile:shadow-[0_14px_30px_-14px_rgb(0_0_0/0.9),0_0_0_1px_rgb(195_239_46/0.06)]",
+                  muted ? "text-white/40" : "text-white/80",
+                ),
           )}
         >
-          {label}
+          {/* hover pe tile ke neeche se halki roshni upar aati hai */}
+          <span
+            aria-hidden
+            className="absolute inset-x-0 -bottom-1/2 h-full bg-[radial-gradient(closest-side,rgb(195_239_46/0.16),transparent)] opacity-0 transition-opacity duration-500 group-hover/tile:opacity-100"
+          />
+          <span className="relative transition-transform duration-500 ease-(--ease-spring) group-hover/tile:-translate-y-0.5 group-hover/tile:scale-110">
+            {children}
+          </span>
         </span>
-        <span className="mt-0.5 block font-mono text-[10px] text-white/35">{note}</span>
-      </span>
-    </Link>
+        <span className="text-center">
+          <span
+            className={cn(
+              "block text-[12.5px] leading-tight font-medium transition-colors group-hover/tile:text-white sm:text-[13px]",
+              active ? "text-white" : "text-white/85",
+            )}
+          >
+            {label}
+          </span>
+          <span className="mt-0.5 block font-mono text-[10px] text-white/35">{note}</span>
+        </span>
+      </Link>
+    </div>
   );
 }

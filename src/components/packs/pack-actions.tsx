@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Check, Download, Link2, LoaderCircle, Play } from "lucide-react";
+import { Check, Download, ExternalLink, Link2, LoaderCircle, Play } from "lucide-react";
+import type { PackHost } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
 /**
@@ -45,8 +46,14 @@ export function PreviewPlayer({ poster, label }: { poster: string; label: string
   );
 }
 
-/** Download + copy-link buttons. Download is a demo until the R2 download route exists (Phase E). */
-export function PackActions({ sizeGb }: { sizeGb: number }) {
+const hostName = { r2: "", mega: "Mega", drive: "Google Drive" } as const;
+
+/**
+ * Download + copy-link buttons. Pack ya toh R2 pe upload hota hai (direct download), ya Mega /
+ * Google Drive link ke roop mein add hota hai; client ko dono chahiye. Phase E tak dono demo hain.
+ */
+export function PackActions({ sizeGb, host = "r2" }: { sizeGb: number; host?: PackHost }) {
+  const external = host !== "r2";
   const [state, setState] = useState<"idle" | "preparing" | "ready">("idle");
   const [copied, setCopied] = useState(false);
 
@@ -82,10 +89,20 @@ export function PackActions({ sizeGb }: { sizeGb: number }) {
             <LoaderCircle className="size-4.5 animate-spin" />
           ) : state === "ready" ? (
             <Check className="size-4.5" />
+          ) : external ? (
+            <ExternalLink className="size-4.5" />
           ) : (
             <Download className="size-4.5" />
           )}
-          {state === "preparing" ? "Preparing…" : state === "ready" ? "Ready" : "Download"}
+          {state === "preparing"
+            ? external
+              ? "Opening…"
+              : "Preparing…"
+            : state === "ready"
+              ? "Ready"
+              : external
+                ? `Open on ${hostName[host]}`
+                : "Download"}
           <span className="font-mono text-[11px] font-medium opacity-60">{sizeGb} GB</span>
         </button>
         <button
@@ -99,8 +116,12 @@ export function PackActions({ sizeGb }: { sizeGb: number }) {
       </div>
       <p aria-live="polite" className="mt-3 min-h-5 text-[12.5px] text-white/45">
         {state === "ready"
-          ? "Demo build — real files download here once storage is connected."
-          : "Free · no sign-up · original quality"}
+          ? external
+            ? `Demo build — this opens the ${hostName[host]} link once packs are uploaded.`
+            : "Demo build — real files download here once storage is connected."
+          : external
+            ? `Free · hosted on ${hostName[host]} · original quality`
+            : "Free · no sign-up · original quality"}
       </p>
     </div>
   );

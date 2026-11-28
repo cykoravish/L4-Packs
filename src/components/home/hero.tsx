@@ -45,15 +45,42 @@ export function Hero({ slides: featured }: { slides: FeaturedSlide[] }) {
               i === index ? "opacity-100" : "opacity-0",
             )}
           >
-            <Image
-              src={s.backdrop}
-              alt=""
-              fill
-              sizes="100vw"
-              quality={75}
-              preload={i === 0}
-              className={cn("object-cover object-[70%_30%]", i === index && "animate-kenburns")}
-            />
+            {s.category.ambient ? (
+              // People aur manga ke paas wide artwork nahi: blurred poster se rang aata hai, aur right
+              // side mein bada portrait fade hota hai (desktop pe halka, taaki poster stack upar dikhe)
+              <>
+                <Image
+                  src={s.source.poster}
+                  alt=""
+                  fill
+                  sizes="40vw"
+                  quality={60}
+                  preload={i === 0}
+                  className="scale-125 object-cover opacity-50 blur-3xl saturate-150"
+                />
+                <div className="absolute inset-y-0 right-0 w-[80%] [mask-image:linear-gradient(to_left,black_35%,transparent),linear-gradient(to_top,transparent,black_35%)] [mask-composite:intersect] sm:w-[62%] lg:w-[58%]">
+                  <Image
+                    // people: TMDB ki original (badi) photo, taaki itne bade box mein blurry na ho
+                    src={s.category.people ? s.source.backdrop.replace("/w780/", "/original/") : s.source.poster}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1024px) 58vw, 100vw"
+                    quality={75}
+                    className={cn("object-cover object-top opacity-60 lg:opacity-35", i === index && "animate-kenburns")}
+                  />
+                </div>
+              </>
+            ) : (
+              <Image
+                src={s.backdrop}
+                alt=""
+                fill
+                sizes="100vw"
+                quality={75}
+                preload={i === 0}
+                className={cn("object-cover object-[70%_30%]", i === index && "animate-kenburns")}
+              />
+            )}
           </div>
         ))}
       </div>
@@ -83,7 +110,7 @@ export function Hero({ slides: featured }: { slides: FeaturedSlide[] }) {
           </h1>
 
           <div className="mt-4 flex animate-fade-up flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11.5px] text-white/60 [animation-delay:140ms]">
-            <span>{active.source.year}</span>
+            {!active.category.people && <span>{active.source.year}</span>}
             <span className="inline-flex items-center gap-1.5">
               <Layers className="size-3.5 text-accent-300" />
               {active.source.packs} packs

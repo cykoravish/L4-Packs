@@ -46,7 +46,12 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
       <div className="relative isolate">
         {/* Faded backdrop behind the header */}
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[520px] overflow-hidden">
-          <Image src={source.backdrop} alt="" fill sizes="100vw" quality={60} preload className="object-cover opacity-30" />
+          {category.ambient ? (
+            // people / manga ke paas wide artwork nahi: uski jagah blurred poster se rang
+            <Image src={source.poster} alt="" fill sizes="40vw" quality={50} preload className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
+          ) : (
+            <Image src={source.backdrop} alt="" fill sizes="100vw" quality={60} preload className="object-cover opacity-30" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-b from-ink-950/50 via-ink-950/80 to-ink-950" />
         </div>
 
@@ -56,12 +61,12 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
             alt={`${source.title} poster`}
             rows={[
               { label: "Category", value: <Link href={category.href} className="hover:text-accent-300">{category.label}</Link> },
-              { label: "Year", value: source.year },
+              { label: category.people ? "Active since" : "Year", value: source.year },
               { label: "Packs", value: source.packs },
               { label: "Downloads", value: source.downloads.toLocaleString("en-US") },
               { label: "Updated", value: latest?.ago ?? "—" },
               {
-                label: "Characters",
+                label: category.groupLabel,
                 wide: true,
                 value: `${castPreview}${moreCast > 0 ? ` +${moreCast}` : ""}`,
               },
@@ -76,7 +81,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
             </nav>
 
             <h1 className="mt-3 font-display text-[clamp(1.9rem,4vw,3rem)] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance text-white">
-              {source.title} <span className="font-bold text-white/30">({source.year})</span>
+              {source.title} {!category.people && <span className="font-bold text-white/30">({source.year})</span>}
             </h1>
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11.5px] text-white/50">
@@ -93,11 +98,11 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
               className="mt-5 inline-flex h-10 items-center gap-2 rounded-full border border-white/12 px-4 text-[13px] font-medium text-white/80 transition-colors hover:border-white/25 hover:text-white"
             >
               <MessageSquarePlus className="size-4" />
-              Missing a character? Request it
+              Missing {category.people ? "a moment" : "a character"}? Request it
             </Link>
 
             <div id="packs" className="mt-8 scroll-mt-24">
-              <PackBrowser packs={packs} characters={source.characters} sourceTitle={source.title} />
+              <PackBrowser packs={packs} characters={source.characters} sourceTitle={source.title} groupLabel={category.groupLabel} />
             </div>
           </div>
         </div>

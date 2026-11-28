@@ -1,14 +1,26 @@
 /**
  * Mock data for the public pages (until the Postgres backend lands in Phase B).
  * Shapes follow the draft data model in CLAUDE.md so they can be swapped for DB queries later.
- * Images: TMDB (movies/series), AniList (anime), Steam (games). TMDB must be credited in the footer.
+ * Images: TMDB (movies/series/people), AniList (anime/manga), Steam (games). TMDB must be credited in the footer.
  */
 
-export type CategoryId = "anime" | "movie" | "series" | "game";
+export type CategoryId =
+  | "anime"
+  | "movie"
+  | "series"
+  | "game"
+  | "manga"
+  | "sports"
+  | "streamer"
+  | "kpop"
+  | "actor"
+  | "celebrity";
 export type SourceStatus = "new" | "working" | "remaking";
 export type PackType = "scenepack" | "clippack";
 export type Quality = "4K" | "2K" | "1080p" | "REMUX";
 export type AudioTrack = "dub" | "sub";
+/** Files kahan hain: hamare R2 storage pe upload, ya bahar ka Mega / Google Drive link (client ko dono chahiye) */
+export type PackHost = "r2" | "mega" | "drive";
 
 export type Category = {
   id: CategoryId;
@@ -20,6 +32,12 @@ export type Category = {
   description: string;
   titles: number;
   packs: number;
+  /** Title ke packs kis cheez se group hote hain: kahaniyon mein "Characters", asli logon mein "Roles" / "Moments" */
+  groupLabel: string;
+  /** Asli log: cards pe release year nahi dikhta */
+  people?: boolean;
+  /** Wide, sharp backdrop nahi hai: hero aur headers mein blurred poster use hota hai */
+  ambient?: boolean;
 };
 
 export type Source = {
@@ -57,11 +75,12 @@ export type Pack = {
   duration: string;
   /** Who cut / uploaded it */
   credit: string;
+  host: PackHost;
   description: string;
 };
 
 /** The fields a hand-written pack needs; the rest is filled in by `withDetails`. */
-type CuratedPack = Omit<Pack, "season" | "audio" | "duration" | "credit" | "description">;
+type CuratedPack = Omit<Pack, "season" | "audio" | "duration" | "credit" | "description" | "host">;
 
 export type HeroSlide = {
   sourceSlug: string;
@@ -76,6 +95,59 @@ const anilistCharacter = (path: string) => `https://s4.anilist.co/file/anilistcd
 const steam = (appId: number, file: "library_600x900_2x.jpg" | "library_hero.jpg") =>
   `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/${file}`;
 
+/** Manga: AniList ka cover (2:3) + banner (wide) */
+const manga = (path: string) => `https://s4.anilist.co/file/anilistcdn/media/manga/${path}`;
+function mangaTitle(
+  slug: string,
+  title: string,
+  year: number,
+  cover: string,
+  banner: string,
+  characters: string[],
+  packs: number,
+  downloads: number,
+  status?: SourceStatus,
+): Source {
+  return {
+    slug,
+    title,
+    category: "manga",
+    year,
+    poster: manga(`cover/large/${cover}`),
+    backdrop: manga(`banner/${banner}`),
+    characters,
+    packs,
+    downloads,
+    ...(status && { status }),
+  };
+}
+
+/** Asli log: TMDB profile photo hi poster hai, aur uski badi copy backdrop ka kaam karti hai */
+function person(
+  slug: string,
+  title: string,
+  category: CategoryId,
+  year: number,
+  profile: string,
+  characters: string[],
+  packs: number,
+  downloads: number,
+  status?: SourceStatus,
+): Source {
+  return {
+    slug,
+    title,
+    category,
+    year,
+    poster: tmdb(profile),
+    backdrop: tmdb(profile, "w780"),
+    characters,
+    packs,
+    downloads,
+    ...(status && { status }),
+  };
+}
+
 export const categories: Category[] = [
   {
     id: "anime",
@@ -86,6 +158,7 @@ export const categories: Category[] = [
     description: "Every anime scenepack and clip pack, upscaled and sorted by character.",
     titles: 312,
     packs: 2140,
+    groupLabel: "Characters",
   },
   {
     id: "movie",
@@ -96,6 +169,7 @@ export const categories: Category[] = [
     description: "Movie scenepacks in 4K and REMUX, from blockbusters to cult classics.",
     titles: 228,
     packs: 1385,
+    groupLabel: "Characters",
   },
   {
     id: "series",
@@ -106,6 +180,7 @@ export const categories: Category[] = [
     description: "TV series scenepacks, season by season and character by character.",
     titles: 174,
     packs: 1162,
+    groupLabel: "Characters",
   },
   {
     id: "game",
@@ -116,6 +191,84 @@ export const categories: Category[] = [
     description: "Game cinematics and gameplay clips, cut clean and ready to edit.",
     titles: 96,
     packs: 548,
+    groupLabel: "Characters",
+  },
+  {
+    id: "manga",
+    slug: "manga",
+    label: "Manga",
+    plural: "Manga",
+    href: "/manga",
+    description: "Animated manga panels and manhwa scenes, cleaned up and ready for edits.",
+    titles: 84,
+    packs: 402,
+    groupLabel: "Characters",
+    ambient: true,
+  },
+  {
+    id: "sports",
+    slug: "sports",
+    label: "Sports",
+    plural: "Sports",
+    href: "/sports",
+    description: "Football, cricket, basketball, UFC and F1: goals, finishes and celebrations in clean clips.",
+    titles: 118,
+    packs: 690,
+    groupLabel: "Moments",
+    people: true,
+    ambient: true,
+  },
+  {
+    id: "streamer",
+    slug: "streamers",
+    label: "Streamer",
+    plural: "Streamers",
+    href: "/streamers",
+    description: "Streamers and YouTubers: the funniest stream moments and reactions, ready to edit.",
+    titles: 76,
+    packs: 455,
+    groupLabel: "Moments",
+    people: true,
+    ambient: true,
+  },
+  {
+    id: "kpop",
+    slug: "kpop",
+    label: "K-Pop",
+    plural: "K-Pop",
+    href: "/kpop",
+    description: "K-Pop stages, fancams and music video scenes, sorted by group and idol.",
+    titles: 64,
+    packs: 388,
+    groupLabel: "Moments",
+    people: true,
+    ambient: true,
+  },
+  {
+    id: "actor",
+    slug: "actors",
+    label: "Actor",
+    plural: "Actors",
+    href: "/actors",
+    description: "Packs for your favourite actors, grouped by the roles they played.",
+    titles: 102,
+    packs: 610,
+    groupLabel: "Roles",
+    people: true,
+    ambient: true,
+  },
+  {
+    id: "celebrity",
+    slug: "celebrities",
+    label: "Celebrity",
+    plural: "Celebrities",
+    href: "/celebrities",
+    description: "Artists, rappers and models: concerts, red carpets and interviews.",
+    titles: 88,
+    packs: 497,
+    groupLabel: "Moments",
+    people: true,
+    ambient: true,
   },
 ];
 
@@ -700,6 +853,104 @@ export const sources: Source[] = [
     packs: 8,
     downloads: 6200,
   },
+
+  // ---------- Manga (AniList covers + banners) ----------
+  mangaTitle("berserk", "Berserk", 1989, "bx30002-Cul4OeN7bYtn.jpg", "30002-3TuoSMl20fUX.jpg", ["Guts", "Griffith", "Casca", "Serpico", "Puck"], 38, 41200, "working"),
+  mangaTitle("vagabond", "Vagabond", 1998, "bx30656-9mW113O7rDnA.png", "30656-XYzvRlsc3iK4.jpg", ["Musashi Miyamoto", "Kojiro Sasaki", "Matahachi Hon'iden", "Otsu"], 24, 28700),
+  mangaTitle("kagurabachi", "Kagurabachi", 2023, "bx169355-5pqzh1Wb4NOQ.png", "169355-MzURKZ3veXa7.jpg", ["Chihiro Rokuhira", "Hakuri Sazanami", "Kunishige Rokuhira", "Shiba Togo", "Hinao"], 19, 23900, "new"),
+  mangaTitle("chainsaw-man-manga", "Chainsaw Man", 2018, "bx105778-euxXZEIfDY2u.png", "105778-ppHaMwown6c9.jpg", ["Denji", "Makima", "Power", "Aki Hayakawa", "Asa Mitaka", "Yoru"], 31, 21400),
+  mangaTitle("jujutsu-kaisen-manga", "Jujutsu Kaisen", 2018, "bx101517-H3TdM3g5ZUe9.jpg", "101517-FrJtb3Th3HtF.jpg", ["Satoru Gojo", "Ryomen Sukuna", "Yuji Itadori", "Yuta Okkotsu", "Megumi Fushiguro"], 44, 19800, "new"),
+  mangaTitle("one-piece-manga", "One Piece", 1997, "bx30013-BeslEMqiPhlk.jpg", "30013-hbbRZqC5MjYh.jpg", ["Monkey D. Luffy", "Roronoa Zoro", "Sanji", "Nico Robin", "Shanks"], 36, 17600),
+  mangaTitle("vinland-saga-manga", "Vinland Saga", 2005, "bx30642-0mjRDkf4THpo.jpg", "30642-MeizzL2WDv6C.jpg", ["Thorfinn", "Askeladd", "Thorkell", "Canute"], 17, 12300),
+  mangaTitle("sakamoto-days-manga", "Sakamoto Days", 2020, "bx125828-p78Z8SflkfmO.jpg", "125828-wnmpFCNg0WkK.jpg", ["Taro Sakamoto", "Shin Asakura", "Nagumo", "Lu Shaotang"], 15, 10900, "new"),
+  mangaTitle("solo-leveling-manhwa", "Solo Leveling", 2018, "bx105398-b673Vt5ZSuz3.jpg", "105398-4UrEhdqZukrg.jpg", ["Sung Jinwoo", "Cha Hae-in", "Igris", "Beru"], 22, 15200),
+  mangaTitle("hunter-x-hunter-manga", "Hunter x Hunter", 1998, "bx30026-uCvXMudMzmwI.jpg", "30026-JXfraiazLTQe.jpg", ["Gon Freecss", "Killua Zoldyck", "Hisoka", "Kurapika"], 14, 8800),
+  mangaTitle("lookism", "Lookism", 2014, "bx86848-4CSItSclJUvi.jpg", "86848-RZa2gMxQ378D.jpg", ["Daniel Park", "Gun Park", "Goo Kim", "Johan Seong"], 13, 7400),
+  mangaTitle("blue-lock-manga", "Blue Lock", 2018, "bx106130-yPNeuSu75ey1.jpg", "106130-4UbnMTU80zur.jpg", ["Yoichi Isagi", "Rin Itoshi", "Seishiro Nagi", "Meguru Bachira"], 12, 6900),
+
+  // ---------- Sports (TMDB profile photos) ----------
+  person("lionel-messi", "Lionel Messi", "sports", 2004, "nm01BgtgwhOm3zDrnlV4vG8Q4FC.jpg", ["Barcelona era", "World Cup 2022", "Inter Miami", "Argentina", "PSG"], 26, 48600, "new"),
+  person("cristiano-ronaldo", "Cristiano Ronaldo", "sports", 2002, "hAsxOYVLzHIteHwqWYGYJrO0WlC.jpg", ["Real Madrid era", "Manchester United", "Portugal", "Al Nassr", "Juventus"], 24, 46100),
+  person("virat-kohli", "Virat Kohli", "sports", 2008, "vRbXCIKJDAmF9Ey9zf90v7bmLqL.jpg", ["India", "RCB", "Celebrations", "Test cricket"], 18, 33800, "new"),
+  person("kylian-mbappe", "Kylian Mbappé", "sports", 2015, "dd4I6meFnEJbcsTbUV6uMOWqiNE.jpg", ["Real Madrid", "PSG era", "France", "World Cup 2022"], 14, 21500),
+  person("neymar", "Neymar Jr", "sports", 2009, "rSRCt66IreMqjr6IqaaCcOs4G30.jpg", ["Barcelona era", "Brazil", "PSG", "Skills"], 12, 19700),
+  person("ms-dhoni", "MS Dhoni", "sports", 2004, "qcMxfhwAz2K2FyssZPDkbdqUh4g.jpg", ["2011 World Cup final", "CSK", "India", "Helicopter shots"], 11, 18200),
+  person("conor-mcgregor", "Conor McGregor", "sports", 2008, "cDuLU8HyMzKo0UyGrQ6sJQPLN4t.jpg", ["UFC fights", "Press conferences", "Walkouts", "Knockouts"], 13, 16400),
+  person("islam-makhachev", "Islam Makhachev", "sports", 2010, "tk30wLMsyPxRoBp8Yk7pwqq0OtD.jpg", ["UFC fights", "Octagon interviews", "Finishes"], 8, 9600),
+  person("lebron-james", "LeBron James", "sports", 2003, "wcAzgD7NFT61iUJURIY26FaCVyB.jpg", ["Lakers", "Cavaliers", "Miami Heat", "Team USA"], 10, 12800),
+  person("stephen-curry", "Stephen Curry", "sports", 2009, "dmLZdGhZkCYktooIp8iqXhAvoWz.jpg", ["Warriors", "Logo threes", "Team USA"], 8, 9900),
+  person("lewis-hamilton", "Lewis Hamilton", "sports", 2007, "5DTGgay9x3kbacqeGArXlL4Q2Ho.jpg", ["Mercedes era", "Ferrari", "Team radio", "Onboards"], 9, 8700),
+  person("max-verstappen", "Max Verstappen", "sports", 2015, "gKbcvU93FhwKZspWqJSq4tZWkcr.jpg", ["Red Bull", "Team radio", "Onboards", "Title wins"], 8, 7900),
+
+  // ---------- Streamers & YouTubers ----------
+  person("ishowspeed", "IShowSpeed", "streamer", 2016, "roX5cMVeMyuRPPcsHKdGDjGstVd.jpg", ["Live streams", "World tour", "Football", "Reactions"], 21, 39400, "new"),
+  person("kai-cenat", "Kai Cenat", "streamer", 2018, "gtV65QHdb6r2xl13DYwHjnwl0ZV.jpg", ["Live streams", "Mafiathon", "Reactions", "Collabs"], 17, 28800, "new"),
+  person("mrbeast", "MrBeast", "streamer", 2012, "xB7yokhM69xmaUcNvw3CnE3rXGz.jpg", ["Challenges", "Beast Games", "Reactions"], 12, 17100),
+  person("xqc", "xQc", "streamer", 2014, "cMLrDRlRcM2KVYkACKFE6ioePqd.jpg", ["Live streams", "Reactions", "GTA RP"], 10, 11900),
+  person("carryminati", "CarryMinati", "streamer", 2014, "rKnt11ySAGGM0MuiMRnwiyPZ4Jq.jpg", ["Roasts", "Live streams", "Reactions"], 9, 13400),
+  person("pewdiepie", "PewDiePie", "streamer", 2010, "ayqMFhT5E1zQ3qFtU2GFdxEq0b5.jpg", ["Minecraft", "Meme review", "Classic era"], 8, 9800),
+  person("pokimane", "Pokimane", "streamer", 2013, "u2s4jXtnGzVE9cMlqPinIeWusPB.jpg", ["Live streams", "Reactions", "Collabs"], 7, 7100),
+  person("ninja", "Ninja", "streamer", 2011, "qT696UyQQtm6kU6t824R4HufWUG.jpg", ["Fortnite", "Live streams", "Reactions"], 6, 5600),
+  person("markiplier", "Markiplier", "streamer", 2012, "2y59nq7vipTBdRMmMTsy1d4HeiG.jpg", ["Horror games", "Iron Lung", "Reactions"], 6, 5200),
+
+  // ---------- K-Pop ----------
+  {
+    slug: "bts",
+    title: "BTS",
+    category: "kpop",
+    year: 2013,
+    poster: tmdb("16y88pwfFW6vjWKL9DjdGI8f0VE.jpg"),
+    backdrop: tmdb("86X09HCJo8s83s32H2Frz7G0jMx.jpg", "w1280"),
+    characters: ["Jungkook", "V", "Jimin", "RM", "Suga", "Jin", "J-Hope"],
+    packs: 29,
+    downloads: 37200,
+  },
+  {
+    slug: "blackpink",
+    title: "BLACKPINK",
+    category: "kpop",
+    year: 2016,
+    poster: tmdb("6XKUL16eNIXu5USWo21MTLuyAwk.jpg"),
+    backdrop: tmdb("vpo3qdjgasu2kxHIKkNIXK9hDHM.jpg", "w1280"),
+    characters: ["Jennie", "Lisa", "Rosé", "Jisoo"],
+    packs: 24,
+    downloads: 31600,
+    status: "new",
+  },
+  person("stray-kids", "Stray Kids", "kpop", 2018, "aQqZlWBNrEQXXR02Hy0VPADZjQU.jpg", ["Hyunjin", "Felix", "Bang Chan", "Han", "Lee Know"], 16, 19300),
+  person("jennie", "Jennie", "kpop", 2016, "pNeto7Qtkhsgps1cKnUYvqqtZ2S.jpg", ["Stage performances", "Music videos", "Fancams", "Variety shows"], 14, 22100, "new"),
+  person("lisa", "Lisa", "kpop", 2016, "tQfSXAadfLJN7FCKkotGchFtKXx.jpg", ["Stage performances", "Music videos", "Fancams"], 12, 18900),
+  person("rose", "Rosé", "kpop", 2016, "vEBgRGb3sZ0wWnVThIl1VbKybIK.jpg", ["APT. era", "Stage performances", "Fancams"], 11, 17400),
+  person("jisoo", "Jisoo", "kpop", 2016, "yMewBOV3obNFI7UuCkb8pJXjiWW.jpg", ["Stage performances", "Snowdrop", "Fancams"], 8, 10200),
+  person("karina", "Karina", "kpop", 2020, "jZskpcn7wIe88ZlCS5MJvR3Th8G.jpg", ["Stage performances", "Fancams", "Music videos"], 10, 14800),
+  person("winter", "Winter", "kpop", 2020, "9EEbOBYy8Gie0fnjTPiWBMVNViH.jpg", ["Stage performances", "Fancams", "Music videos"], 9, 12100),
+  person("hanni", "Hanni", "kpop", 2022, "8hBMx23VzkJyBhkYNi4lJZsaYH6.jpg", ["Stage performances", "Fancams", "Music videos"], 7, 8300),
+
+  // ---------- Actors (packs grouped by role) ----------
+  person("ryan-gosling", "Ryan Gosling", "actor", 1993, "lyUyVARQKhGxaxy0FbPJCQRpiaW.jpg", ["Officer K", "The Driver", "Ken", "Sebastian", "Colt Seavers"], 19, 34100, "new"),
+  person("cillian-murphy", "Cillian Murphy", "actor", 1996, "2lKs67r7FI4bPu0AXxMUJZxmUXn.jpg", ["Thomas Shelby", "J. Robert Oppenheimer", "Scarecrow", "Jim"], 17, 31800),
+  person("christian-bale", "Christian Bale", "actor", 1986, "7Pxez9J8fuPd2Mn9kex13YALrCQ.jpg", ["Bruce Wayne", "Patrick Bateman", "Ken Miles", "Dicky Eklund"], 16, 29400),
+  person("keanu-reeves", "Keanu Reeves", "actor", 1984, "8RZLOyYGsoRe9p44q3xin9QkMHv.jpg", ["John Wick", "Neo", "Johnny Silverhand"], 13, 22600),
+  person("robert-pattinson", "Robert Pattinson", "actor", 2004, "3qZ09UE7lN6AtorfXFRYpEtSY93.jpg", ["Bruce Wayne", "Connie Nikas", "Mickey Barnes"], 11, 18700),
+  person("timothee-chalamet", "Timothée Chalamet", "actor", 2008, "dFxpwRpmzpVfP1zjluH68DeQhyj.jpg", ["Paul Atreides", "Willy Wonka", "Bob Dylan", "Elio"], 12, 17900, "new"),
+  person("tom-hardy", "Tom Hardy", "actor", 2001, "d81K0RH8UX7tZj49tZaQhZ9ewH.jpg", ["Bane", "Max Rockatansky", "Alfie Solomons", "Bronson"], 12, 16300),
+  person("leonardo-dicaprio", "Leonardo DiCaprio", "actor", 1989, "wo2hJpn04vbtmh0B9utCFdsQhxM.jpg", ["Jordan Belfort", "Dom Cobb", "Hugh Glass", "Jack Dawson"], 11, 15100),
+  person("pedro-pascal", "Pedro Pascal", "actor", 1996, "oKcMbVn0NJTNzQt0ClKKvVXkm60.jpg", ["Joel Miller", "Din Djarin", "Oberyn Martell"], 9, 11800),
+  person("zendaya", "Zendaya", "actor", 2010, "1qup8tSt95HLbcy2c2xrx4iJNxv.jpg", ["Rue Bennett", "Chani", "MJ", "Tashi Duncan"], 9, 10600),
+  person("margot-robbie", "Margot Robbie", "actor", 2008, "utIl43qoLn2aHBpiyp2YFOQDPPp.jpg", ["Harley Quinn", "Barbie", "Naomi Lapaglia"], 8, 9400),
+  person("anya-taylor-joy", "Anya Taylor-Joy", "actor", 2014, "qYNofOjlRke2MlJVihmJmEdQI4v.jpg", ["Beth Harmon", "Furiosa", "Casey Cooke"], 7, 8200),
+
+  // ---------- Celebrities ----------
+  person("kanye-west", "Kanye West", "celebrity", 2004, "8UXVqRvg0K3ct4Yt5tF1iTRB8a0.jpg", ["Concerts", "Interviews", "Studio sessions", "Fashion week"], 15, 26300),
+  person("travis-scott", "Travis Scott", "celebrity", 2012, "eBdm7HQS6lLGg4BocgfoJ5qB9yp.jpg", ["Concerts", "Utopia era", "Astroworld", "Interviews"], 13, 23900, "new"),
+  person("the-weeknd", "The Weeknd", "celebrity", 2010, "7s7Rhd5dalfg9lKX2NMIT5O2sBA.jpg", ["After Hours era", "Concerts", "Super Bowl", "Music videos"], 12, 21700),
+  person("playboi-carti", "Playboi Carti", "celebrity", 2011, "lL3ePatJW9xKZJmwQ1b6Y53VcOm.jpg", ["Concerts", "Rolling Loud", "Music videos"], 10, 16900, "new"),
+  person("drake", "Drake", "celebrity", 2006, "tE0ZkWBP2rLj8u0NJqmMi1h1kb1.jpg", ["Concerts", "Music videos", "Interviews"], 9, 12400),
+  person("taylor-swift", "Taylor Swift", "celebrity", 2006, "3AcRnnAzIkmif4U9XWPvhtNX4sK.jpg", ["Eras Tour", "Music videos", "Award shows"], 8, 11300),
+  person("billie-eilish", "Billie Eilish", "celebrity", 2015, "4K69OtW6PVQ8gDozNB9Ja4j5iQS.jpg", ["Concerts", "Music videos", "Interviews"], 8, 9800),
+  person("rihanna", "Rihanna", "celebrity", 2005, "feEyYnFaLsqHUnBNPlkkrqs9TeM.jpg", ["Super Bowl", "Met Gala", "Music videos"], 7, 8900),
+  person("bella-hadid", "Bella Hadid", "celebrity", 2014, "sa6OSxu2zYxvEHlR16NHRlf7AUj.jpg", ["Runway", "Met Gala", "Cannes"], 7, 8100),
+  person("kendall-jenner", "Kendall Jenner", "celebrity", 2014, "3cC2efbEUEk3bOGU1D5DyP4HkQo.jpg", ["Runway", "Met Gala", "Photoshoots"], 6, 6700),
 ];
 
 export const heroSlides: HeroSlide[] = [
@@ -733,20 +984,23 @@ export const heroSlides: HeroSlide[] = [
 const trendingOrder = [
   "jujutsu-kaisen",
   "the-batman",
+  "lionel-messi",
   "naruto-shippuden",
   "peaky-blinders",
+  "berserk",
   "solo-leveling",
+  "ishowspeed",
   "red-dead-redemption-2",
-  "attack-on-titan",
-  "breaking-bad",
-  "the-boys",
-  "demon-slayer",
+  "ryan-gosling",
 ];
 
 const newThisWeekOrder = [
   "dandadan",
+  "kagurabachi",
   "dune-part-two",
+  "virat-kohli",
   "the-boys",
+  "jennie",
   "ghost-of-tsushima",
   "chainsaw-man",
   "across-the-spider-verse",
@@ -831,6 +1085,7 @@ function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">
     audio: source.category === "anime" ? (r() < 0.55 ? "sub" : "dub") : undefined,
     duration: formatDuration(seconds),
     credit: pick(r, credits),
+    host: (r() < 0.12 ? "mega" : r() < 0.1 ? "drive" : "r2") as PackHost,
     description:
       base.type === "scenepack"
         ? `Every ${base.character} scene${season ? ` from ${season}` : ""}, cut clean with no subtitles.`
@@ -917,7 +1172,7 @@ export const tools = [
 
 export const trendingSearches = ["Gojo", "Thomas Shelby", "Arthur Morgan", "Jinx", "Sung Jinwoo", "Homelander", "Itachi", "Bruce Wayne"];
 
-export const siteStats = { titles: 810, packs: 5235, downloads: "1.4M" };
+export const siteStats = { titles: 1342, packs: 8277, downloads: "1.9M" };
 
 // ---------- Selectors ----------
 const bySlug = new Map(sources.map((s) => [s.slug, s]));

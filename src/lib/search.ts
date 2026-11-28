@@ -30,7 +30,7 @@ const titleResult = (s: Source): SearchResult => ({
   id: `t-${s.slug}`,
   group: "Titles",
   title: s.title,
-  subtitle: `${getCategory(s.category).label} · ${s.year}`,
+  subtitle: getCategory(s.category).people ? getCategory(s.category).label : `${getCategory(s.category).label} · ${s.year}`,
   image: s.poster,
   href: `/source/${s.slug}`,
   meta: `${s.packs} packs`,

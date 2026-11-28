@@ -9,7 +9,6 @@ import {
   getCategory,
   getSource,
   latestPacks,
-  packs,
   packsForSource,
   relatedSources,
 } from "@/lib/mock-data";
@@ -20,13 +19,13 @@ import { PackRow, PackTag } from "@/components/packs/pack-row";
 import { TitleAside } from "@/components/packs/title-aside";
 import { formatCount } from "@/lib/utils";
 
-// Prerender the homepage packs + the first pack of every title; the rest render on first visit
-// and are then cached (prerendering all ~540 mock packs made builds take 3+ minutes).
+// Pack ki files kahan hain: R2 pe upload, ya Mega / Google Drive ka link (client ko dono chahiye)
+const hostLabel = { r2: "L4Packs storage", mega: "Mega", drive: "Google Drive" } as const;
+
+// Sirf homepage wale curated packs build pe bante hain; baaki pehli visit pe render hoke cache ho jaate hain.
+// (120 titles ke saath "har title ka pehla pack" bhi prerender karne se build 5 min le raha tha.)
 export function generateStaticParams() {
-  const firstPerSource = new Map<string, string>();
-  for (const p of packs) if (!firstPerSource.has(p.sourceSlug)) firstPerSource.set(p.sourceSlug, p.id);
-  const ids = new Set([...latestPacks.map((p) => p.id), ...firstPerSource.values()]);
-  return [...ids].map((id) => ({ id }));
+  return latestPacks.map((p) => ({ id: p.id }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Promise<Metadata> {
@@ -54,7 +53,11 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
     <>
       <div className="relative isolate">
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[520px] overflow-hidden">
-          <Image src={source.backdrop} alt="" fill sizes="100vw" quality={60} preload className="object-cover opacity-25" />
+          {category.ambient ? (
+            <Image src={source.poster} alt="" fill sizes="40vw" quality={50} preload className="scale-125 object-cover opacity-35 blur-3xl saturate-150" />
+          ) : (
+            <Image src={source.backdrop} alt="" fill sizes="100vw" quality={60} preload className="object-cover opacity-25" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-b from-ink-950/50 via-ink-950/85 to-ink-950" />
         </div>
 
@@ -70,10 +73,11 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
               { label: "Quality", value: pack.quality },
               { label: "Length", value: pack.duration },
               { label: "Size", value: `${pack.sizeGb} GB`, wide: true },
+              { label: "Hosted on", value: hostLabel[pack.host], wide: true },
               { label: "Clips", value: pack.clips, wide: true },
               { label: "Downloads", value: pack.downloads.toLocaleString("en-US"), wide: true },
               {
-                label: "Character",
+                label: category.groupLabel.replace(/s$/, ""),
                 wide: true,
                 value: (
                   <Link href={`/source/${source.slug}#c-${characterSlug(pack.character)}`} className="hover:text-accent-300">
@@ -123,7 +127,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
             </div>
 
             <div className="mt-6">
-              <PackActions sizeGb={pack.sizeGb} />
+              <PackActions sizeGb={pack.sizeGb} host={pack.host} />
             </div>
 
             {more.length > 0 && (

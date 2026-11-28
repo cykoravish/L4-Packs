@@ -3,11 +3,19 @@ import { ArrowUpRight } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";
 import { categories } from "@/lib/mock-data";
+import { resources } from "@/lib/mock-resources";
 
 const columns = [
   {
     title: "Browse",
     links: categories.map((c) => ({ label: c.plural, href: c.href })),
+  },
+  {
+    title: "Resources",
+    links: [
+      ...resources.map((r) => ({ label: r.label, href: r.href })),
+      { label: "Tools", href: "/tools", soon: true },
+    ],
   },
   {
     title: "Explore",
@@ -16,7 +24,6 @@ const columns = [
       { label: "New this week", href: "/new" },
       { label: "Latest packs", href: "/packs" },
       { label: "Request a pack", href: "/request" },
-      { label: "Tools", href: "/tools", soon: true },
     ],
   },
   {
@@ -35,12 +42,12 @@ export function Footer() {
     <footer className="relative mt-24 overflow-hidden border-t border-white/[0.06]">
       
       <div className="shell relative pt-16">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-[1.4fr_repeat(3,1fr)] lg:gap-12">
-          <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:grid-cols-[1.4fr_repeat(4,1fr)] lg:gap-12">
+          <div className="col-span-2 sm:col-span-4 lg:col-span-1">
             <Logo />
             <p className="mt-4 max-w-xs text-[13.5px] leading-relaxed text-white/45">
-              Free scenepacks and clip packs from anime, movies, TV series and games — curated for editors who care about
-              every frame.
+              Free scenepacks, clip packs, audio and SFX from anime, movies, series, games, sports and more — curated
+              for editors who care about every frame.
             </p>
             <div className="mt-6 flex gap-2">
               <a

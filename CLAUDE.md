@@ -1,7 +1,16 @@
 # L4Packs — Project Context & Plan
 
 > Read this first in every new session. It holds the client requirements, agreed scope, decisions, and build order.
-> **Talk to the developer (Ravish) in Hinglish.** Code, comments and docs stay in English.
+> **Talk to the developer (Ravish) in Hinglish.** Code and docs stay in English. **New code comments are written in Hinglish** (Ravish's request, 28 Nov 2026); runtime strings such as errors and logs stay in English.
+>
+> **Working mode (Ravish, 28 Nov 2026):**
+> - **Backend / database = teaching mode.** Ravish is learning Postgres while we build, so you are his teacher, not only the builder.
+>   - Go one small step at a time.
+>   - Explain what, why and the benefit, in short Hinglish. He dislikes long text.
+>   - He does the hands-on part himself: pgAdmin, writing the `.sql` files, running commands. He sends a screenshot or output, and you wait for it before the next step.
+>   - Never write a lot of backend code silently. Explain every file you add or change.
+>   - Resume from the **Phase B teaching log** in §6.
+> - **UI / frontend work and bug fixes = fast mode.** Build and fix quickly, no teaching needed.
 
 ## 1. What we're building
 
@@ -32,15 +41,41 @@ Rules:
 
 ### Design system (first set 27 Nov 2026, revised 28 Nov after client review — reuse on every page)
 - **Client review round 1 (27 Nov):** only vertical 2:3 cards (no horizontal cards), one consistent poster size, use the **full screen width**, categories organised like editpacks (icon "Browse" tiles + one row per category), and a less common palette than black + purple.
-- **Feel (Ravish's feedback, 27 Nov): calm and clean, not loud.** Keep sizes small (section titles ~1.5rem, hero title ~4rem max, compact buttons h-9…h-11), subtle hover (border brighten + ≤3% image zoom, no lift/glow), minimal glows, nothing overlapping. Navbar must be near-opaque when scrolled.
+- **Client review round 2 (28 Nov, after Phase A):**
+  - More categories in Browse, like editpacks.
+  - Music, SFX and the other resource pages.
+  - A smaller, more compact navbar, while the page stays full width.
+  - Livelier poster cards: smooth hover, subtle transitions, premium but not overdone.
+  - Packs are uploaded as **R2 files (mp4/zip) primarily, plus an option to add Mega / Google Drive links**.
+- **Feel (Ravish's feedback, 27 Nov): calm and clean, not loud.**
+  - Keep sizes small: section titles ~1.5rem, hero title ~4rem max, compact buttons h-9…h-11.
+  - Minimal glows, nothing overlapping.
+  - The navbar must be near-opaque when scrolled.
+  - The 28 Nov client feedback relaxed the hover rule, see **Card motion**.
+- **Card motion (28 Nov, client asked for it):** `PosterCard` and `PackCard` share `posterFrameClass()`.
+  - On hover the frame lifts ~6px, the shadow deepens, the ring brightens and the image zooms to 1.06.
+  - A bottom overlay slides in (pack count + accent arrow), and the title turns `accent-200`.
+  - Pointer tilt (max ~4–5°) and a glare: one shared `<TiltLayer />` in `SiteShell` writes `--rx/--ry/--mx/--my` on the hovered `[data-tilt]` card. The CSS for `.poster-frame` and `.poster-glare` is in `globals.css`.
+  - The 3D transform only applies while hovering, so idle cards stay crisp.
+  - Rails stagger-fade their cards in the first time they scroll into view (`data-cards`).
+  - Touch devices and reduced motion get no tilt.
+  - Keep it at this level. Don't add more motion.
 - **Layout:** full width. `shell` utility = page container (side padding `--gutter`: 16 → 24 → 40 → 56px, capped at `--shell-max` 2400px). Horizontal rows bleed to the screen edge with `rail-pad`. Do **not** use `max-w-6xl` centered columns.
 - **Cards:** every card is 2:3 and uses `w-(--poster-w)` (`clamp(132px, 9vw + 60px, 252px)`) + `POSTER_SIZES` for `next/image`. `PosterCard` = source/title, `PackCard` = character pack (uses `pack.image`, a portrait).
 - **Name/logo:** "L4PACKS" text wordmark + gradient "L4" tile (`src/components/ui/logo.tsx`) — temporary until client sends a logo.
 - **Colors (final, client picked 28 Nov):** **Lime**: electric chartreuse accent (`accent-400 #c3ef2e`) on neutral graphite (`ink-950 #09090a`). Ember and Gold were rejected and the preview palette switcher was removed. Values are CSS variables in `globals.css` `:root`, mapped to Tailwind via `@theme inline`. Use `accent-*`, `ink-*`, `bg-accent-gradient`, and **`text-on-accent`** for text on accent fills (lime is light, so never `text-white` on accent).
 - **Fonts:** Bricolage Grotesque (display, `font-display`, 800), Geist (body), Geist Mono (labels/stats, `eyebrow` utility = mono uppercase tracked label).
 - **Utilities:** `shell`, `rail-pad`, `glass`, `glass-strong` (**solid** — for anything floating over content: pills, menus, dropdowns, palette. Ravish flagged see-through panels as unreadable; also a `backdrop-blur` nested inside another blurred element doesn't blur at all), `text-ghost` (faint filled display text — do NOT use `-webkit-text-stroke` outlines, the variable font shows overlapping contours), `grain`, `no-scrollbar`, `.shine` (button sweep).
-- **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (category + quick-link icon tiles with search — reuse on category pages with the active tile highlighted), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
-- **Homepage order:** Hero → Browse → Top 10 trending → New this week → Latest packs (tabs) → Anime → Movies → Request strip → TV Series → Games → Tools strip → Footer.
+- **Navbar (28 Nov):** a compact floating pill, `h-12`, capped at `max-w-[1120px]` and centred; the page stays full width.
+  - Links: Home · Browse ▾ · Trending · Latest · Resources · Tools (soon).
+  - Browse ▾ opens a solid mega menu with Categories (2 columns) on the left and Resources on the right.
+- **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (two tile rows: row 1 has the 10 categories as rounded squares; row 2 has the 4 resources, Tools and 5 shortcuts as circles. Phones scroll each row sideways; from lg up each row is a 10-column grid. The `active` prop highlights a tile on category pages), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
+- **Homepage order:** Hero → Browse → Top 10 trending → New this week → Latest packs (tabs) → Anime → Movies → Request strip → TV Series → Games → Audio & resources strip → Manga → Sports → Streamers → K-Pop → Actors & celebrities → Tools strip → Footer.
+- **Categories (10, 28 Nov):** anime, movie, series, game, manga, sports, streamer, kpop, actor, celebrity.
+  - Each `Category` has a `groupLabel` ("Characters", or "Roles" / "Moments" for real people).
+  - `people`: no release year on cards; the source page shows "Active since".
+  - `ambient`: manga and people have no wide art, so the hero, source page and pack page use a blurred poster plus a large faded portrait instead of a backdrop.
+  - People images are TMDB profile photos (fetched in Ravish's Chrome on themoviedb.org). Manga images are AniList covers and banners.
 - **Page structure** (Phase A, modelled on editpacks):
   - Every public page lives in `src/app/(site)/`, whose layout wraps it in `SiteShell` (navbar, footer, floating request, search palette). The root `app/not-found.tsx` renders `SiteShell` itself.
   - **Category page** `/[category]`: Hero (top 5 of the category) → `Browse` (active tile) → `TitleGrid` (H1 + scoped search, "New this week" row, sort chips, `poster-grid`, Load more).
@@ -50,12 +85,17 @@ Rules:
     - `/search?q=`: `SearchResults`, with tabs All / Titles / Characters / Packs.
     - `/request`: `RequestForm` (prefilled from `?q=`) + `RequestBoard` (votes, status filter).
     - `/tools`: coming-soon page.
+    - **Resources (28 Nov):**
+      - Pages: `/resources` (hub), `/music`, `/sfx`, `/voice-lines`, `/pictures`. Each uses `ResourceHeader` (H1 + tabs between the resource pages).
+      - Mock data is in `src/lib/mock-resources.ts`.
+      - Audio lists use `AudioRow`: a waveform fills while it "plays", only one row plays at a time (`audio-store.ts`), and Download confirms. All of this is an honest demo with no real audio yet.
+      - SFX is grouped into folders. Voice lines are grouped by title. Pictures is a square grid; the 16:9 stills need large `sizes`, otherwise they render blurry.
     - `/trending` and `/new`: both reuse `TitleGrid`.
     - `/packs?type=`: `PackGrid` of 2:3 `PackCard`s.
   - Pack lists use `PackRow`, not cards.
   - Shared search logic is in `src/lib/search.ts`.
   - The URL-reading pages (`/packs`, `/search`, `/request` form) wrap their client parts in `<Suspense>` with a `Skeleton` / `PosterGridSkeleton` fallback.
-  - Pack pages prerender only the curated packs + one pack per title. The rest render on first visit, which keeps the build under a minute.
+  - Pack pages prerender only the 12 curated packs. The rest render on first visit. With 120 titles the build takes ~2–4 min, slower while a `next dev` is also running.
 - **Next 16 + Cache Components gotchas:**
   - Dynamic routes need `generateStaticParams` and `notFound()` for unknown params, because `dynamicParams` isn't allowed. An unknown param shows the 404 UI with `noindex`, but returns HTTP 200 because the response is streamed. Revisit in Phase E.
   - Wrap anything that uses `useSearchParams` in `<Suspense>`.
@@ -123,16 +163,17 @@ Goal: **lowest monthly cost without hurting performance.**
 - Wrap multi-step writes in `withTransaction()`.
 - Use `COUNT(*) OVER()` for paginated totals.
 
-**Layout:** `src/db/{pool.ts, migrate.ts, seed.ts, migrations/, queries/, types.ts}`.
+**Layout:** `src/db/{pool.ts, check.ts, migrate.ts, seed.ts, migrations/, queries/, types.ts}`. Scripts run with `tsx --env-file=.env.local`: `npm run db:check` tests the connection, `npm run db:migrate` runs pending migrations. `pool.ts` has no `server-only` import because the scripts import it too; only `queries/*.ts` use `server-only`.
 
 Rough monthly cost after setup: near ₹0 at the start (free tiers) + domain (~₹800–1000/yr). It grows mainly with R2 storage.
 
 ## 5. Data model (draft — finalise in Phase B)
 
-- **categories**: anime | movies | series | games (admin-editable list)
+- **categories**: anime | movies | series | games | manga | sports | streamers | kpop | actors | celebrities (admin-editable list; plus `group_label`, `people`, `ambient` flags)
 - **sources**: title, slug, category, year, description, poster/backdrop keys, tmdb/anilist id, status (new/working/remaking), featured, published
 - **characters**: name, slug, image, belongs to a source
-- **packs**: type (`scenepack` | `clippack`), source, character, quality (1080p/2K/4K/REMUX), season label ("S1 EP2", "S2", "Chapter 3"; none for films), audio (dub/sub, anime only), duration, clips, size, credit (who cut it), description, R2 file key, preview clip, status (draft/published), uploaded_by, timestamps. These fields come from the editpacks pack rows.
+- **packs**: type (`scenepack` | `clippack`), source, character, quality (1080p/2K/4K/REMUX), season label ("S1 EP2", "S2", "Chapter 3"; none for films), audio (dub/sub, anime only), duration, clips, size, credit (who cut it), description, **host** (`r2` | `mega` | `drive`) + R2 file key **or** external URL (client, 28 Nov: R2 uploads first, Mega/Drive links as an option), preview clip, status (draft/published), uploaded_by, timestamps. These fields come from the editpacks pack rows.
+- **resources** (28 Nov): audio files (music with a genre kind, SFX with a folder, voice lines linked to a source + character) and pictures. They have the same storage options as packs.
 - **pack_downloads**: pack + day + count (daily totals → "Top 10 this week")
 - **requests**: what was requested, requester, votes, status (open / in progress / done / rejected), linked pack
 - **users / sessions / accounts**: Better Auth tables + `role` (owner/staff) + `permissions text[]`
@@ -157,18 +198,68 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
 | Phase | Work | Ask the client then |
 |---|---|---|
 | **A** ✅ 28 Nov | Public pages with mock data: category, source, pack detail, search, request, Tools "coming soon", /trending, /new, /packs, 404. Pending: client review | — (design already approved) |
-| **B** ← NEXT | Backend foundation: Neon + `pg` + `.sql` migrations, seed from mock data, R2 buckets, env | Packs as files (zip/mp4) or Drive/Mega links? |
+| **B** ← IN PROGRESS (teaching mode) | Backend foundation: local Postgres (Neon later) + `pg` + `.sql` migrations, seed from mock data, R2 buckets, env | ✅ Answered 28 Nov: R2 files + optional Mega/Drive links |
 | **C** | Auth + permissions (Better Auth, owner bootstrap, staff invites) | Staff login via Discord or email? Do visitors need accounts? |
 | **D** | Admin panel: dashboard, sources (TMDB/AniList import) + characters, pack upload, requests, staff & permissions, homepage content | Editpacks admin walkthrough (client offered) |
 | **E** | Wire public pages to the DB: downloads, search, caching, SEO (metadata, sitemap, OG images) | Requests via site form, Discord, or both? |
 | **F** | Launch: migrate old content, domain, production deploy | Old content size/location, domain, logo, final name, monetisation |
+
+### Phase B teaching log (resume here)
+
+**Setup**
+- **Database:** local PostgreSQL 18.3. In pgAdmin it is the server "PostgreSQL 18" (`localhost:5432`, user `postgres`), and our database is `l4packs`. Ravish created it in pgAdmin and we read the generated `CREATE DATABASE` SQL together.
+- ⚠️ The pgAdmin server **"sds-qr"** is his company's **remote** server (it holds the HR portal DB). Never touch it.
+- **`.env.local`:** Ravish typed `DATABASE_URL` himself. Never read or print the password. Check only the format.
+
+**Steps done**
+1. Installed `pg`, `@types/pg` and `tsx` (dev).
+2. Added `src/db/pool.ts`:
+   - `pool` (cached on `globalThis` in dev)
+   - `query()`
+   - `withTransaction()`
+3. Added `src/db/check.ts`. It passes.
+4. Added `src/db/migrate.ts`:
+   - It keeps a `_migrations` table.
+   - Each pending file runs inside a transaction.
+   - Ran it: nothing was pending yet, and `_migrations` exists.
+
+**Current step: Step 10, not done yet**
+- Ravish creates `src/db/migrations/001_categories.sql` himself.
+- The SQL was already given to him. It has these columns, and it deliberately stores no counts, because counts are derived:
+  - `id text PRIMARY KEY` (values `anime`, `movie`, `series`, `game`)
+  - `slug text NOT NULL UNIQUE`, with `CONSTRAINT categories_slug_format CHECK (slug ~ '^[a-z0-9-]+$')`
+  - `label`
+  - `plural`
+  - `description text NOT NULL DEFAULT ''`
+  - `sort_order integer NOT NULL DEFAULT 0`
+  - `created_at timestamptz NOT NULL DEFAULT now()`
+- He runs `npm run db:migrate` and sends the output.
+- Then he refreshes Tables in pgAdmin and checks `categories` and the 1 row in `_migrations`.
+
+**Next steps**
+1. INSERT / SELECT / UPDATE practice in the pgAdmin Query Tool, including deliberately hitting a CHECK error and a UNIQUE error.
+2. `sources` + `characters`, to teach foreign keys and `ON DELETE`.
+3. `packs`. Store `host` plus either an R2 file key or an external Mega / Drive URL; the client wants both.
+4. `requests` + `pack_downloads`.
+5. Seed from mock data.
+6. `src/db/queries/` + `types.ts`.
+7. Wire one public page to the DB.
+
+**Concepts already taught**
+- Server vs database vs schema vs table
+- Host, port and user; connection string
+- Pool; `$1` params (SQL injection)
+- Transactions (`BEGIN` / `COMMIT` / `ROLLBACK`, the `fn(client)` callback)
+- Migrations: the `_migrations` record lives *inside* the DB, so a fresh DB re-runs every file
+- `text`, `integer`, `timestamptz`
+- `PRIMARY KEY`, `NOT NULL`, `UNIQUE`, `DEFAULT`, `CHECK`
 
 ## 7. Open questions (ask the client)
 
 - Do normal visitors need **accounts** (login, favorites, request history), or is the public site fully anonymous?
 - How do **pack requests** work — form on the site, Discord, or both?
 - **Existing content**: how many packs on l4xyvs.com, rough total size, and where are files stored now? Do we migrate?
-- Are packs stored directly as files (zip / mp4), or as external links (Drive / Mega)?
+- ~~Are packs stored as files or as links?~~ → **Answered 28 Nov:** both. R2 direct uploads (mp4/zip) first, with an option to add Mega / Google Drive links.
 - **Monetisation**: ads, link shorteners, or none? (Affects hosting choice.)
 - Brand assets: logo, preferred colors/fonts, final name (**L4Packs** vs **L4 Scenepack**), domain.
 - Access to the editpacks uploader interface (screenshots / screen share) for the admin panel reference. → **Client offered (28 Nov):** he is a staff member at editpacks and will walk Ravish through their admin panel. Ask him when Phase D (admin panel) starts.

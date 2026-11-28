@@ -3,24 +3,31 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, Menu, MessageSquarePlus, Search, X } from "lucide-react";
+import { ChevronDown, Menu, MessageSquarePlus, Search, Wrench, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
-import { CategoryIcon } from "@/components/ui/category-icon";
+import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
 import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";
 import { categories } from "@/lib/mock-data";
+import { resources } from "@/lib/mock-resources";
 import { cn, formatCount, openSearch } from "@/lib/utils";
 
 const links = [
   { label: "Home", href: "/" },
   { label: "Trending", href: "/trending" },
   { label: "Latest", href: "/packs" },
+  { label: "Resources", href: "/resources" },
 ];
 
+/**
+ * Compact floating pill: max ~1120px aur center mein, jabki page khud full width rehta hai
+ * (client feedback, 28 Nov: full-width navbar bahut chauda lag raha tha).
+ */
 export function Navbar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const inBrowse = categories.some((c) => pathname === c.href) || pathname.startsWith("/source/");
+  const inResources = pathname === "/resources" || resources.some((r) => pathname === r.href);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -34,30 +41,31 @@ export function Navbar() {
   }, [menuOpen]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-[max(0.5rem,calc(var(--gutter)-0.75rem))] pt-3 sm:pt-4">
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4 sm:pt-4">
       <nav
         aria-label="Main"
         className={cn(
-          "mx-auto flex h-14 max-w-(--shell-max) items-center justify-between gap-3 rounded-full border pr-1.5 pl-3 transition-all duration-500 ease-(--ease-out-expo)",
+          "relative mx-auto flex h-12 max-w-[1120px] items-center justify-between gap-3 rounded-full border pr-1.5 pl-2.5 transition-all duration-500 ease-(--ease-out-expo)",
           scrolled
             ? "border-white/10 bg-ink-950/90 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.9)] backdrop-blur-xl"
-            : "border-white/[0.06] bg-ink-950/45 backdrop-blur-md",
+            : "border-white/[0.07] bg-ink-950/50 backdrop-blur-md",
         )}
       >
         <Logo />
 
         {/* Desktop links */}
-        <ul className="hidden items-center gap-1 lg:flex">
+        <ul className="hidden h-full items-center gap-0.5 lg:flex">
           <li>
             <NavLink href="/" active={pathname === "/"}>
               Home
             </NavLink>
           </li>
-          <li className="group/browse relative">
+          {/* poori nav height, taaki menu tak jaate waqt pointer item se bahar na nikle */}
+          <li className="group/browse flex h-full items-center">
             <button
               type="button"
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition-colors hover:text-white",
+                "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors hover:text-white",
                 inBrowse ? "bg-white/[0.09] text-white ring-1 ring-white/10" : "text-white/70",
               )}
               aria-haspopup="true"
@@ -69,7 +77,7 @@ export function Navbar() {
           </li>
           {links.slice(1).map((l) => (
             <li key={l.label}>
-              <NavLink href={l.href} active={pathname === l.href}>
+              <NavLink href={l.href} active={l.href === "/resources" ? inResources : pathname === l.href}>
                 {l.label}
               </NavLink>
             </li>
@@ -84,22 +92,22 @@ export function Navbar() {
           </li>
         </ul>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => openSearch()}
-            className="group flex h-10 items-center gap-2 rounded-full px-3 text-white/70 transition-colors hover:text-white md:w-48 md:border md:border-white/10 md:bg-white/[0.04] md:pr-1.5 md:pl-3.5 md:hover:border-white/20 md:hover:bg-white/[0.07] xl:w-56"
+            className="group flex h-9 items-center gap-2 rounded-full px-2.5 text-white/70 transition-colors hover:text-white md:w-40 md:border md:border-white/10 md:bg-white/[0.04] md:pr-1.5 md:pl-3 md:hover:border-white/20 md:hover:bg-white/[0.07]"
             aria-label="Search"
           >
             <Search className="size-4" />
-            <span className="hidden flex-1 truncate text-left text-[13px] whitespace-nowrap md:block">Search packs…</span>
+            <span className="hidden flex-1 truncate text-left text-[12.5px] whitespace-nowrap md:block">Search…</span>
             <kbd className="hidden rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-white/60 md:block">
               Ctrl K
             </kbd>
           </button>
           <Link
             href="/request"
-            className="shine hidden h-10 items-center gap-2 rounded-full bg-accent-gradient px-4 text-[13px] font-semibold text-on-accent transition-transform active:scale-[0.97] sm:inline-flex"
+            className="shine hidden h-9 items-center gap-1.5 rounded-full bg-accent-gradient px-3.5 text-[12.5px] font-semibold text-on-accent transition-transform active:scale-[0.97] sm:inline-flex"
           >
             <MessageSquarePlus className="size-3.5" />
             Request
@@ -107,7 +115,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
-            className="grid size-10 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white lg:hidden"
+            className="grid size-9 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white lg:hidden"
             aria-label="Open menu"
             aria-expanded={menuOpen}
           >
@@ -127,7 +135,7 @@ function NavLink({ href, active, children }: { href: string; active?: boolean; c
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative inline-flex items-center rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition-colors",
+        "relative inline-flex items-center rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
         active ? "bg-white/[0.09] text-white ring-1 ring-white/10" : "text-white/70 hover:text-white",
       )}
     >
@@ -136,41 +144,80 @@ function NavLink({ href, active, children }: { href: string; active?: boolean; c
   );
 }
 
+/** Mega menu: left mein categories, right mein resources. Poore nav pill ke center mein khulta hai. */
 function BrowseMenu() {
   return (
-    <div className="invisible absolute top-full left-1/2 w-[470px] -translate-x-1/2 translate-y-2 pt-3 opacity-0 transition-all duration-300 ease-(--ease-out-expo) group-focus-within/browse:visible group-focus-within/browse:translate-y-0 group-focus-within/browse:opacity-100 group-hover/browse:visible group-hover/browse:translate-y-0 group-hover/browse:opacity-100">
+    <div className="invisible absolute top-full left-1/2 w-[680px] -translate-x-1/2 translate-y-2 pt-2 opacity-0 transition-all duration-300 ease-(--ease-out-expo) group-focus-within/browse:visible group-focus-within/browse:translate-y-0 group-focus-within/browse:opacity-100 group-hover/browse:visible group-hover/browse:translate-y-0 group-hover/browse:opacity-100">
       {/* Solid, not glass: the nav already has backdrop-blur, and a blurred element nested inside
           another one can't blur the page behind it, so a see-through panel shows the hero text. */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-3xl border border-white/10 bg-ink-900 p-2 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_24px_60px_-16px_rgb(0_0_0/0.9)]">
-        {categories.map((c) => (
-          <Link
-            key={c.id}
-            href={c.href}
-            className="group/item flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-white/[0.06]"
-          >
-            <span className="grid size-10 place-items-center rounded-xl bg-white/[0.05] text-white/75 ring-1 ring-white/10 transition-colors duration-300 group-hover/item:text-accent-300">
-              <CategoryIcon id={c.id} className="size-[18px]" />
-            </span>
-            <span>
-              <span className="block text-[14px] font-semibold text-white">{c.plural}</span>
-              <span className="block font-mono text-[10.5px] whitespace-nowrap text-(--subtle)">
-                {c.titles} titles · {formatCount(c.packs)} packs
-              </span>
-            </span>
-          </Link>
-        ))}
+      <div className="grid grid-cols-[minmax(0,1fr)_200px] gap-2 rounded-3xl border border-white/10 bg-ink-900 p-2 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_24px_60px_-16px_rgb(0_0_0/0.9)]">
+        <div>
+          <p className="px-3 pt-2 pb-1 font-mono text-[10px] tracking-[0.16em] text-white/35 uppercase">Categories</p>
+          <div className="grid grid-cols-2 gap-0.5">
+            {categories.map((c) => (
+              <MenuItem
+                key={c.id}
+                href={c.href}
+                label={c.plural}
+                note={`${c.titles} titles · ${formatCount(c.packs)} packs`}
+                icon={<CategoryIcon id={c.id} className="size-4" />}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-white/[0.025] p-1 ring-1 ring-white/[0.05]">
+          <p className="px-3 pt-2 pb-1 font-mono text-[10px] tracking-[0.16em] text-white/35 uppercase">Resources</p>
+          {resources.map((r) => (
+            <MenuItem
+              key={r.id}
+              href={r.href}
+              label={r.label}
+              note={`${formatCount(r.count)} files`}
+              icon={<ResourceIcon id={r.id} className="size-4" />}
+            />
+          ))}
+          <MenuItem href="/tools" label="Tools" note="Coming soon" icon={<Wrench className="size-4" />} muted />
+        </div>
       </div>
     </div>
+  );
+}
+
+function MenuItem({
+  href,
+  label,
+  note,
+  icon,
+  muted,
+}: {
+  href: string;
+  label: string;
+  note: string;
+  icon: React.ReactNode;
+  muted?: boolean;
+}) {
+  return (
+    <Link href={href} className="group/item flex items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors hover:bg-white/[0.06]">
+      <span
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.05] ring-1 ring-white/10 transition-[color,transform] duration-300 group-hover/item:scale-105 group-hover/item:text-accent-300",
+          muted ? "text-white/40" : "text-white/75",
+        )}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[13.5px] font-semibold text-white">{label}</span>
+        <span className="block truncate font-mono text-[10.5px] text-(--subtle)">{note}</span>
+      </span>
+    </Link>
   );
 }
 
 function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <div
-      className={cn(
-        "fixed inset-0 z-[60] lg:hidden",
-        open ? "pointer-events-auto" : "pointer-events-none",
-      )}
+      className={cn("fixed inset-0 z-[60] lg:hidden", open ? "pointer-events-auto" : "pointer-events-none")}
       aria-hidden={!open}
     >
       <div
@@ -182,7 +229,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
       />
       <div
         className={cn(
-          "glass-strong absolute inset-x-3 top-3 rounded-[28px] p-4 transition-all duration-500 ease-(--ease-out-expo)",
+          "glass-strong absolute inset-x-3 top-3 max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-[28px] p-4 transition-all duration-500 ease-(--ease-out-expo)",
           open ? "translate-y-0 opacity-100" : "-translate-y-6 opacity-0",
         )}
       >
@@ -198,18 +245,36 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2">
+        <p className="mt-5 mb-2 font-mono text-[10px] tracking-[0.16em] text-white/35 uppercase">Categories</p>
+        <div className="grid grid-cols-2 gap-2">
           {categories.map((c) => (
             <Link
               key={c.id}
               href={c.href}
               onClick={onClose}
-              className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-3 ring-1 ring-white/[0.06]"
+              className="flex items-center gap-2.5 rounded-2xl bg-white/[0.04] p-2.5 ring-1 ring-white/[0.06]"
             >
               <span className="text-accent-300">
-                <CategoryIcon id={c.id} className="size-5" />
+                <CategoryIcon id={c.id} className="size-[18px]" />
               </span>
-              <span className="text-[14px] font-semibold text-white">{c.plural}</span>
+              <span className="truncate text-[13.5px] font-semibold text-white">{c.plural}</span>
+            </Link>
+          ))}
+        </div>
+
+        <p className="mt-4 mb-2 font-mono text-[10px] tracking-[0.16em] text-white/35 uppercase">Resources</p>
+        <div className="grid grid-cols-2 gap-2">
+          {resources.map((r) => (
+            <Link
+              key={r.id}
+              href={r.href}
+              onClick={onClose}
+              className="flex items-center gap-2.5 rounded-2xl bg-white/[0.04] p-2.5 ring-1 ring-white/[0.06]"
+            >
+              <span className="text-accent-300">
+                <ResourceIcon id={r.id} className="size-[18px]" />
+              </span>
+              <span className="truncate text-[13.5px] font-semibold text-white">{r.label}</span>
             </Link>
           ))}
         </div>
@@ -220,7 +285,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
               <Link
                 href={l.href}
                 onClick={onClose}
-                className="flex items-center justify-between py-3.5 font-display text-[22px] font-bold text-white"
+                className="flex items-center justify-between py-3 font-display text-[20px] font-bold text-white"
               >
                 {l.label}
               </Link>
@@ -230,7 +295,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
             <Link
               href="/tools"
               onClick={onClose}
-              className="flex items-center justify-between py-3.5 font-display text-[22px] font-bold text-white/50"
+              className="flex items-center justify-between py-3 font-display text-[20px] font-bold text-white/50"
             >
               Tools
               <span className="rounded-full bg-accent-500/20 px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] text-accent-200">

@@ -262,6 +262,74 @@ body {
       row-gap: 1.75rem;
     }
   }
+
+  /* ---------- Poster card motion (PosterCard, PackCard) ----------
+     Lift, shadow aur image zoom card pe Tailwind classes se hain. Yahan pointer wala tilt hai:
+     <TiltLayer /> hovered [data-tilt] element pe --rx / --ry / --mx / --my likhta hai. */
+  /* Sirf hover pe: rest pe 3D transform se har card alag GPU layer ban jaata hai aur image
+     thodi soft ho sakti hai */
+  [data-tilt]:hover .poster-frame {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  }
+
+  /* Halki roshni jo poster pe pointer ke saath chalti hai */
+  .poster-glare {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.2), transparent 58%);
+    mix-blend-mode: overlay;
+    opacity: 0;
+    transition: opacity 0.5s var(--ease-out-expo);
+  }
+  [data-tilt]:hover .poster-glare {
+    opacity: 1;
+  }
+
+  /* Row screen pe aate hi cards ek ke baad ek fade-up hote hain (Rail dekho) */
+  [data-cards="pending"] > * {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  [data-cards="visible"] > * {
+    animation: card-in 0.8s var(--ease-out-expo) both;
+  }
+  [data-cards="visible"] > :nth-child(2) { animation-delay: 50ms; }
+  [data-cards="visible"] > :nth-child(3) { animation-delay: 100ms; }
+  [data-cards="visible"] > :nth-child(4) { animation-delay: 150ms; }
+  [data-cards="visible"] > :nth-child(5) { animation-delay: 200ms; }
+  [data-cards="visible"] > :nth-child(6) { animation-delay: 250ms; }
+  [data-cards="visible"] > :nth-child(7) { animation-delay: 300ms; }
+  [data-cards="visible"] > :nth-child(8) { animation-delay: 350ms; }
+  [data-cards="visible"] > :nth-child(n + 9) { animation-delay: 400ms; }
+}
+
+/* Audio rows: waveform audio ki length tak bharta hai, aur "now playing" bars uchhalte hain */
+.wave-progress {
+  animation: wave-progress var(--wave-duration, 30s) linear forwards;
+}
+@keyframes wave-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+.eq-bar {
+  height: 30%;
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+@keyframes eq {
+  from { height: 25%; }
+  to { height: 100%; }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Button shine sweep */
@@ -304,5 +372,9 @@ body {
   [data-reveal] {
     opacity: 1;
     transform: none;
+  }
+  /* waveform progress motion nahi, time dikhata hai: isko clip ki asli length tak chalne do */
+  .wave-progress {
+    animation-duration: var(--wave-duration, 30s) !important;
   }
 }

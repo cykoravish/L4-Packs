@@ -24,13 +24,17 @@ type PackBrowserProps = {
   /** Character order for the groups (the title's main cast first) */
   characters: string[];
   sourceTitle: string;
+  /** "Characters", ya asli logon ke liye "Roles" / "Moments" */
+  groupLabel?: string;
 };
 
 /**
  * Source-page pack list like editpacks: search + type / season / character filters,
  * then packs grouped under each character (each group has an #c-<slug> anchor for deep links).
  */
-export function PackBrowser({ packs, characters, sourceTitle }: PackBrowserProps) {
+export function PackBrowser({ packs, characters, sourceTitle, groupLabel = "Characters" }: PackBrowserProps) {
+  // chip row label ke liye "Characters" → "Character"
+  const groupOne = groupLabel.replace(/s$/, "");
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"all" | PackType>("all");
   const [season, setSeason] = useState("all");
@@ -114,9 +118,9 @@ export function PackBrowser({ packs, characters, sourceTitle }: PackBrowserProps
           </ChipRow>
         )}
 
-        <ChipRow label="Character">
+        <ChipRow label={groupOne}>
           <FilterChip active={character === "all"} onClick={() => setCharacter("all")}>
-            All characters
+            All {groupLabel.toLowerCase()}
           </FilterChip>
           {castShown.map((c) => (
             <FilterChip key={c} active={character === c} count={characterCounts[c]} onClick={() => setCharacter(c)}>

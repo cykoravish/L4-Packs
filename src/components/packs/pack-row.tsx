@@ -62,6 +62,7 @@ export function PackRow({ pack }: { pack: Pack }) {
           <PackTag>{pack.type === "scenepack" ? "Scenepack" : "Clip"}</PackTag>
           {pack.audio && <PackTag>{pack.audio}</PackTag>}
           <PackTag>{pack.quality}</PackTag>
+          {pack.host !== "r2" && <PackTag>{pack.host === "mega" ? "Mega" : "Drive"}</PackTag>}
           <span className="font-mono text-[10.5px] text-white/40 max-sm:hidden">
             {pack.sizeGb} GB · ↓ {formatCount(pack.downloads)} · by {pack.credit}
           </span>
