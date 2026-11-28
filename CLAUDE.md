@@ -36,7 +36,7 @@ Rules:
 - **Layout:** full width. `shell` utility = page container (side padding `--gutter`: 16 → 24 → 40 → 56px, capped at `--shell-max` 2400px). Horizontal rows bleed to the screen edge with `rail-pad`. Do **not** use `max-w-6xl` centered columns.
 - **Cards:** every card is 2:3 and uses `w-(--poster-w)` (`clamp(132px, 9vw + 60px, 252px)`) + `POSTER_SIZES` for `next/image`. `PosterCard` = source/title, `PackCard` = character pack (uses `pack.image`, a portrait).
 - **Name/logo:** "L4PACKS" text wordmark + gradient "L4" tile (`src/components/ui/logo.tsx`) — temporary until client sends a logo.
-- **Colors:** palette is switchable via `data-theme` on `<html>` — **Ember** (default, amber → orange on warm charcoal), **Lime**, **Gold**. Values in `globals.css`; ids + pre-paint script in `src/lib/themes.ts`; preview-only picker `ThemeSwitcher` (bottom-left, also `?theme=lime`). Remove the picker and the unused palettes once the client chooses. Use `accent-*`, `ink-*`, `bg-accent-gradient`, and **`text-on-accent`** for text on accent fills (never `text-white` on accent).
+- **Colors (final, client picked 28 Nov):** **Lime**: electric chartreuse accent (`accent-400 #c3ef2e`) on neutral graphite (`ink-950 #09090a`). Ember and Gold were rejected and the preview palette switcher was removed. Values are CSS variables in `globals.css` `:root`, mapped to Tailwind via `@theme inline`. Use `accent-*`, `ink-*`, `bg-accent-gradient`, and **`text-on-accent`** for text on accent fills (lime is light, so never `text-white` on accent).
 - **Fonts:** Bricolage Grotesque (display, `font-display`, 800), Geist (body), Geist Mono (labels/stats, `eyebrow` utility = mono uppercase tracked label).
 - **Utilities:** `shell`, `rail-pad`, `glass`, `glass-strong` (**solid** — for anything floating over content: pills, menus, dropdowns, palette. Ravish flagged see-through panels as unreadable; also a `backdrop-blur` nested inside another blurred element doesn't blur at all), `text-ghost` (faint filled display text — do NOT use `-webkit-text-stroke` outlines, the variable font shows overlapping contours), `grain`, `no-scrollbar`, `.shine` (button sweep).
 - **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (category + quick-link icon tiles with search — reuse on category pages with the active tile highlighted), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
@@ -104,7 +104,7 @@ Rough monthly cost to give the client after setup: near ₹0 at the start (free 
 
 ## 6. Build order
 
-1. **Home page (frontend only, mock data)** ← CURRENT — v1 shown 27 Nov (liked, but changes requested). v2 built 28 Nov per that feedback (vertical cards, full width, editpacks-style Browse, 3 palettes to choose from); pending preview deploy + client approval and palette choice. Client said: rest of the site only after the homepage is finalised.
+1. **Home page (frontend only, mock data)** ✅ APPROVED 28 Nov 2026. v1 was shown on 27 Nov and changes were requested. v2 (vertical cards, full width, editpacks-style Browse) was approved and the client picked the Lime palette. He said "we can move forward with the main development".
    - Navbar (logo, Browse, Categories, Search, Tools "soon", Request)
    - Hero with search bar + glassy, animated background
    - Category tiles (Anime / Movies / Series / Games)
@@ -113,7 +113,7 @@ Rough monthly cost to give the client after setup: near ₹0 at the start (free 
    - Tools "coming soon" teaser
    - Footer (Instagram, links)
    - Deploy a preview link for the client
-2. Design system: colors, glass card, buttons, poster card, skeleton loaders — reuse everywhere
+2. Design system: colors, glass card, buttons, poster card, skeleton loaders — reuse everywhere ← NEXT (mostly done; skeleton loaders still pending)
 3. Remaining public pages with mock data (category, source, character, pack, search, request)
 4. Backend: DB schema, R2 setup, API / server actions
 5. Admin auth + permission system
@@ -129,7 +129,8 @@ Rough monthly cost to give the client after setup: near ₹0 at the start (free 
 - Are packs stored directly as files (zip / mp4), or as external links (Drive / Mega)?
 - **Monetisation**: ads, link shorteners, or none? (Affects hosting choice.)
 - Brand assets: logo, preferred colors/fonts, final name (**L4Packs** vs **L4 Scenepack**), domain.
-- Access to the editpacks uploader interface (screenshots / screen share) for the admin panel reference.
+- Access to the editpacks uploader interface (screenshots / screen share) for the admin panel reference. → **Client offered (28 Nov):** he is a staff member at editpacks and will walk Ravish through their admin panel. Ask him when Phase D (admin panel) starts.
+- Ask these one phase at a time as development reaches them, not all at once (Ravish's call, 28 Nov).
 
 ## 8. Timeline & communication
 

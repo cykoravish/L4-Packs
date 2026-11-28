@@ -2,12 +2,10 @@
 
 /* ------------------------------------------------------------------
    L4PACKS design tokens
-   Dark base · glass surfaces · one accent colour.
-   The palette is switchable (data-theme on <html>) so the client can
-   pick between Ember (default), Lime and Gold on the preview.
+   Dark graphite base · glass surfaces · one lime accent.
 ------------------------------------------------------------------- */
 
-/* `inline` so utilities read the palette variables directly and follow data-theme */
+/* `inline` so utilities read the palette variables below directly (one place to retune the palette) */
 @theme inline {
   --color-ink-950: var(--ink-950);
   --color-ink-900: var(--ink-900);
@@ -23,7 +21,7 @@
   --color-accent-500: var(--accent-500);
   --color-accent-600: var(--accent-600);
   --color-accent-700: var(--accent-700);
-  /* Text/icon colour on top of a solid accent (all palettes are light, so this is dark) */
+  /* Text/icon colour on top of a solid accent (lime is light, so this is dark) */
   --color-on-accent: var(--on-accent);
 }
 
@@ -66,32 +64,10 @@
 }
 
 /* ------------------------------------------------------------------
-   Palettes
+   Palette: Lime — electric chartreuse on neutral graphite.
+   Chosen by the client on 28 Nov 2026 (over Ember and Gold).
 ------------------------------------------------------------------- */
-
-/* Ember (default): warm amber → orange on warm charcoal. Cinematic "film light". */
-:root,
-[data-theme="ember"] {
-  --ink-950: #0a0908;
-  --ink-900: #100e0c;
-  --ink-850: #15120f;
-  --ink-800: #1b1814;
-  --ink-700: #28231d;
-
-  --accent-50: #fff6ec;
-  --accent-100: #ffe9d2;
-  --accent-200: #ffd3a6;
-  --accent-300: #ffb870;
-  --accent-400: #ff9a45;
-  --accent-500: #ff7d24;
-  --accent-600: #e9620f;
-  --accent-700: #bf4b0b;
-  --on-accent: #1c0e04;
-  --accent-gradient: linear-gradient(135deg, #ffc684 0%, #ff8f40 52%, #ff6a2b 100%);
-}
-
-/* Lime: electric chartreuse on neutral graphite. Bold, editor/tech feel. */
-[data-theme="lime"] {
+:root {
   --ink-950: #09090a;
   --ink-900: #0e0f10;
   --ink-850: #131415;
@@ -110,32 +86,12 @@
   --accent-gradient: linear-gradient(135deg, #ecffa6 0%, #c9f43a 55%, #a2db1e 100%);
 }
 
-/* Gold: muted gold on pure neutral black. The calmest, most "premium cinema". */
-[data-theme="gold"] {
-  --ink-950: #080808;
-  --ink-900: #0e0e0d;
-  --ink-850: #131312;
-  --ink-800: #191918;
-  --ink-700: #252423;
-
-  --accent-50: #fbf7ee;
-  --accent-100: #f5ecd6;
-  --accent-200: #ecdcb4;
-  --accent-300: #e2c88d;
-  --accent-400: #d4b06a;
-  --accent-500: #c09550;
-  --accent-600: #9e7a3f;
-  --accent-700: #7c5f31;
-  --on-accent: #1a1206;
-  --accent-gradient: linear-gradient(135deg, #f4e2b8 0%, #d9b871 52%, #b8904a 100%);
-}
-
 :root {
   color-scheme: dark;
   --bg: var(--ink-950);
-  --fg: #f5f3f0;
-  --muted: rgb(245 243 240 / 0.62);
-  --subtle: rgb(245 243 240 / 0.42);
+  --fg: #f4f5f3;
+  --muted: rgb(244 245 243 / 0.62);
+  --subtle: rgb(244 245 243 / 0.42);
   --line: rgb(255 255 255 / 0.08);
   --line-strong: rgb(255 255 255 / 0.14);
 
