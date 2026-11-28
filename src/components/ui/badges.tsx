@@ -2,8 +2,8 @@ import type { PackType, SourceStatus } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
 const statusStyles: Record<SourceStatus, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-accent-500 text-white" },
-  working: { label: "In progress", className: "bg-ink-950/80 text-amber-200" },
+  new: { label: "New", className: "bg-accent-400 text-on-accent" },
+  working: { label: "In progress", className: "bg-ink-950/80 text-white/85" },
   remaking: { label: "Remaking", className: "bg-ink-950/80 text-sky-200" },
 };
 
@@ -31,7 +31,7 @@ export function TypeBadge({ type, className }: { type: PackType; className?: str
         className,
       )}
     >
-      <span className={cn("size-1.5 rounded-full", isScene ? "bg-accent-400" : "bg-fuchsia-400")} />
+      <span className={cn("size-1.5 rounded-full", isScene ? "bg-accent-400" : "bg-white/80")} />
       {isScene ? "Scenepack" : "Clip pack"}
     </span>
   );

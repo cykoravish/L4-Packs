@@ -31,11 +31,11 @@ export function Navbar() {
   }, [menuOpen]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+    <header className="fixed inset-x-0 top-0 z-50 px-[max(0.5rem,calc(var(--gutter)-0.75rem))] pt-3 sm:pt-4">
       <nav
         aria-label="Main"
         className={cn(
-          "mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full border pr-1.5 pl-3 transition-all duration-500 ease-(--ease-out-expo) sm:pl-4",
+          "mx-auto flex h-14 max-w-(--shell-max) items-center justify-between gap-3 rounded-full border pr-1.5 pl-3 transition-all duration-500 ease-(--ease-out-expo)",
           scrolled
             ? "border-white/10 bg-ink-950/90 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.9)] backdrop-blur-xl"
             : "border-white/[0.06] bg-ink-950/45 backdrop-blur-md",
@@ -91,7 +91,7 @@ export function Navbar() {
           </button>
           <Link
             href="#request"
-            className="shine hidden h-10 items-center gap-2 rounded-full bg-accent-gradient px-4 text-[13px] font-semibold text-white transition-transform active:scale-[0.97] sm:inline-flex"
+            className="shine hidden h-10 items-center gap-2 rounded-full bg-accent-gradient px-4 text-[13px] font-semibold text-on-accent transition-transform active:scale-[0.97] sm:inline-flex"
           >
             <MessageSquarePlus className="size-3.5" />
             Request
@@ -131,17 +131,16 @@ function NavLink({ href, active, children }: { href: string; active?: boolean; c
 function BrowseMenu() {
   return (
     <div className="invisible absolute top-full left-1/2 w-[470px] -translate-x-1/2 translate-y-2 pt-3 opacity-0 transition-all duration-300 ease-(--ease-out-expo) group-focus-within/browse:visible group-focus-within/browse:translate-y-0 group-focus-within/browse:opacity-100 group-hover/browse:visible group-hover/browse:translate-y-0 group-hover/browse:opacity-100">
-      <div className="glass-strong grid grid-cols-2 gap-1.5 rounded-3xl bg-ink-900/92 p-2">
+      {/* Solid, not glass: the nav already has backdrop-blur, and a blurred element nested inside
+          another one can't blur the page behind it, so a see-through panel shows the hero text. */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-3xl border border-white/10 bg-ink-900 p-2 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_24px_60px_-16px_rgb(0_0_0/0.9)]">
         {categories.map((c) => (
           <Link
             key={c.id}
             href={c.href}
             className="group/item flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-white/[0.06]"
           >
-            <span
-              className="grid size-10 place-items-center rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover/item:scale-110"
-              style={{ background: `color-mix(in oklab, ${c.tint} 18%, transparent)`, color: c.tint }}
-            >
+            <span className="grid size-10 place-items-center rounded-xl bg-white/[0.05] text-white/75 ring-1 ring-white/10 transition-colors duration-300 group-hover/item:text-accent-300">
               <CategoryIcon id={c.id} className="size-[18px]" />
             </span>
             <span>
@@ -199,7 +198,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
               onClick={onClose}
               className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-3 ring-1 ring-white/[0.06]"
             >
-              <span style={{ color: c.tint }}>
+              <span className="text-accent-300">
                 <CategoryIcon id={c.id} className="size-5" />
               </span>
               <span className="text-[14px] font-semibold text-white">{c.plural}</span>

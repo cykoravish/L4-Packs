@@ -13,6 +13,7 @@ const columns = [
     title: "Explore",
     links: [
       { label: "Trending", href: "#trending" },
+      { label: "New this week", href: "#new" },
       { label: "Latest packs", href: "#latest" },
       { label: "Request a pack", href: "#request" },
       { label: "Tools", href: "#tools", soon: true },
@@ -33,7 +34,7 @@ export function Footer() {
   return (
     <footer className="relative mt-24 overflow-hidden border-t border-white/[0.06]">
       
-      <div className="relative mx-auto max-w-6xl px-5 pt-16 sm:px-8">
+      <div className="shell relative pt-16">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-[1.4fr_repeat(3,1fr)] lg:gap-12">
           <div className="col-span-2 sm:col-span-3 lg:col-span-1">
             <Logo />

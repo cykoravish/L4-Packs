@@ -75,7 +75,7 @@ function search(q: string): Result[] {
       group: "Packs",
       title: `${p.character} ${p.type === "scenepack" ? "Scenepack" : "Clip pack"}`,
       subtitle: `${getSource(p.sourceSlug).title} · ${p.quality} · ${p.sizeGb} GB`,
-      image: p.thumb,
+      image: p.image,
       href: `/pack/${p.id}`,
       meta: `${formatCount(p.downloads)} dl`,
     }));
@@ -250,13 +250,13 @@ export function SearchPalette() {
                   <span
                     className={cn(
                       "relative shrink-0 overflow-hidden rounded-lg bg-ink-800 ring-1 ring-white/10",
-                      r.group === "Packs" ? "aspect-video w-[72px]" : "aspect-[2/3] w-10",
+                      "aspect-[2/3] w-10",
                     )}
                   >
-                    <Image src={r.image} alt="" fill sizes="72px" quality={60} className="object-cover" />
+                    <Image src={r.image} alt="" fill sizes="40px" quality={60} className="object-cover object-top" />
                     {r.group === "Characters" && (
-                      <span className="absolute right-0.5 bottom-0.5 grid size-4 place-items-center rounded-full bg-accent-500">
-                        <User className="size-2.5 text-white" />
+                      <span className="absolute right-0.5 bottom-0.5 grid size-4 place-items-center rounded-full bg-accent-400">
+                        <User className="size-2.5 text-on-accent" />
                       </span>
                     )}
                   </span>
@@ -285,7 +285,7 @@ export function SearchPalette() {
               <a
                 href="#request"
                 onClick={close}
-                className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent-gradient px-5 py-2.5 text-[13.5px] font-semibold text-white"
+                className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent-gradient px-5 py-2.5 text-[13.5px] font-semibold text-on-accent"
               >
                 Request “{query}” <ArrowRight className="size-4" />
               </a>

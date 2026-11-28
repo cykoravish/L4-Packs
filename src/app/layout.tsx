@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { ThemeSwitcher } from "@/components/layout/theme-switcher";
+import { themeInitScript } from "@/lib/themes";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -32,7 +34,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060509",
+  themeColor: "#0a0908",
   colorScheme: "dark",
 };
 
@@ -40,9 +42,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // data-theme is set by the inline script before hydration
+      suppressHydrationWarning
       className={`${bricolage.variable} ${geist.variable} ${geistMono.variable} antialiased`}
     >
-      <body className="min-h-dvh overflow-x-clip">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-dvh overflow-x-clip">
+        {children}
+        <ThemeSwitcher />
+      </body>
     </html>
   );
 }

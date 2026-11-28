@@ -6,31 +6,28 @@ import { SectionHeading } from "./section-heading";
 import { cn } from "@/lib/utils";
 
 type RailProps = {
-  eyebrow?: string;
   title: React.ReactNode;
-  description?: string;
+  meta?: string;
   href?: string;
+  /** Extra controls shown before the arrows (e.g. tabs) */
+  actions?: React.ReactNode;
   children: React.ReactNode;
   /** Extra classes for the scrolling track (gap etc.) */
   trackClassName?: string;
 };
 
 /**
- * Horizontal, scroll-snapping row with arrow controls and a progress bar.
- * Native scrolling (touch + trackpad friendly); arrows just scroll by ~one viewport.
+ * Full-width horizontal row: heading inside the page gutter, cards run to the screen edge.
+ * Native scrolling (touch + trackpad friendly); the arrows scroll by ~one screen.
  */
-export function Rail({ eyebrow, title, description, href, children, trackClassName }: RailProps) {
+export function Rail({ title, meta, href, actions, children, trackClassName }: RailProps) {
   const trackRef = useRef<HTMLDivElement>(null);
-  const [progress, setProgress] = useState(0);
-  const [visibleRatio, setVisibleRatio] = useState(1);
   const [edges, setEdges] = useState({ start: true, end: false });
 
   const measure = useCallback(() => {
     const el = trackRef.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    setVisibleRatio(el.scrollWidth ? el.clientWidth / el.scrollWidth : 1);
-    setProgress(max > 0 ? el.scrollLeft / max : 0);
     setEdges({ start: el.scrollLeft <= 4, end: el.scrollLeft >= max - 4 });
   }, []);
 
@@ -50,28 +47,28 @@ export function Rail({ eyebrow, title, description, href, children, trackClassNa
   const scrollBy = (dir: 1 | -1) => {
     const el = trackRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: "smooth" });
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
   };
-
-  const thumbWidth = Math.max(visibleRatio * 100, 12);
 
   return (
     <div>
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+      <div className="shell">
         <SectionHeading
-          eyebrow={eyebrow}
           title={title}
-          description={description}
+          meta={meta}
           href={href}
           actions={
-            <div className="hidden items-center gap-1.5 sm:flex">
-              <ArrowButton label="Scroll left" disabled={edges.start} onClick={() => scrollBy(-1)}>
-                <ChevronLeft className="size-3.5" />
-              </ArrowButton>
-              <ArrowButton label="Scroll right" disabled={edges.end} onClick={() => scrollBy(1)}>
-                <ChevronRight className="size-3.5" />
-              </ArrowButton>
-            </div>
+            <>
+              {actions && <div className="max-sm:mt-3">{actions}</div>}
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <ArrowButton label="Scroll left" disabled={edges.start} onClick={() => scrollBy(-1)}>
+                  <ChevronLeft className="size-4" />
+                </ArrowButton>
+                <ArrowButton label="Scroll right" disabled={edges.end} onClick={() => scrollBy(1)}>
+                  <ChevronRight className="size-4" />
+                </ArrowButton>
+              </div>
+            </>
           }
         />
       </div>
@@ -79,21 +76,11 @@ export function Rail({ eyebrow, title, description, href, children, trackClassNa
       <div
         ref={trackRef}
         className={cn(
-          "no-scrollbar mt-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto overscroll-x-contain px-5 pt-1 pb-5 sm:scroll-px-8 sm:gap-4 sm:px-8",
-          "xl:scroll-px-[max(2rem,calc((100vw-72rem)/2+2rem))] xl:px-[max(2rem,calc((100vw-72rem)/2+2rem))]",
+          "no-scrollbar rail-pad mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pt-1 pb-1 sm:gap-4",
           trackClassName,
         )}
       >
         {children}
-      </div>
-
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <div className="relative h-px overflow-hidden rounded-full bg-white/[0.06]">
-          <div
-            className="absolute inset-y-0 rounded-full bg-white/35 transition-[left] duration-150 ease-out"
-            style={{ width: `${thumbWidth}%`, left: `${progress * (100 - thumbWidth)}%` }}
-          />
-        </div>
       </div>
     </div>
   );

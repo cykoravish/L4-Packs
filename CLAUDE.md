@@ -30,13 +30,18 @@ Rules:
 - Layout must be clean and easy to navigate.
 - **Fully responsive** (mobile + desktop), good performance, fast loading — optimise images, avoid heavy animation libraries where CSS will do.
 
-### Design system (decided 27 Nov 2026 — reuse on every page)
-- **Feel (Ravish's feedback, 27 Nov): calm and clean, not loud.** Keep sizes small (section titles ~1.9rem max, hero title ~4rem max, compact buttons h-10/h-11), subtle hover (border brighten + ≤3% image zoom, no lift/glow), minimal glows, nothing overlapping. Navbar must be near-opaque when scrolled so content never shows through it. Content width `max-w-6xl`.
+### Design system (first set 27 Nov 2026, revised 28 Nov after client review — reuse on every page)
+- **Client review round 1 (27 Nov):** only vertical 2:3 cards (no horizontal cards), one consistent poster size, use the **full screen width**, categories organised like editpacks (icon "Browse" tiles + one row per category), and a less common palette than black + purple.
+- **Feel (Ravish's feedback, 27 Nov): calm and clean, not loud.** Keep sizes small (section titles ~1.5rem, hero title ~4rem max, compact buttons h-9…h-11), subtle hover (border brighten + ≤3% image zoom, no lift/glow), minimal glows, nothing overlapping. Navbar must be near-opaque when scrolled.
+- **Layout:** full width. `shell` utility = page container (side padding `--gutter`: 16 → 24 → 40 → 56px, capped at `--shell-max` 2400px). Horizontal rows bleed to the screen edge with `rail-pad`. Do **not** use `max-w-6xl` centered columns.
+- **Cards:** every card is 2:3 and uses `w-(--poster-w)` (`clamp(132px, 9vw + 60px, 252px)`) + `POSTER_SIZES` for `next/image`. `PosterCard` = source/title, `PackCard` = character pack (uses `pack.image`, a portrait).
 - **Name/logo:** "L4PACKS" text wordmark + gradient "L4" tile (`src/components/ui/logo.tsx`) — temporary until client sends a logo.
-- **Colors:** near-black violet-tinted base (`ink-950 #060509`), accent **violet → indigo** (`bg-accent-gradient`, `accent-300…700`). Tokens live in `src/app/globals.css` `@theme`.
+- **Colors:** palette is switchable via `data-theme` on `<html>` — **Ember** (default, amber → orange on warm charcoal), **Lime**, **Gold**. Values in `globals.css`; ids + pre-paint script in `src/lib/themes.ts`; preview-only picker `ThemeSwitcher` (bottom-left, also `?theme=lime`). Remove the picker and the unused palettes once the client chooses. Use `accent-*`, `ink-*`, `bg-accent-gradient`, and **`text-on-accent`** for text on accent fills (never `text-white` on accent).
 - **Fonts:** Bricolage Grotesque (display, `font-display`, 800), Geist (body), Geist Mono (labels/stats, `eyebrow` utility = mono uppercase tracked label).
-- **Utilities:** `glass`, `glass-strong`, `text-gradient`, `text-ghost` (faint filled display text — do NOT use `-webkit-text-stroke` outlines, the variable font shows overlapping contours), `grain`, `no-scrollbar`, `.shine` (button sweep).
-- **Building blocks:** `PosterCard` (2:3), `PackCard` (16:9), `Rail` (horizontal snap row + arrows + progress bar), `SectionHeading`, `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
+- **Utilities:** `shell`, `rail-pad`, `glass`, `glass-strong` (**solid** — for anything floating over content: pills, menus, dropdowns, palette. Ravish flagged see-through panels as unreadable; also a `backdrop-blur` nested inside another blurred element doesn't blur at all), `text-ghost` (faint filled display text — do NOT use `-webkit-text-stroke` outlines, the variable font shows overlapping contours), `grain`, `no-scrollbar`, `.shine` (button sweep).
+- **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (category + quick-link icon tiles with search — reuse on category pages with the active tile highlighted), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
+- **Homepage order:** Hero → Browse → Top 10 trending → New this week → Latest packs (tabs) → Anime → Movies → Request strip → TV Series → Games → Tools strip → Footer.
+- Hero gotcha: keep decorative glows away from the hero's bottom edge, otherwise `overflow-hidden` clips them into a visible line.
 - **Mock data:** `src/lib/mock-data.ts` (real titles; images from TMDB / AniList / Steam, allowed in `next.config.ts` `remotePatterns`). TMDB credit is in the footer.
 - Dev gotcha: after adding a new `@utility` in `globals.css`, restart `next dev` if the class doesn't appear (Tailwind HMR cache).
 
@@ -99,7 +104,7 @@ Rough monthly cost to give the client after setup: near ₹0 at the start (free 
 
 ## 6. Build order
 
-1. **Home page (frontend only, mock data)** ← CURRENT — UI built 27 Nov 2026, pending Vercel preview + client feedback. Client said: sample homepage only for now; rest of the site after the design is finalised.
+1. **Home page (frontend only, mock data)** ← CURRENT — v1 shown 27 Nov (liked, but changes requested). v2 built 28 Nov per that feedback (vertical cards, full width, editpacks-style Browse, 3 palettes to choose from); pending preview deploy + client approval and palette choice. Client said: rest of the site only after the homepage is finalised.
    - Navbar (logo, Browse, Categories, Search, Tools "soon", Request)
    - Hero with search bar + glassy, animated background
    - Category tiles (Anime / Movies / Series / Games)

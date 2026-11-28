@@ -2,55 +2,47 @@
 
 /* ------------------------------------------------------------------
    L4PACKS design tokens
-   Dark, violet-tinted base · glass surfaces · violet → indigo accent
+   Dark base · glass surfaces · one accent colour.
+   The palette is switchable (data-theme on <html>) so the client can
+   pick between Ember (default), Lime and Gold on the preview.
 ------------------------------------------------------------------- */
+
+/* `inline` so utilities read the palette variables directly and follow data-theme */
+@theme inline {
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-850: var(--ink-850);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-200: var(--accent-200);
+  --color-accent-300: var(--accent-300);
+  --color-accent-400: var(--accent-400);
+  --color-accent-500: var(--accent-500);
+  --color-accent-600: var(--accent-600);
+  --color-accent-700: var(--accent-700);
+  /* Text/icon colour on top of a solid accent (all palettes are light, so this is dark) */
+  --color-on-accent: var(--on-accent);
+}
+
 @theme {
   --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-ink-950: #060509;
-  --color-ink-900: #0b0a12;
-  --color-ink-850: #100e19;
-  --color-ink-800: #151321;
-  --color-ink-700: #1f1c2e;
-
-  --color-accent-50: #f5f3ff;
-  --color-accent-100: #ede9fe;
-  --color-accent-200: #ddd6fe;
-  --color-accent-300: #c4b5fd;
-  --color-accent-400: #a78bfa;
-  --color-accent-500: #8b5cf6;
-  --color-accent-600: #7c3aed;
-  --color-accent-700: #6d28d9;
-  --color-indigo-glow: #6366f1;
-
-  --color-status-new: #a78bfa;
-  --color-status-working: #fbbf24;
-  --color-status-remaking: #38bdf8;
-
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 
-  --animate-marquee: marquee var(--marquee-duration, 40s) linear infinite;
-  --animate-marquee-reverse: marquee var(--marquee-duration, 40s) linear infinite reverse;
   --animate-kenburns: kenburns 14s ease-out forwards;
-  --animate-float: float 7s ease-in-out infinite;
   --animate-aurora: aurora 18s ease-in-out infinite alternate;
   --animate-shimmer: shimmer 2.8s linear infinite;
   --animate-fade-up: fade-up 0.7s var(--ease-out-expo) both;
 
-  @keyframes marquee {
-    from { transform: translate3d(0, 0, 0); }
-    to { transform: translate3d(-50%, 0, 0); }
-  }
   @keyframes kenburns {
     from { transform: scale(1.12); }
     to { transform: scale(1.02); }
-  }
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-10px); }
   }
   @keyframes aurora {
     0% { transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1); }
@@ -73,15 +65,102 @@
   to { transform: scaleX(1); }
 }
 
+/* ------------------------------------------------------------------
+   Palettes
+------------------------------------------------------------------- */
+
+/* Ember (default): warm amber → orange on warm charcoal. Cinematic "film light". */
+:root,
+[data-theme="ember"] {
+  --ink-950: #0a0908;
+  --ink-900: #100e0c;
+  --ink-850: #15120f;
+  --ink-800: #1b1814;
+  --ink-700: #28231d;
+
+  --accent-50: #fff6ec;
+  --accent-100: #ffe9d2;
+  --accent-200: #ffd3a6;
+  --accent-300: #ffb870;
+  --accent-400: #ff9a45;
+  --accent-500: #ff7d24;
+  --accent-600: #e9620f;
+  --accent-700: #bf4b0b;
+  --on-accent: #1c0e04;
+  --accent-gradient: linear-gradient(135deg, #ffc684 0%, #ff8f40 52%, #ff6a2b 100%);
+}
+
+/* Lime: electric chartreuse on neutral graphite. Bold, editor/tech feel. */
+[data-theme="lime"] {
+  --ink-950: #09090a;
+  --ink-900: #0e0f10;
+  --ink-850: #131415;
+  --ink-800: #191a1c;
+  --ink-700: #25272a;
+
+  --accent-50: #f9ffe6;
+  --accent-100: #f0ffc2;
+  --accent-200: #e2fb8f;
+  --accent-300: #d4f760;
+  --accent-400: #c3ef2e;
+  --accent-500: #a9d91a;
+  --accent-600: #87b310;
+  --accent-700: #678a0d;
+  --on-accent: #0d1402;
+  --accent-gradient: linear-gradient(135deg, #ecffa6 0%, #c9f43a 55%, #a2db1e 100%);
+}
+
+/* Gold: muted gold on pure neutral black. The calmest, most "premium cinema". */
+[data-theme="gold"] {
+  --ink-950: #080808;
+  --ink-900: #0e0e0d;
+  --ink-850: #131312;
+  --ink-800: #191918;
+  --ink-700: #252423;
+
+  --accent-50: #fbf7ee;
+  --accent-100: #f5ecd6;
+  --accent-200: #ecdcb4;
+  --accent-300: #e2c88d;
+  --accent-400: #d4b06a;
+  --accent-500: #c09550;
+  --accent-600: #9e7a3f;
+  --accent-700: #7c5f31;
+  --on-accent: #1a1206;
+  --accent-gradient: linear-gradient(135deg, #f4e2b8 0%, #d9b871 52%, #b8904a 100%);
+}
+
 :root {
   color-scheme: dark;
-  --bg: var(--color-ink-950);
-  --fg: #f4f2fb;
-  --muted: rgb(226 222 245 / 0.62);
-  --subtle: rgb(226 222 245 / 0.42);
+  --bg: var(--ink-950);
+  --fg: #f5f3f0;
+  --muted: rgb(245 243 240 / 0.62);
+  --subtle: rgb(245 243 240 / 0.42);
   --line: rgb(255 255 255 / 0.08);
   --line-strong: rgb(255 255 255 / 0.14);
-  --accent-gradient: linear-gradient(135deg, #c4b5fd 0%, #8b5cf6 45%, #6366f1 100%);
+
+  /* Full-width layout: content spans the screen with a side gutter (like editpacks),
+     capped only on very wide monitors. */
+  --gutter: 1rem;
+  --shell-max: 2400px;
+  /* One poster width for every row on the site: ~132px on phones → ~190px at 1440 → ~233px at 1920 */
+  --poster-w: clamp(132px, calc(9vw + 60px), 252px);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --gutter: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 2.5rem;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --gutter: 3.5rem;
+  }
 }
 
 html {
@@ -98,7 +177,7 @@ body {
 }
 
 ::selection {
-  background: rgb(139 92 246 / 0.45);
+  background: color-mix(in oklab, var(--accent-500) 45%, transparent);
   color: white;
 }
 
@@ -125,22 +204,29 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
-/* Stronger glass for floating chrome (navbar, palette) */
+/* Floating chrome that sits on top of content (floating pills, mobile menu, search palette).
+   Solid on purpose: these overlap text, and a see-through panel makes both hard to read.
+   The glass feel comes from the top highlight + border, not from transparency. */
 @utility glass-strong {
-  background: rgb(11 10 18 / 0.88);
+  background: var(--ink-900);
   border: 1px solid var(--line-strong);
   box-shadow:
     inset 0 1px 0 0 rgb(255 255 255 / 0.07),
     0 24px 60px -20px rgb(0 0 0 / 0.8);
-  backdrop-filter: blur(24px) saturate(1.6);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
 }
 
-@utility text-gradient {
-  background: linear-gradient(100deg, #ffffff 0%, #e9e3ff 35%, #a78bfa 70%, #6366f1 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* Page container: full width with the side gutter */
+@utility shell {
+  width: 100%;
+  max-width: var(--shell-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Padding for full-bleed horizontal rows so the first card lines up with .shell content */
+@utility rail-pad {
+  padding-inline: max(var(--gutter), calc((100% - var(--shell-max)) / 2 + var(--gutter)));
+  scroll-padding-inline: max(var(--gutter), calc((100% - var(--shell-max)) / 2 + var(--gutter)));
 }
 
 /* "Ghost" display text: faint top-lit fill. (A text-stroke outline shows the
@@ -182,13 +268,10 @@ body {
     pointer-events: none;
     opacity: 0.07;
     mix-blend-mode: overlay;
+    /* fade out at the bottom so the section blends into the page (no visible edge) */
+    mask-image: linear-gradient(to bottom, black 60%, transparent);
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   }
-}
-
-/* Fade edges of horizontal rails */
-@utility mask-fade-x {
-  mask-image: linear-gradient(90deg, transparent 0, black 3%, black 97%, transparent 100%);
 }
 
 /* ------------------------------------------------------------------

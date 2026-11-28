@@ -65,10 +65,11 @@ export function Hero() {
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink-950 via-ink-950/70 to-ink-950/40 lg:bg-gradient-to-r lg:from-ink-950 lg:via-ink-950/80 lg:to-ink-950/20" />
       <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-ink-950 via-ink-950/80 to-transparent" />
       <div className="absolute inset-x-0 top-0 -z-10 h-32 bg-gradient-to-b from-ink-950/80 to-transparent" />
-      <div className="pointer-events-none absolute top-1/3 -left-48 -z-10 size-[520px] animate-aurora rounded-full bg-accent-600/15 blur-[130px]" />
+      {/* kept in the top half: if the glow reaches the bottom it gets clipped into a visible edge */}
+      <div className="pointer-events-none absolute -top-[10%] -left-48 -z-10 size-[520px] animate-aurora rounded-full bg-accent-600/15 blur-[130px]" />
 
       {/* Content */}
-      <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-5 pt-28 pb-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:pt-24">
+      <div className="shell grid flex-1 items-center gap-10 pt-28 pb-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:pt-24">
         <div key={index} className="max-w-xl">
           <p className="eyebrow flex animate-fade-up items-center gap-3 text-[10.5px]">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-2.5 py-1 ring-1 ring-white/10">
@@ -117,7 +118,7 @@ export function Hero() {
           <div className="mt-7 flex animate-fade-up flex-wrap items-center gap-2.5 [animation-delay:320ms]">
             <Link
               href={`/source/${active.source.slug}`}
-              className="group inline-flex h-11 items-center gap-2 rounded-full bg-accent-gradient px-5 text-[14px] font-semibold text-white transition-transform active:scale-[0.97]"
+              className="group inline-flex h-11 items-center gap-2 rounded-full bg-accent-gradient px-5 text-[14px] font-semibold text-on-accent transition-transform active:scale-[0.97]"
             >
               Get the packs
               <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -173,7 +174,7 @@ export function Hero() {
       </div>
 
       {/* Slide indicators */}
-      <div className={cn("mx-auto w-full max-w-6xl px-5 pb-8 sm:px-8 sm:pb-10", paused && "progress-paused")}>
+      <div className={cn("shell pb-8 sm:pb-10", paused && "progress-paused")}>
         <div className="grid grid-cols-5 gap-2 sm:gap-4">
           {slides.map((s, i) => (
             <button

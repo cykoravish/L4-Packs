@@ -30,7 +30,7 @@ export function FloatingRequest() {
         show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0",
       )}
     >
-      <span className="grid size-7 place-items-center rounded-full bg-accent-gradient">
+      <span className="grid size-7 place-items-center rounded-full bg-accent-gradient text-on-accent">
         <MessageSquarePlus className="size-3.5" />
       </span>
       Request a pack

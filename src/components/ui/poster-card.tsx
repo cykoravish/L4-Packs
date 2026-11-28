@@ -5,26 +5,23 @@ import { getCategory, type Source } from "@/lib/mock-data";
 import { cn, formatCount } from "@/lib/utils";
 import { StatusBadge } from "./badges";
 
+/** `sizes` for every 2:3 card — matches --poster-w in globals.css */
+export const POSTER_SIZES = "(min-width: 1920px) 252px, (min-width: 1280px) 220px, (min-width: 768px) 180px, 140px";
+
 type PosterCardProps = {
   source: Source;
   className?: string;
   showCategory?: boolean;
-  sizes?: string;
 };
 
-/** 2:3 poster card used in every source row. Calm hover: soft border + slight zoom, no lift. */
-export function PosterCard({
-  source,
-  className,
-  showCategory = true,
-  sizes = "(min-width: 1024px) 168px, (min-width: 640px) 152px, 132px",
-}: PosterCardProps) {
+/** 2:3 poster card used in every source row. Width comes from --poster-w so all rows match. */
+export function PosterCard({ source, className, showCategory = true }: PosterCardProps) {
   const category = getCategory(source.category);
 
   return (
     <Link
       href={`/source/${source.slug}`}
-      className={cn("group/card block w-[132px] shrink-0 snap-start outline-none sm:w-[152px] lg:w-[168px]", className)}
+      className={cn("group/card block w-(--poster-w) shrink-0 snap-start outline-none", className)}
     >
       <div
         className={cn(
@@ -37,7 +34,7 @@ export function PosterCard({
           src={source.poster}
           alt={`${source.title} poster`}
           fill
-          sizes={sizes}
+          sizes={POSTER_SIZES}
           quality={75}
           className="object-cover transition-transform duration-500 ease-out group-hover/card:scale-[1.03]"
         />

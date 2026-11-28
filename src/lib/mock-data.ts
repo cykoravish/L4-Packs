@@ -15,8 +15,6 @@ export type Category = {
   href: string;
   titles: number;
   packs: number;
-  /** Tint used for glows on this category's tile */
-  tint: string;
 };
 
 export type Source = {
@@ -42,7 +40,10 @@ export type Pack = {
   clips: number;
   downloads: number;
   ago: string;
+  /** 16:9 preview frame (for the pack page / player later) */
   thumb: string;
+  /** 2:3 portrait of the character, used by the vertical pack card */
+  image: string;
 };
 
 export type HeroSlide = {
@@ -54,14 +55,15 @@ export type HeroSlide = {
 const tmdb = (path: string, size: "w500" | "w780" | "w1280" | "original" = "w500") =>
   `https://image.tmdb.org/t/p/${size}/${path}`;
 const anilist = (path: string) => `https://s4.anilist.co/file/anilistcdn/media/anime/${path}`;
+const anilistCharacter = (path: string) => `https://s4.anilist.co/file/anilistcdn/character/large/${path}`;
 const steam = (appId: number, file: "library_600x900_2x.jpg" | "library_hero.jpg") =>
   `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/${file}`;
 
 export const categories: Category[] = [
-  { id: "anime", label: "Anime", plural: "Anime", href: "/anime", titles: 312, packs: 2140, tint: "#a78bfa" },
-  { id: "movie", label: "Movie", plural: "Movies", href: "/movies", titles: 228, packs: 1385, tint: "#f0abfc" },
-  { id: "series", label: "Series", plural: "TV Series", href: "/series", titles: 174, packs: 1162, tint: "#818cf8" },
-  { id: "game", label: "Game", plural: "Games", href: "/games", titles: 96, packs: 548, tint: "#67e8f9" },
+  { id: "anime", label: "Anime", plural: "Anime", href: "/anime", titles: 312, packs: 2140 },
+  { id: "movie", label: "Movie", plural: "Movies", href: "/movies", titles: 228, packs: 1385 },
+  { id: "series", label: "Series", plural: "TV Series", href: "/series", titles: 174, packs: 1162 },
+  { id: "game", label: "Game", plural: "Games", href: "/games", titles: 96, packs: 548 },
 ];
 
 export const sources: Source[] = [
@@ -704,18 +706,18 @@ const newThisWeekOrder = [
 ];
 
 export const packs: Pack[] = [
-  { id: "p1", character: "Satoru Gojo", sourceSlug: "jujutsu-kaisen", type: "scenepack", quality: "4K", sizeGb: 3.8, clips: 64, downloads: 12400, ago: "2h ago", thumb: tmdb("fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", "w780") },
-  { id: "p2", character: "Thomas Shelby", sourceSlug: "peaky-blinders", type: "scenepack", quality: "1080p", sizeGb: 2.1, clips: 48, downloads: 8900, ago: "5h ago", thumb: tmdb("dzq83RHwQcnP6WGJ6YkenIqeaa5.jpg", "w780") },
-  { id: "p3", character: "Arthur Morgan", sourceSlug: "red-dead-redemption-2", type: "clippack", quality: "4K", sizeGb: 5.4, clips: 112, downloads: 6200, ago: "8h ago", thumb: steam(1174180, "library_hero.jpg") },
-  { id: "p4", character: "Sung Jinwoo", sourceSlug: "solo-leveling", type: "scenepack", quality: "4K", sizeGb: 2.9, clips: 52, downloads: 10100, ago: "12h ago", thumb: tmdb("geCRueV3ElhRTr0xtJuEWJt6dJ1.jpg", "w780") },
-  { id: "p5", character: "Bruce Wayne", sourceSlug: "the-batman", type: "scenepack", quality: "REMUX", sizeGb: 7.2, clips: 39, downloads: 7800, ago: "1d ago", thumb: tmdb("rvtdN5XkWAfGX6xDuPL6yYS2seK.jpg", "w780") },
-  { id: "p6", character: "Homelander", sourceSlug: "the-boys", type: "clippack", quality: "1080p", sizeGb: 1.6, clips: 74, downloads: 5400, ago: "1d ago", thumb: tmdb("bq28ajZaoMyzEIm6REelqyqtEDZ.jpg", "w780") },
-  { id: "p7", character: "Tanjiro Kamado", sourceSlug: "demon-slayer", type: "scenepack", quality: "4K", sizeGb: 3.3, clips: 58, downloads: 9300, ago: "2d ago", thumb: tmdb("xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "w780") },
-  { id: "p8", character: "Walter White", sourceSlug: "breaking-bad", type: "scenepack", quality: "1080p", sizeGb: 2.4, clips: 45, downloads: 8100, ago: "2d ago", thumb: tmdb("tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg", "w780") },
-  { id: "p9", character: "Paul Atreides", sourceSlug: "dune-part-two", type: "scenepack", quality: "4K", sizeGb: 4.6, clips: 41, downloads: 4700, ago: "3d ago", thumb: tmdb("eZ239CUp1d6OryZEBPnO2n87gMG.jpg", "w780") },
-  { id: "p10", character: "Jinx", sourceSlug: "arcane", type: "clippack", quality: "4K", sizeGb: 2.2, clips: 96, downloads: 6900, ago: "3d ago", thumb: tmdb("5cvnxEHT3e39DvT6ARw4GNCFrB0.jpg", "w780") },
-  { id: "p11", character: "Denji", sourceSlug: "chainsaw-man", type: "clippack", quality: "1080p", sizeGb: 1.3, clips: 81, downloads: 5100, ago: "4d ago", thumb: tmdb("fOUKSCbZzaoQKsO39enivHnWDid.jpg", "w780") },
-  { id: "p12", character: "Kratos", sourceSlug: "god-of-war", type: "scenepack", quality: "4K", sizeGb: 3.1, clips: 36, downloads: 3900, ago: "5d ago", thumb: steam(1593500, "library_hero.jpg") },
+  { id: "p1", character: "Satoru Gojo", sourceSlug: "jujutsu-kaisen", type: "scenepack", quality: "4K", sizeGb: 3.8, clips: 64, downloads: 12400, ago: "2h ago", thumb: tmdb("fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", "w780"), image: tmdb("3yFHMtdhriig4sm1w8oMQfA2gFN.jpg") },
+  { id: "p2", character: "Thomas Shelby", sourceSlug: "peaky-blinders", type: "scenepack", quality: "1080p", sizeGb: 2.1, clips: 48, downloads: 8900, ago: "5h ago", thumb: tmdb("dzq83RHwQcnP6WGJ6YkenIqeaa5.jpg", "w780"), image: tmdb("2lKs67r7FI4bPu0AXxMUJZxmUXn.jpg") },
+  { id: "p3", character: "Arthur Morgan", sourceSlug: "red-dead-redemption-2", type: "clippack", quality: "4K", sizeGb: 5.4, clips: 112, downloads: 6200, ago: "8h ago", thumb: steam(1174180, "library_hero.jpg"), image: steam(1174180, "library_600x900_2x.jpg") },
+  { id: "p4", character: "Sung Jinwoo", sourceSlug: "solo-leveling", type: "scenepack", quality: "4K", sizeGb: 2.9, clips: 52, downloads: 10100, ago: "12h ago", thumb: tmdb("geCRueV3ElhRTr0xtJuEWJt6dJ1.jpg", "w780"), image: anilistCharacter("b129928-BCEjVaP0AQSw.png") },
+  { id: "p5", character: "Bruce Wayne", sourceSlug: "the-batman", type: "scenepack", quality: "REMUX", sizeGb: 7.2, clips: 39, downloads: 7800, ago: "1d ago", thumb: tmdb("rvtdN5XkWAfGX6xDuPL6yYS2seK.jpg", "w780"), image: tmdb("3qZ09UE7lN6AtorfXFRYpEtSY93.jpg") },
+  { id: "p6", character: "Homelander", sourceSlug: "the-boys", type: "clippack", quality: "1080p", sizeGb: 1.6, clips: 74, downloads: 5400, ago: "1d ago", thumb: tmdb("bq28ajZaoMyzEIm6REelqyqtEDZ.jpg", "w780"), image: tmdb("xx3As5SWcE8vYOKZgtjDjqmT3jc.jpg") },
+  { id: "p7", character: "Tanjiro Kamado", sourceSlug: "demon-slayer", type: "scenepack", quality: "4K", sizeGb: 3.3, clips: 58, downloads: 9300, ago: "2d ago", thumb: tmdb("xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "w780"), image: anilistCharacter("b126071-BTNEc1nRIv68.png") },
+  { id: "p8", character: "Walter White", sourceSlug: "breaking-bad", type: "scenepack", quality: "1080p", sizeGb: 2.4, clips: 45, downloads: 8100, ago: "2d ago", thumb: tmdb("tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg", "w780"), image: tmdb("7Jahy5LZX2Fo8fGJltMreAI49hC.jpg") },
+  { id: "p9", character: "Paul Atreides", sourceSlug: "dune-part-two", type: "scenepack", quality: "4K", sizeGb: 4.6, clips: 41, downloads: 4700, ago: "3d ago", thumb: tmdb("eZ239CUp1d6OryZEBPnO2n87gMG.jpg", "w780"), image: tmdb("dFxpwRpmzpVfP1zjluH68DeQhyj.jpg") },
+  { id: "p10", character: "Jinx", sourceSlug: "arcane", type: "clippack", quality: "4K", sizeGb: 2.2, clips: 96, downloads: 6900, ago: "3d ago", thumb: tmdb("5cvnxEHT3e39DvT6ARw4GNCFrB0.jpg", "w780"), image: tmdb("2a9yqmNUtdHg3QPUxB6JFO3Z7sz.jpg") },
+  { id: "p11", character: "Denji", sourceSlug: "chainsaw-man", type: "clippack", quality: "1080p", sizeGb: 1.3, clips: 81, downloads: 5100, ago: "4d ago", thumb: tmdb("fOUKSCbZzaoQKsO39enivHnWDid.jpg", "w780"), image: anilistCharacter("b130102-FO1VHNnEnLlB.png") },
+  { id: "p12", character: "Kratos", sourceSlug: "god-of-war", type: "scenepack", quality: "4K", sizeGb: 3.1, clips: 36, downloads: 3900, ago: "5d ago", thumb: steam(1593500, "library_hero.jpg"), image: steam(1593500, "library_600x900_2x.jpg") },
 ];
 
 export const requests = [
