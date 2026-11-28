@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronDown, Menu, MessageSquarePlus, Search, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
@@ -11,13 +12,15 @@ import { cn, formatCount, openSearch } from "@/lib/utils";
 
 const links = [
   { label: "Home", href: "/" },
-  { label: "Trending", href: "#trending" },
-  { label: "Latest", href: "#latest" },
+  { label: "Trending", href: "/trending" },
+  { label: "Latest", href: "/packs" },
 ];
 
 export function Navbar() {
+  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const inBrowse = categories.some((c) => pathname === c.href) || pathname.startsWith("/source/");
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -46,14 +49,17 @@ export function Navbar() {
         {/* Desktop links */}
         <ul className="hidden items-center gap-1 lg:flex">
           <li>
-            <NavLink href="/" active>
+            <NavLink href="/" active={pathname === "/"}>
               Home
             </NavLink>
           </li>
           <li className="group/browse relative">
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13.5px] font-medium text-white/70 transition-colors hover:text-white"
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition-colors hover:text-white",
+                inBrowse ? "bg-white/[0.09] text-white ring-1 ring-white/10" : "text-white/70",
+              )}
               aria-haspopup="true"
             >
               Browse
@@ -63,11 +69,13 @@ export function Navbar() {
           </li>
           {links.slice(1).map((l) => (
             <li key={l.label}>
-              <NavLink href={l.href}>{l.label}</NavLink>
+              <NavLink href={l.href} active={pathname === l.href}>
+                {l.label}
+              </NavLink>
             </li>
           ))}
           <li>
-            <NavLink href="#tools">
+            <NavLink href="/tools" active={pathname === "/tools"}>
               Tools
               <span className="ml-1.5 rounded-full bg-accent-500/20 px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.14em] text-accent-200 ring-1 ring-accent-400/30">
                 SOON
@@ -90,7 +98,7 @@ export function Navbar() {
             </kbd>
           </button>
           <Link
-            href="#request"
+            href="/request"
             className="shine hidden h-10 items-center gap-2 rounded-full bg-accent-gradient px-4 text-[13px] font-semibold text-on-accent transition-transform active:scale-[0.97] sm:inline-flex"
           >
             <MessageSquarePlus className="size-3.5" />
@@ -207,7 +215,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
 
         <ul className="mt-3 divide-y divide-white/[0.06]">
-          {[...links, { label: "Request a pack", href: "#request" }].map((l) => (
+          {[...links, { label: "Request a pack", href: "/request" }].map((l) => (
             <li key={l.label}>
               <Link
                 href={l.href}
@@ -218,11 +226,17 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
               </Link>
             </li>
           ))}
-          <li className="flex items-center justify-between py-3.5 font-display text-[22px] font-bold text-white/50">
-            Tools
-            <span className="rounded-full bg-accent-500/20 px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] text-accent-200">
-              SOON
-            </span>
+          <li>
+            <Link
+              href="/tools"
+              onClick={onClose}
+              className="flex items-center justify-between py-3.5 font-display text-[22px] font-bold text-white/50"
+            >
+              Tools
+              <span className="rounded-full bg-accent-500/20 px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] text-accent-200">
+                SOON
+              </span>
+            </Link>
           </li>
         </ul>
 

@@ -7,13 +7,17 @@ import { QualityChip, TypeBadge } from "./badges";
 import { POSTER_SIZES } from "./poster-card";
 
 /** 2:3 character pack card — same size as PosterCard so every row on the page lines up. */
-export function PackCard({ pack, className }: { pack: Pack; className?: string }) {
+export function PackCard({ pack, className, fluid = false }: { pack: Pack; className?: string; fluid?: boolean }) {
   const source = getSource(pack.sourceSlug);
 
   return (
     <Link
       href={`/pack/${pack.id}`}
-      className={cn("group/pack block w-(--poster-w) shrink-0 snap-start outline-none", className)}
+      className={cn(
+        "group/pack block shrink-0 snap-start outline-none",
+        fluid ? "w-full" : "w-(--poster-w)",
+        className,
+      )}
     >
       <div
         className={cn(

@@ -4,21 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Download, Layers, Play } from "lucide-react";
-import { getCategory, getSource, heroSlides } from "@/lib/mock-data";
+import { getCategory, type FeaturedSlide } from "@/lib/mock-data";
 import { cn, formatCount, openSearch } from "@/lib/utils";
 
 const SLIDE_MS = 7000;
 
-const slides = heroSlides.map((slide) => {
-  const source = getSource(slide.sourceSlug);
-  return { ...slide, source, category: getCategory(source.category) };
-});
-
-export function Hero() {
+/** Featured carousel. Homepage passes the curated set, category pages pass their top titles. */
+export function Hero({ slides: featured }: { slides: FeaturedSlide[] }) {
+  const slides = featured.map((s) => ({ ...s, sourceSlug: s.source.slug, category: getCategory(s.source.category) }));
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
-  const go = useCallback((i: number) => setIndex((i + slides.length) % slides.length), []);
+  const go = useCallback((i: number) => setIndex((i + slides.length) % slides.length), [slides.length]);
 
   useEffect(() => {
     if (paused) return;
@@ -124,7 +121,7 @@ export function Hero() {
               <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
             </Link>
             <Link
-              href={`/source/${active.source.slug}#preview`}
+              href={`/source/${active.source.slug}#packs`}
               className="group inline-flex h-11 items-center gap-2 rounded-full bg-white/[0.06] pr-5 pl-1.5 text-[14px] font-medium text-white ring-1 ring-white/12 transition-colors hover:bg-white/10"
             >
               <span className="grid size-8 place-items-center rounded-full bg-white text-ink-950">

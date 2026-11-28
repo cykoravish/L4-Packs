@@ -1,28 +1,34 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Floating "Request a pack" pill that appears once the hero is scrolled past. */
+/** Floating "Request a pack" pill: appears after the first screen, hides near a request form. */
 export function FloatingRequest() {
+  const pathname = usePathname();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
     const onScroll = () => {
-      const pastHero = window.scrollY > window.innerHeight * 0.9;
+      const pastFold = window.scrollY > window.innerHeight * 0.9;
       const request = document.getElementById("request");
       const nearRequest = request ? request.getBoundingClientRect().top < window.innerHeight : false;
-      setShow(pastHero && !nearRequest);
+      setShow(pastFold && !nearRequest);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [pathname]);
+
+  // The request page is the form itself
+  if (pathname === "/request") return null;
 
   return (
-    <a
-      href="#request"
+    <Link
+      href="/request"
       aria-hidden={!show}
       tabIndex={show ? 0 : -1}
       className={cn(
@@ -34,6 +40,6 @@ export function FloatingRequest() {
         <MessageSquarePlus className="size-3.5" />
       </span>
       Request a pack
-    </a>
+    </Link>
   );
 }

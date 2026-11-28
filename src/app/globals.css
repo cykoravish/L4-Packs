@@ -179,6 +179,18 @@ body {
   padding-inline: var(--gutter);
 }
 
+/* Responsive poster grid: as many --poster-w columns as fit, stretched to fill the row */
+@utility poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--poster-w), 1fr));
+  column-gap: 0.75rem;
+  row-gap: 1.5rem;
+  @media (min-width: 640px) {
+    column-gap: 1rem;
+    row-gap: 1.75rem;
+  }
+}
+
 /* Padding for full-bleed horizontal rows so the first card lines up with .shell content */
 @utility rail-pad {
   padding-inline: max(var(--gutter), calc((100% - var(--shell-max)) / 2 + var(--gutter)));

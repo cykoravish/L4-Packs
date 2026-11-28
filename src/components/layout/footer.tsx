@@ -12,11 +12,11 @@ const columns = [
   {
     title: "Explore",
     links: [
-      { label: "Trending", href: "#trending" },
-      { label: "New this week", href: "#new" },
-      { label: "Latest packs", href: "#latest" },
-      { label: "Request a pack", href: "#request" },
-      { label: "Tools", href: "#tools", soon: true },
+      { label: "Trending", href: "/trending" },
+      { label: "New this week", href: "/new" },
+      { label: "Latest packs", href: "/packs" },
+      { label: "Request a pack", href: "/request" },
+      { label: "Tools", href: "/tools", soon: true },
     ],
   },
   {

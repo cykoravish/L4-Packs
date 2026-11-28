@@ -12,16 +12,22 @@ type PosterCardProps = {
   source: Source;
   className?: string;
   showCategory?: boolean;
+  /** Fill the grid cell instead of the fixed --poster-w (grids size their columns from --poster-w) */
+  fluid?: boolean;
 };
 
-/** 2:3 poster card used in every source row. Width comes from --poster-w so all rows match. */
-export function PosterCard({ source, className, showCategory = true }: PosterCardProps) {
+/** 2:3 poster card used in every source row and grid. Width comes from --poster-w so everything matches. */
+export function PosterCard({ source, className, showCategory = true, fluid = false }: PosterCardProps) {
   const category = getCategory(source.category);
 
   return (
     <Link
       href={`/source/${source.slug}`}
-      className={cn("group/card block w-(--poster-w) shrink-0 snap-start outline-none", className)}
+      className={cn(
+        "group/card block shrink-0 snap-start outline-none",
+        fluid ? "w-full" : "w-(--poster-w)",
+        className,
+      )}
     >
       <div
         className={cn(

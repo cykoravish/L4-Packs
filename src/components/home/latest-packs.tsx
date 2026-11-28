@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { packs, type PackType } from "@/lib/mock-data";
+import { latestPacks, type PackType } from "@/lib/mock-data";
 import { PackCard } from "@/components/ui/pack-card";
 import { Rail } from "@/components/ui/rail";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ const tabs: { id: "all" | PackType; label: string }[] = [
 export function LatestPacks() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("all");
   const activeIndex = tabs.findIndex((t) => t.id === tab);
-  const visible = packs.filter((p) => tab === "all" || p.type === tab);
+  const visible = latestPacks.filter((p) => tab === "all" || p.type === tab);
 
   return (
     <section id="latest" className="scroll-mt-24">

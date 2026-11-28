@@ -3,10 +3,10 @@ import { PosterCard } from "@/components/ui/poster-card";
 import { Rail } from "@/components/ui/rail";
 
 /** Top 10 row: same poster size as every other row, with a large rank number behind each card. */
-export function TrendingTop10() {
+export function TrendingTop10({ viewAll = true }: { viewAll?: boolean }) {
   return (
     <section id="trending" className="scroll-mt-24">
-      <Rail title="Top 10 trending" meta="This week" href="/trending" trackClassName="gap-1 sm:gap-2">
+      <Rail title="Top 10 trending" meta="This week" href={viewAll ? "/trending" : undefined} trackClassName="gap-1 sm:gap-2">
         {trending.map((s, i) => (
           <div key={s.slug} className="relative flex shrink-0 snap-start pl-[calc(var(--poster-w)*0.36)]">
             <span

@@ -4,84 +4,11 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CornerDownLeft, Search, TrendingUp, User, X } from "lucide-react";
-import { getCategory, getSource, packs, sources, trending, trendingSearches } from "@/lib/mock-data";
-import { cn, formatCount } from "@/lib/utils";
+import { trendingSearches } from "@/lib/mock-data";
+import { quickSearch, type SearchResult as Result } from "@/lib/search";
+import { cn } from "@/lib/utils";
 
-type Result = {
-  id: string;
-  group: "Titles" | "Characters" | "Packs";
-  title: string;
-  subtitle: string;
-  image: string;
-  href: string;
-  meta?: string;
-};
-
-const MAX_PER_GROUP = 5;
-
-function search(q: string): Result[] {
-  const query = q.trim().toLowerCase();
-  if (!query) {
-    return trending.slice(0, 5).map((s) => ({
-      id: `t-${s.slug}`,
-      group: "Titles",
-      title: s.title,
-      subtitle: `${getCategory(s.category).label} · ${s.year}`,
-      image: s.poster,
-      href: `/source/${s.slug}`,
-      meta: `${s.packs} packs`,
-    }));
-  }
-
-  // Prefix matches first ("go" → "God of War" before "House of the Dragon")
-  const rank = (text: string) => (text.toLowerCase().startsWith(query) ? 0 : 1);
-
-  const titles: Result[] = sources
-    .filter((s) => s.title.toLowerCase().includes(query))
-    .sort((a, b) => rank(a.title) - rank(b.title))
-    .slice(0, MAX_PER_GROUP)
-    .map((s) => ({
-      id: `t-${s.slug}`,
-      group: "Titles",
-      title: s.title,
-      subtitle: `${getCategory(s.category).label} · ${s.year}`,
-      image: s.poster,
-      href: `/source/${s.slug}`,
-      meta: `${s.packs} packs`,
-    }));
-
-  const characters: Result[] = sources
-    .flatMap((s) => s.characters.map((c) => ({ c, s })))
-    .filter(({ c }) => c.toLowerCase().includes(query))
-    .sort((a, b) => Math.min(rank(a.c), ...a.c.split(" ").map(rank)) - Math.min(rank(b.c), ...b.c.split(" ").map(rank)))
-    .slice(0, MAX_PER_GROUP)
-    .map(({ c, s }) => ({
-      id: `c-${s.slug}-${c}`,
-      group: "Characters",
-      title: c,
-      subtitle: s.title,
-      image: s.poster,
-      href: `/source/${s.slug}?character=${encodeURIComponent(c)}`,
-    }));
-
-  const packResults: Result[] = packs
-    .filter((p) => {
-      const s = getSource(p.sourceSlug);
-      return p.character.toLowerCase().includes(query) || s.title.toLowerCase().includes(query);
-    })
-    .slice(0, MAX_PER_GROUP)
-    .map((p) => ({
-      id: `p-${p.id}`,
-      group: "Packs",
-      title: `${p.character} ${p.type === "scenepack" ? "Scenepack" : "Clip pack"}`,
-      subtitle: `${getSource(p.sourceSlug).title} · ${p.quality} · ${p.sizeGb} GB`,
-      image: p.image,
-      href: `/pack/${p.id}`,
-      meta: `${formatCount(p.downloads)} dl`,
-    }));
-
-  return [...titles, ...characters, ...packResults];
-}
+const search = (q: string) => quickSearch(q, 5);
 
 /** Ctrl/Cmd+K command palette. Opened from anywhere via the `l4:open-search` event. */
 export function SearchPalette() {
@@ -283,7 +210,7 @@ export function SearchPalette() {
               <p className="font-display text-[20px] font-bold text-white">No packs for “{query}” yet</p>
               <p className="mt-2 text-[14px] text-white/55">Request it and we&apos;ll prioritise it for the next drop.</p>
               <a
-                href="#request"
+                href={`/request?q=${encodeURIComponent(query)}`}
                 onClick={close}
                 className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent-gradient px-5 py-2.5 text-[13.5px] font-semibold text-on-accent"
               >
@@ -308,8 +235,33 @@ export function SearchPalette() {
           <span className="inline-flex items-center gap-1.5">
             <Kbd>esc</Kbd> close
           </span>
-          <span className="ml-auto">{results.length} results</span>
+          {query.trim() ? (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+              }}
+              className="ml-auto inline-flex items-center gap-1 text-accent-300 transition-colors hover:text-accent-200"
+            >
+              See all results <ArrowRight className="size-3" />
+            </button>
+          ) : (
+            <span className="ml-auto">{results.length} results</span>
+          )}
         </div>
+        {query.trim() && (
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+            }}
+            className="flex items-center justify-center gap-1.5 border-t border-white/[0.07] py-3 text-[13px] font-medium text-accent-300 sm:hidden"
+          >
+            See all results <ArrowRight className="size-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

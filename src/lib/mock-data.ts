@@ -1,5 +1,5 @@
 /**
- * Mock data for the homepage preview.
+ * Mock data for the public pages (until the Postgres backend lands in Phase B).
  * Shapes follow the draft data model in CLAUDE.md so they can be swapped for DB queries later.
  * Images: TMDB (movies/series), AniList (anime), Steam (games). TMDB must be credited in the footer.
  */
@@ -7,12 +7,17 @@
 export type CategoryId = "anime" | "movie" | "series" | "game";
 export type SourceStatus = "new" | "working" | "remaking";
 export type PackType = "scenepack" | "clippack";
+export type Quality = "4K" | "2K" | "1080p" | "REMUX";
+export type AudioTrack = "dub" | "sub";
 
 export type Category = {
   id: CategoryId;
+  /** URL segment: /anime, /movies, /series, /games */
+  slug: string;
   label: string;
   plural: string;
   href: string;
+  description: string;
   titles: number;
   packs: number;
 };
@@ -35,16 +40,28 @@ export type Pack = {
   character: string;
   sourceSlug: string;
   type: PackType;
-  quality: "4K" | "1080p" | "REMUX";
+  quality: Quality;
   sizeGb: number;
   clips: number;
   downloads: number;
   ago: string;
-  /** 16:9 preview frame (for the pack page / player later) */
+  /** 16:9 preview frame (pack rows, preview player) */
   thumb: string;
   /** 2:3 portrait of the character, used by the vertical pack card */
   image: string;
+  /** "S1 EP2", "S2", "Chapter 3" — omitted for films */
+  season?: string;
+  /** Anime only */
+  audio?: AudioTrack;
+  /** Length of the pack's footage, "16:05" */
+  duration: string;
+  /** Who cut / uploaded it */
+  credit: string;
+  description: string;
 };
+
+/** The fields a hand-written pack needs; the rest is filled in by `withDetails`. */
+type CuratedPack = Omit<Pack, "season" | "audio" | "duration" | "credit" | "description">;
 
 export type HeroSlide = {
   sourceSlug: string;
@@ -60,10 +77,46 @@ const steam = (appId: number, file: "library_600x900_2x.jpg" | "library_hero.jpg
   `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/${file}`;
 
 export const categories: Category[] = [
-  { id: "anime", label: "Anime", plural: "Anime", href: "/anime", titles: 312, packs: 2140 },
-  { id: "movie", label: "Movie", plural: "Movies", href: "/movies", titles: 228, packs: 1385 },
-  { id: "series", label: "Series", plural: "TV Series", href: "/series", titles: 174, packs: 1162 },
-  { id: "game", label: "Game", plural: "Games", href: "/games", titles: 96, packs: 548 },
+  {
+    id: "anime",
+    slug: "anime",
+    label: "Anime",
+    plural: "Anime",
+    href: "/anime",
+    description: "Every anime scenepack and clip pack, upscaled and sorted by character.",
+    titles: 312,
+    packs: 2140,
+  },
+  {
+    id: "movie",
+    slug: "movies",
+    label: "Movie",
+    plural: "Movies",
+    href: "/movies",
+    description: "Movie scenepacks in 4K and REMUX, from blockbusters to cult classics.",
+    titles: 228,
+    packs: 1385,
+  },
+  {
+    id: "series",
+    slug: "series",
+    label: "Series",
+    plural: "TV Series",
+    href: "/series",
+    description: "TV series scenepacks, season by season and character by character.",
+    titles: 174,
+    packs: 1162,
+  },
+  {
+    id: "game",
+    slug: "games",
+    label: "Game",
+    plural: "Games",
+    href: "/games",
+    description: "Game cinematics and gameplay clips, cut clean and ready to edit.",
+    titles: 96,
+    packs: 548,
+  },
 ];
 
 export const sources: Source[] = [
@@ -705,7 +758,8 @@ const newThisWeekOrder = [
   "arcane",
 ];
 
-export const packs: Pack[] = [
+/** Hand-picked packs with real character portraits (homepage "Latest packs" row). */
+const curatedPacks: CuratedPack[] = [
   { id: "p1", character: "Satoru Gojo", sourceSlug: "jujutsu-kaisen", type: "scenepack", quality: "4K", sizeGb: 3.8, clips: 64, downloads: 12400, ago: "2h ago", thumb: tmdb("fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", "w780"), image: tmdb("3yFHMtdhriig4sm1w8oMQfA2gFN.jpg") },
   { id: "p2", character: "Thomas Shelby", sourceSlug: "peaky-blinders", type: "scenepack", quality: "1080p", sizeGb: 2.1, clips: 48, downloads: 8900, ago: "5h ago", thumb: tmdb("dzq83RHwQcnP6WGJ6YkenIqeaa5.jpg", "w780"), image: tmdb("2lKs67r7FI4bPu0AXxMUJZxmUXn.jpg") },
   { id: "p3", character: "Arthur Morgan", sourceSlug: "red-dead-redemption-2", type: "clippack", quality: "4K", sizeGb: 5.4, clips: 112, downloads: 6200, ago: "8h ago", thumb: steam(1174180, "library_hero.jpg"), image: steam(1174180, "library_600x900_2x.jpg") },
@@ -720,11 +774,136 @@ export const packs: Pack[] = [
   { id: "p12", character: "Kratos", sourceSlug: "god-of-war", type: "scenepack", quality: "4K", sizeGb: 3.1, clips: 36, downloads: 3900, ago: "5d ago", thumb: steam(1593500, "library_hero.jpg"), image: steam(1593500, "library_600x900_2x.jpg") },
 ];
 
-export const requests = [
-  { title: "Toji Fushiguro — Hidden Inventory arc", source: "Jujutsu Kaisen", votes: 214, status: "in-progress" as const },
-  { title: "Patrick Bateman", source: "American Psycho", votes: 167, status: "open" as const },
-  { title: "Ryomen Sukuna — Shinjuku showdown", source: "Jujutsu Kaisen", votes: 152, status: "done" as const },
-  { title: "Leon S. Kennedy — RE4 Remake", source: "Resident Evil 4", votes: 98, status: "in-progress" as const },
+// ---------- Generated packs ----------
+// A deterministic spread of packs per title (same output on server and client, every build),
+// so source pages have realistic lists until real uploads exist.
+
+function hash(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Small seeded PRNG (mulberry32) */
+function seeded(seed: number) {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const pick = <T,>(r: () => number, list: readonly T[]) => list[Math.floor(r() * list.length)];
+const credits = ["L4 Team", "Op", "Kaizen", "Vexa", "Nyx", "Ronin"] as const;
+const clipMoments = ["best moments", "fight scene", "entrance", "final scene", "calm scenes", "edit-ready shots"] as const;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const formatDuration = (seconds: number) => `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+const formatAgo = (days: number) => (days === 0 ? "today" : days === 1 ? "1d ago" : days < 7 ? `${days}d ago` : `${Math.floor(days / 7)}w ago`);
+
+function seasonLabel(r: () => number, source: Source, type: PackType) {
+  switch (source.category) {
+    case "anime":
+    case "series":
+      return type === "scenepack" && r() < 0.55
+        ? `S${1 + Math.floor(r() * 3)} EP${1 + Math.floor(r() * 12)}`
+        : `S${1 + Math.floor(r() * 3)}`;
+    case "game":
+      return `Chapter ${1 + Math.floor(r() * 6)}`;
+    default:
+      return undefined;
+  }
+}
+
+function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">, source: Source) {
+  const r = seeded(hash(`details:${base.id}`));
+  const season = seasonLabel(r, source, base.type);
+  const seconds = base.type === "scenepack" ? 90 + Math.floor(r() * 960) : 12 + Math.floor(r() * 150);
+  const moment = pick(r, clipMoments);
+  return {
+    season,
+    audio: source.category === "anime" ? (r() < 0.55 ? "sub" : "dub") : undefined,
+    duration: formatDuration(seconds),
+    credit: pick(r, credits),
+    description:
+      base.type === "scenepack"
+        ? `Every ${base.character} scene${season ? ` from ${season}` : ""}, cut clean with no subtitles.`
+        : `${base.character} — ${moment}, full scene in one clip.`,
+  } satisfies Partial<Pack>;
+}
+
+function withDetails(p: CuratedPack): Pack {
+  // `sources.find`, not getSource(): the slug map further down isn't initialised yet at this point
+  return { ...p, ...detailsFor(p, sources.find((s) => s.slug === p.sourceSlug)!) };
+}
+
+/** Portraits we have for specific characters; everything else falls back to the title's poster. */
+const portraits = new Map(curatedPacks.map((p) => [`${p.sourceSlug}:${p.character}`, p.image]));
+
+function generatePacks(source: Source): Pack[] {
+  const r = seeded(hash(`packs:${source.slug}`));
+  return source.characters.slice(0, 6).flatMap((character, ci) => {
+    const count = ci === 0 ? 4 : 1 + Math.floor(r() * 3);
+    return Array.from({ length: count }, (_, i) => {
+      const type: PackType = i === 0 || r() < 0.55 ? "scenepack" : "clippack";
+      const quality: Quality =
+        source.category === "movie" && r() < 0.25 ? "REMUX" : (pick(r, ["4K", "4K", "1080p", "1080p", "2K"]) as Quality);
+      const clips = type === "scenepack" ? 20 + Math.floor(r() * 90) : 1 + Math.floor(r() * 4);
+      const perClipGb = { REMUX: 0.18, "4K": 0.09, "2K": 0.05, "1080p": 0.03 }[quality];
+      const days = Math.floor(r() * 60);
+      const base = {
+        id: `${source.slug}-${ci + 1}${String.fromCharCode(97 + i)}`,
+        character,
+        sourceSlug: source.slug,
+        type,
+      };
+      return {
+        ...base,
+        ...detailsFor(base, source),
+        quality,
+        clips,
+        sizeGb: Math.max(0.1, Math.round(clips * perClipGb * (0.6 + r()) * 10) / 10),
+        downloads: 80 + Math.floor(r() * (ci === 0 ? 14000 : 6000)),
+        ago: formatAgo(days),
+        thumb: source.backdrop,
+        image: portraits.get(`${source.slug}:${character}`) ?? source.poster,
+      } satisfies Pack;
+    });
+  });
+}
+
+/** Curated packs first (homepage row), then the generated ones for every title. */
+export const packs: Pack[] = [...curatedPacks.map(withDetails), ...sources.flatMap(generatePacks)];
+
+export type RequestStatus = "open" | "in-progress" | "done";
+
+export type PackRequest = {
+  id: string;
+  title: string;
+  source: string;
+  category: CategoryId;
+  votes: number;
+  status: RequestStatus;
+  ago: string;
+};
+
+export const requests: PackRequest[] = [
+  { id: "r1", title: "Toji Fushiguro — Hidden Inventory arc", source: "Jujutsu Kaisen", category: "anime", votes: 214, status: "in-progress", ago: "2d ago" },
+  { id: "r2", title: "Patrick Bateman", source: "American Psycho", category: "movie", votes: 167, status: "open", ago: "3d ago" },
+  { id: "r3", title: "Ryomen Sukuna — Shinjuku showdown", source: "Jujutsu Kaisen", category: "anime", votes: 152, status: "done", ago: "1w ago" },
+  { id: "r4", title: "Tommy Shelby — Season 6", source: "Peaky Blinders", category: "series", votes: 131, status: "open", ago: "4d ago" },
+  { id: "r5", title: "Leon S. Kennedy — RE4 Remake", source: "Resident Evil 4", category: "game", votes: 98, status: "in-progress", ago: "5d ago" },
+  { id: "r6", title: "Ken Kaneki — kagune scenes", source: "Tokyo Ghoul", category: "anime", votes: 87, status: "open", ago: "1d ago" },
+  { id: "r7", title: "Joel Miller — Season 2", source: "The Last of Us", category: "series", votes: 76, status: "done", ago: "2w ago" },
+  { id: "r8", title: "Anton Chigurh", source: "No Country for Old Men", category: "movie", votes: 64, status: "open", ago: "6d ago" },
+  { id: "r9", title: "Malenia — boss fight", source: "Elden Ring", category: "game", votes: 51, status: "open", ago: "3d ago" },
+  { id: "r10", title: "Levi Ackerman — final season", source: "Attack on Titan", category: "anime", votes: 49, status: "done", ago: "3w ago" },
 ];
 
 export const tools = [
@@ -753,3 +932,58 @@ export const trending = trendingOrder.map(getSource);
 export const newThisWeek = newThisWeekOrder.map(getSource);
 export const sourcesByCategory = (id: CategoryId) => sources.filter((s) => s.category === id);
 export const getCategory = (id: CategoryId) => categories.find((c) => c.id === id)!;
+export const findCategoryBySlug = (slug: string) => categories.find((c) => c.slug === slug);
+export const findSource = (slug: string) => bySlug.get(slug);
+
+/** Homepage packs row: the curated ones with real portraits. */
+export const latestPacks = packs.slice(0, curatedPacks.length);
+export const packsForSource = (slug: string) => packs.filter((p) => p.sourceSlug === slug);
+const packById = new Map(packs.map((p) => [p.id, p]));
+export const findPack = (id: string) => packById.get(id);
+
+/** "2h ago" / "3d ago" / "2w ago" → rough hours, for "newest first" sorting of mock data */
+export function agoToHours(ago: string) {
+  const n = parseInt(ago, 10) || 0;
+  if (ago.includes("h")) return n;
+  if (ago.includes("d")) return n * 24;
+  if (ago.includes("w")) return n * 24 * 7;
+  return 0;
+}
+
+/** Other titles in the same category, most downloaded first. */
+export const relatedSources = (source: Source, limit = 12) =>
+  sourcesByCategory(source.category)
+    .filter((s) => s.slug !== source.slug)
+    .sort((a, b) => b.downloads - a.downloads)
+    .slice(0, limit);
+
+/** Fallback copy for titles without a written description yet. */
+export const describeSource = (s: Source) =>
+  `${s.packs} packs of ${s.characters.slice(0, 3).join(", ")} and more — cut clean and ready to edit.`;
+
+export const characterSlug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+
+export type FeaturedSlide = { source: Source; tagline: string; backdrop: string };
+
+/** Hero slides: the hand-picked homepage set, or a category's five most downloaded titles. */
+export function featuredSlides(category?: CategoryId): FeaturedSlide[] {
+  if (!category) {
+    return heroSlides.map((h) => ({ source: getSource(h.sourceSlug), tagline: h.tagline, backdrop: h.backdrop }));
+  }
+  return sourcesByCategory(category)
+    .sort((a, b) => b.downloads - a.downloads)
+    .slice(0, 5)
+    .map((source) => {
+      const curated = heroSlides.find((h) => h.sourceSlug === source.slug);
+      return {
+        source,
+        tagline: curated?.tagline ?? describeSource(source),
+        // full-size TMDB backdrop for the full-width hero
+        backdrop: curated?.backdrop ?? source.backdrop.replace("/w1280/", "/original/"),
+      };
+    });
+}

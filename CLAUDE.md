@@ -41,6 +41,25 @@ Rules:
 - **Utilities:** `shell`, `rail-pad`, `glass`, `glass-strong` (**solid** — for anything floating over content: pills, menus, dropdowns, palette. Ravish flagged see-through panels as unreadable; also a `backdrop-blur` nested inside another blurred element doesn't blur at all), `text-ghost` (faint filled display text — do NOT use `-webkit-text-stroke` outlines, the variable font shows overlapping contours), `grain`, `no-scrollbar`, `.shine` (button sweep).
 - **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (category + quick-link icon tiles with search — reuse on category pages with the active tile highlighted), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
 - **Homepage order:** Hero → Browse → Top 10 trending → New this week → Latest packs (tabs) → Anime → Movies → Request strip → TV Series → Games → Tools strip → Footer.
+- **Page structure** (Phase A, modelled on editpacks):
+  - Every public page lives in `src/app/(site)/`, whose layout wraps it in `SiteShell` (navbar, footer, floating request, search palette). The root `app/not-found.tsx` renders `SiteShell` itself.
+  - **Category page** `/[category]`: Hero (top 5 of the category) → `Browse` (active tile) → `TitleGrid` (H1 + scoped search, "New this week" row, sort chips, `poster-grid`, Load more).
+  - **Source page** `/source/[slug]`: faded backdrop → sticky `TitleAside` (poster + details) → `PackBrowser` (search, Type/Season/Character chips, packs grouped by character with `#c-<slug>` anchors, `PackRow` list) → "More …" row.
+  - **Pack page** `/pack/[id]`: same aside (pack details) → title + tags → `PreviewPlayer` → `PackActions` (Download + Copy link) → "More {character}" rows. Download and preview are honest demos until R2 is connected.
+  - **Other pages:**
+    - `/search?q=`: `SearchResults`, with tabs All / Titles / Characters / Packs.
+    - `/request`: `RequestForm` (prefilled from `?q=`) + `RequestBoard` (votes, status filter).
+    - `/tools`: coming-soon page.
+    - `/trending` and `/new`: both reuse `TitleGrid`.
+    - `/packs?type=`: `PackGrid` of 2:3 `PackCard`s.
+  - Pack lists use `PackRow`, not cards.
+  - Shared search logic is in `src/lib/search.ts`.
+  - The URL-reading pages (`/packs`, `/search`, `/request` form) wrap their client parts in `<Suspense>` with a `Skeleton` / `PosterGridSkeleton` fallback.
+  - Pack pages prerender only the curated packs + one pack per title. The rest render on first visit, which keeps the build under a minute.
+- **Next 16 + Cache Components gotchas:**
+  - Dynamic routes need `generateStaticParams` and `notFound()` for unknown params, because `dynamicParams` isn't allowed. An unknown param shows the 404 UI with `noindex`, but returns HTTP 200 because the response is streamed. Revisit in Phase E.
+  - Wrap anything that uses `useSearchParams` in `<Suspense>`.
+  - Run `npx next typegen` before `tsc` after adding routes (`PageProps<"/route">` types).
 - Hero gotcha: keep decorative glows away from the hero's bottom edge, otherwise `overflow-hidden` clips them into a visible line.
 - **Mock data:** `src/lib/mock-data.ts` (real titles; images from TMDB / AniList / Steam, allowed in `next.config.ts` `remotePatterns`). TMDB credit is in the footer.
 - Dev gotcha: after adding a new `@utility` in `globals.css`, restart `next dev` if the class doesn't appear (Tailwind HMR cache).
@@ -72,35 +91,54 @@ Client confirmed ₹10k covers the **complete main website**: frontend, backend,
 - Tools (placeholder only)
 - Anything not listed above → future phases (paid separately / as agreed)
 
-## 4. Tech stack (current setup + proposals)
+## 4. Tech stack (decided 28 Nov 2026)
 
 Already in repo:
 - Next.js 16 (App Router, `src/app`), React 19, TypeScript
 - Tailwind CSS v4 (via `@tailwindcss/turbopack`)
 - `next.config.ts`: `cacheComponents`, `partialPrefetching`, `reactCompiler` enabled
 
-Proposed (confirm with client — goal is **lowest monthly cost without hurting performance**):
-| Need | Proposal | Why |
+Goal: **lowest monthly cost without hurting performance.**
+| Need | Decision | Why |
 |---|---|---|
-| File storage | **Cloudflare R2** (client's choice) | No egress fees — ideal for a download site. 10 GB free, then ~$0.015/GB-month |
-| Uploads | Presigned multipart uploads straight from browser → R2 | Large files never pass through our server |
-| Downloads | Short-lived presigned R2 URLs (or R2 custom domain + token) | Prevents hotlinking, enables download counts |
-| Database | Postgres (Neon or Supabase free tier) + Drizzle ORM | Free to start, scales cheaply |
-| Auth | Better Auth (admin/staff login only, unless public accounts are needed) | Self-hosted, free, supports roles |
-| Posters/metadata | TMDB API (movies/series), AniList (anime), IGDB/RAWG (games) — or manual upload | Saves admin time; must credit TMDB |
-| Hosting | Vercel (Hobby is non-commercial only — if the site runs ads, use Pro or Cloudflare via OpenNext) | Decide based on monetisation |
+| Database | **Neon Postgres** (managed; free tier to start; use the *pooled* connection URL) | Same Postgres as a self-hosted server, but no backups/ops. Supabase free tier pauses after a week idle |
+| DB access | **`pg` (node-postgres) + raw parameterized SQL — no ORM** | Ravish's company uses this (SDS HR portal pattern) and he wants to learn Postgres. Explain the SQL as we write it |
+| Migrations | Numbered plain `.sql` files + tiny `migrate.ts` runner with a `_migrations` table | Same as the HR portal; one tool, schema visible in git |
+| File storage | **Cloudflare R2**: private `files` bucket (pack zips) + public `media` bucket (posters/previews, custom domain) | No egress fees. 10 GB free, then ~$0.015/GB-month |
+| Uploads | Presigned **multipart** uploads browser → R2, with Uppy (`@uppy/aws-s3`) in the admin only | 1–7 GB files never pass through our server; resumable, with progress |
+| Downloads | `/api/download/[id]` → count +1 → 302 to a ~5-min presigned GET URL | Prevents hotlinking, enables download counts |
+| Images | Resize posters with `sharp` at upload (2–3 sizes) → R2 `media`; `next/image` custom loader | Avoids Vercel image-optimisation quotas |
+| Auth | **Better Auth** (owner + staff only; Discord and/or email login), using the same `pg` Pool; its tables go into our `.sql` migrations | Free, self-hosted, secure; no hand-rolled JWT code |
+| Permissions | Own model: `role` (owner/staff) + `permissions text[]` flags; `can(user, "pack.delete")` checked in every server action | Exactly the granular control the client asked for |
+| Search | Postgres full-text + `pg_trgm` (typo-tolerant) | No paid search service |
+| Metadata import | TMDB (movies/series), AniList (anime), SteamGridDB (game 2:3 posters) — or manual | Saves admin time; must credit TMDB |
+| Caching | Next 16 `'use cache'` + `cacheTag` / `revalidateTag` on admin writes | Public pages stay static-fast |
+| Spam/abuse | Cloudflare Turnstile + rate limiting on request form and downloads | Free |
+| Hosting | **Vercel** during development; at launch Vercel Pro ($20) or Cloudflare via OpenNext ($5) if the site is monetised (Hobby is non-commercial) | Keep code portable — no Vercel-only APIs |
 
-Rough monthly cost to give the client after setup: near ₹0 at the start (free tiers) + domain; grows mainly with R2 storage.
+**Raw SQL rules:**
+- Always use `$1, $2` params; never interpolate values into SQL.
+- Never use `SELECT *`; list the columns.
+- All SQL lives in `src/db/queries/*.ts` (`import "server-only"`), with hand-written row types in `src/db/types.ts`.
+- Wrap multi-step writes in `withTransaction()`.
+- Use `COUNT(*) OVER()` for paginated totals.
 
-## 5. Data model (draft)
+**Layout:** `src/db/{pool.ts, migrate.ts, seed.ts, migrations/, queries/, types.ts}`.
 
-- **Category**: anime | movie | series | game (admin-editable list)
-- **Source**: title, slug, category, poster (2:3), banner, year, description, tags
-- **Character**: name, slug, image, belongs to a Source
-- **Pack**: title, type (`scenepack` | `clippack`), source, character(s), quality (e.g. 1080p/4K), file size, R2 key, preview image/video, download count, uploaded by, status (draft/published), timestamps
-- **Request**: what was requested, requester info, status (open / in progress / done / rejected)
-- **User (staff)**: name, email, role, permissions
-- **Permission**: granular flags, e.g. `pack.upload.scenepack`, `pack.upload.clippack`, `pack.edit.own`, `pack.edit.any`, `pack.delete`, `source.manage`, `request.manage`, `user.manage`, `admin.full`
+Rough monthly cost after setup: near ₹0 at the start (free tiers) + domain (~₹800–1000/yr). It grows mainly with R2 storage.
+
+## 5. Data model (draft — finalise in Phase B)
+
+- **categories**: anime | movies | series | games (admin-editable list)
+- **sources**: title, slug, category, year, description, poster/backdrop keys, tmdb/anilist id, status (new/working/remaking), featured, published
+- **characters**: name, slug, image, belongs to a source
+- **packs**: type (`scenepack` | `clippack`), source, character, quality (1080p/2K/4K/REMUX), season label ("S1 EP2", "S2", "Chapter 3"; none for films), audio (dub/sub, anime only), duration, clips, size, credit (who cut it), description, R2 file key, preview clip, status (draft/published), uploaded_by, timestamps. These fields come from the editpacks pack rows.
+- **pack_downloads**: pack + day + count (daily totals → "Top 10 this week")
+- **requests**: what was requested, requester, votes, status (open / in progress / done / rejected), linked pack
+- **users / sessions / accounts**: Better Auth tables + `role` (owner/staff) + `permissions text[]`
+- **Permission flags**, e.g. `pack.upload.scenepack`, `pack.upload.clippack`, `pack.edit.own`, `pack.edit.any`, `pack.delete`, `source.manage`, `request.manage`, `user.manage`, `admin.full`
+- **audit_log**: who did what (owner can see helper activity)
+- **homepage**: hero slides and featured order (admin-managed site content)
 
 ## 6. Build order
 
@@ -113,13 +151,17 @@ Rough monthly cost to give the client after setup: near ₹0 at the start (free 
    - Tools "coming soon" teaser
    - Footer (Instagram, links)
    - Deploy a preview link for the client
-2. Design system: colors, glass card, buttons, poster card, skeleton loaders — reuse everywhere ← NEXT (mostly done; skeleton loaders still pending)
-3. Remaining public pages with mock data (category, source, character, pack, search, request)
-4. Backend: DB schema, R2 setup, API / server actions
-5. Admin auth + permission system
-6. Admin panel: sources, characters, packs, upload flow (study editpacks uploader first), requests, users/permissions, site content
-7. Connect public pages to real data, SEO (metadata, sitemap, OG images), performance pass
-8. Migrate content from the old site (if needed), deploy to production domain
+2. Design system ✅ (done with the homepage; add skeleton loaders as pages need them)
+
+Main development phases (agreed 28 Nov). Ask the client each phase's question only when we get there:
+| Phase | Work | Ask the client then |
+|---|---|---|
+| **A** ✅ 28 Nov | Public pages with mock data: category, source, pack detail, search, request, Tools "coming soon", /trending, /new, /packs, 404. Pending: client review | — (design already approved) |
+| **B** ← NEXT | Backend foundation: Neon + `pg` + `.sql` migrations, seed from mock data, R2 buckets, env | Packs as files (zip/mp4) or Drive/Mega links? |
+| **C** | Auth + permissions (Better Auth, owner bootstrap, staff invites) | Staff login via Discord or email? Do visitors need accounts? |
+| **D** | Admin panel: dashboard, sources (TMDB/AniList import) + characters, pack upload, requests, staff & permissions, homepage content | Editpacks admin walkthrough (client offered) |
+| **E** | Wire public pages to the DB: downloads, search, caching, SEO (metadata, sitemap, OG images) | Requests via site form, Discord, or both? |
+| **F** | Launch: migrate old content, domain, production deploy | Old content size/location, domain, logo, final name, monetisation |
 
 ## 7. Open questions (ask the client)
 
