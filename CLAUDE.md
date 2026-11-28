@@ -62,7 +62,7 @@ Rules:
   - Run `npx next typegen` before `tsc` after adding routes (`PageProps<"/route">` types).
 - Hero gotcha: keep decorative glows away from the hero's bottom edge, otherwise `overflow-hidden` clips them into a visible line.
 - **Mock data:** `src/lib/mock-data.ts` (real titles; images from TMDB / AniList / Steam, allowed in `next.config.ts` `remotePatterns`). TMDB credit is in the footer.
-- Dev gotcha: after adding a new `@utility` in `globals.css`, restart `next dev` if the class doesn't appear (Tailwind HMR cache).
+- Dev gotcha: a long-running `next dev` can keep serving stale CSS after `globals.css` changes. New `@utility` classes and even plain classes can go missing. On 28 Nov `poster-grid` was missing, so every grid card rendered full-width and blurry. **Restart `next dev` after editing `globals.css`**, and verify CSS with a production build (`next build && next start`). Prefer plain classes in `@layer components` for multi-rule layout helpers (`poster-grid` is one).
 
 ## 3. Scope (agreed for ₹10k, initial build)
 
