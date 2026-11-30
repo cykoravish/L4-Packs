@@ -223,7 +223,37 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
    - Each pending file runs inside a transaction.
    - Ran it: nothing was pending yet, and `_migrations` exists.
 
-**Current step: Step 10, not done yet**
+**Step 10 ✅ done (30 Nov):** `001_categories.sql` migrated. His first try used `{ }` instead of `( )`; the transaction rolled it back, and we taught that.
+
+**Step 10b ✅:** re-run said "Nothing to run". On 30 Nov we also showed him the full DB design overview: tables, FKs, ON DELETE RESTRICT for packs, the host CHECK, and the build order.
+
+**Step 11a/b ✅:** inserted the `anime` row (after fixing double quotes → single quotes) and SELECTed it. We also explained pgAdmin's Execute query vs Execute script, and why timestamptz shows +05:30.
+
+**Step 11c ✅:** he hit the PK, CHECK and NOT NULL errors. He said he understood the UNIQUE slug one. We taught SQL state codes 23505, 23514 and 23502 (for friendly admin errors later).
+
+**Step 11d ✅:** UPDATE + RETURNING worked. He first quoted the RETURNING columns as `'id'` and got literals back, which taught the quote rule. He also did the BEGIN / UPDATE / ROLLBACK demo.
+
+**Step 12 ✅ (30 Nov):** `002_sources.sql` migrated. We explained that `ON DELETE RESTRICT` blocks deleting the parent, and compared it with CASCADE and SET NULL.
+
+**Step 12b ✅:** FK practice done. Naruto is source id 1. He hit the FK errors 23503 and the RESTRICT error.
+
+**Step 13 ✅ (30 Nov):** `003_characters.sql` migrated, and the file is correct.
+
+**Current step: Step 13b.**
+- Multi-row INSERT of the Naruto characters.
+- Hit the composite UNIQUE error.
+- First JOIN (characters + sources).
+- CASCADE demo inside BEGIN / ROLLBACK.
+
+**Original Step 13 brief (for reference):** he writes `003_characters.sql`.
+- New concepts: `ON DELETE CASCADE`, the FK type must match (`bigint`), and the composite `UNIQUE (source_id, slug)`. That unique constraint's index also serves the FK, so no extra index is needed.
+
+**Original Step 12 brief (for reference):** he writes `002_sources.sql`.
+- New concepts: identity id, `REFERENCES` + `ON DELETE RESTRICT`, `boolean`, `CHECK (x IN …)` (passes on NULL), and an index on the FK column.
+- `characters` comes next as `003`.
+- Later, `categories` needs `group_label`, `people` and `ambient`. Add them with an `ALTER TABLE` migration, which teaches ALTER.
+
+**Original Step 10 brief (for reference)**
 - Ravish creates `src/db/migrations/001_categories.sql` himself.
 - The SQL was already given to him. It has these columns, and it deliberately stores no counts, because counts are derived:
   - `id text PRIMARY KEY` (values `anime`, `movie`, `series`, `game`)
