@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronUp, Clock, Sparkles } from "lucide-react";
-import { getCategory, requests, type RequestStatus } from "@/lib/mock-data";
+import { Check, ChevronUp, Clock, Sparkles, X } from "lucide-react";
+import type { RequestListItem } from "@/db/queries/requests";
+import type { RequestStatus } from "@/db/types";
 import { FilterChip } from "@/components/browse/filter-chip";
 import { cn } from "@/lib/utils";
 
@@ -10,17 +11,18 @@ const statusUi: Record<RequestStatus, { label: string; className: string; icon: 
   open: { label: "Open", className: "bg-white/[0.06] text-white/60 ring-white/10", icon: Clock },
   "in-progress": { label: "In progress", className: "bg-amber-400/12 text-amber-300 ring-amber-300/25", icon: Sparkles },
   done: { label: "Uploaded", className: "bg-accent-400/12 text-accent-300 ring-accent-400/25", icon: Check },
+  rejected: { label: "Rejected", className: "bg-white/[0.04] text-white/35 ring-white/10", icon: X },
 };
 
-const filters: { id: "all" | RequestStatus; label: string }[] = [
+const filters: { id: "all" | Exclude<RequestStatus, "rejected">; label: string }[] = [
   { id: "all", label: "All" },
   { id: "open", label: "Open" },
   { id: "in-progress", label: "In progress" },
   { id: "done", label: "Uploaded" },
 ];
 
-/** Most-requested board with local upvotes (votes persist once requests live in Postgres). */
-export function RequestBoard() {
+/** Most-requested board. Requests Postgres se aati hain; upvote abhi sirf browser mein hai (save Phase E mein). */
+export function RequestBoard({ requests }: { requests: RequestListItem[] }) {
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
   const [voted, setVoted] = useState<Record<string, boolean>>({});
 
@@ -66,7 +68,7 @@ export function RequestBoard() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-medium text-white/90">{r.title}</p>
                 <p className="mt-0.5 truncate font-mono text-[11px] text-white/40">
-                  {r.source} · {getCategory(r.category).label} · {r.ago}
+                  {[r.source_name, r.category_label, r.ago].filter(Boolean).join(" · ")}
                 </p>
               </div>
               <span

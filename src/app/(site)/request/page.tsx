@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { RequestBoard } from "@/components/request/request-board";
 import { RequestForm } from "@/components/request/request-form";
 import { Skeleton } from "@/components/ui/skeleton";
+import { listRequests } from "@/db/queries/requests";
 
 export const metadata: Metadata = {
   title: "Request a pack",
@@ -48,8 +49,16 @@ export default function RequestPage() {
         <Suspense fallback={<Skeleton className="h-[460px] w-full rounded-2xl" />}>
           <RequestForm />
         </Suspense>
-        <RequestBoard />
+        <Suspense fallback={<Skeleton className="h-[460px] w-full rounded-2xl" />}>
+          <DbRequestBoard />
+        </Suspense>
       </div>
     </section>
   );
+}
+
+// Server pe DB se requests laata hai (cached), phir browser wale board ko de deta hai
+async function DbRequestBoard() {
+  const requests = await listRequests();
+  return <RequestBoard requests={requests} />;
 }

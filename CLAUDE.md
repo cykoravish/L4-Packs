@@ -163,7 +163,7 @@ Goal: **lowest monthly cost without hurting performance.**
 - Wrap multi-step writes in `withTransaction()`.
 - Use `COUNT(*) OVER()` for paginated totals.
 
-**Layout:** `src/db/{pool.ts, check.ts, migrate.ts, seed.ts, migrations/, queries/, types.ts}`. Scripts run with `tsx --env-file=.env.local`: `npm run db:check` tests the connection, `npm run db:migrate` runs pending migrations. `pool.ts` has no `server-only` import because the scripts import it too; only `queries/*.ts` use `server-only`.
+**Layout:** `src/db/{pool.ts, check.ts, migrate.ts, seed.ts, migrations/, queries/, types.ts}`. Scripts run with `tsx --env-file=.env.local`: `npm run db:check` tests the connection, `npm run db:migrate` runs pending migrations, `npm run db:seed` wipes and refills the local DB from mock data. `pool.ts` has no `server-only` import because the scripts import it too; only `queries/*.ts` use `server-only`.
 
 Rough monthly cost after setup: near ₹0 at the start (free tiers) + domain (~₹800–1000/yr). It grows mainly with R2 storage.
 
@@ -198,7 +198,7 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
 | Phase | Work | Ask the client then |
 |---|---|---|
 | **A** ✅ 28 Nov | Public pages with mock data: category, source, pack detail, search, request, Tools "coming soon", /trending, /new, /packs, 404. Pending: client review | — (design already approved) |
-| **B** ← IN PROGRESS (teaching mode) | Backend foundation: local Postgres (Neon later) + `pg` + `.sql` migrations, seed from mock data, R2 buckets, env | ✅ Answered 28 Nov: R2 files + optional Mega/Drive links |
+| **B** ✅ 1 Dec, except R2 (teaching mode) | Backend foundation: local Postgres (Neon later) + `pg` + `.sql` migrations 001–008, seed from mock data, `/request` wired to the DB. R2 buckets + env still pending (needs a Cloudflare account) | ✅ Answered 28 Nov: R2 files + optional Mega/Drive links |
 | **C** | Auth + permissions (Better Auth, owner bootstrap, staff invites) | Staff login via Discord or email? Do visitors need accounts? |
 | **D** | Admin panel: dashboard, sources (TMDB/AniList import) + characters, pack upload, requests, staff & permissions, homepage content | Editpacks admin walkthrough (client offered) |
 | **E** | Wire public pages to the DB: downloads, search, caching, SEO (metadata, sitemap, OG images) | Requests via site form, Discord, or both? |
@@ -239,11 +239,62 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
 
 **Step 13 ✅ (30 Nov):** `003_characters.sql` migrated, and the file is correct.
 
-**Current step: Step 13b.**
-- Multi-row INSERT of the Naruto characters.
-- Hit the composite UNIQUE error.
-- First JOIN (characters + sources).
-- CASCADE demo inside BEGIN / ROLLBACK.
+**Step 13b ✅ (1 Dec):** we re-explained that `ON DELETE` is the trigger and `CASCADE` / `RESTRICT` is the action, and taught JOIN from scratch with tiny tables. He then said "go ahead", so we assumed the practice queries were done.
+
+**Step 14 ✅ (1 Dec):** `004_packs.sql` migrated, and the file is correct.
+
+**Step 14b ✅ (1 Dec):** the host CHECK test, the 3-table JOIN and the LEFT JOIN vs JOIN comparison are all done. The test packs are in the DB: one R2 pack for Itachi and one Mega pack with no character.
+
+**Step 15 ✅ (1 Dec):** `005_pack_downloads.sql` migrated, and the file is correct.
+
+**Step 15b ✅ (1 Dec):** UPSERT, identity gaps and the GROUP BY / SUM top-this-week query are done.
+
+**Step 16 onward: Claude finished Phase B's schema and seed on 1 Dec, at Ravish's request ("phase B tum complete krr do").** These files were written by Claude, not typed by Ravish, so walk him through any of them if he asks.
+- `006_requests.sql`
+  - `ON DELETE SET NULL` on `category_id` and `pack_id`.
+  - `votes` is a plain counter. Vote dedupe (a `request_votes` table) is decided in Phase C/E, together with the visitor-accounts question.
+- `007_resources.sql`
+  - One `resources` table with `kind` = music / sfx / voice-line / picture.
+  - Kind-specific columns: `artist`, `music_kind`, `folder`, `source_id`, `character_id`.
+  - A `resources_kind_fields` CHECK and the same host CHECK as packs.
+  - Plus a `resource_downloads` table (daily rows).
+- `008_category_flags.sql`: an `ALTER TABLE` that adds `group_label`, `people` and `ambient`.
+- `src/db/seed.ts` (`npm run db:seed`)
+  - It TRUNCATEs every content table with `RESTART IDENTITY CASCADE`, then inserts all the mock data in one transaction.
+  - It refuses to run unless `DATABASE_URL` points at localhost, or `--force` is passed.
+  - Mapping:
+    - Mock pack downloads are split across 7 daily rows using `generate_series`.
+    - R2 packs get `file_key = packs/<mockId>.zip`.
+    - Mega / Drive packs get fake links.
+    - `ago` is converted into a timestamp.
+  - Result: 10 categories, 116 sources, 446 characters, 1156 packs, 10 requests, 106 resources. Seeding takes ~3 s.
+  - Ravish's practice rows (Naruto etc.) were wiped by the seed.
+- `src/db/types.ts`: `RequestStatus` and `RequestRow`. Note: pg returns `bigint` ids as **strings**.
+- `src/db/queries/requests.ts`
+  - `listRequests()` uses `'use cache'` + `cacheTag("requests")` + `cacheLife("minutes")`, with a LEFT JOIN to categories.
+  - `ago` is computed inside the cached function, because Cache Components forbids `Date.now()` during render.
+- **`/request` reads from the DB** (the first wired page). `DbRequestBoard`, an async server component inside `<Suspense>`, passes the rows to the client `RequestBoard` (now prop-driven, with a `rejected` status).
+- Installed `server-only`.
+- ⚠️ **Any build now needs `DATABASE_URL`.** A Vercel preview deploy will fail until Neon is set up and the env var is added there. Don't push to the preview without that.
+- **Still open in Phase B:** R2 buckets and env vars. These need Ravish's or the client's Cloudflare account, so ask who owns and pays for it.
+- **Mock URLs vs DB ids:** the mock pack ids (`jujutsu-kaisen-1a`) are not in the DB. Pack URLs become `/pack/<numeric id>` when the pages are wired in Phase E.
+
+**Original Step 15 brief (for reference):** he writes `005_pack_downloads.sql`.
+- New concepts:
+  - The `date` type.
+  - A composite `PRIMARY KEY (pack_id, day)`.
+  - One row per pack per day, instead of a row per download or a counter on `packs`.
+  - CASCADE for stats.
+- Next is 15b: the UPSERT practice `INSERT … ON CONFLICT (pack_id, day) DO UPDATE SET downloads = pack_downloads.downloads + 1`, then a GROUP BY / SUM "top this week" query.
+
+**Original Step 14 brief (for reference):** he writes `004_packs.sql`.
+- New concepts:
+  - `bigint` for `size_bytes` (7 GB is more than integer's max of 2.1B).
+  - Store raw values (`duration_seconds`) and format them in the UI.
+  - A multi-column CHECK (`packs_host_target`): r2 → `file_key`, mega/drive → `external_url`.
+  - `IS NULL` / `IS NOT NULL`.
+  - A composite index `(status, published_at DESC)`.
+- `uploaded_by` is added later with ALTER in Phase C, once the users table exists.
 
 **Original Step 13 brief (for reference):** he writes `003_characters.sql`.
 - New concepts: `ON DELETE CASCADE`, the FK type must match (`bigint`), and the composite `UNIQUE (source_id, slug)`. That unique constraint's index also serves the FK, so no extra index is needed.
