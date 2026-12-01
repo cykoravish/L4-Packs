@@ -150,7 +150,7 @@ export function PackBrowser({ packs, characters, sourceTitle, groupLabel = "Char
               {g.name}
               <span className="font-mono text-[11px] font-normal text-white/35">{g.items.length}</span>
             </h2>
-            <div className="space-y-2">
+            <div className="scroll-reveal space-y-2">
               {g.items.map((p) => (
                 <PackRow key={p.id} pack={p} />
               ))}

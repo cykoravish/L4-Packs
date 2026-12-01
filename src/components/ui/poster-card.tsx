@@ -9,16 +9,16 @@ import { StatusBadge } from "./badges";
 export const POSTER_SIZES = "(min-width: 1920px) 252px, (min-width: 1280px) 220px, (min-width: 768px) 180px, 140px";
 
 /**
- * 2:3 cards (PosterCard + PackCard) ka common hover motion: frame upar uthta hai, pointer ki taraf
- * tilt hota hai (TiltLayer + .poster-frame), shadow gehri aur ring bright hoti hai; press pe thoda chhota.
+ * 2:3 cards (PosterCard + PackCard) ka common frame. Hover motion zyadatar globals.css mein hai
+ * (`.poster-frame`, `.poster-img`, `.poster-edge`, `.poster-glare`): frame uthta aur pointer ki taraf
+ * jhukta hai, image ulti disha mein khiskti hai (depth), aur border pe lime roshni pointer ke saath chalti hai.
  */
 export const posterFrameClass = (group: "card" | "pack") =>
   cn(
     "poster-frame relative aspect-[2/3] overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.08]",
-    "transition-[transform,translate,scale,box-shadow] duration-500 ease-(--ease-out-expo)",
     group === "card"
-      ? "group-hover/card:-translate-y-1.5 group-hover/card:shadow-[0_26px_44px_-22px_rgb(0_0_0/0.95)] group-hover/card:ring-white/25 group-active/card:scale-[0.98] group-focus-visible/card:ring-2 group-focus-visible/card:ring-accent-400"
-      : "group-hover/pack:-translate-y-1.5 group-hover/pack:shadow-[0_26px_44px_-22px_rgb(0_0_0/0.95)] group-hover/pack:ring-white/25 group-active/pack:scale-[0.98] group-focus-visible/pack:ring-2 group-focus-visible/pack:ring-accent-400",
+      ? "group-active/card:scale-[0.98] group-focus-visible/card:ring-2 group-focus-visible/card:ring-accent-400"
+      : "group-active/pack:scale-[0.98] group-focus-visible/pack:ring-2 group-focus-visible/pack:ring-accent-400",
   );
 
 type PosterCardProps = {
@@ -27,16 +27,19 @@ type PosterCardProps = {
   showCategory?: boolean;
   /** Fill the grid cell instead of the fixed --poster-w (grids size their columns from --poster-w) */
   fluid?: boolean;
+  /** Top 10 row: card ke top-left kone pe rank ka notch (status badge tab top-right chala jaata hai) */
+  rank?: number;
 };
 
 /** 2:3 poster card used in every source row and grid. Width comes from --poster-w so everything matches. */
-export function PosterCard({ source, className, showCategory = true, fluid = false }: PosterCardProps) {
+export function PosterCard({ source, className, showCategory = true, fluid = false, rank }: PosterCardProps) {
   const category = getCategory(source.category);
 
   return (
     <Link
       href={`/source/${source.slug}`}
       data-tilt
+      data-morph={`poster-${source.slug}`}
       className={cn(
         "group/card block shrink-0 snap-start outline-none",
         fluid ? "w-full" : "w-(--poster-w)",
@@ -50,23 +53,52 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
           fill
           sizes={POSTER_SIZES}
           quality={75}
-          className={cn(
-            "object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover/card:scale-[1.06]",
-            category.people && "object-top",
-          )}
+          className={cn("poster-img object-cover", category.people && "object-top")}
         />
 
-        {/* Hover: neeche se shade upar aata hai, pack count aur arrow ke saath */}
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/85 via-black/35 to-transparent opacity-0 transition-opacity duration-500 group-hover/card:opacity-100" />
-        <div className="absolute inset-x-2.5 bottom-2.5 flex translate-y-2 items-center justify-between opacity-0 transition-[opacity,translate] duration-500 ease-(--ease-out-expo) group-hover/card:translate-y-0 group-hover/card:opacity-100">
-          <span className="font-mono text-[10.5px] text-white/85">{source.packs} packs</span>
-          <span className="grid size-7 place-items-center rounded-full bg-accent-400 text-on-accent">
-            <ArrowUpRight className="size-3.5 transition-transform duration-500 ease-(--ease-spring) group-hover/card:rotate-45" />
+        {/* Hover: neeche se shade aur info panel (title, saal, characters, category, packs) upar aata hai */}
+        <div className="poster-shade" />
+        <div className="poster-info">
+          <span className="poster-info-row inline-flex w-fit items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[9.5px] tracking-[0.12em] text-white/80 uppercase ring-1 ring-white/15 backdrop-blur-sm">
+            {category.label}
           </span>
+          <p className="poster-info-row mt-2 line-clamp-2 font-display text-[15px] leading-[1.1] font-bold tracking-[-0.01em] text-white">
+            {source.title}
+            {!category.people && <span className="font-semibold text-white/45"> ({source.year})</span>}
+          </p>
+          <p className="poster-info-row mt-1.5 line-clamp-2 text-[11px] leading-snug text-white/60">
+            {source.characters.join(", ")}
+          </p>
+          <div className="poster-info-row mt-2.5 flex items-center justify-between">
+            <span className="font-mono text-[10.5px] text-white/85">{source.packs} packs</span>
+            <span className="grid size-7 place-items-center rounded-full bg-accent-400 text-on-accent shadow-[0_6px_18px_-4px_rgb(195_239_46/0.6)]">
+              <ArrowUpRight className="size-3.5 transition-transform duration-500 ease-(--ease-spring) group-hover/card:rotate-45" />
+            </span>
+          </div>
         </div>
 
         <div className="poster-glare" />
-        {source.status && <StatusBadge status={source.status} className="absolute top-2 left-2" />}
+        <div className="poster-edge" />
+        {source.status && (
+          <StatusBadge status={source.status} className={cn("poster-badge absolute top-2", rank ? "right-2" : "left-2")} />
+        )}
+        {rank !== undefined && (
+          // Card se juda hua dark notch: top 3 lime mein, baaki white
+          <span
+            aria-label={`Rank ${rank}`}
+            className="absolute top-0 left-0 flex items-baseline gap-px rounded-br-xl bg-ink-950/85 py-1 pr-2.5 pl-2 shadow-[0_6px_16px_-6px_rgb(0_0_0/0.8)] ring-1 ring-white/10 backdrop-blur-sm"
+          >
+            <span className="font-mono text-[10px] text-white/45">#</span>
+            <span
+              className={cn(
+                "font-display text-[19px] leading-none font-extrabold tracking-[-0.03em]",
+                rank <= 3 ? "text-accent-300" : "text-white",
+              )}
+            >
+              {rank}
+            </span>
+          </span>
+        )}
       </div>
 
       <div className="mt-2.5">

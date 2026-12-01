@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { Clock, Film, Flame, MessageSquarePlus, Scissors, Search, Wrench } from "lucide-react";
-import { categories, type CategoryId } from "@/lib/mock-data";
+import { ArrowUpRight, Clock, Film, Flame, MessageSquarePlus, Scissors, Search, Wrench } from "lucide-react";
+import { categories, sourcesByCategory, type CategoryId } from "@/lib/mock-data";
 import { resources, type ResourceId } from "@/lib/mock-resources";
 import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -15,6 +16,9 @@ const resourceNotes: Record<ResourceId, string> = {
   pictures: "pictures",
 };
 
+/** In resources ke pill mein chhota equalizer naachta hai */
+const audioResources = new Set<ResourceId>(["voice-lines", "music", "sfx"]);
+
 const shortcuts = [
   { label: "Scenepacks", note: "Full scenes", href: "/packs?type=scenepack", icon: Film },
   { label: "Clip packs", note: "Short cuts", href: "/packs?type=clippack", icon: Scissors },
@@ -22,6 +26,17 @@ const shortcuts = [
   { label: "New", note: "Just dropped", href: "/new", icon: Clock },
   { label: "Request", note: "Ask for a pack", href: "/request", icon: MessageSquarePlus },
 ];
+
+/** Har category ke 3 sabse zyada download hone wale titles ke posters (tile ka pankha) */
+const fanPosters = Object.fromEntries(
+  categories.map((c) => [
+    c.id,
+    [...sourcesByCategory(c.id)]
+      .sort((a, b) => b.downloads - a.downloads)
+      .slice(0, 3)
+      .map((s) => s.poster),
+  ]),
+) as Record<CategoryId, string[]>;
 
 type BrowseProps = {
   /** Is category / resource ka tile highlight hoga */
@@ -31,9 +46,10 @@ type BrowseProps = {
 };
 
 /**
- * "Browse" block: row 1 = saari categories (rounded squares), row 2 = resources, Tools aur
- * shortcuts (circles). Homepage, category pages aur resources hub sab yahi use karte hain.
- * Phone pe har row side mein scroll hoti hai; lg se upar har row poori width ka 10-column grid hai.
+ * "Browse" block (client feedback 1 Dec: editpacks jaisa na lage, apna style ho).
+ * Row 1 = categories: har tile mein us category ke 3 posters taash ki tarah fanned, hover pe pankha khulta hai.
+ * Row 2 = resources, Tools aur shortcuts: pills (audio wale pills mein chhota equalizer).
+ * Phone pe har row side mein scroll hoti hai; md se grid ban jaati hai.
  */
 export function Browse({ active, heading = true }: BrowseProps) {
   return (
@@ -60,115 +76,210 @@ export function Browse({ active, heading = true }: BrowseProps) {
         </div>
       )}
 
-      <div className="space-y-5 sm:space-y-6">
-        <TileRow label="Categories">
-          {categories.map((c) => (
-            <Tile key={c.id} href={c.href} label={c.plural} note={`${c.titles} titles`} active={c.id === active}>
-              <CategoryIcon id={c.id} className="size-[22px] sm:size-6" />
-            </Tile>
-          ))}
-        </TileRow>
+      <div className="space-y-6 sm:space-y-7">
+        <div>
+          <RowLabel>Categories</RowLabel>
+          <div
+            role="list"
+            aria-label="Categories"
+            className="no-scrollbar rail-pad flex snap-x gap-3 overflow-x-auto py-1 md:grid md:grid-cols-5 md:overflow-visible 2xl:grid-cols-10"
+          >
+            {categories.map((c) => (
+              <CategoryTile
+                key={c.id}
+                href={c.href}
+                label={c.plural}
+                note={`${c.titles} titles`}
+                posters={fanPosters[c.id]}
+                people={c.people}
+                active={c.id === active}
+                icon={<CategoryIcon id={c.id} className="size-4" />}
+              />
+            ))}
+          </div>
+        </div>
 
-        <TileRow label="Resources and shortcuts">
-          {resources.map((r) => (
-            <Tile
-              key={r.id}
-              round
-              href={r.href}
-              label={r.label}
-              note={`${formatCount(r.count)} ${resourceNotes[r.id]}`}
-              active={r.id === active}
-            >
-              <ResourceIcon id={r.id} className="size-[22px] sm:size-6" />
-            </Tile>
-          ))}
-          <Tile round href="/tools" label="Tools" note="Soon" muted active={active === "tools"}>
-            <Wrench className="size-[22px] sm:size-6" />
-          </Tile>
-          {shortcuts.map((s) => (
-            <Tile key={s.label} round href={s.href} label={s.label} note={s.note}>
-              <s.icon className="size-[22px] sm:size-6" />
-            </Tile>
-          ))}
-        </TileRow>
+        <div>
+          <RowLabel>Resources & shortcuts</RowLabel>
+          <div
+            role="list"
+            aria-label="Resources and shortcuts"
+            className="no-scrollbar rail-pad flex snap-x gap-3 overflow-x-auto py-1 md:grid md:grid-cols-5 md:overflow-visible"
+          >
+            {resources.map((r) => (
+              <Pill
+                key={r.id}
+                href={r.href}
+                label={r.label}
+                note={`${formatCount(r.count)} ${resourceNotes[r.id]}`}
+                active={r.id === active}
+                eq={audioResources.has(r.id)}
+                icon={<ResourceIcon id={r.id} className="size-[18px]" />}
+              />
+            ))}
+            <Pill href="/tools" label="Tools" note="Coming soon" muted active={active === "tools"} icon={<Wrench className="size-[18px]" />} />
+            {shortcuts.map((s) => (
+              <Pill key={s.label} href={s.href} label={s.label} note={s.note} icon={<s.icon className="size-[18px]" />} />
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
-function TileRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div
-      role="list"
-      aria-label={label}
-      className="no-scrollbar rail-pad flex snap-x gap-3 overflow-x-auto pt-1 pb-1 sm:gap-4 lg:grid lg:grid-cols-10 lg:gap-x-3 lg:overflow-visible"
-    >
-      {children}
-    </div>
-  );
+function RowLabel({ children }: { children: React.ReactNode }) {
+  return <p className="shell mb-2.5 font-mono text-[10px] tracking-[0.18em] text-white/35 uppercase">{children}</p>;
 }
 
-function Tile({
+function CategoryTile({
   href,
   label,
   note,
-  muted,
+  posters,
+  people,
   active,
-  round,
-  children,
+  icon,
 }: {
   href: string;
   label: string;
   note: string;
-  muted?: boolean;
+  posters: string[];
+  people?: boolean;
   active?: boolean;
-  round?: boolean;
-  children: React.ReactNode;
+  icon: React.ReactNode;
 }) {
+  // beech wala poster sabse upar: order [left, right, center] taaki center last mein paint ho
+  const fan = [
+    { src: posters[1], i: -1 },
+    { src: posters[2], i: 1 },
+    { src: posters[0], i: 0 },
+  ].filter((p) => p.src);
+
   return (
-    <div role="listitem" className="shrink-0 snap-start lg:flex lg:justify-center">
+    <div role="listitem" className="shrink-0 snap-start">
       <Link
         href={href}
         aria-current={active ? "page" : undefined}
-        className="group/tile flex w-[78px] flex-col items-center gap-2.5 outline-none sm:w-[90px] lg:w-full lg:max-w-[112px]"
+        className={cn(
+          "browse-tile group/tile relative flex h-[184px] w-[150px] flex-col overflow-hidden rounded-[22px] border outline-none md:w-full",
+          "bg-[linear-gradient(180deg,rgb(255_255_255/0.055),rgb(255_255_255/0.012))]",
+          "transition-[border-color,box-shadow,translate] duration-500 ease-(--ease-out-expo)",
+          "hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-accent-400 active:translate-y-0",
+          active
+            ? "border-accent-400/45 shadow-[0_18px_40px_-22px_rgb(195_239_46/0.45)]"
+            : "border-white/[0.08] hover:border-white/20 hover:shadow-[0_22px_40px_-24px_rgb(0_0_0/0.95)]",
+        )}
+      >
+        {/* neeche se lime roshni, hover / active pe */}
+        <span
+          aria-hidden
+          className={cn(
+            "absolute -bottom-20 left-1/2 h-36 w-[130%] -translate-x-1/2 rounded-full bg-accent-400/20 blur-2xl transition-opacity duration-500",
+            active ? "opacity-100" : "opacity-0 group-hover/tile:opacity-100",
+          )}
+        />
+
+        <div className="fan relative mx-3 mt-3.5 h-[92px] md:h-[100px]" aria-hidden>
+          {fan.map((p) => (
+            <span
+              key={p.i}
+              className={cn(
+                "fan-card overflow-hidden rounded-lg bg-ink-800 shadow-[0_10px_24px_-8px_rgb(0_0_0/0.9)] ring-1 ring-white/15",
+                p.i === 0 && "fan-card-center",
+              )}
+              style={{ "--i": p.i, "--d": Math.abs(p.i) } as React.CSSProperties}
+            >
+              <Image src={p.src} alt="" fill sizes="120px" quality={75} className={cn("object-cover", people && "object-top")} />
+              {p.i !== 0 && <span className="absolute inset-0 bg-ink-950/35" />}
+            </span>
+          ))}
+        </div>
+
+        <div className="relative mt-auto flex items-center gap-2.5 p-3">
+          <span
+            className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-xl ring-1 transition-colors duration-300",
+              active
+                ? "bg-accent-400/15 text-accent-300 ring-accent-400/30"
+                : "bg-white/[0.06] text-white/75 ring-white/10 group-hover/tile:text-accent-300",
+            )}
+          >
+            {icon}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] leading-tight font-semibold text-white">{label}</span>
+            <span className="mt-0.5 block truncate font-mono text-[10px] text-white/40">{note}</span>
+          </span>
+          <ArrowUpRight
+            aria-hidden
+            className="size-3.5 shrink-0 -translate-x-1 text-accent-300 opacity-0 transition-[opacity,translate] duration-300 group-hover/tile:translate-x-0 group-hover/tile:opacity-100 max-md:hidden"
+          />
+        </div>
+      </Link>
+    </div>
+  );
+}
+
+function Pill({
+  href,
+  label,
+  note,
+  icon,
+  muted,
+  active,
+  eq,
+}: {
+  href: string;
+  label: string;
+  note: string;
+  icon: React.ReactNode;
+  muted?: boolean;
+  active?: boolean;
+  eq?: boolean;
+}) {
+  return (
+    <div role="listitem" className="shrink-0 snap-start">
+      <Link
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "browse-pill group/pill relative flex h-14 w-[200px] items-center gap-3 overflow-hidden rounded-2xl border pr-4 pl-2 outline-none md:w-full",
+          "transition-[border-color,background-color,translate] duration-500 ease-(--ease-out-expo)",
+          "hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent-400 active:translate-y-0",
+          active
+            ? "border-accent-400/45 bg-accent-400/[0.07]"
+            : "border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]",
+        )}
       >
         <span
           className={cn(
-            "relative grid aspect-square w-full place-items-center overflow-hidden border",
-            round ? "rounded-full" : "rounded-[22px]",
-            "transition-[transform,border-color,background-color,color,box-shadow] duration-500 ease-(--ease-out-expo)",
-            "group-hover/tile:-translate-y-1 group-active/tile:translate-y-0 group-active/tile:scale-[0.96]",
-            "group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-accent-400",
+            "grid size-10 shrink-0 place-items-center rounded-xl ring-1 transition-[color,background-color,scale] duration-500 ease-(--ease-spring) group-hover/pill:scale-105",
             active
-              ? "border-accent-400/50 bg-accent-400/10 text-accent-300 shadow-[0_10px_30px_-12px_rgb(195_239_46/0.35)]"
-              : cn(
-                  "border-white/[0.08] bg-white/[0.03]",
-                  "group-hover/tile:border-accent-400/35 group-hover/tile:bg-white/[0.06] group-hover/tile:text-accent-300",
-                  "group-hover/tile:shadow-[0_14px_30px_-14px_rgb(0_0_0/0.9),0_0_0_1px_rgb(195_239_46/0.06)]",
-                  muted ? "text-white/40" : "text-white/80",
-                ),
+              ? "bg-accent-400/15 text-accent-300 ring-accent-400/30"
+              : cn("bg-white/[0.05] ring-white/10 group-hover/pill:text-accent-300", muted ? "text-white/40" : "text-white/75"),
           )}
         >
-          {/* hover pe tile ke neeche se halki roshni upar aati hai */}
-          <span
-            aria-hidden
-            className="absolute inset-x-0 -bottom-1/2 h-full bg-[radial-gradient(closest-side,rgb(195_239_46/0.16),transparent)] opacity-0 transition-opacity duration-500 group-hover/tile:opacity-100"
-          />
-          <span className="relative transition-transform duration-500 ease-(--ease-spring) group-hover/tile:-translate-y-0.5 group-hover/tile:scale-110">
-            {children}
-          </span>
+          {icon}
         </span>
-        <span className="text-center">
-          <span
-            className={cn(
-              "block text-[12.5px] leading-tight font-medium transition-colors group-hover/tile:text-white sm:text-[13px]",
-              active ? "text-white" : "text-white/85",
-            )}
-          >
+        <span className="min-w-0 flex-1">
+          <span className={cn("block truncate text-[13.5px] leading-tight font-semibold", muted ? "text-white/55" : "text-white")}>
             {label}
           </span>
-          <span className="mt-0.5 block font-mono text-[10px] text-white/35">{note}</span>
+          <span className="mt-0.5 block truncate font-mono text-[10px] text-white/40">{note}</span>
         </span>
+        {eq ? (
+          <span aria-hidden className="eq-mini flex h-4 shrink-0 items-end gap-[2px]">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="w-[3px] rounded-full bg-accent-400/70" />
+            ))}
+          </span>
+        ) : (
+          <ArrowUpRight
+            aria-hidden
+            className="size-3.5 shrink-0 -translate-x-1 text-accent-300 opacity-0 transition-[opacity,translate] duration-300 group-hover/pill:translate-x-0 group-hover/pill:opacity-100"
+          />
+        )}
       </Link>
     </div>
   );

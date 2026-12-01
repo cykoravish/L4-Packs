@@ -57,7 +57,7 @@ export function MusicList() {
         Don&apos;t forget to credit the audio creators in your edits.
       </p>
 
-      <div className="mt-4 space-y-2">
+      <div className="scroll-reveal mt-4 space-y-2">
         {list.map((m) => (
           <AudioRow key={m.id} item={m} />
         ))}

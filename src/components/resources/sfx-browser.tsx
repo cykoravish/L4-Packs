@@ -70,7 +70,7 @@ export function SfxBrowser() {
                   </button>
                 )}
               </div>
-              <div className="mt-4 space-y-2">
+              <div className="scroll-reveal mt-4 space-y-2">
                 {shown.map((s) => (
                   <AudioRow key={s.id} item={s} icon={<AudioWaveform className="size-5" />} />
                 ))}

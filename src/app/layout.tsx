@@ -1,23 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({
+// Fonts project ke andar hi hain (src/app/fonts, latin variable woff2). Pehle next/font/google tha:
+// dev server start hote waqt Google tak na pahunch paaye toh chupchaap Arial jaisa fallback lag jaata tha.
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque.woff2",
   variable: "--font-bricolage",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: "200 800",
   display: "swap",
 });
 
-const geist = Geist({
+const geist = localFont({
+  src: "./fonts/geist.woff2",
   variable: "--font-geist",
-  subsets: ["latin"],
+  weight: "100 900",
   display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: "100 900",
   display: "swap",
 });
 

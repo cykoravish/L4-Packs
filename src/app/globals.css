@@ -52,8 +52,8 @@
     to { background-position: -200% 0; }
   }
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translateY(16px); filter: blur(6px); }
+    to { opacity: 1; transform: translateY(0); filter: blur(0); }
   }
 }
 
@@ -125,8 +125,8 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* body transparent: html ka background canvas pe hai, aur fixed .site-bg (z-index -1) uske upar dikhe */
 body {
-  background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
@@ -263,45 +263,6 @@ body {
     }
   }
 
-  /* ---------- Poster card motion (PosterCard, PackCard) ----------
-     Lift, shadow aur image zoom card pe Tailwind classes se hain. Yahan pointer wala tilt hai:
-     <TiltLayer /> hovered [data-tilt] element pe --rx / --ry / --mx / --my likhta hai. */
-  /* Sirf hover pe: rest pe 3D transform se har card alag GPU layer ban jaata hai aur image
-     thodi soft ho sakti hai */
-  [data-tilt]:hover .poster-frame {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  }
-
-  /* Halki roshni jo poster pe pointer ke saath chalti hai */
-  .poster-glare {
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.2), transparent 58%);
-    mix-blend-mode: overlay;
-    opacity: 0;
-    transition: opacity 0.5s var(--ease-out-expo);
-  }
-  [data-tilt]:hover .poster-glare {
-    opacity: 1;
-  }
-
-  /* Row screen pe aate hi cards ek ke baad ek fade-up hote hain (Rail dekho) */
-  [data-cards="pending"] > * {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  [data-cards="visible"] > * {
-    animation: card-in 0.8s var(--ease-out-expo) both;
-  }
-  [data-cards="visible"] > :nth-child(2) { animation-delay: 50ms; }
-  [data-cards="visible"] > :nth-child(3) { animation-delay: 100ms; }
-  [data-cards="visible"] > :nth-child(4) { animation-delay: 150ms; }
-  [data-cards="visible"] > :nth-child(5) { animation-delay: 200ms; }
-  [data-cards="visible"] > :nth-child(6) { animation-delay: 250ms; }
-  [data-cards="visible"] > :nth-child(7) { animation-delay: 300ms; }
-  [data-cards="visible"] > :nth-child(8) { animation-delay: 350ms; }
-  [data-cards="visible"] > :nth-child(n + 9) { animation-delay: 400ms; }
 }
 
 /* Audio rows: waveform audio ki length tak bharta hai, aur "now playing" bars uchhalte hain */
@@ -330,6 +291,327 @@ body {
     opacity: 1;
     transform: none;
   }
+}
+
+/* ------------------------------------------------------------------
+   Poster cards (PosterCard, PackCard) — client feedback 1 Dec: zyada smooth, zyada info on hover.
+   Layer ke bahar on purpose: Tailwind ka `ring` bhi box-shadow hai aur utilities layer components
+   layer ko hara deti hai, toh hover wali shadow yahan unlayered rakhi hai.
+   <TiltLayer /> hovered [data-tilt] card pe --rx/--ry (tilt) aur --mx/--my (pointer ki jagah) likhta hai.
+------------------------------------------------------------------- */
+.poster-frame {
+  isolation: isolate;
+  transition:
+    transform 0.6s var(--ease-out-expo),
+    translate 0.6s var(--ease-out-expo),
+    scale 0.3s var(--ease-out-expo),
+    box-shadow 0.6s var(--ease-out-expo);
+}
+.poster-img {
+  transition: transform 0.9s var(--ease-out-expo);
+}
+/* Neeche se andhera: hover pe info panel padhne layak banata hai */
+.poster-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgb(9 9 10 / 0.97) 0%,
+    rgb(9 9 10 / 0.78) 30%,
+    rgb(9 9 10 / 0.2) 60%,
+    transparent 78%
+  );
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out-expo);
+}
+/* PackCard: rest pe bhi halka shade, taaki download button aur badges dikhte rahein */
+.poster-shade-rest {
+  opacity: 0.45;
+}
+.poster-info {
+  position: absolute;
+  inset-inline: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.poster-info-row {
+  opacity: 0;
+  translate: 0 10px;
+  transition:
+    opacity 0.35s var(--ease-out-expo),
+    translate 0.6s var(--ease-out-expo);
+}
+.poster-badge {
+  transition: opacity 0.4s var(--ease-out-expo);
+}
+/* Border pe roshni jo pointer ke saath chalti hai (mask se sirf 1px ki kinaar dikhti hai) */
+.poster-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: radial-gradient(
+    180px circle at var(--mx, 50%) var(--my, 0%),
+    rgb(226 251 143 / 0.95),
+    rgb(195 239 46 / 0.28) 40%,
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out-expo);
+}
+/* Halki roshni jo poster pe pointer ke saath chalti hai */
+.poster-glare {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.18), transparent 58%);
+  mix-blend-mode: overlay;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out-expo);
+}
+
+/* Sirf asli hover wale devices pe (phone pe tap ke baad hover "atka" nahi rehta) */
+@media (hover: hover) and (pointer: fine) {
+  [data-tilt]:hover .poster-frame {
+    translate: 0 -6px;
+    /* 3D sirf hover pe: rest pe har card alag GPU layer banta aur image soft ho sakti thi */
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    box-shadow:
+      0 30px 50px -24px rgb(0 0 0 / 0.95),
+      0 0 0 1px rgb(255 255 255 / 0.14),
+      0 22px 50px -26px rgb(195 239 46 / 0.35);
+  }
+  /* Image zoom + pointer ki ulti disha mein khiskna = depth (parallax) */
+  [data-tilt]:hover .poster-img {
+    transform: scale(1.1)
+      translate3d(calc((var(--mx, 50%) - 50%) * -0.06), calc((var(--my, 50%) - 50%) * -0.06), 0);
+  }
+  [data-tilt]:hover .poster-shade,
+  [data-tilt]:hover .poster-edge,
+  [data-tilt]:hover .poster-glare {
+    opacity: 1;
+  }
+  [data-tilt]:hover .poster-info-row {
+    opacity: 1;
+    translate: 0 0;
+  }
+  /* info ki lines ek ke baad ek aati hain (jaate waqt sab saath mein) */
+  [data-tilt]:hover .poster-info-row:nth-child(2) { transition-delay: 45ms; }
+  [data-tilt]:hover .poster-info-row:nth-child(3) { transition-delay: 90ms; }
+  [data-tilt]:hover .poster-info-row:nth-child(4) { transition-delay: 135ms; }
+  [data-tilt]:hover .poster-badge {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Rails + grids: screen pe aate hi cards ek ke baad ek fade-up
+------------------------------------------------------------------- */
+/* Rail (JS: data-cards on the rail root) — heading ka accent bar bhi neeche se ugta hai */
+[data-cards="pending"] .rail-track > * {
+  opacity: 0;
+  transform: translateY(18px);
+}
+[data-cards="pending"] .heading-bar {
+  scale: 1 0;
+}
+[data-cards="visible"] .heading-bar {
+  animation: bar-grow 0.7s var(--ease-out-expo) both;
+}
+[data-cards="visible"] .rail-track > * {
+  animation: card-in 0.8s var(--ease-out-expo) both;
+}
+[data-cards="visible"] .rail-track > :nth-child(2) { animation-delay: 50ms; }
+[data-cards="visible"] .rail-track > :nth-child(3) { animation-delay: 100ms; }
+[data-cards="visible"] .rail-track > :nth-child(4) { animation-delay: 150ms; }
+[data-cards="visible"] .rail-track > :nth-child(5) { animation-delay: 200ms; }
+[data-cards="visible"] .rail-track > :nth-child(6) { animation-delay: 250ms; }
+[data-cards="visible"] .rail-track > :nth-child(7) { animation-delay: 300ms; }
+[data-cards="visible"] .rail-track > :nth-child(8) { animation-delay: 350ms; }
+[data-cards="visible"] .rail-track > :nth-child(n + 9) { animation-delay: 400ms; }
+@keyframes bar-grow {
+  from { scale: 1 0; }
+  to { scale: 1 1; }
+}
+
+/* Grids aur lists: bina JS ke, scroll se chalne wali animation (jo browser support nahi karte, wahan seedha dikhte hain) */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .poster-grid > *,
+    .scroll-reveal > * {
+      animation: card-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------
+   Site background (<SiteBackground />): fixed, poori site ke peeche
+------------------------------------------------------------------- */
+.site-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.site-bg-glow {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+}
+.site-bg-glow-a {
+  width: 75vmax;
+  height: 75vmax;
+  left: -28vmax;
+  top: -32vmax;
+  background: radial-gradient(closest-side, rgb(195 239 46 / 0.09), transparent);
+  animation: drift-a 40s ease-in-out infinite alternate;
+}
+.site-bg-glow-b {
+  width: 60vmax;
+  height: 60vmax;
+  right: -26vmax;
+  top: 18vh;
+  background: radial-gradient(closest-side, rgb(45 212 191 / 0.05), transparent);
+  animation: drift-b 48s ease-in-out infinite alternate;
+}
+.site-bg-glow-c {
+  width: 58vmax;
+  height: 58vmax;
+  left: 18vw;
+  bottom: -38vmax;
+  background: radial-gradient(closest-side, rgb(135 179 16 / 0.07), transparent);
+  animation: drift-c 56s ease-in-out infinite alternate;
+}
+/* faint dot grid, sirf upar ki taraf (neeche fade) */
+.site-bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 0.075) 1px, transparent 1.5px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 90% 65% at 50% 0%, black 10%, transparent 75%);
+}
+.site-bg-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+@keyframes drift-a {
+  to { transform: translate3d(18vw, 14vh, 0) scale(1.15); }
+}
+@keyframes drift-b {
+  to { transform: translate3d(-14vw, 22vh, 0) scale(0.9); }
+}
+@keyframes drift-c {
+  to { transform: translate3d(-16vw, -18vh, 0) scale(1.1); }
+}
+
+/* ------------------------------------------------------------------
+   Browse tiles (<Browse />): category tile mein 3 posters ka pankha, hover pe khulta hai
+------------------------------------------------------------------- */
+/* poster ki height tile se, width aspect-ratio se; isliye har tile size pe pankha same dikhta hai */
+.fan {
+  --fan-x: 54%;
+  --fan-x-open: 74%;
+}
+@media (min-width: 768px) {
+  .fan {
+    --fan-x: 62%;
+    --fan-x-open: 80%;
+  }
+}
+.fan-card {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 92%;
+  aspect-ratio: 2 / 3;
+  transform-origin: 50% 100%;
+  translate: calc(-50% + var(--i) * var(--fan-x)) calc(var(--d) * 7%);
+  rotate: calc(var(--i) * 9deg);
+  transition:
+    translate 0.7s var(--ease-spring),
+    rotate 0.7s var(--ease-spring),
+    scale 0.7s var(--ease-spring);
+}
+.browse-tile:hover .fan-card,
+.browse-tile:focus-visible .fan-card,
+.browse-tile[aria-current="page"] .fan-card {
+  translate: calc(-50% + var(--i) * var(--fan-x-open)) calc(var(--d) * 3% - 6%);
+  rotate: calc(var(--i) * 14deg);
+}
+.browse-tile:hover .fan-card-center,
+.browse-tile[aria-current="page"] .fan-card-center {
+  scale: 1.08;
+}
+/* Audio resources ke chhote equalizer bars: hover pe hi naachte hain */
+.eq-mini > span {
+  height: 35%;
+  animation: eq 0.8s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.eq-mini > span:nth-child(2) { animation-delay: -0.3s; }
+.eq-mini > span:nth-child(3) { animation-delay: -0.55s; }
+.eq-mini > span:nth-child(4) { animation-delay: -0.15s; }
+.browse-pill:hover .eq-mini > span {
+  animation-play-state: running;
+}
+
+/* ------------------------------------------------------------------
+   Page transitions (<PageTransition />, <MorphLayer />, React <ViewTransition>)
+------------------------------------------------------------------- */
+/* transition ke dauraan bhi clicks page tak pahunchein */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page-out) {
+  animation: vt-out 0.18s ease-in both;
+}
+::view-transition-new(.page-in) {
+  animation: vt-in 0.45s var(--ease-out-expo) 0.08s both;
+}
+/* navbar apni jagah tika rahe, sirf page badle */
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+/* card → detail page wala poster morph */
+::view-transition-group(.morph) {
+  z-index: 50;
+  animation-duration: 0.55s;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-image-pair(.morph) {
+  animation-name: vt-soften;
+}
+@keyframes vt-out {
+  to { opacity: 0; filter: blur(4px); }
+}
+@keyframes vt-in {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes vt-soften {
+  35% { filter: blur(2px); }
 }
 
 /* Button shine sweep */
@@ -372,6 +654,12 @@ body {
   [data-reveal] {
     opacity: 1;
     transform: none;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
   /* waveform progress motion nahi, time dikhata hai: isko clip ki asli length tak chalne do */
   .wave-progress {

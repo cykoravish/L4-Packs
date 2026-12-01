@@ -47,29 +47,64 @@ Rules:
   - A smaller, more compact navbar, while the page stays full width.
   - Livelier poster cards: smooth hover, subtle transitions, premium but not overdone.
   - Packs are uploaded as **R2 files (mp4/zip) primarily, plus an option to add Mega / Google Drive links**.
+- **Client review round 3 (1 Dec):**
+  - Smooth motion and animations on every page.
+  - Better poster-card hover.
+  - Browse redesigned in our own style ("looks almost identical to editpacks").
+  - A site background.
+  - The official logo.
+  - All of these were built on 1 Dec; see Card motion, Browse, Motion and Logo below.
 - **Feel (Ravish's feedback, 27 Nov): calm and clean, not loud.**
   - Keep sizes small: section titles ~1.5rem, hero title ~4rem max, compact buttons h-9…h-11.
   - Minimal glows, nothing overlapping.
   - The navbar must be near-opaque when scrolled.
   - The 28 Nov client feedback relaxed the hover rule, see **Card motion**.
-- **Card motion (28 Nov, client asked for it):** `PosterCard` and `PackCard` share `posterFrameClass()`.
-  - On hover the frame lifts ~6px, the shadow deepens, the ring brightens and the image zooms to 1.06.
-  - A bottom overlay slides in (pack count + accent arrow), and the title turns `accent-200`.
-  - Pointer tilt (max ~4–5°) and a glare: one shared `<TiltLayer />` in `SiteShell` writes `--rx/--ry/--mx/--my` on the hovered `[data-tilt]` card. The CSS for `.poster-frame` and `.poster-glare` is in `globals.css`.
-  - The 3D transform only applies while hovering, so idle cards stay crisp.
-  - Rails stagger-fade their cards in the first time they scroll into view (`data-cards`).
-  - Touch devices and reduced motion get no tilt.
-  - Keep it at this level. Don't add more motion.
+- **Card motion (round 3, 1 Dec):** `PosterCard` and `PackCard` share `posterFrameClass()`. The motion CSS is in `globals.css` and is **unlayered on purpose**: Tailwind's `ring` is a box-shadow, and the utilities layer would otherwise beat the hover shadow.
+  - On hover the frame lifts 6px and tilts toward the pointer (`<TiltLayer />` writes `--rx/--ry/--mx/--my` on the hovered `[data-tilt]` card).
+  - `.poster-img` zooms to 1.1 and shifts against the pointer (parallax).
+  - `.poster-edge` is a 1px lime border light that follows the pointer (mask trick).
+  - `.poster-glare` adds a soft glare.
+  - `.poster-shade` + `.poster-info`: an info panel slides up with staggered rows.
+    - PosterCard shows the category chip, title (year), character names and "N packs →".
+    - PackCard shows the character, source, and season/audio/duration/size.
+  - `.poster-badge` hides on hover.
+  - All hover rules sit inside `@media (hover: hover) and (pointer: fine)`. The 3D transform only applies while hovering, so idle cards stay crisp.
+- **Motion (round 3):**
+  - **Page transitions:** `<PageTransition>` in `SiteShell` wraps every page in React `<ViewTransition key={pathname}>` (classes `page-out` / `page-in`). The navbar has `viewTransitionName: site-header`, so it stays put.
+  - **Poster morph:** cards carry `data-morph="poster-<slug>"` / `"pack-<id>"`. `<MorphLayer />` (a global capture click listener) gives *only the clicked* card's `.poster-frame` that name plus `view-transition-class: morph`. `TitleAside` has the same name via its `morph` prop.
+    - Never set the name statically on cards: the same title appears in several rows, and duplicate names abort the transition.
+    - The pack page aside now shows `pack.image`, so the morph is the same image.
+  - **Rails:** `data-cards` sits on the Rail root. The cards stagger in, and the heading's `.heading-bar` grows.
+  - **Grids and lists:** `.poster-grid` children and `.scroll-reveal` lists use CSS scroll-driven `animation-timeline: view()` (no JS). Browsers without support show them instantly.
+  - **Other motion:**
+    - `fade-up` now includes a blur.
+    - The navbar has one sliding pill (`DesktopLinks`) that follows hover and returns to the active link.
+    - The mega menu opens with scale + blur.
+    - FilterChip has a press scale.
+  - Reduced motion turns all of this off.
+- **Site background (round 3):** `<SiteBackground />` is a fixed `z-index:-1` layer (`.site-bg`):
+  - three slowly drifting radial glows (lime, teal, olive; transform-only animation)
+  - a top-masked dot grid
+  - grain
+  - `body` has **no background** (only `html` does), otherwise the layer is hidden. Full-bleed headers (the hero, source/pack backdrops) must **mask-fade to transparent** at the bottom, not end on solid `ink-950`, or a visible seam appears.
 - **Layout:** full width. `shell` utility = page container (side padding `--gutter`: 16 → 24 → 40 → 56px, capped at `--shell-max` 2400px). Horizontal rows bleed to the screen edge with `rail-pad`. Do **not** use `max-w-6xl` centered columns.
 - **Cards:** every card is 2:3 and uses `w-(--poster-w)` (`clamp(132px, 9vw + 60px, 252px)`) + `POSTER_SIZES` for `next/image`. `PosterCard` = source/title, `PackCard` = character pack (uses `pack.image`, a portrait).
-- **Name/logo:** "L4PACKS" text wordmark + gradient "L4" tile (`src/components/ui/logo.tsx`) — temporary until client sends a logo.
+- **Name/logo (1 Dec):** the client's official L4 mark (lime→green outline) + "L4PACKS" wordmark (`src/components/ui/logo.tsx`).
+  - The mark is `src/assets/l4-mark.png`, trimmed from the 512px transparent PNG he sent.
+  - `src/app/icon.png` is the favicon. `src/app/apple-icon.png` is the mark on a graphite tile. `favicon.ico` was removed.
+  - Ask the client for an SVG for sharper small sizes.
 - **Colors (final, client picked 28 Nov):** **Lime**: electric chartreuse accent (`accent-400 #c3ef2e`) on neutral graphite (`ink-950 #09090a`). Ember and Gold were rejected and the preview palette switcher was removed. Values are CSS variables in `globals.css` `:root`, mapped to Tailwind via `@theme inline`. Use `accent-*`, `ink-*`, `bg-accent-gradient`, and **`text-on-accent`** for text on accent fills (lime is light, so never `text-white` on accent).
 - **Fonts:** Bricolage Grotesque (display, `font-display`, 800), Geist (body), Geist Mono (labels/stats, `eyebrow` utility = mono uppercase tracked label).
+  - **Self-hosted since 1 Dec** with `next/font/local`, as latin variable woff2 files in `src/app/fonts/`.
+  - Before that, `next/font/google` silently fell back to Arial-like fonts whenever `next dev` started without reaching Google; it only logged to `.next/dev/logs`.
+  - If the fonts ever look wrong, check that log first.
+- **Navbar backdrop gotcha:** an element with `view-transition-name` becomes a backdrop root, so a `backdrop-blur` *inside* it can't see the page. That is why the `site-header` name sits on the `<nav>` itself, not on `<header>`.
+- **Top 10 ranks (1 Dec, Ravish's call):** no big ghost numbers behind the cards (tried twice, didn't look good). The Top 10 is a normal Rail, and `PosterCard rank={n}` draws a small dark notch on the card's top-left ("#1"; top 3 in lime, the rest white). The status badge moves to the top-right when `rank` is set.
 - **Utilities:** `shell`, `rail-pad`, `glass`, `glass-strong` (**solid** — for anything floating over content: pills, menus, dropdowns, palette. Ravish flagged see-through panels as unreadable; also a `backdrop-blur` nested inside another blurred element doesn't blur at all), `text-ghost` (faint filled display text — do NOT use `-webkit-text-stroke` outlines, the variable font shows overlapping contours), `grain`, `no-scrollbar`, `.shine` (button sweep).
 - **Navbar (28 Nov):** a compact floating pill, `h-12`, capped at `max-w-[1120px]` and centred; the page stays full width.
   - Links: Home · Browse ▾ · Trending · Latest · Resources · Tools (soon).
   - Browse ▾ opens a solid mega menu with Categories (2 columns) on the left and Resources on the right.
-- **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (two tile rows: row 1 has the 10 categories as rounded squares; row 2 has the 4 resources, Tools and 5 shortcuts as circles. Phones scroll each row sideways; from lg up each row is a 10-column grid. The `active` prop highlights a tile on category pages), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
+- **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (round 3 redesign: row 1 has the 10 category tiles, each with a fan of its 3 most-downloaded posters (`.fan` / `.fan-card` with `--i` / `--d`) that opens on hover or when active; row 2 has the 4 resources, Tools and 5 shortcuts as pills, and the audio pills have an `.eq-mini` equalizer that animates on hover. Phones scroll each row sideways; from md up both rows are 5-column grids, and categories go to 10 columns at 2xl. The `active` prop highlights a tile on category pages), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
 - **Homepage order:** Hero → Browse → Top 10 trending → New this week → Latest packs (tabs) → Anime → Movies → Request strip → TV Series → Games → Audio & resources strip → Manga → Sports → Streamers → K-Pop → Actors & celebrities → Tools strip → Footer.
 - **Categories (10, 28 Nov):** anime, movie, series, game, manga, sports, streamer, kpop, actor, celebrity.
   - Each `Category` has a `groupLabel` ("Characters", or "Roles" / "Moments" for real people).
@@ -277,6 +312,17 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
 - Installed `server-only`.
 - ⚠️ **Any build now needs `DATABASE_URL`.** A Vercel preview deploy will fail until Neon is set up and the env var is added there. Don't push to the preview without that.
 - **Still open in Phase B:** R2 buckets and env vars. These need Ravish's or the client's Cloudflare account, so ask who owns and pays for it.
+- **1 Dec, later:** Ravish dropped every table by hand in pgAdmin (to learn the FK drop order and `information_schema.tables`), then re-ran migrate + seed. Phase B is committed but **not pushed**.
+- **Neon setup (1 Dec):**
+  - Neon project `l4packs` is on AWS `us-east-1`, with Postgres only. The other project in that Neon org, `local-circles`, isn't ours, so don't touch it.
+  - `.env.neon` holds the **direct** URL with `sslmode=verify-full`. Never print it. Scripts use `npx tsx --env-file=.env.neon src/db/<script>.ts`.
+  - The **pooled** URL is for Vercel.
+  - We taught pooled vs direct (serverless vs VPS), and why there are two env files (safe default).
+  - Migrate (8 files) and seed (`--force`) both ran on Neon. The seed takes ~10 min from India because of ~3500 round trips. Batching it is an optional later improvement.
+  - N5 ✅: he checked the tables in the Neon console.
+  - N6 ✅: Vercel project `l4-packs` (Hobby) has `DATABASE_URL` set as a Secret for Production + Preview, using the pooled URL with `verify-full`.
+  - N7 + N8 + N9 ✅ (1 Dec): the push built Ready in 28 s. https://l4-packs.vercel.app/request shows the request board from Neon. **The remote DB is live.**
+  - Still open: R2 (needs the Cloudflare account owner). Phase C (auth) can start meanwhile.
 - **Mock URLs vs DB ids:** the mock pack ids (`jujutsu-kaisen-1a`) are not in the DB. Pack URLs become `/pack/<numeric id>` when the pages are wired in Phase E.
 
 **Original Step 15 brief (for reference):** he writes `005_pack_downloads.sql`.

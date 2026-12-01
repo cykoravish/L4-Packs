@@ -21,6 +21,7 @@ type RailProps = {
  * Native scrolling (touch + trackpad friendly); the arrows scroll by ~one screen.
  */
 export function Rail({ title, meta, href, actions, children, trackClassName }: RailProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -31,10 +32,10 @@ export function Rail({ title, meta, href, actions, children, trackClassName }: R
     setEdges({ start: el.scrollLeft <= 4, end: el.scrollLeft >= max - 4 });
   }, []);
 
-  // Row pehli baar screen pe aaye toh cards ek-ek karke fade-up hote hain. Jo rows load pe hi
-  // screen pe hain unko chhod dete hain, taaki dikhti hui cheez flicker na kare.
+  // Row pehli baar screen pe aaye toh cards ek-ek karke fade-up hote hain (aur heading ka bar ugta hai).
+  // Jo rows load pe hi screen pe hain unko chhod dete hain, taaki dikhti hui cheez flicker na kare.
   useEffect(() => {
-    const el = trackRef.current;
+    const el = rootRef.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (el.getBoundingClientRect().top < window.innerHeight) return;
     el.dataset.cards = "pending";
@@ -70,7 +71,7 @@ export function Rail({ title, meta, href, actions, children, trackClassName }: R
   };
 
   return (
-    <div>
+    <div ref={rootRef}>
       <div className="shell">
         <SectionHeading
           title={title}
@@ -96,7 +97,7 @@ export function Rail({ title, meta, href, actions, children, trackClassName }: R
         ref={trackRef}
         className={cn(
           // pt/pb hover lift + shadow ke liye jagah hai (horizontal scroller upar-neeche bhi clip karta hai)
-          "no-scrollbar rail-pad mt-1.5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pt-3.5 pb-3 sm:gap-4",
+          "rail-track no-scrollbar rail-pad mt-1.5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pt-3.5 pb-3 sm:gap-4",
           trackClassName,
         )}
       >

@@ -70,7 +70,7 @@ export function VoiceLinesBrowser() {
                 <ChevronRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
               </Link>
             </div>
-            <div className="mt-4 space-y-2">
+            <div className="scroll-reveal mt-4 space-y-2">
               {lines.map((v) => (
                 <AudioRow key={v.id} item={v} />
               ))}

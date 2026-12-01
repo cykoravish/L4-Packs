@@ -52,19 +52,21 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   return (
     <>
       <div className="relative isolate">
-        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[520px] overflow-hidden">
+        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[520px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
           {category.ambient ? (
             <Image src={source.poster} alt="" fill sizes="40vw" quality={50} preload className="scale-125 object-cover opacity-35 blur-3xl saturate-150" />
           ) : (
             <Image src={source.backdrop} alt="" fill sizes="100vw" quality={60} preload className="object-cover opacity-25" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-b from-ink-950/50 via-ink-950/85 to-ink-950" />
+          <div className="absolute inset-0 bg-gradient-to-b from-ink-950/50 via-ink-950/85 to-ink-950/90" />
         </div>
 
         <div className="shell grid gap-8 pt-24 sm:pt-28 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)] xl:gap-12">
           <TitleAside
-            poster={source.poster}
-            alt={`${source.title} poster`}
+            // character ka portrait (PackCard wala), taaki card se yahan tak wahi image morph ho
+            poster={pack.image}
+            alt={`${pack.character} — ${source.title}`}
+            morph={`pack-${pack.id}`}
             rows={[
               { label: "From", value: <Link href={`/source/${source.slug}`} className="hover:text-accent-300">{source.title}</Link> },
               { label: "Type", value: typeLabel },

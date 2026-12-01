@@ -45,7 +45,7 @@ export function SectionHeading({
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-4">
           <Tag className="flex min-w-0 items-center gap-3 font-display text-[clamp(1.2rem,1.5vw,1.5rem)] leading-tight font-bold tracking-[-0.02em] text-white">
-            <span aria-hidden className="h-[0.85em] w-[3px] shrink-0 rounded-full bg-accent-400" />
+            <span aria-hidden className="heading-bar h-[0.85em] w-[3px] shrink-0 origin-bottom rounded-full bg-accent-400" />
             <span className="truncate">{title}</span>
             {meta && (
               <span className="hidden shrink-0 pt-1 font-mono text-[11px] font-normal tracking-normal text-white/35 sm:inline">

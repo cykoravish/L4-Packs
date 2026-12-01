@@ -34,8 +34,9 @@ export function Hero({ slides: featured }: { slides: FeaturedSlide[] }) {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* Backdrops */}
-      <div className="absolute inset-0 -z-20">
+      {/* Backdrops + atmosphere. Neeche mask se transparent fade: solid ink-950 pe khatam hota toh
+          site background (halka hara) ke saath ek seedhi line dikhti thi. */}
+      <div className="absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_72%,transparent)]">
         {slides.map((s, i) => (
           <div
             key={s.sourceSlug}
@@ -83,12 +84,13 @@ export function Hero({ slides: featured }: { slides: FeaturedSlide[] }) {
             )}
           </div>
         ))}
+
+        {/* Atmosphere — darker overlays keep text readable over any backdrop */}
+        <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/70 to-ink-950/40 lg:bg-gradient-to-r lg:from-ink-950 lg:via-ink-950/80 lg:to-ink-950/20" />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-ink-950 via-ink-950/80 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-ink-950/80 to-transparent" />
       </div>
 
-      {/* Atmosphere — darker overlays keep text readable over any backdrop */}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink-950 via-ink-950/70 to-ink-950/40 lg:bg-gradient-to-r lg:from-ink-950 lg:via-ink-950/80 lg:to-ink-950/20" />
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t from-ink-950 via-ink-950/80 to-transparent" />
-      <div className="absolute inset-x-0 top-0 -z-10 h-32 bg-gradient-to-b from-ink-950/80 to-transparent" />
       {/* kept in the top half: if the glow reaches the bottom it gets clipped into a visible edge */}
       <div className="pointer-events-none absolute -top-[10%] -left-48 -z-10 size-[520px] animate-aurora rounded-full bg-accent-600/15 blur-[130px]" />
 

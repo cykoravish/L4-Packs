@@ -1,6 +1,8 @@
 import { Navbar } from "./navbar";
 import { Footer } from "./footer";
 import { FloatingRequest } from "./floating-request";
+import { MorphLayer, PageTransition } from "./page-transition";
+import { SiteBackground } from "./site-background";
 import { SearchPalette } from "@/components/search/search-palette";
 import { TiltLayer } from "@/components/ui/tilt-layer";
 
@@ -8,12 +10,16 @@ import { TiltLayer } from "@/components/ui/tilt-layer";
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <SiteBackground />
       <Navbar />
-      <main>{children}</main>
+      <main>
+        <PageTransition>{children}</PageTransition>
+      </main>
       <Footer />
       <FloatingRequest />
       <SearchPalette />
       <TiltLayer />
+      <MorphLayer />
     </>
   );
 }

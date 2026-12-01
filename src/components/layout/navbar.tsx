@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Menu, MessageSquarePlus, Search, Wrench, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
@@ -42,55 +42,22 @@ export function Navbar() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4 sm:pt-4">
+      {/* view transition name: page badalte waqt navbar apni jagah tika rehta hai (globals.css).
+          Naam nav pe hi hai, header pe nahi: naam wala element "backdrop root" ban jaata hai, aur uske
+          andar ka backdrop-blur peeche ka page dekh hi nahi paata (navbar transparent dikhne lagta tha). */}
       <nav
         aria-label="Main"
+        style={{ viewTransitionName: "site-header" }}
         className={cn(
           "relative mx-auto flex h-12 max-w-[1120px] items-center justify-between gap-3 rounded-full border pr-1.5 pl-2.5 transition-all duration-500 ease-(--ease-out-expo)",
           scrolled
-            ? "border-white/10 bg-ink-950/90 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.9)] backdrop-blur-xl"
-            : "border-white/[0.07] bg-ink-950/50 backdrop-blur-md",
+            ? "border-white/10 bg-ink-950/92 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.9)] backdrop-blur-xl"
+            : "border-white/[0.08] bg-ink-950/75 backdrop-blur-xl",
         )}
       >
         <Logo />
 
-        {/* Desktop links */}
-        <ul className="hidden h-full items-center gap-0.5 lg:flex">
-          <li>
-            <NavLink href="/" active={pathname === "/"}>
-              Home
-            </NavLink>
-          </li>
-          {/* poori nav height, taaki menu tak jaate waqt pointer item se bahar na nikle */}
-          <li className="group/browse flex h-full items-center">
-            <button
-              type="button"
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors hover:text-white",
-                inBrowse ? "bg-white/[0.09] text-white ring-1 ring-white/10" : "text-white/70",
-              )}
-              aria-haspopup="true"
-            >
-              Browse
-              <ChevronDown className="size-3.5 transition-transform duration-300 group-hover/browse:rotate-180 group-focus-within/browse:rotate-180" />
-            </button>
-            <BrowseMenu />
-          </li>
-          {links.slice(1).map((l) => (
-            <li key={l.label}>
-              <NavLink href={l.href} active={l.href === "/resources" ? inResources : pathname === l.href}>
-                {l.label}
-              </NavLink>
-            </li>
-          ))}
-          <li>
-            <NavLink href="/tools" active={pathname === "/tools"}>
-              Tools
-              <span className="ml-1.5 rounded-full bg-accent-500/20 px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.14em] text-accent-200 ring-1 ring-accent-400/30">
-                SOON
-              </span>
-            </NavLink>
-          </li>
-        </ul>
+        <DesktopLinks pathname={pathname} inBrowse={inBrowse} inResources={inResources} />
 
         <div className="flex items-center gap-1">
           <button
@@ -134,9 +101,11 @@ function NavLink({ href, active, children }: { href: string; active?: boolean; c
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
+      data-nav-item
+      data-active={active || undefined}
       className={cn(
-        "relative inline-flex items-center rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
-        active ? "bg-white/[0.09] text-white ring-1 ring-white/10" : "text-white/70 hover:text-white",
+        "relative inline-flex items-center rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-300",
+        active ? "text-white" : "text-white/70 hover:text-white",
       )}
     >
       {children}
@@ -147,7 +116,7 @@ function NavLink({ href, active, children }: { href: string; active?: boolean; c
 /** Mega menu: left mein categories, right mein resources. Poore nav pill ke center mein khulta hai. */
 function BrowseMenu() {
   return (
-    <div className="invisible absolute top-full left-1/2 w-[680px] -translate-x-1/2 translate-y-2 pt-2 opacity-0 transition-all duration-300 ease-(--ease-out-expo) group-focus-within/browse:visible group-focus-within/browse:translate-y-0 group-focus-within/browse:opacity-100 group-hover/browse:visible group-hover/browse:translate-y-0 group-hover/browse:opacity-100">
+    <div className="invisible absolute top-full left-1/2 w-[680px] origin-top -translate-x-1/2 translate-y-2 scale-[0.97] pt-2 opacity-0 blur-[3px] transition-[opacity,translate,scale,filter,visibility] duration-400 ease-(--ease-out-expo) group-focus-within/browse:visible group-focus-within/browse:translate-y-0 group-focus-within/browse:scale-100 group-focus-within/browse:opacity-100 group-focus-within/browse:blur-none group-hover/browse:visible group-hover/browse:translate-y-0 group-hover/browse:scale-100 group-hover/browse:opacity-100 group-hover/browse:blur-none">
       {/* Solid, not glass: the nav already has backdrop-blur, and a blurred element nested inside
           another one can't blur the page behind it, so a see-through panel shows the hero text. */}
       <div className="grid grid-cols-[minmax(0,1fr)_200px] gap-2 rounded-3xl border border-white/10 bg-ink-900 p-2 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_24px_60px_-16px_rgb(0_0_0/0.9)]">
@@ -322,6 +291,96 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
           </a>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Desktop links + sliding pill: ek hi pill hover wale link ke peeche jaata hai, aur pointer hatne pe
+ * active link pe wapas. Pehli baar bina animation ke jagah leta hai (warna left: 0 se slide karta dikhta).
+ */
+function DesktopLinks({ pathname, inBrowse, inResources }: { pathname: string; inBrowse: boolean; inResources: boolean }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ x: 0, w: 0, show: false, animate: false });
+
+  const moveTo = useCallback((el: HTMLElement | null) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    if (!el) return setBox((b) => ({ ...b, show: false }));
+    const a = wrap.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    setBox((b) => ({ x: r.left - a.left, w: r.width, show: true, animate: b.show }));
+  }, []);
+
+  const moveToActive = useCallback(
+    () => moveTo(wrapRef.current?.querySelector<HTMLElement>("[data-nav-item][data-active]") ?? null),
+    [moveTo],
+  );
+
+  // route badla → active link pe (agle frame mein, aur fonts load hone ke baad ek baar phir naapo)
+  useEffect(() => {
+    const id = requestAnimationFrame(moveToActive);
+    document.fonts?.ready.then(moveToActive);
+    return () => cancelAnimationFrame(id);
+  }, [pathname, moveToActive]);
+
+  return (
+    <div
+      ref={wrapRef}
+      onPointerOver={(e) => {
+        const item = (e.target as Element).closest<HTMLElement>("[data-nav-item]");
+        if (item) moveTo(item);
+      }}
+      onPointerLeave={moveToActive}
+      className="relative hidden h-full lg:block"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute top-1/2 h-8 -translate-y-1/2 rounded-full bg-white/[0.09] ring-1 ring-white/10",
+          box.animate && "transition-[left,width,opacity] duration-500 ease-(--ease-spring)",
+        )}
+        style={{ left: box.x, width: box.w, opacity: box.show ? 1 : 0 }}
+      />
+        <ul className="relative flex h-full items-center gap-0.5">
+          <li>
+            <NavLink href="/" active={pathname === "/"}>
+              Home
+            </NavLink>
+          </li>
+          {/* poori nav height, taaki menu tak jaate waqt pointer item se bahar na nikle */}
+          <li className="group/browse flex h-full items-center">
+            <button
+              type="button"
+              data-nav-item
+              data-active={inBrowse || undefined}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-300 hover:text-white",
+                inBrowse ? "text-white" : "text-white/70",
+              )}
+              aria-haspopup="true"
+            >
+              Browse
+              <ChevronDown className="size-3.5 transition-transform duration-300 group-hover/browse:rotate-180 group-focus-within/browse:rotate-180" />
+            </button>
+            <BrowseMenu />
+          </li>
+          {links.slice(1).map((l) => (
+            <li key={l.label}>
+              <NavLink href={l.href} active={l.href === "/resources" ? inResources : pathname === l.href}>
+                {l.label}
+              </NavLink>
+            </li>
+          ))}
+          <li>
+            <NavLink href="/tools" active={pathname === "/tools"}>
+              Tools
+              <span className="ml-1.5 rounded-full bg-accent-500/20 px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.14em] text-accent-200 ring-1 ring-accent-400/30">
+                SOON
+              </span>
+            </NavLink>
+          </li>
+        </ul>
     </div>
   );
 }
