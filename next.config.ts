@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+// `next dev` / `next build` mein bhi Cloudflare bindings (env.DB = local D1) mil jaayein
+initOpenNextCloudflareForDev();
 
 const nextConfig: NextConfig = {
   // cacheComponents band hai: Cloudflare (OpenNext) pe abhi hang hota hai (opennextjs-cloudflare PR #1318).

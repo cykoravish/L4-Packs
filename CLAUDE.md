@@ -11,6 +11,11 @@
 >   - Never write a lot of backend code silently. Explain every file you add or change.
 >   - Resume from the **Phase B teaching log** in §6.
 > - **UI / frontend work and bug fixes = fast mode.** Build and fix quickly, no teaching needed.
+> - **Update, 3 Dec 2026:** during the D1 switch, Ravish said teaching was taking too long ("please do it in fast phase"). Since then **backend work is fast mode too**:
+>   - Build it yourself.
+>   - Run and verify it yourself.
+>   - Then give a short Hinglish summary of what changed and why.
+>   - Go back to step-by-step teaching only if he asks for it.
 
 ## 1. What we're building
 
@@ -195,53 +200,66 @@ The client created a separate Cloudflare account for L4Packs and invited Ravish 
 Already in repo:
 - Next.js 16 (App Router, `src/app`), React 19, TypeScript
 - Tailwind CSS v4 (via `@tailwindcss/turbopack`)
-- `next.config.ts`: `cacheComponents`, `partialPrefetching`, `reactCompiler` enabled
+- `next.config.ts`: `reactCompiler`, a custom image loader, and `initOpenNextCloudflareForDev()` (it gives `next dev` and `next build` the local D1). Cache Components is **off**, see below.
 
-> **⚠️ Decision changed (2 Dec 2026, client confirmed): everything on Cloudflare.** Hosting = **Cloudflare Workers** (OpenNext, Workers Paid $5/mo), database = **Cloudflare D1** (SQLite, *not* Postgres), files = **R2**. Client: "lets finalize the cloudflare setup". The client owns the Cloudflare account and adds Ravish as a member. This replaces the Neon / `pg` / Vercel rows below. Consequences, all still to do:
-> - Rewrite migrations 001–008 in SQLite (no identity, `timestamptz`, `boolean`, regex CHECK, `generate_series`), and swap `pg` for the D1 binding (`?1` params).
-> - Search moves from `pg_trgm` to FTS5 (no typo tolerance).
-> - ✅ **3 Dec: `cacheComponents` + `partialPrefetching` removed.** A local workerd test (`npm run preview`) hung on every page ("Worker's code had hung", 500) with them on.
->   - Caching now uses the previous model: `unstable_cache(fn, key, { tags, revalidate })` for DB queries, plus `export const revalidate = N` (ISR) on pages.
->   - After the change, every page returned 200 locally, and unknown slugs now return a **real 404**.
->   - Worker size is 6.3 MB raw, 1.3 MB gzip, which is under the free plan's 3 MB limit.
-> - OpenNext config files: `wrangler.jsonc` (worker `l4packs`, `nodejs_compat`, ASSETS + IMAGES bindings) and `open-next.config.ts` (no incremental cache yet; add `r2IncrementalCache` once R2 access works).
-> - **Images (3 Dec):** `next/image` uses a **custom loader** (`src/lib/image-loader.ts`, `loader: "custom"` in `next.config.ts`), with no server-side resizing and no Cloudflare Images binding.
->   - With the Images binding, the local preview took 1.7–4.8 s per image (fetch + AVIF encode, no cache). Cloudflare Images is also billed: 5k transformations a month free, then $0.50 per 1k.
->   - TMDB URLs are rewritten to the nearest TMDB size (w92…w1280). Other hosts are served as they are.
->   - The median image load dropped to ~0.7 s locally.
->   - R2 uploads later: sharp creates 2–3 sizes at upload, and the loader picks one.
-> - **Windows:** the OpenNext build needs Windows **Developer Mode** on, otherwise symlinks fail with `EPERM`. Ravish turned it on on 3 Dec.
-> - **R2 access:** on 3 Dec Ravish's member role got "No Access" on R2. The client has to activate R2 (it needs a card) and grant the role. D1 access works.
-> - Neon (`l4packs` project) and the Vercel project stay only until the Cloudflare deploy works.
+> **Stack changed (2–3 Dec 2026, client confirmed): everything on Cloudflare.** Hosting is **Cloudflare Workers** (OpenNext), the database is **Cloudflare D1** (SQLite, *not* Postgres), and files are **R2**. The client owns the Cloudflare account ("L4packs.admin@gmail.com's Account", id `18c669a9f0c3796db6d5c5e26f1cbfa9`) and Ravish is a member. `wrangler login` was granted to that account only. Neon, `pg` and Vercel are no longer used; the Neon `l4packs` project and the Vercel `l4-packs` project can be deleted once the Cloudflare deploy works.
+> - **Cache Components is off (3 Dec).** On workerd every page hung with a 500 ("Worker's code had hung"; opennextjs-cloudflare PR #1318).
+>   - Caching uses the previous model: `unstable_cache(fn, key, { tags, revalidate })` around DB queries, plus `export const revalidate = N` (ISR) on pages.
+>   - Unknown slugs now return a real 404.
+>   - Worker size is 6.3 MB raw, 1.3 MB gzip, under the free plan's 3 MB limit.
+> - **OpenNext files:**
+>   - `wrangler.jsonc`: worker `l4packs`, `nodejs_compat`, the ASSETS binding, and the D1 binding `DB` (database `l4packs`, id `f9b3e9ce-c60e-4347-a6b7-58121f70530a`, region APAC, `migrations_dir: src/db/migrations-d1`).
+>   - `open-next.config.ts`: no incremental cache yet. Add `r2IncrementalCache` once R2 works; until then ISR pages are not regenerated on Cloudflare.
+>   - `cloudflare-env.d.ts`: env types from `npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts`. Rerun it after editing `wrangler.jsonc`.
+>   - Wrangler also loads `.env.local` into the local worker, so the old `DATABASE_URL` can be deleted from it.
+> - **Images (3 Dec):** `next/image` uses a **custom loader** (`src/lib/image-loader.ts`), with no server-side resizing and no Cloudflare Images binding.
+>   - With the binding, the local preview took 1.7–4.8 s per image. Cloudflare Images is also billed: 5k transformations a month free, then $0.50 per 1k.
+>   - TMDB URLs are rewritten to the nearest TMDB size (w92…w1280); other hosts are served as they are.
+>   - Later, uploads: sharp makes 2–3 sizes and the loader picks one.
+> - **Windows:** the OpenNext build needs Windows **Developer Mode** on (symlink `EPERM` otherwise). It is on.
+> - **R2:** Ravish's role got "No Access" on 3 Dec. The client has to activate R2 (needs a card) and grant access, then Ravish runs `npx wrangler login` again.
+> - **Search** will use SQLite FTS5 instead of `pg_trgm`, so there is no typo tolerance. D1 limits on Workers Paid are 10 GB per DB; the free plan allows 5M reads and 100k writes a day.
 
 Goal: **lowest monthly cost without hurting performance.**
 | Need | Decision | Why |
 |---|---|---|
-| Database | **Neon Postgres** (managed; free tier to start; use the *pooled* connection URL) | Same Postgres as a self-hosted server, but no backups/ops. Supabase free tier pauses after a week idle |
-| DB access | **`pg` (node-postgres) + raw parameterized SQL — no ORM** | Ravish's company uses this (SDS HR portal pattern) and he wants to learn Postgres. Explain the SQL as we write it |
-| Migrations | Numbered plain `.sql` files + tiny `migrate.ts` runner with a `_migrations` table | Same as the HR portal; one tool, schema visible in git |
+| Hosting | **Cloudflare Workers** via `@opennextjs/cloudflare`. Workers Paid ($5/mo) when needed: the free plan has a 3 MB bundle limit and 10 ms of CPU per request | Client wants everything on Cloudflare; cheapest |
+| Database | **Cloudflare D1** (SQLite), binding `env.DB` | Included in the Workers plan; fast from a Worker (no network hop to another provider) |
+| DB access | **Raw parameterized SQL through the D1 API, no ORM**: `db.prepare(sql).bind(...).all<Row>()` / `.first()` / `.run()` | Same "know your SQL" approach Ravish learned with `pg` |
+| Migrations | Wrangler's built-in D1 migrations: numbered `.sql` files in `src/db/migrations-d1/`, tracked in its `d1_migrations` table | One tool, schema visible in git |
 | File storage | **Cloudflare R2**: private `files` bucket (pack zips) + public `media` bucket (posters/previews, custom domain) | No egress fees. 10 GB free, then ~$0.015/GB-month |
 | Uploads | Presigned **multipart** uploads browser → R2, with Uppy (`@uppy/aws-s3`) in the admin only | 1–7 GB files never pass through our server; resumable, with progress |
 | Downloads | `/api/download/[id]` → count +1 → 302 to a ~5-min presigned GET URL | Prevents hotlinking, enables download counts |
-| Images | Resize posters with `sharp` at upload (2–3 sizes) → R2 `media`; `next/image` custom loader | Avoids Vercel image-optimisation quotas |
-| Auth | **Better Auth** (owner + staff only; Discord and/or email login), using the same `pg` Pool; its tables go into our `.sql` migrations | Free, self-hosted, secure; no hand-rolled JWT code |
-| Permissions | Own model: `role` (owner/staff) + `permissions text[]` flags; `can(user, "pack.delete")` checked in every server action | Exactly the granular control the client asked for |
-| Search | Postgres full-text + `pg_trgm` (typo-tolerant) | No paid search service |
+| Images | Custom `next/image` loader; sharp at upload (2–3 sizes) → R2 `media` | No runtime image transformation cost |
+| Auth | **Better Auth** with **Discord login** (client, 3 Dec: Discord-only for everyone), on D1 | Free, self-hosted, secure |
+| Permissions | Own model: `role` (owner/staff) + permission flags stored as JSON text; `can(user, "pack.delete")` checked in every server action | Exactly the granular control the client asked for |
+| Search | SQLite **FTS5** | No paid search service |
 | Metadata import | TMDB (movies/series), AniList (anime), SteamGridDB (game 2:3 posters) — or manual | Saves admin time; must credit TMDB |
-| Caching | Next 16 `'use cache'` + `cacheTag` / `revalidateTag` on admin writes | Public pages stay static-fast |
+| Caching | `unstable_cache` + tags, `revalidateTag` on admin writes, ISR `revalidate` on pages | Public pages stay static-fast; works on Cloudflare |
 | Spam/abuse | Cloudflare Turnstile + rate limiting on request form and downloads | Free |
-| Hosting | **Vercel** during development; at launch Vercel Pro ($20) or Cloudflare via OpenNext ($5) if the site is monetised (Hobby is non-commercial) | Keep code portable — no Vercel-only APIs |
 
-**Raw SQL rules:**
-- Always use `$1, $2` params; never interpolate values into SQL.
+**Raw SQL rules (D1 / SQLite):**
+- Always use `?1, ?2` params with `.bind()`; never interpolate values into SQL. The seed generator is the only exception: it writes literals from our own mock data.
 - Never use `SELECT *`; list the columns.
-- All SQL lives in `src/db/queries/*.ts` (`import "server-only"`), with hand-written row types in `src/db/types.ts`.
-- Wrap multi-step writes in `withTransaction()`.
-- Use `COUNT(*) OVER()` for paginated totals.
+- All SQL lives in `src/db/queries/*.ts` (`import "server-only"`). Get the DB with `await getDb()` from `src/db/d1.ts`. Hand-written row types go in `src/db/types.ts`.
+- Multi-step writes go in `db.batch([...])`. D1 has no `BEGIN`/`COMMIT`; a batch is one transaction.
+- Use `COUNT(*) OVER()` for paginated totals (SQLite supports window functions).
+- **SQLite types:**
+  - Every table is `STRICT`.
+  - Ids are `INTEGER PRIMARY KEY` and come back as JS **numbers**.
+  - Booleans are `INTEGER` 0/1 with a CHECK.
+  - Times are `TEXT` in UTC (`CURRENT_TIMESTAMP` → `"2026-12-03 02:59:14"`); convert with `parseDbTime()` from `types.ts`. Days are `TEXT` `YYYY-MM-DD`.
+  - Slug checks use `slug <> '' AND slug NOT GLOB '*[^a-z0-9-]*'`.
+  - Arrays are JSON in `TEXT`.
 
-**Layout:** `src/db/{pool.ts, check.ts, migrate.ts, seed.ts, migrations/, queries/, types.ts}`. Scripts run with `tsx --env-file=.env.local`: `npm run db:check` tests the connection, `npm run db:migrate` runs pending migrations, `npm run db:seed` wipes and refills the local DB from mock data. `pool.ts` has no `server-only` import because the scripts import it too; only `queries/*.ts` use `server-only`.
+**Layout:** `src/db/{d1.ts, seed.ts, migrations-d1/, queries/, types.ts}`. Scripts:
+- `npm run db:migrate` / `db:migrate:remote` apply the migrations locally / on Cloudflare.
+- `npm run db:seed` / `db:seed:remote`: `seed.ts` writes `.wrangler/seed.sql` (deletes all content, then batched INSERTs with explicit ids), and wrangler executes it.
+- Ad-hoc SQL: `npx wrangler d1 execute DB --local --command "…"`. The local DB lives in `.wrangler/state/`.
+- `npm run preview` builds and serves the real Worker locally on :8787. `next dev` also reads the local D1.
+- The old Postgres files (`pool.ts`, `migrate.ts`, `check.ts`, `migrations/001–008`) were deleted on 3 Dec; they are in git history (commit `9a56531`).
 
-Rough monthly cost after setup: near ₹0 at the start (free tiers) + domain (~₹800–1000/yr). It grows mainly with R2 storage.
+Rough monthly cost: $5 (Workers Paid, once needed) + R2 storage beyond 10 GB + domain (~₹800–1000/yr).
 
 ## 5. Data model (draft — finalise in Phase B)
 
@@ -280,7 +298,18 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
 | **E** | Wire public pages to the DB: downloads, search, caching, SEO (metadata, sitemap, OG images) | Requests via site form, Discord, or both? |
 | **F** | Launch: migrate old content, domain, production deploy | Old content size/location, domain, logo, final name, monetisation |
 
-### Phase B teaching log (resume here)
+### D1 switch log (3 Dec 2026)
+- Ravish typed `0001_categories.sql` himself (the SQLite version of 001 + 008, `STRICT`, GLOB slug check), applied it locally, and inserted the first row. Concepts taught: SQLite types, `STRICT`, UTC `TEXT` time, `--local` vs `--remote`, `d1_migrations`.
+- Claude did the rest in fast mode:
+  - Migrations `0002`–`0007`.
+  - The new `seed.ts` (it generates the SQL file).
+  - `src/db/d1.ts` and `/request` reading from D1.
+  - Removed `pg`.
+- Local D1 seeded: 10 categories, 116 sources, 446 characters, 1156 packs, 8092 pack_downloads, 10 requests, 106 resources.
+- `/request` was verified in both `next dev` and the Worker preview.
+- **Remote D1 is still empty.** Run `npm run db:migrate:remote` then `npm run db:seed:remote` (writes to the client's Cloudflare account, so confirm with Ravish first).
+
+### Phase B teaching log (historical: Postgres; superseded by D1 above)
 
 **Setup**
 - **Database:** local PostgreSQL 18.3. In pgAdmin it is the server "PostgreSQL 18" (`localhost:5432`, user `postgres`), and our database is `l4packs`. Ravish created it in pgAdmin and we read the generated `CREATE DATABASE` SQL together.

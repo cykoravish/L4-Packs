@@ -13,5 +13,14 @@
 		"binding": "ASSETS"
 	}
 	// Cloudflare Images binding nahi rakha: next/image custom loader use karta hai (src/lib/image-loader.ts)
-	// D1 aur R2 bindings yahan baad mein aayenge (abhi sirf local test hai)
+	,
+	// D1 database. Code mein env.DB se milta hai.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "l4packs",
+			"database_id": "f9b3e9ce-c60e-4347-a6b7-58121f70530a",
+			"migrations_dir": "src/db/migrations-d1"
+		}
+	]
 }
