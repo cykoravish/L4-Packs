@@ -19,7 +19,18 @@
 
 ## ▶ RESUME HERE (status 3 Dec 2026)
 
-**LIVE on Cloudflare (3 Dec): https://l4packs.l4packs-admin.workers.dev**
+**LIVE on Cloudflare (3 Dec): https://l4packs.com** (the workers.dev URL https://l4packs.l4packs-admin.workers.dev still works too)
+- **Domain `l4packs.com` (3 Dec):**
+  - The client bought it on GoDaddy (the registrar stays GoDaddy) and added it to Cloudflare as a zone (Free plan, active).
+  - `wrangler.jsonc` `routes` has `l4packs.com` + `www.l4packs.com` as Worker **custom domains**. They were attached with `npx wrangler triggers deploy`, which applies only the routes and needs no rebuild.
+  - GoDaddy's parking A records (@) and the `www` CNAME were deleted first, because they caused error 100117 ("externally managed DNS records").
+  - DNS still holds `_domainconnect` (GoDaddy) and `_dmarc` TXT. Keep both.
+  - **Redirect Rule** "Redirect from WWW to root" (301, preserves the query string) and **Always Use HTTPS** are on. HSTS is off, and ACM is not activated (it is paid).
+  - Ravish set all of this up in the dashboard, step by step.
+  - The wrangler OAuth token can't read the zone's DNS or rules. That needs Ravish in the dashboard.
+- **Still to do with the domain:**
+  - Email Routing for `support@` and `contact@` (free), in Phase C.
+  - The Discord login callback on `https://l4packs.com`.
 - The client gave Ravish **Super Administrator** and activated R2.
 - **The client's rule: ask him before activating any paid service.** That includes Workers Paid, Cloudflare Images, a paid domain, and anything else that costs money.
 - The account is on **Workers Free**. R2 is pay-as-you-go, at $0 so far (free tier: 10 GB).
