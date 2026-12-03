@@ -19,29 +19,31 @@
 
 ## ▶ RESUME HERE (status 3 Dec 2026)
 
-**Waiting on the client.** Ravish asked Vishesh on Discord to make him **Super Administrator** on the Cloudflare account, or to set the workers.dev subdomain (`l4scenepacks`) and activate R2 himself.
+**LIVE on Cloudflare (3 Dec): https://l4packs.l4packs-admin.workers.dev**
+- The client gave Ravish **Super Administrator** and activated R2.
+- **The client's rule: ask him before activating any paid service.** That includes Workers Paid, Cloudflare Images, a paid domain, and anything else that costs money.
+- The account is on **Workers Free**. R2 is pay-as-you-go, at $0 so far (free tier: 10 GB).
+- workers.dev subdomain: `l4packs-admin`. It was already set; we had wanted `l4scenepacks`. It can be renamed in the dashboard for free, but existing links then break.
+- Deploy: `npm run deploy`. This builds, uploads the prerendered pages to the R2 cache, creates the `revalidations` table, and deploys.
+- R2 buckets:
+  - `l4packs-cache`: OpenNext incremental cache.
+  - `l4packs-files` (binding `FILES`): private, for pack/resource files.
+  - `l4packs-media` (binding `MEDIA`): posters and previews. Public access (r2.dev or a custom domain) is not set up yet.
+- `open-next.config.ts` = `withRegionalCache(r2IncrementalCache, long-lived)` + `d1NextTagCache` (binding `NEXT_TAG_CACHE_D1` → the same `l4packs` DB) + `memoryQueue` (`WORKER_SELF_REFERENCE`). ISR and `revalidateTag` now work on Cloudflare.
+  - On-demand pages such as `/pack/*` are rendered once and then served from the cache.
+- **CPU (measured with `wrangler tail`, 3 Dec):**
+  - Cached pages use ~25–60 ms CPU.
+  - A first render or an ISR refresh uses 270–900 ms.
+  - This is well over the free plan's nominal 10 ms, yet every request returned `ok`, with no 1102 errors.
+  - If 1102 errors appear under real traffic, Workers Paid ($5) is the fix, but **ask the client first**.
+- Demo Worker `old-limit-7df5` never existed on the account, so there was nothing to delete.
+- Ravish **paused the Vercel project** (3 Dec). Still to do:
+  - Send the client the new link.
+  - Delete or disconnect Vercel `l4-packs` and Neon `l4packs`.
+  - Before pushing to GitHub, confirm that Vercel won't try to build.
+- Gotcha: leftover `wrangler dev` / `workerd.exe` processes (orphaned, they survive a VS Code restart) lock `.open-next` and make the build fail with `EPERM rmSync .open-next`. Ravish has to kill them; the auto-mode classifier blocks Claude from doing it.
 
-Done so far:
-- The site runs on Cloudflare Workers via OpenNext, verified locally with `npm run preview`.
-- The DB is Cloudflare **D1**: migrations 0001–0007, seeded **both locally and remotely**.
-- `/request` reads from D1.
-- Everything is committed on `main`. Latest is `089a5d5`, **not pushed**.
-
-**Once access is granted, do this in order:**
-1. If R2 now works, run `npx wrangler login` again (R2 scope) and check `npx wrangler whoami`.
-2. Run `npm run deploy`. It builds and deploys; Ravish can run it himself (free plan).
-   - Before 3 Dec, wrangler kept re-asking for the workers.dev subdomain, because his member role can't create one.
-   - The URL will be `https://l4packs.<subdomain>.workers.dev`.
-3. Check the live site in the browser. Watch the non-prerendered `/pack/*` pages for "Error 1102 exceeded CPU" on the free plan (10 ms CPU per request); if that happens, move to Workers Paid ($5).
-4. Delete the demo Worker **`old-limit-7df5`** (Settings → Danger zone). Ravish created it on 3 Dec while trying to get a subdomain.
-5. Send the client the new preview link.
-6. Disconnect or delete the old Vercel project `l4-packs` and the Neon project `l4packs`. Vercel still serves the old Postgres-era preview.
-   - **Don't push to GitHub while Vercel is connected.** Its build would fail (no D1 there). Vercel keeps the last good deploy, so nothing breaks, but it is noise.
-7. Once R2 is active:
-   - Create the buckets (`files` private, `media` public).
-   - Switch `open-next.config.ts` to `r2IncrementalCache` + `d1NextTagCache` so ISR and `revalidateTag` work on Cloudflare.
-
-**Next build phase after that: Phase C (Discord login with Better Auth on D1).** It can be built locally even before the deploy.
+**Next build phase: Phase C (Discord login with Better Auth on D1).**
 
 Other notes:
 - **Git guard:** `~/.git-guard/check-injection.mjs` (Ravish's supply-chain guard, it runs before npm) was edited on 3 Dec with his permission.
@@ -240,11 +242,15 @@ Already in repo:
 >   - Unknown slugs now return a real 404.
 >   - Worker size is 6.3 MB raw, 1.3 MB gzip, under the free plan's 3 MB limit.
 > - **OpenNext files:**
->   - `wrangler.jsonc`: worker `l4packs`, `nodejs_compat`, the ASSETS binding, and the D1 binding `DB` (database `l4packs`, id `f9b3e9ce-c60e-4347-a6b7-58121f70530a`, region APAC, `migrations_dir: src/db/migrations-d1`).
->   - `open-next.config.ts`: **static assets incremental cache** + `enableCacheInterception` (3 Dec).
-    - Prerendered pages are served from Workers assets with no re-render, which keeps CPU low on the free plan.
-    - It is read-only, so ISR pages such as `/request` show build-time data until R2 → `r2IncrementalCache`.
-    - The cache is only populated by `opennextjs-cloudflare preview` / `deploy`, **not** by a bare `wrangler dev`, which gives `x-nextjs-cache: MISS`.
+>   - `wrangler.jsonc`: worker `l4packs`, `nodejs_compat`, and these bindings:
+>     - ASSETS.
+>     - D1 `DB` (database `l4packs`, id `f9b3e9ce-c60e-4347-a6b7-58121f70530a`, region APAC, `migrations_dir: src/db/migrations-d1`), plus `NEXT_TAG_CACHE_D1` (same DB).
+>     - R2 `NEXT_INC_CACHE_R2_BUCKET` / `FILES` / `MEDIA`.
+>     - Service `WORKER_SELF_REFERENCE`.
+>   - `open-next.config.ts` (since 3 Dec, after R2):
+>     - **R2 incremental cache** wrapped in the regional cache, + D1 tag cache + memory queue + `enableCacheInterception`.
+>     - Before R2 it was the read-only static assets cache.
+>     - The cache is only populated by `opennextjs-cloudflare preview` / `deploy`, **not** by a bare `wrangler dev`, which gives `x-nextjs-cache: MISS`.
   - Scripts: `npm run preview` (local Worker on :8787) and `npm run deploy` (build + deploy to Cloudflare).
 >   - `cloudflare-env.d.ts`: env types from `npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts`. Rerun it after editing `wrangler.jsonc`.
 >   - Wrangler also loads `.env.local` into the local worker, so the old `DATABASE_URL` can be deleted from it.

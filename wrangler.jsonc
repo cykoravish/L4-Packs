@@ -21,6 +21,25 @@
 			"database_name": "l4packs",
 			"database_id": "f9b3e9ce-c60e-4347-a6b7-58121f70530a",
 			"migrations_dir": "src/db/migrations-d1"
+		},
+		// Wahi database, OpenNext ke tag cache ke liye (revalidateTag ka record, `revalidations` table)
+		{
+			"binding": "NEXT_TAG_CACHE_D1",
+			"database_name": "l4packs",
+			"database_id": "f9b3e9ce-c60e-4347-a6b7-58121f70530a"
 		}
+	],
+	// R2 buckets
+	"r2_buckets": [
+		// Bane hue pages ka cache (OpenNext)
+		{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "l4packs-cache" },
+		// Pack / resource files (private, download presigned URL se) — Phase D/E
+		{ "binding": "FILES", "bucket_name": "l4packs-files" },
+		// Posters, previews (public) — Phase D/E
+		{ "binding": "MEDIA", "bucket_name": "l4packs-media" }
+	],
+	// Worker khud ko call kar sake (ISR ka background refresh)
+	"services": [
+		{ "binding": "WORKER_SELF_REFERENCE", "service": "l4packs" }
 	]
 }
