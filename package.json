@@ -14,7 +14,8 @@
     "db:seed:remote": "tsx src/db/seed.ts && wrangler d1 execute DB --remote --file .wrangler/seed.sql",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "predev": "npm run cf-typegen",
-    "prebuild": "npm run cf-typegen"
+    "prebuild": "npm run cf-typegen",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "lucide-react": "^1.81.0",
