@@ -11,7 +11,10 @@
     "db:seed": "tsx src/db/seed.ts && wrangler d1 execute DB --local --file .wrangler/seed.sql",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "db:seed:remote": "tsx src/db/seed.ts && wrangler d1 execute DB --remote --file .wrangler/seed.sql"
+    "db:seed:remote": "tsx src/db/seed.ts && wrangler d1 execute DB --remote --file .wrangler/seed.sql",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "predev": "npm run cf-typegen",
+    "prebuild": "npm run cf-typegen"
   },
   "dependencies": {
     "lucide-react": "^1.81.0",
