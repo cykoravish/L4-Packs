@@ -24,7 +24,7 @@
 - **The client's rule: ask him before activating any paid service.** That includes Workers Paid, Cloudflare Images, a paid domain, and anything else that costs money.
 - The account is on **Workers Free**. R2 is pay-as-you-go, at $0 so far (free tier: 10 GB).
 - workers.dev subdomain: `l4packs-admin`. It was already set; we had wanted `l4scenepacks`. It can be renamed in the dashboard for free, but existing links then break.
-- Deploy: `npm run deploy`. This builds, uploads the prerendered pages to the R2 cache, creates the `revalidations` table, and deploys.
+- Deploy: **manual only, by Ravish's choice (3 Dec): no GitHub → Workers Builds auto-deploy.** He runs `npm run deploy` locally. This builds, uploads the prerendered pages to the R2 cache, creates the `revalidations` table, and deploys.
 - R2 buckets:
   - `l4packs-cache`: OpenNext incremental cache.
   - `l4packs-files` (binding `FILES`): private, for pack/resource files.
