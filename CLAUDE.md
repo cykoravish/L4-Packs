@@ -28,9 +28,9 @@
   - **Redirect Rule** "Redirect from WWW to root" (301, preserves the query string) and **Always Use HTTPS** are on. HSTS is off, and ACM is not activated (it is paid).
   - Ravish set all of this up in the dashboard, step by step.
   - The wrangler OAuth token can't read the zone's DNS or rules. That needs Ravish in the dashboard.
-- **Still to do with the domain:**
-  - Email Routing for `support@` and `contact@` (free), in Phase C.
-  - The Discord login callback on `https://l4packs.com`.
+- **Email Routing (3 Dec, free):** `support@l4packs.com` and `contact@l4packs.com` forward to `l4packs.admin@gmail.com`. The client verified that address. Cloudflare added the MX, SPF and DKIM records (they are locked). Catch-all stays disabled (Drop). Sending from these addresses is not set up yet.
+- Right after the switch, the client's browser showed `ERR_QUIC_PROTOCOL_ERROR`, because 1.1.1.1 still cached GoDaddy's old A records (3.33.130.190, 15.197.148.33). It clears itself once the TTL expires. To clear it sooner, use the purge tool at one.one.one.one/purge-cache or flush the DNS.
+- **Still to do with the domain:** the Discord login callback on `https://l4packs.com` (Phase C).
 - The client gave Ravish **Super Administrator** and activated R2.
 - **The client's rule: ask him before activating any paid service.** That includes Workers Paid, Cloudflare Images, a paid domain, and anything else that costs money.
 - The account is on **Workers Free**. R2 is pay-as-you-go, at $0 so far (free tier: 10 GB).
