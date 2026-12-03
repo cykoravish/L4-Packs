@@ -4,6 +4,14 @@
 	"name": "l4packs",
 	// OpenNext build yeh file banata hai: poori Next app ek Worker mein
 	"main": ".open-next/worker.js",
+	// Apna domain (client ne 3 Dec ko liya). Custom domain = Cloudflare khud DNS record + SSL bana deta hai.
+	// www → l4packs.com redirect dashboard ke Redirect Rule se hota hai (Worker tak aata hi nahi).
+	"routes": [
+		{ "pattern": "l4packs.com", "custom_domain": true },
+		{ "pattern": "www.l4packs.com", "custom_domain": true }
+	],
+	// workers.dev wala URL bhi chalta rahe (preview / backup)
+	"workers_dev": true,
 	"compatibility_date": "2026-12-01",
 	// nodejs_compat = Worker mein Node ke APIs (Buffer, crypto, net …) milte hain
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
