@@ -1,0 +1,17 @@
+{
+	// Cloudflare Worker ki config. `wrangler` aur OpenNext dono isse padhte hain.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "l4packs",
+	// OpenNext build yeh file banata hai: poori Next app ek Worker mein
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-01",
+	// nodejs_compat = Worker mein Node ke APIs (Buffer, crypto, net …) milte hain
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	// Static files (JS, CSS, fonts, images) seedhe Cloudflare CDN se serve hote hain
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	}
+	// Cloudflare Images binding nahi rakha: next/image custom loader use karta hai (src/lib/image-loader.ts)
+	// D1 aur R2 bindings yahan baad mein aayenge (abhi sirf local test hai)
+}

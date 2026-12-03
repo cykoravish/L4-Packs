@@ -5,6 +5,9 @@ import { RequestForm } from "@/components/request/request-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listRequests } from "@/db/queries/requests";
 
+// ISR: page static banta hai, aur har 60 sec mein (pehle visitor pe) background mein naya banta hai
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: "Request a pack",
   description: "Can't find a character? Request a scenepack — the most-voted requests get cut and uploaded first.",

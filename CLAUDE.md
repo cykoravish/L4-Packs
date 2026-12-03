@@ -131,8 +131,8 @@ Rules:
   - Shared search logic is in `src/lib/search.ts`.
   - The URL-reading pages (`/packs`, `/search`, `/request` form) wrap their client parts in `<Suspense>` with a `Skeleton` / `PosterGridSkeleton` fallback.
   - Pack pages prerender only the 12 curated packs. The rest render on first visit. With 120 titles the build takes ~2–4 min, slower while a `next dev` is also running.
-- **Next 16 + Cache Components gotchas:**
-  - Dynamic routes need `generateStaticParams` and `notFound()` for unknown params, because `dynamicParams` isn't allowed. An unknown param shows the 404 UI with `noindex`, but returns HTTP 200 because the response is streamed. Revisit in Phase E.
+- **Next 16 gotchas** (Cache Components is **off** since 3 Dec, because of Cloudflare; see §4. Do not use `'use cache'`, `cacheLife` or `cacheTag`):
+  - Dynamic routes use `generateStaticParams` and `notFound()`. Unknown params now return a real HTTP 404.
   - Wrap anything that uses `useSearchParams` in `<Suspense>`.
   - Run `npx next typegen` before `tsc` after adding routes (`PageProps<"/route">` types).
 - Hero gotcha: keep decorative glows away from the hero's bottom edge, otherwise `overflow-hidden` clips them into a visible line.
@@ -162,6 +162,30 @@ Client confirmed ₹10k covers the **complete main website**: frontend, backend,
   - can / cannot edit, delete, or manage specific content
 - **Nobody gets full admin unless the owner explicitly grants it.**
 
+### Client's full requirements list (2–3 Dec 2026, Discord) — scope NOT yet agreed
+The client created a separate Cloudflare account for L4Packs and invited Ravish (Workers, D1, R2 permissions). He then sent a long list and asked us to keep all of it in mind while building the backend. Which items go now and which later is still to be discussed. Most of these are **beyond the ₹10k scope** and need separate pricing.
+- **Login:** Discord-only login and registration for everyone, so visitors get accounts. Later: link to his Discord server and auto-assign premium roles from active subscriptions.
+- **Subscriptions:**
+  - Free users get 5 downloads. Per day, month or lifetime is still to be asked.
+  - Premium gets unlimited downloads and skips the gateway.
+  - Plans, prices and discount codes are editable in the admin.
+- **Download gateway:**
+  - Download goes through a separate gateway page with sponsor video/image and a countdown.
+  - The admin can turn it on or off.
+  - Links are protected and the limit can't be bypassed.
+- **Shop:** project files, presets and bundles. Payments from India and abroad. Users can access what they bought.
+- **Sponsors:** cards like editpacks with custom image, video, link and placement. Impressions and clicks are tracked, and each sponsor can be turned on or off.
+- **User profile:** download history, favourites, remaining free downloads, subscription status, purchases.
+- **Scenepack management:** TMDB import, R2 uploads, Mega/Drive links, multiple quality options, duplicate prevention, editing existing packs.
+- **Admin:**
+  - The owner keeps full control, with custom staff and uploader permissions.
+  - Manages users, subscriptions, sponsors, shop, download limits, categories, requests, banners and featured content.
+  - Analytics: traffic, downloads, revenue and subscriptions.
+  - No public creator dashboard.
+- **Other:** automatic DB backups, bot/spam protection, SEO + Google Analytics, migration from the old site, Cloudflare usage/cost monitoring, and later automatic Discord announcements for new uploads.
+- He wants everything manageable from the admin without code changes.
+- Reference: the editpacks Discord. He is on their staff and can share more.
+
 ### Out of scope for now
 - Tools (placeholder only)
 - Anything not listed above → future phases (paid separately / as agreed)
@@ -172,6 +196,23 @@ Already in repo:
 - Next.js 16 (App Router, `src/app`), React 19, TypeScript
 - Tailwind CSS v4 (via `@tailwindcss/turbopack`)
 - `next.config.ts`: `cacheComponents`, `partialPrefetching`, `reactCompiler` enabled
+
+> **⚠️ Decision changed (2 Dec 2026, client confirmed): everything on Cloudflare.** Hosting = **Cloudflare Workers** (OpenNext, Workers Paid $5/mo), database = **Cloudflare D1** (SQLite, *not* Postgres), files = **R2**. Client: "lets finalize the cloudflare setup". The client owns the Cloudflare account and adds Ravish as a member. This replaces the Neon / `pg` / Vercel rows below. Consequences, all still to do:
+> - Rewrite migrations 001–008 in SQLite (no identity, `timestamptz`, `boolean`, regex CHECK, `generate_series`), and swap `pg` for the D1 binding (`?1` params).
+> - Search moves from `pg_trgm` to FTS5 (no typo tolerance).
+> - ✅ **3 Dec: `cacheComponents` + `partialPrefetching` removed.** A local workerd test (`npm run preview`) hung on every page ("Worker's code had hung", 500) with them on.
+>   - Caching now uses the previous model: `unstable_cache(fn, key, { tags, revalidate })` for DB queries, plus `export const revalidate = N` (ISR) on pages.
+>   - After the change, every page returned 200 locally, and unknown slugs now return a **real 404**.
+>   - Worker size is 6.3 MB raw, 1.3 MB gzip, which is under the free plan's 3 MB limit.
+> - OpenNext config files: `wrangler.jsonc` (worker `l4packs`, `nodejs_compat`, ASSETS + IMAGES bindings) and `open-next.config.ts` (no incremental cache yet; add `r2IncrementalCache` once R2 access works).
+> - **Images (3 Dec):** `next/image` uses a **custom loader** (`src/lib/image-loader.ts`, `loader: "custom"` in `next.config.ts`), with no server-side resizing and no Cloudflare Images binding.
+>   - With the Images binding, the local preview took 1.7–4.8 s per image (fetch + AVIF encode, no cache). Cloudflare Images is also billed: 5k transformations a month free, then $0.50 per 1k.
+>   - TMDB URLs are rewritten to the nearest TMDB size (w92…w1280). Other hosts are served as they are.
+>   - The median image load dropped to ~0.7 s locally.
+>   - R2 uploads later: sharp creates 2–3 sizes at upload, and the loader picks one.
+> - **Windows:** the OpenNext build needs Windows **Developer Mode** on, otherwise symlinks fail with `EPERM`. Ravish turned it on on 3 Dec.
+> - **R2 access:** on 3 Dec Ravish's member role got "No Access" on R2. The client has to activate R2 (it needs a card) and grant the role. D1 access works.
+> - Neon (`l4packs` project) and the Vercel project stay only until the Cloudflare deploy works.
 
 Goal: **lowest monthly cost without hurting performance.**
 | Need | Decision | Why |
