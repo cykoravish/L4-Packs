@@ -38,6 +38,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
   return (
     <Link
       href={`/source/${source.slug}`}
+      prefetchOnView
       data-tilt
       data-morph={`poster-${source.slug}`}
       className={cn(

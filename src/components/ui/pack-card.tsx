@@ -14,6 +14,7 @@ export function PackCard({ pack, className, fluid = false }: { pack: Pack; class
   return (
     <Link
       href={`/pack/${pack.id}`}
+      prefetchOnView
       data-tilt
       data-morph={`pack-${pack.id}`}
       className={cn(
