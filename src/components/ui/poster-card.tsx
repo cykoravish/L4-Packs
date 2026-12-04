@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowUpRight, Download, Layers } from "lucide-react";
 import { getCategory, type Source } from "@/lib/mock-data";
 import { cn, formatCount } from "@/lib/utils";
@@ -15,7 +15,7 @@ export const POSTER_SIZES = "(min-width: 1920px) 252px, (min-width: 1280px) 220p
  */
 export const posterFrameClass = (group: "card" | "pack") =>
   cn(
-    "poster-frame relative aspect-[2/3] overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.08]",
+    "poster-frame img-skeleton relative aspect-[2/3] overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.08]",
     group === "card"
       ? "group-active/card:scale-[0.98] group-focus-visible/card:ring-2 group-focus-visible/card:ring-accent-400"
       : "group-active/pack:scale-[0.98] group-focus-visible/pack:ring-2 group-focus-visible/pack:ring-accent-400",

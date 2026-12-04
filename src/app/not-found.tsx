@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowLeft } from "lucide-react";
 import { SiteShell } from "@/components/layout/site-shell";
 import { Browse } from "@/components/home/browse";

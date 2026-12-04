@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import {
@@ -13,6 +13,7 @@ import {
   relatedSources,
 } from "@/lib/mock-data";
 import { packLabel } from "@/lib/search";
+import { ogImage, pageMeta } from "@/lib/seo";
 import { SourceRow } from "@/components/home/source-row";
 import { PackActions, PreviewPlayer } from "@/components/packs/pack-actions";
 import { PackRow, PackTag } from "@/components/packs/pack-row";
@@ -32,10 +33,15 @@ export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Pro
   const pack = findPack((await params).id);
   if (!pack) return {};
   const source = getSource(pack.sourceSlug);
-  return {
+  const category = getCategory(source.category);
+  const wide = !category.ambient && source.backdrop;
+  return pageMeta({
     title: `${packLabel(pack)} — ${source.title}${pack.season ? ` ${pack.season}` : ""} [${pack.quality}]`,
     description: pack.description,
-  };
+    path: `/pack/${pack.id}`,
+    // preview: title ki wide backdrop (people / manga: character ka portrait)
+    image: ogImage(wide ? source.backdrop : pack.image, `${pack.character} — ${source.title} pack on L4PACKS`),
+  });
 }
 
 export default async function PackPage({ params }: PageProps<"/pack/[id]">) {

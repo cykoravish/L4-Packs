@@ -23,7 +23,7 @@ export function TitleAside({
       <div className="flex gap-4 lg:block">
         <div
           style={morph ? ({ viewTransitionName: morph, viewTransitionClass: "morph" } as React.CSSProperties) : undefined}
-          className="relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-2xl bg-ink-800 shadow-[0_30px_60px_-24px_rgb(0_0_0/0.9)] ring-1 ring-white/10 sm:w-36 lg:w-full">
+          className="img-skeleton relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-2xl bg-ink-800 shadow-[0_30px_60px_-24px_rgb(0_0_0/0.9)] ring-1 ring-white/10 sm:w-36 lg:w-full">
           <Image src={poster} alt={alt} fill sizes="(min-width: 1024px) 280px, 144px" quality={85} preload className="object-cover object-top" />
         </div>
 

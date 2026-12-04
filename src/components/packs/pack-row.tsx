@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Download, Play } from "lucide-react";
 import type { Pack } from "@/lib/mock-data";
 import { packLabel } from "@/lib/search";
@@ -31,7 +31,7 @@ export function PackRow({ pack }: { pack: Pack }) {
 
   return (
     <article className="group/row relative flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 transition-colors duration-300 hover:border-white/15 hover:bg-white/[0.035] sm:gap-4 sm:p-3">
-      <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-xl bg-ink-800 sm:w-36">
+      <div className="img-skeleton relative aspect-video w-24 shrink-0 overflow-hidden rounded-xl bg-ink-800 sm:w-36">
         <Image
           src={pack.thumb}
           alt=""

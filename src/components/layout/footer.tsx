@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowUpRight } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";

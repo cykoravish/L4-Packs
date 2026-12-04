@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { TitleGrid } from "@/components/browse/title-grid";
 import { newThisWeek, sources } from "@/lib/mock-data";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "New this week",
   description: "Fresh scenepacks and clip packs added to L4PACKS this week.",
-};
+  path: "/new",
+});
 
 export default function NewPage() {
   // This week's drops first, then everything else newest-release first

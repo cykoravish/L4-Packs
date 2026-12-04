@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { AudioLines, Captions, Eraser, Lock, ScanSearch, Sparkles, Wand2 } from "lucide-react";
 import { tools } from "@/lib/mock-data";
 import { InstagramIcon } from "@/components/ui/brand-icons";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Editor tools — coming soon",
   description: "Free tools for the boring parts of editing: upscaling, background removal, captions and more. Coming soon.",
-};
+  path: "/tools",
+});
 
 const icons = [Sparkles, Eraser, Captions, ScanSearch, AudioLines, Wand2];
 

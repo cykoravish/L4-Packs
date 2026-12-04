@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import { mediaOg } from "./media";
+
+// Link previews (Discord / WhatsApp / Telegram / X) ke liye common metadata.
+// Har page `pageMeta()` use kare: Next metadata ko shallow merge karta hai, toh agar page sirf
+// `openGraph: { title }` de, toh layout ki og:image gum ho jaati hai. Yeh helper har baar poora set deta hai.
+
+export const SITE_URL = "https://l4packs.com";
+export const SITE_NAME = "L4PACKS";
+export const SITE_DESCRIPTION =
+  "Free 4K and 1080p scenepacks and clip packs from anime, movies, TV series and games. Search a character, preview and download in seconds.";
+
+/** Branded 1200×630 banner (public/og.jpg). Jis page ki apni image nahi, wahan yeh dikhta hai. */
+export const DEFAULT_OG_IMAGE = {
+  url: "/og.jpg",
+  width: 1200,
+  height: 630,
+  alt: "L4PACKS — free scenepacks & clip packs for editors",
+};
+
+type OgImage = { url: string; width?: number; height?: number; alt?: string };
+
+/**
+ * Page ki apni preview image. R2 pe ho toh 1200×630 branded JPEG (kone mein L4 mark, scripts/media-sync.ts),
+ * warna TMDB ki w780 (~100 KB). WhatsApp ~300 KB se badi image ka preview nahi dikhata,
+ * aur TMDB "original" kai baar 500 KB+ hoti hai.
+ */
+export function ogImage(src: string, alt: string): OgImage {
+  const r2 = mediaOg(src);
+  if (r2) return { url: r2, width: 1200, height: 630, alt };
+  return { url: src.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+\//, "$1w780/"), alt };
+}
+
+export function pageMeta({
+  title,
+  description,
+  path,
+  image,
+  type = "website",
+}: {
+  title: string;
+  description: string;
+  /** "/source/naruto" — canonical aur og:url (metadataBase se poora URL banta hai) */
+  path: string;
+  image?: OgImage;
+  type?: "website" | "article";
+}): Metadata {
+  const images = [image ?? DEFAULT_OG_IMAGE];
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: { title, description, url: path, siteName: SITE_NAME, type, locale: "en_US", images },
+    twitter: { card: "summary_large_image", title, description, images: images.map((i) => i.url) },
+  };
+}

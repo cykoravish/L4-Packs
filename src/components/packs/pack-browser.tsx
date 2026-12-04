@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { useState } from "react";
 import { Search, User, X } from "lucide-react";
 import { characterSlug, type Pack, type PackType } from "@/lib/mock-data";

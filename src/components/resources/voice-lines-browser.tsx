@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { getCategory, type CategoryId } from "@/lib/mock-data";

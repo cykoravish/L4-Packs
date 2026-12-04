@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { Suspense } from "react";
 import { RequestBoard } from "@/components/request/request-board";
 import { RequestForm } from "@/components/request/request-form";
@@ -8,10 +9,11 @@ import { listRequests } from "@/db/queries/requests";
 // ISR: page static banta hai, aur har 60 sec mein (pehle visitor pe) background mein naya banta hai
 export const revalidate = 60;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Request a pack",
   description: "Can't find a character? Request a scenepack — the most-voted requests get cut and uploaded first.",
-};
+  path: "/request",
+});
 
 const steps = [
   { n: "01", title: "Request it", text: "Tell us the character and the title." },

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { pageMeta } from "@/lib/seo";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ChevronRight, MessageSquareQuote, Music } from "lucide-react";
 import { music, voiceLines } from "@/lib/mock-resources";
 import { ResourceHeader } from "@/components/resources/resource-header";
@@ -7,10 +8,11 @@ import { ResourceCards } from "@/components/resources/resource-cards";
 import { AudioRow } from "@/components/audio/audio-row";
 import { Browse } from "@/components/home/browse";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Resources for editors",
   description: "Music, sound effects, voice lines and pictures for your edits, all free.",
-};
+  path: "/resources",
+});
 
 /** /resources hub: chaaron resource types ke cards, phir trending audio + naye voice lines */
 export default function ResourcesPage() {

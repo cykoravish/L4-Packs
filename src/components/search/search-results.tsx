@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ChevronRight, Search, TrendingUp, User, X } from "lucide-react";
@@ -219,7 +219,7 @@ function CharacterLink({ result }: { result: SearchResult }) {
       href={result.href}
       className="group flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 transition-colors hover:border-white/15 hover:bg-white/[0.04]"
     >
-      <span className="relative aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-lg bg-ink-800 ring-1 ring-white/10">
+      <span className="img-skeleton relative aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-lg bg-ink-800 ring-1 ring-white/10">
         <Image src={result.image} alt="" fill sizes="40px" quality={60} className="object-cover" />
       </span>
       <span className="min-w-0 flex-1">

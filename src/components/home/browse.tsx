@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowUpRight, Clock, Film, Flame, MessageSquarePlus, Scissors, Search, Wrench } from "lucide-react";
 import { categories, sourcesByCategory, type CategoryId } from "@/lib/mock-data";
 import { resources, type ResourceId } from "@/lib/mock-resources";

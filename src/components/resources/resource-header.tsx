@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { LayoutGrid, Wrench } from "lucide-react";
 import { resources, type ResourceId } from "@/lib/mock-resources";
 import { ResourceIcon } from "@/components/ui/category-icon";

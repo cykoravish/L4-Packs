@@ -666,3 +666,153 @@ body {
     animation-duration: var(--wave-duration, 30s) !important;
   }
 }
+
+/* ------------------------------------------------------------------
+   Navigation progress bar (<NavProgress />): click → lime bar, page aate hi poori bhar ke gayab
+------------------------------------------------------------------- */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 200;
+  height: 2px;
+  pointer-events: none;
+  transform-origin: left;
+  transform: scaleX(0);
+  opacity: 0;
+  background: linear-gradient(90deg, var(--accent-600), var(--accent-300));
+  box-shadow: 0 0 12px rgb(195 239 46 / 0.6);
+}
+/* shuru tez, phir dheere dheere 92% tak (asli progress pata nahi, toh kabhi poori nahi bharti) */
+.nav-progress[data-state="loading"] {
+  opacity: 1;
+  animation: nav-trickle 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+.nav-progress[data-state="done"] {
+  transform: scaleX(1);
+  opacity: 0;
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.3s ease 0.15s;
+}
+@keyframes nav-trickle {
+  0% { transform: scaleX(0); }
+  8% { transform: scaleX(0.3); }
+  30% { transform: scaleX(0.62); }
+  100% { transform: scaleX(0.92); }
+}
+
+/* ------------------------------------------------------------------
+   Intro splash (<Splash />): session mein ek baar, ~1.25 s
+   0–0.65 s outline banti hai · 0.4–0.75 s fill + PACKS · bar 0–0.9 s · 0.85 s se fade out
+------------------------------------------------------------------- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  background: var(--ink-950);
+  pointer-events: none;
+  animation: splash-out 0.4s ease 0.85s forwards;
+}
+.no-splash .splash {
+  display: none;
+}
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  animation: splash-lift 0.4s ease-in 0.85s forwards;
+}
+.splash-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.splash-mark {
+  height: 58px;
+  width: auto;
+  overflow: visible;
+}
+.splash-mark-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation:
+    splash-draw 0.65s cubic-bezier(0.65, 0, 0.35, 1) forwards,
+    splash-fade 0.3s ease 0.55s forwards;
+}
+.splash-mark-fill {
+  opacity: 0;
+  filter: drop-shadow(0 0 18px rgb(195 239 46 / 0.35));
+  animation: splash-show 0.35s ease-out 0.4s forwards;
+}
+.splash-word {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 38px;
+  letter-spacing: 0.02em;
+  color: #fff;
+  clip-path: inset(0 100% 0 0);
+  translate: -8px 0;
+  animation: splash-word 0.45s var(--ease-out-expo) 0.4s forwards;
+}
+.splash-bar {
+  width: 150px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.08);
+}
+.splash-bar-fill {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--accent-600), var(--accent-300));
+  animation: progress 0.9s var(--ease-out-expo) forwards;
+}
+@keyframes splash-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes splash-fade {
+  to { opacity: 0; }
+}
+@keyframes splash-show {
+  to { opacity: 1; }
+}
+@keyframes splash-word {
+  to { clip-path: inset(0 0 0 0); translate: 0 0; }
+}
+@keyframes splash-lift {
+  to { transform: translateY(-8px) scale(1.03); filter: blur(4px); }
+}
+@keyframes splash-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Image skeleton (.img-skeleton): poster / thumbnail aane tak frame mein halki chamak.
+   Image (jo DOM mein baad mein hai) load hote hi upar aa jaati hai. <ImageLoadLayer /> load pe
+   `data-loaded` lagata hai, tab chamak band (bekaar ki animation na chale). JS na chale toh bhi
+   image upar dikhti hai — image kabhi JS ke intezaar mein chhupti nahi.
+------------------------------------------------------------------- */
+.img-skeleton::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 25%, rgb(255 255 255 / 0.07) 50%, transparent 75%);
+  transform: translateX(-100%);
+  animation: img-shimmer 1.5s ease-in-out infinite;
+}
+.img-skeleton[data-loaded]::before {
+  content: none;
+}
+@keyframes img-shimmer {
+  to { transform: translateX(100%); }
+}

@@ -4,6 +4,7 @@ import { Hero } from "@/components/home/hero";
 import { Browse } from "@/components/home/browse";
 import { SourceRow } from "@/components/home/source-row";
 import { TitleGrid } from "@/components/browse/title-grid";
+import { pageMeta } from "@/lib/seo";
 import { categories, featuredSlides, findCategoryBySlug, sourcesByCategory } from "@/lib/mock-data";
 
 // /anime, /movies, /series, /games — prerendered at build time
@@ -14,10 +15,11 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[category]">): Promise<Metadata> {
   const category = findCategoryBySlug((await params).category);
   if (!category) return {};
-  return {
+  return pageMeta({
     title: `${category.plural} scenepacks & clip packs`,
     description: category.description,
-  };
+    path: category.href,
+  });
 }
 
 export default async function CategoryPage({ params }: PageProps<"/[category]">) {

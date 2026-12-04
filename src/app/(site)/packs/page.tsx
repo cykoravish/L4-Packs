@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { Suspense } from "react";
 import { PackGrid } from "@/components/packs/pack-grid";
 import { PosterGridSkeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Latest packs",
   description: "Every scenepack and clip pack on L4PACKS, newest first.",
-};
+  path: "/packs",
+});
 
 export default function PacksPage() {
   return (

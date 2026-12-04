@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowUpRight } from "lucide-react";
 import { pictures, resources, voiceLines, waveform, type Resource } from "@/lib/mock-resources";
 import { ResourceIcon } from "@/components/ui/category-icon";

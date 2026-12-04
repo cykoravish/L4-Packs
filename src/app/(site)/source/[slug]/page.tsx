@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { notFound } from "next/navigation";
 import { ChevronRight, MessageSquarePlus } from "lucide-react";
 import {
@@ -12,6 +12,7 @@ import {
   relatedSources,
   sources,
 } from "@/lib/mock-data";
+import { ogImage, pageMeta } from "@/lib/seo";
 import { SourceRow } from "@/components/home/source-row";
 import { PackBrowser } from "@/components/packs/pack-browser";
 import { TitleAside } from "@/components/packs/title-aside";
@@ -25,10 +26,15 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/source/[slug]">): Promise<Metadata> {
   const source = findSource((await params).slug);
   if (!source) return {};
-  return {
+  const category = getCategory(source.category);
+  // preview image: wide backdrop (people / manga ke paas nahi, toh poster)
+  const wide = !category.ambient && source.backdrop;
+  return pageMeta({
     title: `${source.title} scenepacks & clips`,
     description: describeSource(source),
-  };
+    path: `/source/${source.slug}`,
+    image: ogImage(wide ? source.backdrop : source.poster, `${source.title} scenepacks on L4PACKS`),
+  });
 }
 
 export default async function SourcePage({ params }: PageProps<"/source/[slug]">) {

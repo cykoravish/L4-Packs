@@ -1,12 +1,11 @@
-import Image from "next/image";
-import Link from "next/link";
-import mark from "@/assets/l4-mark.png";
+import { IntentLink as Link } from "@/components/ui/intent-link";
+import { L4Mark } from "./l4-mark";
 import { cn } from "@/lib/utils";
 
 /**
  * Official L4 mark (client ne 1 Dec ko bheja) + "PACKS": mark khud "L4" hai, toh saath mein sirf PACKS
  * likhte hain aur dono milke "L4PACKS" padhte hain (pehle L4 do baar dikh raha tha).
- * Hover pe mark halka jhukta aur chamakta hai.
+ * Hover pe mark halka jhukta aur chamakta hai. Mark ab SVG hai (ui/l4-mark.tsx), PNG nahi.
  */
 export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
@@ -17,12 +16,7 @@ export function Logo({ className, compact = false }: { className?: string; compa
           aria-hidden
           className="absolute inset-0 scale-75 rounded-full bg-accent-400/40 opacity-0 blur-md transition-[opacity,scale] duration-500 group-hover/logo:scale-100 group-hover/logo:opacity-100"
         />
-        <Image
-          src={mark}
-          alt=""
-          preload
-          quality={85}
-          sizes="40px"
+        <L4Mark
           className="relative h-[26px] w-auto transition-transform duration-500 ease-(--ease-spring) group-hover/logo:-skew-x-6 group-hover/logo:scale-105"
         />
       </span>

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Download } from "lucide-react";
 import { getSource, type Pack } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
