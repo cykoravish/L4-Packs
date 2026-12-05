@@ -23,7 +23,7 @@ export function PackCard({ pack, className, fluid = false }: { pack: Pack; class
         className,
       )}
     >
-      <div className={posterFrameClass("pack")}>
+      <div className={posterFrameClass("pack")} suppressHydrationWarning>
         <Image
           src={pack.image}
           alt={`${pack.character} — ${source.title}`}

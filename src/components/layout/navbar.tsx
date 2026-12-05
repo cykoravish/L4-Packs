@@ -3,8 +3,9 @@
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Menu, MessageSquarePlus, Search, Wrench, X } from "lucide-react";
+import { ChevronDown, Menu, MessageSquarePlus, Search, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { UserMenu } from "./user-menu";
 import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
 import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";
 import { categories } from "@/lib/mock-data";
@@ -79,6 +80,7 @@ export function Navbar() {
             <MessageSquarePlus className="size-3.5" />
             Request
           </Link>
+          <UserMenu />
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -145,7 +147,6 @@ function BrowseMenu() {
               icon={<ResourceIcon id={r.id} className="size-4" />}
             />
           ))}
-          <MenuItem href="/tools" label="Tools" note="Coming soon" icon={<Wrench className="size-4" />} muted />
         </div>
       </div>
     </div>
@@ -260,18 +261,6 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
               </Link>
             </li>
           ))}
-          <li>
-            <Link
-              href="/tools"
-              onClick={onClose}
-              className="flex items-center justify-between py-3 font-display text-[20px] font-bold text-white/50"
-            >
-              Tools
-              <span className="rounded-full bg-accent-500/20 px-2 py-0.5 font-mono text-[10px] tracking-[0.14em] text-accent-200">
-                SOON
-              </span>
-            </Link>
-          </li>
         </ul>
 
         <div className="mt-2 flex items-center gap-2">
@@ -372,14 +361,6 @@ function DesktopLinks({ pathname, inBrowse, inResources }: { pathname: string; i
               </NavLink>
             </li>
           ))}
-          <li>
-            <NavLink href="/tools" active={pathname === "/tools"}>
-              Tools
-              <span className="ml-1.5 rounded-full bg-accent-500/20 px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.14em] text-accent-200 ring-1 ring-accent-400/30">
-                SOON
-              </span>
-            </NavLink>
-          </li>
         </ul>
     </div>
   );

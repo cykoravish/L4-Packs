@@ -1,10 +1,10 @@
 /**
- * Resource pages ka mock data: Music, SFX, Voice lines aur Pictures.
+ * Resource pages ka mock data: Music, SFX aur Voice lines. (Pictures 4 Dec ko hata diya, client ke kehne pe.)
  * mock-data.ts ki tarah yeh bhi temporary hai: baad mein yahi shapes Postgres se aayenge.
  */
-import { getCategory, getSource, latestPacks, sources, type CategoryId } from "./mock-data";
+import { getCategory, getSource, latestPacks, type CategoryId } from "./mock-data";
 
-export type ResourceId = "voice-lines" | "music" | "sfx" | "pictures";
+export type ResourceId = "voice-lines" | "music" | "sfx";
 
 export type Resource = {
   id: ResourceId;
@@ -35,13 +35,6 @@ export const resources: Resource[] = [
     href: "/sfx",
     description: "Whooshes, impacts, risers and transitions, sorted into folders.",
     count: 310,
-  },
-  {
-    id: "pictures",
-    label: "Pictures",
-    href: "/pictures",
-    description: "Stills and wallpapers for thumbnails, intros and overlays.",
-    count: 220,
   },
 ];
 
@@ -84,7 +77,7 @@ function seeded(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const credits = ["L4 Team", "Op", "Kaizen", "Vexa", "Nyx", "Ronin", "Saint"] as const;
+const credits = ["L4 Team"] as const;
 const ages = ["2h ago", "6h ago", "1d ago", "2d ago", "3d ago", "5d ago", "1w ago", "2w ago", "3w ago"] as const;
 
 function details(id: string, minSec: number, maxSec: number, mbPerMin: number) {
@@ -259,28 +252,3 @@ export function voiceLinesBySource(list: VoiceLine[]) {
   const order = [...new Set(list.map((v) => v.sourceSlug))];
   return order.map((slug) => ({ source: getSource(slug), lines: list.filter((v) => v.sourceSlug === slug) }));
 }
-
-// ---------- Pictures ----------
-export type Picture = {
-  id: string;
-  title: string;
-  image: string;
-  category: CategoryId;
-  downloads: number;
-};
-
-// Sirf un titles ke 16:9 stills jinke paas asli backdrop hai. People/manga ke paas sirf portrait hai, aur
-// AniList banners itne patle (4.75:1) hain ki square tile mein crop hoke blurry dikhte hain.
-export const pictures: Picture[] = sources
-  .filter((s) => !getCategory(s.category).ambient && !s.backdrop.includes("anilist.co"))
-  .slice(0, 28)
-  .map((s) => {
-    const r = seeded(hash(`pic:${s.slug}`));
-    return {
-      id: `pic-${s.slug}`,
-      title: s.title,
-      image: s.backdrop.replace("/w1280/", "/w780/"),
-      category: s.category,
-      downloads: 20 + Math.floor(r() * 400),
-    };
-  });

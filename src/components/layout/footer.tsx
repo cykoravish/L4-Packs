@@ -12,10 +12,7 @@ const columns = [
   },
   {
     title: "Resources",
-    links: [
-      ...resources.map((r) => ({ label: r.label, href: r.href })),
-      { label: "Tools", href: "/tools", soon: true },
-    ],
+    links: resources.map((r) => ({ label: r.label, href: r.href })),
   },
   {
     title: "Explore",

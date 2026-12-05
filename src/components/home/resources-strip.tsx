@@ -9,7 +9,7 @@ export function ResourcesStrip() {
 
   return (
     <section id="resources" aria-labelledby="resources-title" className="shell scroll-mt-24">
-      <SectionHeading title={<span id="resources-title">Audio &amp; resources</span>} meta="Music · SFX · Voice lines · Pictures" href="/resources" />
+      <SectionHeading title={<span id="resources-title">Audio &amp; resources</span>} meta="Music · SFX · Voice lines" href="/resources" />
       <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:gap-8">
         <ResourceCards />
         <div>

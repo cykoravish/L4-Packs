@@ -49,5 +49,15 @@
 	// Worker khud ko call kar sake (ISR ka background refresh)
 	"services": [
 		{ "binding": "WORKER_SELF_REFERENCE", "service": "l4packs" }
-	]
+	],
+	// Login (Better Auth + Discord, src/lib/auth.ts). Yeh secret nahi hain, isliye yahan.
+	// Local mein .dev.vars inhe override karta hai (BETTER_AUTH_URL = localhost:3000).
+	// Secrets (BETTER_AUTH_SECRET, DISCORD_CLIENT_SECRET) `npx wrangler secret put <NAAM>` se jaate hain.
+	"vars": {
+		"BETTER_AUTH_URL": "https://l4packs.com",
+		// Client ki Discord app (team "L4Packs", 5 Dec). Ravish team mein developer hai.
+		"DISCORD_CLIENT_ID": "1578311832077205594",
+		// In Discord user ids ka pehla login = role 'owner' (comma se alag). Prod pe sirf client (Vishesh).
+		"OWNER_DISCORD_IDS": "1238346124444831764"
+	}
 }

@@ -6,6 +6,8 @@ import { useEffect } from "react";
  * `.img-skeleton` frames ki shimmer band karta hai jab andar ki image load ho jaaye.
  * Ek hi document-level listener (load event bubble nahi karta, isliye capture phase mein).
  * Hydration se pehle hi load ho chuki images ko mount pe ek baar check karta hai.
+ * `data-loaded` kabhi-kabhi React ke hydrate karne se pehle lag jaata hai, isliye har `.img-skeleton`
+ * element pe `suppressHydrationWarning` hai (warna dev mein "1 Issue" hydration warning aata hai).
  */
 export function ImageLoadLayer() {
   useEffect(() => {

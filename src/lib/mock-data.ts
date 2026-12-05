@@ -1054,7 +1054,8 @@ function seeded(seed: number) {
 }
 
 const pick = <T,>(r: () => number, list: readonly T[]) => list[Math.floor(r() * list.length)];
-const credits = ["L4 Team", "Op", "Kaizen", "Vexa", "Nyx", "Ronin"] as const;
+// Sirf apna naam: kisi aur site ke uploaders ke naam nahi (4 Dec, editpacks wala issue)
+const credits = ["L4 Team"] as const;
 const clipMoments = ["best moments", "fight scene", "entrance", "final scene", "calm scenes", "edit-ready shots"] as const;
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -1159,15 +1160,6 @@ export const requests: PackRequest[] = [
   { id: "r8", title: "Anton Chigurh", source: "No Country for Old Men", category: "movie", votes: 64, status: "open", ago: "6d ago" },
   { id: "r9", title: "Malenia — boss fight", source: "Elden Ring", category: "game", votes: 51, status: "open", ago: "3d ago" },
   { id: "r10", title: "Levi Ackerman — final season", source: "Attack on Titan", category: "anime", votes: 49, status: "done", ago: "3w ago" },
-];
-
-export const tools = [
-  { name: "AI Upscaler", desc: "Push 1080p clips to crisp 4K." },
-  { name: "Background Remover", desc: "Cut characters out in one click." },
-  { name: "Auto Captions", desc: "Timed captions from any clip." },
-  { name: "Scene Detector", desc: "Split long videos into clean scenes." },
-  { name: "Vocal Remover", desc: "Isolate dialogue or music." },
-  { name: "Frame Interpolation", desc: "Buttery 60fps slow-mo." },
 ];
 
 export const trendingSearches = ["Gojo", "Thomas Shelby", "Arthur Morgan", "Jinx", "Sung Jinwoo", "Homelander", "Itachi", "Bruce Wayne"];

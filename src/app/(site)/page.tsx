@@ -6,7 +6,6 @@ import { SourceRow } from "@/components/home/source-row";
 import { LatestPacks } from "@/components/home/latest-packs";
 import { RequestCta } from "@/components/home/request-cta";
 import { ResourcesStrip } from "@/components/home/resources-strip";
-import { ToolsTeaser } from "@/components/home/tools-teaser";
 import { pageMeta, SITE_DESCRIPTION } from "@/lib/seo";
 import { featuredSlides, getCategory, newThisWeek, sources, sourcesByCategory, type CategoryId } from "@/lib/mock-data";
 
@@ -59,7 +58,6 @@ export default function HomePage() {
         {row("streamer")}
         {row("kpop")}
         <SourceRow id="people" title="Actors & celebrities" href="/actors" sources={people} />
-        <ToolsTeaser />
       </div>
     </>
   );

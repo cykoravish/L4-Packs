@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { ArrowUpRight, Clock, Film, Flame, MessageSquarePlus, Scissors, Search, Wrench } from "lucide-react";
+import { ArrowUpRight, Clock, Film, Flame, MessageSquarePlus, Scissors, Search } from "lucide-react";
 import { categories, sourcesByCategory, type CategoryId } from "@/lib/mock-data";
 import { resources, type ResourceId } from "@/lib/mock-resources";
 import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
@@ -13,7 +13,6 @@ const resourceNotes: Record<ResourceId, string> = {
   "voice-lines": "lines",
   music: "tracks",
   sfx: "sounds",
-  pictures: "pictures",
 };
 
 /** In resources ke pill mein chhota equalizer naachta hai */
@@ -40,7 +39,7 @@ const fanPosters = Object.fromEntries(
 
 type BrowseProps = {
   /** Is category / resource ka tile highlight hoga */
-  active?: CategoryId | ResourceId | "tools";
+  active?: CategoryId | ResourceId;
   /** Homepage pe heading + search; baaki pages pe sirf tiles */
   heading?: boolean;
 };
@@ -48,7 +47,7 @@ type BrowseProps = {
 /**
  * "Browse" block (client feedback 1 Dec: editpacks jaisa na lage, apna style ho).
  * Row 1 = categories: har tile mein us category ke 3 posters taash ki tarah fanned, hover pe pankha khulta hai.
- * Row 2 = resources, Tools aur shortcuts: pills (audio wale pills mein chhota equalizer).
+ * Row 2 = resources aur shortcuts: pills (audio wale pills mein chhota equalizer).
  * Phone pe har row side mein scroll hoti hai; md se grid ban jaati hai.
  */
 export function Browse({ active, heading = true }: BrowseProps) {
@@ -104,7 +103,7 @@ export function Browse({ active, heading = true }: BrowseProps) {
           <div
             role="list"
             aria-label="Resources and shortcuts"
-            className="no-scrollbar rail-pad flex snap-x gap-3 overflow-x-auto py-1 md:grid md:grid-cols-5 md:overflow-visible"
+            className="no-scrollbar rail-pad flex snap-x gap-3 overflow-x-auto py-1 md:grid md:grid-cols-4 md:overflow-visible"
           >
             {resources.map((r) => (
               <Pill
@@ -117,7 +116,6 @@ export function Browse({ active, heading = true }: BrowseProps) {
                 icon={<ResourceIcon id={r.id} className="size-[18px]" />}
               />
             ))}
-            <Pill href="/tools" label="Tools" note="Coming soon" muted active={active === "tools"} icon={<Wrench className="size-[18px]" />} />
             {shortcuts.map((s) => (
               <Pill key={s.label} href={s.href} label={s.label} note={s.note} icon={<s.icon className="size-[18px]" />} />
             ))}

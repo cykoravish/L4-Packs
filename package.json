@@ -19,6 +19,7 @@
     "media:sync": "tsx scripts/media-sync.ts"
   },
   "dependencies": {
+    "better-auth": "^1.7.29",
     "lucide-react": "^1.81.0",
     "next": "16.4.6",
     "react": "19.3.0",

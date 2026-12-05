@@ -1,0 +1,121 @@
+import "server-only";
+import { betterAuth } from "better-auth";
+import { nextCookies } from "better-auth/next-js";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { headers } from "next/headers";
+import { cache } from "react";
+
+/**
+ * Login (Phase C): Better Auth + sirf Discord, data D1 mein (migration 0008_auth.sql).
+ *
+ * Config env se aata hai, process.env se nahi: OpenNext `.env*` files ko Worker bundle mein compile kar
+ * deta hai, isliye secrets `.dev.vars` (local) aur `wrangler secret put` (Cloudflare) mein rehte hain.
+ * Isi wajah se auth ek function hai: env request ke waqt milta hai. Ek Worker isolate mein env nahi
+ * badalta, toh instance ek baar banta hai.
+ */
+function createAuth(env: CloudflareEnv) {
+  const ownerIds = env.OWNER_DISCORD_IDS.split(",").map((s) => s.trim()).filter(Boolean);
+
+  return betterAuth({
+    appName: "L4PACKS",
+    baseURL: env.BETTER_AUTH_URL,
+    secret: env.BETTER_AUTH_SECRET,
+    database: env.DB,
+    telemetry: { enabled: false },
+
+    socialProviders: {
+      discord: { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET },
+    },
+
+    // Table / column naam hamare snake_case style mein (0008_auth.sql)
+    user: {
+      modelName: "users",
+      fields: { emailVerified: "email_verified", createdAt: "created_at", updatedAt: "updated_at" },
+      additionalFields: {
+        // input: false = browser se koi khud ko owner nahi bana sakta
+        role: { type: "string", required: false, defaultValue: "user", input: false },
+        permissions: { type: "string", required: false, defaultValue: "[]", input: false },
+      },
+    },
+    session: {
+      modelName: "sessions",
+      fields: {
+        userId: "user_id",
+        expiresAt: "expires_at",
+        ipAddress: "ip_address",
+        userAgent: "user_agent",
+        createdAt: "created_at",
+        updatedAt: "updated_at",
+      },
+      expiresIn: 60 * 60 * 24 * 30, // 30 din login rehta hai
+      updateAge: 60 * 60 * 24, // din mein ek baar session aage badhta hai
+      // 5 min tak session cookie se hi padh lo, har page pe D1 query nahi
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
+    },
+    account: {
+      modelName: "accounts",
+      fields: {
+        userId: "user_id",
+        accountId: "account_id",
+        providerId: "provider_id",
+        accessToken: "access_token",
+        refreshToken: "refresh_token",
+        idToken: "id_token",
+        accessTokenExpiresAt: "access_token_expires_at",
+        refreshTokenExpiresAt: "refresh_token_expires_at",
+        createdAt: "created_at",
+        updatedAt: "updated_at",
+      },
+      // Discord tokens D1 mein encrypt hokar (baad mein Discord server roles ke kaam aayenge)
+      encryptOAuthTokens: true,
+    },
+    verification: {
+      modelName: "verifications",
+      fields: { expiresAt: "expires_at", createdAt: "created_at", updatedAt: "updated_at" },
+    },
+
+    databaseHooks: {
+      account: {
+        create: {
+          // Owner bootstrap: OWNER_DISCORD_IDS wale Discord account ka pehla login → role 'owner'
+          after: async (account) => {
+            if (account.providerId !== "discord" || !ownerIds.includes(account.accountId)) return;
+            await env.DB.prepare("UPDATE users SET role = 'owner' WHERE id = ?1").bind(account.userId).run();
+          },
+        },
+      },
+    },
+
+    advanced: {
+      // Cloudflare asli IP is header mein deta hai (rate limit + session ke liye)
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    },
+
+    // server actions mein bhi cookie set ho sake
+    plugins: [nextCookies()],
+  });
+}
+
+type Auth = ReturnType<typeof createAuth>;
+let instance: Auth | undefined;
+
+export async function getAuth(): Promise<Auth> {
+  if (instance) return instance;
+  const { env } = await getCloudflareContext({ async: true });
+  instance = createAuth(env);
+  return instance;
+}
+
+export type Role = "user" | "staff" | "owner";
+
+/** Server pe current user (server component / action / route). Ek request mein ek hi baar chalta hai. */
+export const getSession = cache(async () => {
+  const auth = await getAuth();
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+  const { role, permissions, ...user } = session.user;
+  return {
+    user: { ...user, role: (role ?? "user") as Role, permissions: JSON.parse(permissions ?? "[]") as string[] },
+    session: session.session,
+  };
+});

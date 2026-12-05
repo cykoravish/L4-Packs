@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { agoToHours, categories, characterSlug, describeSource, heroSlides, packs, requests, sources } from "../lib/mock-data";
-import { music, pictures, sfx, voiceLines } from "../lib/mock-resources";
+import { music, sfx, voiceLines } from "../lib/mock-resources";
 
 // Mock data (src/lib/mock-*.ts) se ek SQL file banata hai: .wrangler/seed.sql
 // Phir wrangler use D1 pe chalata hai (npm run db:seed = local, db:seed:remote = Cloudflare).
@@ -137,7 +137,6 @@ const all: ResourceRow[] = [
   ...music.map((m) => ({ kind: "music" as const, title: m.title, artist: m.subtitle, music_kind: m.kind, seconds: m.seconds, size: m.size, credit: m.credit, ago: m.ago, downloads: m.downloads, key: `resources/${m.id}.mp3` })),
   ...sfx.map((s) => ({ kind: "sfx" as const, title: s.title, folder: s.folder, seconds: s.seconds, size: s.size, credit: s.credit, ago: s.ago, downloads: s.downloads, key: `resources/${s.id}.wav` })),
   ...voiceLines.map((v) => ({ kind: "voice-line" as const, title: v.title, source_slug: v.sourceSlug, character: v.character, seconds: v.seconds, size: v.size, credit: v.credit, image: v.image, ago: v.ago, downloads: v.downloads, key: `resources/${v.id}.mp3` })),
-  ...pictures.map((p) => ({ kind: "picture" as const, title: p.title, source_slug: p.id.replace(/^pic-/, ""), image: p.image, downloads: p.downloads, key: `resources/${p.id}.jpg` })),
 ];
 insert(
   "resources",

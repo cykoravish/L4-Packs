@@ -1,16 +1,16 @@
 import Image from "next/image";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowUpRight } from "lucide-react";
-import { pictures, resources, voiceLines, waveform, type Resource } from "@/lib/mock-resources";
+import { resources, voiceLines, waveform, type Resource } from "@/lib/mock-resources";
 import { ResourceIcon } from "@/components/ui/category-icon";
 import { cn, formatCount } from "@/lib/utils";
 
-const units = { "voice-lines": "lines", music: "tracks", sfx: "sounds", pictures: "pictures" } as const;
+const units = { "voice-lines": "lines", music: "tracks", sfx: "sounds" } as const;
 
-/** Music / SFX / Voice lines / Pictures ke bade cards (resources hub + homepage) */
+/** Music / SFX / Voice lines ke bade cards (resources hub + homepage) */
 export function ResourceCards({ className }: { className?: string }) {
   return (
-    <ul className={cn("grid gap-3 sm:grid-cols-2", className)}>
+    <ul className={cn("grid gap-3 sm:grid-cols-3", className)}>
       {resources.map((r) => (
         <li key={r.id}>
           <ResourceCard resource={r} />
@@ -55,7 +55,7 @@ function ResourceCard({ resource: r }: { resource: Resource }) {
   );
 }
 
-/** Har card ka chhota visual: audio ke liye waveform, voice lines ke liye chehre, pictures ke liye thumbnails */
+/** Har card ka chhota visual: audio ke liye waveform, voice lines ke liye chehre */
 function Preview({ id }: { id: Resource["id"] }) {
   if (id === "music" || id === "sfx") {
     const bars = waveform(`card-${id}`, id === "music" ? 40 : 28);
@@ -71,27 +71,13 @@ function Preview({ id }: { id: Resource["id"] }) {
       </span>
     );
   }
-  if (id === "voice-lines") {
-    const faces = [...new Map(voiceLines.filter((v) => v.image).map((v) => [v.image, v])).values()].slice(0, 5);
-    return (
-      <span aria-hidden className="flex -space-x-2.5">
-        {faces.map((v) => (
-          <span key={v.id} className="relative size-8 overflow-hidden rounded-full ring-2 ring-ink-900">
-            <Image src={v.image!} alt="" fill sizes="32px" quality={60} className="object-cover object-top" />
-          </span>
-        ))}
-      </span>
-    );
-  }
+  // voice lines: characters ke chehre
+  const faces = [...new Map(voiceLines.filter((v) => v.image).map((v) => [v.image, v])).values()].slice(0, 5);
   return (
-    <span aria-hidden className="flex gap-1.5">
-      {pictures.slice(0, 4).map((p, i) => (
-        <span
-          key={p.id}
-          className="relative h-8 w-12 overflow-hidden rounded-md ring-1 ring-white/10 transition-transform duration-500 ease-(--ease-out-expo) group-hover/res:-translate-y-0.5"
-          style={{ transitionDelay: `${i * 40}ms` }}
-        >
-          <Image src={p.image} alt="" fill sizes="48px" quality={50} className="object-cover" />
+    <span aria-hidden className="flex -space-x-2.5">
+      {faces.map((v) => (
+        <span key={v.id} className="relative size-8 overflow-hidden rounded-full ring-2 ring-ink-900">
+          <Image src={v.image!} alt="" fill sizes="32px" quality={60} className="object-cover object-top" />
         </span>
       ))}
     </span>

@@ -47,7 +47,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
         className,
       )}
     >
-      <div className={posterFrameClass("card")}>
+      <div className={posterFrameClass("card")} suppressHydrationWarning>
         <Image
           src={source.poster}
           alt={`${source.title} poster`}

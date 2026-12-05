@@ -1,5 +1,5 @@
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { LayoutGrid, Wrench } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import { resources, type ResourceId } from "@/lib/mock-resources";
 import { ResourceIcon } from "@/components/ui/category-icon";
 import { cn, formatCount } from "@/lib/utils";
@@ -15,8 +15,8 @@ type ResourceHeaderProps = {
 };
 
 /**
- * Har resource page ka header: H1 + description + tabs, jinse Music / SFX / Voice lines /
- * Pictures ke beech ek click mein ja sakte ho (editpacks ki chip row jaisa).
+ * Har resource page ka header: H1 + description + tabs, jinse Music / SFX / Voice lines
+ * ke beech ek click mein ja sakte ho.
  */
 export function ResourceHeader({ active, title, description, meta, children }: ResourceHeaderProps) {
   return (
@@ -40,10 +40,6 @@ export function ResourceHeader({ active, title, description, meta, children }: R
             </span>
           </Tab>
         ))}
-        <Tab href="/tools" icon={<Wrench className="size-3.5" />} muted>
-          Tools
-          <span className="rounded-full bg-accent-500/20 px-1.5 py-px font-mono text-[9px] tracking-[0.14em] text-accent-200">SOON</span>
-        </Tab>
       </nav>
 
       {children}

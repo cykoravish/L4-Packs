@@ -5,7 +5,6 @@ import {
   Crown,
   Drama,
   Gamepad2,
-  ImageIcon,
   MessageSquareQuote,
   MicVocal,
   Music,
@@ -34,7 +33,6 @@ const resourceIcons = {
   "voice-lines": MessageSquareQuote,
   music: Music,
   sfx: AudioWaveform,
-  pictures: ImageIcon,
 } satisfies Record<ResourceId, unknown>;
 
 export function CategoryIcon({ id, className }: { id: CategoryId; className?: string }) {

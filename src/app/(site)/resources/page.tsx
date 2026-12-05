@@ -10,7 +10,7 @@ import { Browse } from "@/components/home/browse";
 
 export const metadata: Metadata = pageMeta({
   title: "Resources for editors",
-  description: "Music, sound effects, voice lines and pictures for your edits, all free.",
+  description: "Music, sound effects and voice lines for your edits, all free.",
   path: "/resources",
 });
 
@@ -24,7 +24,7 @@ export default function ResourcesPage() {
       <ResourceHeader
         active="all"
         title="Resources"
-        description="Everything around the clips: music, sound effects, voice lines and pictures for your edits. All free."
+        description="Everything around the clips: music, sound effects and voice lines for your edits. All free."
       />
 
       <div className="shell mt-8">

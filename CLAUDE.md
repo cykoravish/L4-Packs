@@ -17,6 +17,56 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
+## ⚠️ 4–5 Dec 2026: editpacks complaint → full frontend REDESIGN (top priority)
+
+**What happened (4 Dec):**
+- The client showed l4packs.com to "Op", the owner of editpacks.org.
+- Op said it is "a vibe coded version of our website with your colors… a copy of our site, even
+  using our packs". He named these things:
+  - the "bubble" Browse section;
+  - the source page scenepack layout: aside poster + filter chips + pack rows with
+    Preview / Download (he circled the pack list in a screenshot);
+  - the request process ("same as ours");
+  - the Tools section ("copies of our exact tools");
+  - his own uploader name "Op" in our pack credits.
+- Op is fine with L4Packs existing **as long as the changes are made**. The client apologised and
+  promised a unique design. The client still uploads for editpacks; they are on good terms.
+
+**Client's instructions (4 Dec):**
+- Redesign the overall frontend: homepage, Browse, scenepack layouts, request system, and every
+  other page that looks like editpacks.
+- **Keep:** branding colours (Lime + graphite), the logo and the core functionality.
+- **Change:** layouts, components and overall UX must have their own identity.
+- **Remove for now:** Shop, Tools and Pictures sections.
+- **Remove** all placeholder packs / content taken from editpacks.
+- Backend work may continue, but **the redesign comes first, before the official launch**.
+
+**Rollout (Ravish, 5 Dec):** no "coming soon" / maintenance page. The site stays live and the
+redesign ships page by page, with a live deploy after each step.
+
+**Rule from now on:** editpacks is **no longer a reference** for layout, structure, flows,
+components or wording. Don't copy any other site's structure either. References are for feel only.
+
+**Things in the current code that came from editpacks (all must change):**
+- `Browse` tiles with poster fans + pills; the mega menu's categories/resources layout.
+- `TitleAside` + `PackBrowser` + `PackRow` (source / pack page structure and row fields).
+- `TitleGrid` (H1 + scoped search + sort chips + grid + Load more).
+- `RequestForm` + `RequestBoard` (form + vote board).
+- Tools page + `ToolsTeaser` + `tools` mock list; Pictures page.
+- Splash (word + bar, it was modelled on editpacks' splash).
+- Mock credits `"Op"` (and the other invented names) in `mock-data.ts` / `mock-resources.ts`,
+  also already in the **remote D1** `packs.credit` / `resources.credit`.
+
+**Hotfix done and LIVE (5 Dec, deployed together with the Discord swap):**
+- All credits are now "L4 Team" (`credits` in both mock files; remote + local D1 `UPDATE … credit`).
+- Tools removed: `/tools` page, `ToolsTeaser`, `tools` mock list, navbar/mega menu/mobile/footer/
+  Browse/resource-tab links. Pictures removed: `/pictures`, `PictureGrid`, `pictures` mock data,
+  its `resources` entry, seed rows, and the `kind = 'picture'` rows in D1. Resources = Music, SFX,
+  Voice lines (3 cards per row). Browse row 2 = 3 resources + 5 shortcuts in 4 columns.
+- The `resources` table CHECK still allows `picture`; leave it until the client decides.
+
+**Discord app = the client's, LIVE (5 Dec):** see Phase C below.
+
 ## ▶ RESUME HERE (status 3 Dec 2026)
 
 **LIVE on Cloudflare (3 Dec): https://l4packs.com** (the workers.dev URL https://l4packs.l4packs-admin.workers.dev still works too)
@@ -56,7 +106,36 @@
 
 **4 Dec: client asked (Discord) for link previews, faster navigation, a loading intro and skeletons. Built before Phase C; see "Loading, speed and link previews" in §2.**
 
-**Next build phase: Phase C (Discord login with Better Auth on D1).**
+**Phase C in progress: Discord login is LIVE on l4packs.com (5 Dec)** (`better-auth` 1.7.29 on D1).
+- Discord app: the **client's** app "L4Packs", owned by his Developer Portal team "L4Packs".
+  Ravish is a team member (accepted 5 Dec; joining needed 2FA on his Discord account).
+  - Client ID `1578311832077205594` (in `wrangler.jsonc` vars). Ravish's old personal testing app
+    (`1578273836703416443`, also named "L4Packs") is unused now; it can be deleted.
+  - Redirects: `http://localhost:3000/api/auth/callback/discord` + `https://l4packs.com/...` (same path).
+  - Login only works on those two origins (not workers.dev, not `npm run preview` :8787).
+- `OWNER_DISCORD_IDS`: prod (`wrangler.jsonc`) = client only (`1238346124444831764`); local
+  `.dev.vars` = Ravish + client. On prod Ravish is a normal user until the owner grants more.
+- Remote D1 has migration 0008 (Ravish ran it, 5 Dec). Prod secrets set: BETTER_AUTH_SECRET,
+  DISCORD_CLIENT_SECRET. **Gotcha:** in Git Bash, `node … | wrangler secret put` uploads an EMPTY
+  secret (`node` is a `winpty` alias, prints "stdout is not a tty"), which made every /api/auth call
+  500 ("default secret"). Use `openssl rand -base64 32 | npx wrangler secret put …` instead.
+- The auto-mode classifier blocks Claude from remote D1 migrations; Ravish runs those himself.
+- **Secrets live in `.dev.vars`, never `.env*`:** OpenNext compiles `.env*` files into the Worker bundle.
+  - `.dev.vars` (gitignored) has BETTER_AUTH_URL/SECRET, DISCORD_CLIENT_ID/SECRET, OWNER_DISCORD_IDS.
+  - `.env.local` no longer exists. Prod: `npx wrangler secret put BETTER_AUTH_SECRET` (a new value)
+    and `DISCORD_CLIENT_SECRET`; `BETTER_AUTH_URL` / `DISCORD_CLIENT_ID` / `OWNER_DISCORD_IDS` are vars.
+- Files:
+  - `0008_auth.sql`: `users` (+ `role` user/staff/owner, `permissions` JSON), `sessions`, `accounts`,
+    `verifications`. TEXT ids, ISO TEXT times (`parseDbTime` handles both formats).
+  - `src/lib/auth.ts`: `getAuth()` (built from the Cloudflare env, once per isolate), snake_case field
+    mapping, cookie cache 5 min, encrypted Discord tokens, owner bootstrap hook, `getSession()`.
+  - `/api/auth/[...all]` route; `src/lib/auth-client.ts`; navbar `UserMenu` (session fetched in the
+    browser so pages stay static).
+- Ravish (Discord id `542347788248154112`) is `owner` in the **local** DB only.
+- **Still to do:** client's first login on l4packs.com (→ owner), staff permissions,
+  `can(user, flag)` helper, request votes per user. Open client question: 5 free downloads per day/month/total?
+- Dev gotcha: Ravish's Chrome had an old service worker (`sw.js`, another project) on localhost:3000 that
+  froze hydration. Unregistered on 4 Dec. If the UI ever looks stuck in dev, check DevTools → Application.
 
 Other notes:
 - **Git guard:** `~/.git-guard/check-injection.mjs` (Ravish's supply-chain guard, it runs before npm) was edited on 3 Dec with his permission.
@@ -82,8 +161,11 @@ Users browse sources (a movie / anime / series / game), search for characters, a
 
 ## 2. Design direction
 
+> **Superseded 4 Dec:** editpacks is no longer a reference at all (see the ⚠️ section at the top).
+> The notes below describe the old design, which is being redesigned.
+
 References (do NOT copy either one exactly — combine the best of both into something unique):
-- https://editpacks.org/ — take the **clean layout and overall structure**. The client is an uploader there and can show us their uploader/admin interface as a reference for the upload flow.
+- ~~https://editpacks.org/ — clean layout and overall structure~~ (dropped 4 Dec).
 - https://www.alphaaudios.xyz/ — take the **glassy design, smooth animations and premium feel**.
 
 Rules:
@@ -171,10 +253,10 @@ Rules:
 - **Top 10 ranks (1 Dec, Ravish's call):** no big ghost numbers behind the cards (tried twice, didn't look good). The Top 10 is a normal Rail, and `PosterCard rank={n}` draws a small dark notch on the card's top-left ("#1"; top 3 in lime, the rest white). The status badge moves to the top-right when `rank` is set.
 - **Utilities:** `shell`, `rail-pad`, `glass`, `glass-strong` (**solid** — for anything floating over content: pills, menus, dropdowns, palette. Ravish flagged see-through panels as unreadable; also a `backdrop-blur` nested inside another blurred element doesn't blur at all), `text-ghost` (faint filled display text — do NOT use `-webkit-text-stroke` outlines, the variable font shows overlapping contours), `grain`, `no-scrollbar`, `.shine` (button sweep).
 - **Navbar (28 Nov):** a compact floating pill, `h-12`, capped at `max-w-[1120px]` and centred; the page stays full width.
-  - Links: Home · Browse ▾ · Trending · Latest · Resources · Tools (soon).
+  - Links: Home · Browse ▾ · Trending · Latest · Resources (Tools removed 5 Dec).
   - Browse ▾ opens a solid mega menu with Categories (2 columns) on the left and Resources on the right.
 - **Building blocks:** `PosterCard`, `PackCard`, `Rail` (full-width snap row: heading + optional actions + arrows + "View all"), `SectionHeading` (accent bar + title + mono `meta` count), `Browse` (round 3 redesign: row 1 has the 10 category tiles, each with a fan of its 3 most-downloaded posters (`.fan` / `.fan-card` with `--i` / `--d`) that opens on hover or when active; row 2 has the 4 resources, Tools and 5 shortcuts as pills, and the audio pills have an `.eq-mini` equalizer that animates on hover. Phones scroll each row sideways; from md up both rows are 5-column grids, and categories go to 10 columns at 2xl. The `active` prop highlights a tile on category pages), `Reveal` (scroll fade-up), badges (`StatusBadge`, `TypeBadge`, `QualityChip`), `SearchPalette` (Ctrl/Cmd+K, `/`, or `openSearch(query)` from `lib/utils`).
-- **Homepage order:** Hero → Browse → Top 10 trending → New this week → Latest packs (tabs) → Anime → Movies → Request strip → TV Series → Games → Audio & resources strip → Manga → Sports → Streamers → K-Pop → Actors & celebrities → Tools strip → Footer.
+- **Homepage order:** Hero → Browse → Top 10 trending → New this week → Latest packs (tabs) → Anime → Movies → Request strip → TV Series → Games → Audio & resources strip → Manga → Sports → Streamers → K-Pop → Actors & celebrities → Footer (Tools strip removed 5 Dec).
 - **Categories (10, 28 Nov):** anime, movie, series, game, manga, sports, streamer, kpop, actor, celebrity.
   - Each `Category` has a `groupLabel` ("Characters", or "Roles" / "Moments" for real people).
   - `people`: no release year on cards; the source page shows "Active since".
@@ -375,7 +457,7 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
 |---|---|---|
 | **A** ✅ 28 Nov | Public pages with mock data: category, source, pack detail, search, request, Tools "coming soon", /trending, /new, /packs, 404. Pending: client review | — (design already approved) |
 | **B** ✅ 1 Dec, redone on **D1** 3 Dec; R2 pending | Backend foundation. First version: Postgres + `pg` (1 Dec). Rebuilt on Cloudflare D1 on 3 Dec: migrations 0001–0007, seed, `/request` wired, Worker deploy setup. Still pending: R2 and the first deploy (both wait on the client's permissions) | ✅ Answered 28 Nov: R2 files + optional Mega/Drive links |
-| **C** ⏭ next | Auth + permissions: Better Auth with **Discord login for everyone** (client, 3 Dec), owner bootstrap, staff permissions | Answered 3 Dec: Discord-only, and visitors get accounts. Still open: are the 5 free downloads per day, per month, or in total? |
+| **C** 🔄 4 Dec (login works locally) | Auth + permissions: Better Auth with **Discord login for everyone** (client, 3 Dec), owner bootstrap, staff permissions | Answered 3 Dec: Discord-only, and visitors get accounts. Still open: are the 5 free downloads per day, per month, or in total? |
 | **D** | Admin panel: dashboard, sources (TMDB/AniList import) + characters, pack upload, requests, staff & permissions, homepage content | Editpacks admin walkthrough (client offered) |
 | **E** | Wire public pages to the DB: downloads, search, caching, SEO (metadata, sitemap, OG images) | Requests via site form, Discord, or both? |
 | **F** | Launch: migrate old content, domain, production deploy | Old content size/location, domain, logo, final name, monetisation |
