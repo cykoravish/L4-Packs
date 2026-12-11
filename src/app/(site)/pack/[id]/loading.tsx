@@ -1,5 +1,5 @@
-import { DetailSkeleton } from "@/components/ui/skeleton";
+import { PackSkeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
-  return <DetailSkeleton />;
+  return <PackSkeleton />;
 }

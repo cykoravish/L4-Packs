@@ -1096,7 +1096,8 @@ function seasonLabel(r: () => number, source: Source, type: PackType) {
   }
 }
 
-function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">, source: Source) {
+/** `clipCount`: curated clip pack ka apna clip count (description mein wahi number aaye) */
+function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">, source: Source, clipCount?: number) {
   const r = seeded(hash(`details:${base.id}`));
   const season = seasonLabel(r, source, base.type);
   const seconds = base.type === "scenepack" ? 90 + Math.floor(r() * 960) : 12 + Math.floor(r() * 150);
@@ -1130,7 +1131,8 @@ function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">
   const processing = pick(r, ["raw", "raw", "upscaled", "interpolated", "upscaled-interpolated"] as const);
   // Alag-alag clips sirf hamare R2 pe ho sakte hain (Mega / Drive link = ek hi download)
   const format: ClipFormat = host === "r2" && r() < 0.6 ? "separate" : "combined";
-  const clips = 12 + Math.floor(r() * 48);
+  const rolled = 12 + Math.floor(r() * 48);
+  const clips = clipCount ?? rolled;
   return {
     ...common,
     // Interpolated clips 60 fps pe hote hain
@@ -1150,9 +1152,8 @@ const customScenepackTypes = ["Fight scenes", "Action", "Sad scenes", "Aura mome
 
 function withDetails(p: CuratedPack): Pack {
   // `sources.find`, not getSource(): the slug map further down isn't initialised yet at this point
-  const details = detailsFor(p, sources.find((s) => s.slug === p.sourceSlug)!);
   // Curated clip packs ka apna clip count hai, woh rehta hai
-  return { ...p, ...details, ...(p.clips ? { clips: p.clips } : {}) };
+  return { ...p, ...detailsFor(p, sources.find((s) => s.slug === p.sourceSlug)!, p.clips) };
 }
 
 /** Portraits we have for specific characters; everything else falls back to the title's poster. */

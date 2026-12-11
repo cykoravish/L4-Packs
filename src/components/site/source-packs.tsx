@@ -361,7 +361,12 @@ function PackRow({
 
       {/* Title + details. Kam jagah pe saari details yahin ek line mein */}
       <div className="min-w-0">
-        <p className="truncate text-[13.5px] leading-tight font-semibold text-white">{rowTitle(p)}</p>
+        {/* Title = pack page (poori details, clip library); thumbnail = jaldi wala preview popup */}
+        <p className="truncate text-[13.5px] leading-tight font-semibold text-white">
+          <Link href={`/pack/${p.id}`} className="underline-offset-2 transition-colors hover:text-accent-200 hover:underline">
+            {rowTitle(p)}
+          </Link>
+        </p>
         {/* Kam jagah: specs ek line mein (columns chaudi list mein dikhte hain) */}
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/55 @3xl:hidden">
           <span className="font-semibold text-accent-300">{p.quality}</span>

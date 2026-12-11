@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Download, Layers, Link2, LoaderCircle, Maximize, Play, Volume2, X } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { cn, formatCount } from "@/lib/utils";
 import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { Avatar, cropFor, rowTitle, type DownloadState, type ListPack } from "./pack-bits";
@@ -196,16 +197,24 @@ export function PreviewDialog({
                 Cut by <span className="text-white/75">{pack.credit}</span>
                 {/* Clip pack ki tiles mein Downloads nahi hai, isliye yahan */}
                 {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
+                {" · "}
+                <Link href={`/pack/${pack.id}`} className="text-white/70 underline-offset-2 hover:text-accent-300 hover:underline">
+                  Full details
+                </Link>
               </p>
 
               {/* Alag clips wala pack: poora ZIP yahan, pasand ke clips clip library mein */}
               {library && (
-                <p className="mt-3 flex items-start gap-2 rounded-xl bg-accent-400/[0.07] px-3 py-2.5 text-[12px] leading-snug text-white/70 ring-1 ring-accent-400/15">
-                  <Layers className="mt-px size-3.5 shrink-0 text-accent-300" />
-                  <span>
-                    Need only a few? Open the clip library to preview each clip and download just the ones you pick.
+                <Link
+                  href={`/pack/${pack.id}#clips`}
+                  className="mt-3 flex items-center gap-2.5 rounded-xl bg-accent-400/[0.07] px-3 py-2.5 text-[12px] leading-snug text-white/70 ring-1 ring-accent-400/15 transition-colors hover:bg-accent-400/[0.12]"
+                >
+                  <Layers className="size-3.5 shrink-0 text-accent-300" />
+                  <span className="flex-1">
+                    Need only a few? <span className="text-white">Open the clip library</span> and pick the clips you want.
                   </span>
-                </p>
+                  <ChevronRight className="size-3.5 shrink-0 text-accent-300" />
+                </Link>
               )}
 
               <div className="mt-5 flex gap-2 lg:mt-auto lg:pt-5">

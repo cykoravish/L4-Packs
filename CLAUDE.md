@@ -56,7 +56,21 @@
     TitleGrid), `/trending`, `/new`, `/packs`, `/search`, `/request`, resources pages, 404.
   - Every `.img-skeleton` / poster frame needs `suppressHydrationWarning` (ImageLoadLayer sets
     `data-loaded` before hydration).
-- **Next:** deploy step 3 (Ravish's go). Step 4 = new `/pack/[id]` + clip library demo. Then reply.
+- **11 Dec, step 4 done (committed, NOT deployed):** new `/pack/[id]` (popup-style hero: 16:9
+  `PackPreview` | info panel with chips, `packSpecs` tiles, `PackDownload` + bottom dock; then
+  clip library, "All {character} packs", sponsor rail, related titles; `PackSkeleton`).
+  - Button text per type: scenepack / combined = "Download video", separate = "Full ZIP",
+    Mega / Drive = "Get on Mega/Drive" + a note that it opens after our download page.
+  - **`ClipLibrary`** (`site/clip-library.tsx`, CSS `.cfc-*`): clip grid (number, duration,
+    size, checkbox, own download), shift-click range, Select all / Deselect all, Full ZIP,
+    floating selection bar ("5 clips selected · 88.7 MB", "Counts as 1 download"), `ClipDialog`
+    (native dialog, ←/→, Select, Download clip). The dock hides while the bar shows.
+  - Mock clips: `src/lib/mock-clips.ts` (`clipsFor(pack)`, sizes add up to the pack size).
+    Demo pack: `/pack/p11` (Denji, 81 separate clips).
+  - Source rows: title → pack page; the popup has "Full details" + "Open the clip library".
+  - Deleted `TitleAside`, `PackActions`, `DetailSkeleton`. `PackRow` stays (search results).
+- **Next:** step 5 = download page design (spec §6: one request = one download, gateway once,
+  premium skip). Then the old pages one by one. Deploy all together when Ravish says.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

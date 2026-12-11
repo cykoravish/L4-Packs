@@ -21,11 +21,12 @@ type DockInfo = {
   quality: string;
   /** Sirf clip packs (scenepack ka clip count nahi dikhta) */
   clips?: number;
-  external: string | null;
+  /** Main button ka text: "Download video", "Full ZIP", "Continue to Mega" (pack type ke hisaab se) */
+  action: string;
 };
 
 /**
- * Pack page ke actions: hero mein bada Download + Copy link + Save, aur jaise hi woh scroll ho
+ * Pack page ke actions (11 Dec se asli /pack/[id] pe): hero mein bada Download + Copy link + Save, aur jaise hi woh scroll ho
  * ke upar nikal jaate hain, neeche ek glass "dock" aata hai jisme wahi Download rehta hai.
  * Download abhi demo hai (R2 uploads Phase D/E mein): button sach batata hai ki launch pe chalega.
  */
@@ -68,9 +69,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
       ? "Preparing…"
       : state === "ready"
         ? "Opens at launch"
-        : info.external
-          ? `Open on ${info.external}`
-          : "Download";
+        : info.action;
 
   const mainButton = (big: boolean) => (
     <button
@@ -78,7 +77,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
       onClick={download}
       className={cn(
         "shine group inline-flex items-center justify-center gap-2.5 rounded-xl bg-accent-400 font-semibold text-on-accent shadow-[0_14px_36px_-12px_rgb(195_239_46/0.7)] transition-[background-color,scale] hover:bg-accent-300 active:scale-[0.98]",
-        big ? "h-12 px-6 text-[15px]" : "h-10 px-4 text-[13.5px]",
+        big ? "h-12 px-5 text-[15px] whitespace-nowrap" : "h-10 px-4 text-[13.5px] whitespace-nowrap",
       )}
     >
       {state === "preparing" ? (
@@ -100,23 +99,21 @@ export function PackDownload({ info }: { info: DockInfo }) {
   return (
     <>
       <div ref={anchor} className="flex items-center gap-2.5">
-        <span className="flex-1 sm:flex-none [&>button]:w-full">
+        <span className="min-w-0 flex-1 [&>button]:w-full">
           {mainButton(true)}
         </span>
         <button
           type="button"
           onClick={copy}
-          aria-label="Copy link"
-          className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-4 text-[13.5px] text-white/80 transition-colors hover:border-white/30 hover:text-white"
+          aria-label={copied ? "Link copied" : "Copy link"}
+          title="Copy link"
+          className="grid size-12 shrink-0 place-items-center rounded-xl border border-white/12 bg-white/[0.03] text-white/80 transition-colors hover:border-white/30 hover:text-white"
         >
           {copied ? (
             <Check className="size-4 text-accent-300" />
           ) : (
             <Link2 className="size-4" />
           )}
-          <span className="max-sm:hidden">
-            {copied ? "Copied" : "Copy link"}
-          </span>
         </button>
         <button
           type="button"
@@ -142,9 +139,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
         aria-live="polite"
         className="mt-3 min-h-[1.25rem] text-[12.5px] text-white/50"
       >
-        {state === "ready"
-          ? "Downloads switch on when the site launches. This is a design preview."
-          : null}
+        {state === "ready" ? "Downloads switch on when the site launches. This is a design preview." : null}
       </p>
 
       {/* Neeche ka dock: hero ke buttons nikalne ke baad. Portal se body mein, kyunki hero column ka
@@ -211,8 +206,8 @@ export function PackPreview({
         src={image}
         alt={`${label} preview frame`}
         fill
-        priority
-        sizes="(min-width: 1024px) 55vw, 100vw"
+        preload
+        sizes="(min-width: 1024px) 60vw, 100vw"
         className="cfp-player-img object-cover"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25" />
@@ -233,7 +228,7 @@ export function PackPreview({
         <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/15">
           <span className="absolute inset-y-0 left-0 w-0 rounded-full bg-accent-400 transition-[width] duration-[1.5s] group-hover:w-[18%]" />
         </span>
-        <span>0:30</span>
+        <span>{duration}</span>
       </div>
       <p
         aria-live="polite"
@@ -242,7 +237,7 @@ export function PackPreview({
           tapped ? "opacity-100" : "opacity-0",
         )}
       >
-        The preview clip plays here once uploads go live. Full pack: {duration}.
+        The preview plays here once uploads go live.
       </p>
     </div>
   );

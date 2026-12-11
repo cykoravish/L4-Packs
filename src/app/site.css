@@ -192,6 +192,37 @@
   .cfp-dock { transition: opacity 0.2s; transform: none; }
 }
 
+/* ---------- Clip library (11 Dec, client spec §3): separate clips wale pack ---------- */
+/* Clips scroll pe halke se upar aate hain (CSS scroll-driven, JS nahi; support na ho toh seedhe dikhte hain) */
+@supports (animation-timeline: view()) {
+  .cfc-clip {
+    animation: cfc-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 60%;
+  }
+}
+@keyframes cfc-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+.cfc-clip-img { transition: transform 0.9s var(--ease-out-expo); }
+@media (hover: hover) and (pointer: fine) {
+  .cfc-clip:hover .cfc-clip-img { transform: scale(1.7); }
+}
+/* Selection bar: kuch chuna ho toh neeche se upar */
+.cfc-bar {
+  transform: translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.55s var(--ease-out-expo), opacity 0.35s;
+}
+.cfc-bar[data-on] { transform: none; opacity: 1; pointer-events: auto; }
+/* Selection bar dikhe toh download dock chhup jaaye (dono neeche ek hi jagah aate hain) */
+body:has(.cfc-bar[data-on]) .cfp-dock[data-on] { transform: translateY(120%); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cfc-clip { animation: none; }
+  .cfc-bar { transition: opacity 0.2s; transform: none; }
+}
+
 /* ---------- Concept C source page (8 Dec, refine 10 Dec): compact pack list ---------- */
 /* Row ka grid. List ek container hai: chaudi ho toh details apne columns mein, warna title ke neeche */
 .cfs-cols { grid-template-columns: 84px minmax(0, 1fr) auto; }

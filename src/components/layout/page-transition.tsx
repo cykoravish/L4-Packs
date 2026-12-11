@@ -20,7 +20,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
 
 /**
  * Card se detail page tak poster "udta" hai. Card pe `data-morph="poster-<slug>"` hota hai; click hote hi
- * usi card ke `.poster-frame` ko yeh naam milta hai, aur detail page ka poster (TitleAside) wahi naam pehle
+ * usi card ke `.poster-frame` ko yeh naam milta hai, aur source page ka poster wahi naam pehle
  * se rakhta hai, toh browser dono ko jod ke morph kar deta hai.
  * Naam sirf clicked card pe lagta hai, kyunki ek page pe same title kai rows mein ho sakta hai
  * (ek naam do elements pe ho toh poora transition skip ho jaata hai).
