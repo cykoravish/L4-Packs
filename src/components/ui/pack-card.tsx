@@ -61,7 +61,7 @@ export function PackCard({ pack, className, fluid = false }: { pack: Pack; class
         </h3>
         <p className="mt-1 flex items-center gap-2.5 font-mono text-[10.5px] text-white/40">
           <span className="truncate">{source.title}</span>
-          <span className="shrink-0">{pack.clips} clips</span>
+          <span className="shrink-0">{pack.clips ? `${pack.clips} clips` : `${pack.fps} fps`}</span>
         </p>
       </div>
     </Link>

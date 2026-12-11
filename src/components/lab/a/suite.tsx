@@ -253,7 +253,7 @@ export function RecentImports({ packs }: { packs: Pack[] }) {
                   </span>
                   <span className="hidden w-24 font-mono text-[11px] text-white/55 md:block">{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
                   <span className="hidden w-14 font-mono text-[11px] text-accent-300 sm:block">{p.quality}</span>
-                  <span className="hidden w-16 text-right font-mono text-[11px] text-white/45 lg:block">{p.clips} clips</span>
+                  <span className="hidden w-16 text-right font-mono text-[11px] text-white/45 lg:block">{p.clips ? `${p.clips} clips` : `${p.fps} fps`}</span>
                   <span className="hidden w-16 text-right font-mono text-[11px] text-white/45 lg:block">{p.sizeGb} GB</span>
                   <ArrowUpRight className="size-4 shrink-0 text-white/25 transition-colors group-hover:text-accent-300" />
                 </Link>

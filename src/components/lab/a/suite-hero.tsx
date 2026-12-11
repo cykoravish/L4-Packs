@@ -27,7 +27,7 @@ export function SuiteHero({ slides, clips, wave }: { slides: FeaturedSlide[]; cl
   const laid: { pack: Pack; left: number; width: number }[] = [];
   for (const p of clips) {
     const prev = laid.at(-1);
-    laid.push({ pack: p, left: prev ? prev.left + prev.width + 3 : 0, width: Math.max(96, Math.round(p.clips * 2.1)) });
+    laid.push({ pack: p, left: prev ? prev.left + prev.width + 3 : 0, width: Math.max(96, Math.round((p.clips ?? 40) * 2.1)) });
   }
   const last = laid.at(-1);
   const total = last ? last.left + last.width + 3 : 0;
@@ -201,7 +201,7 @@ export function SuiteHero({ slides, clips, wave }: { slides: FeaturedSlide[]; cl
                     <Link
                       key={pack.id}
                       href={`/pack/${pack.id}`}
-                      title={`${pack.character} — ${pack.clips} clips`}
+                      title={`${pack.character} — ${pack.sizeGb} GB`}
                       className={cn(
                         "group absolute top-1.5 bottom-1.5 overflow-hidden rounded-[4px] ring-1 transition-[box-shadow,opacity]",
                         on ? "opacity-100 ring-accent-400" : "opacity-60 ring-white/10 hover:opacity-100",

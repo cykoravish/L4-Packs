@@ -82,7 +82,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
               { label: "Length", value: pack.duration },
               { label: "Size", value: `${pack.sizeGb} GB`, wide: true },
               { label: "Hosted on", value: hostLabel[pack.host], wide: true },
-              { label: "Clips", value: pack.clips, wide: true },
+              ...(pack.clips ? [{ label: "Clips", value: pack.clips, wide: true }] : []),
               { label: "Downloads", value: pack.downloads.toLocaleString("en-US"), wide: true },
               {
                 label: category.groupLabel.replace(/s$/, ""),

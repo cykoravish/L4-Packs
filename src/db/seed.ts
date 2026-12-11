@@ -98,7 +98,7 @@ insert(
     const { file_key, external_url } = storage(p.host, `packs/${p.id}.zip`);
     return [
       i + 1, sourceIds.get(p.sourceSlug), characterIds.get(`${p.sourceSlug}:${p.character}`) ?? null, p.type, p.quality,
-      p.season ?? null, p.audio ?? null, toSeconds(p.duration), p.clips, Math.round(p.sizeGb * 1024 ** 3),
+      p.season ?? null, p.audio ?? null, toSeconds(p.duration), p.clips ?? 0, Math.round(p.sizeGb * 1024 ** 3),
       p.credit, p.description, p.host, file_key, external_url, p.thumb, "published", agoToTs(p.ago),
     ];
   }),

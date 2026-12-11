@@ -1,0 +1,67 @@
+import type { ClipProcessing, Pack } from "@/lib/mock-data";
+
+// Pack ki info ke labels, ek hi jagah (client spec 10 Dec: docs/pack-system-spec.md).
+// Scenepack aur clip pack alag info dikhate hain, isliye har component yahin se label le.
+
+const processingLabels: Record<ClipProcessing, string> = {
+  raw: "Raw",
+  upscaled: "Upscaled",
+  interpolated: "Interpolated",
+  "upscaled-interpolated": "Upscaled + interpolated",
+};
+
+/** Clip pack ki processing ka chhota naam (tags / tiles ke liye) */
+const processingShort: Record<ClipProcessing, string> = {
+  raw: "Raw",
+  upscaled: "Upscaled",
+  interpolated: "Interp",
+  "upscaled-interpolated": "Upscaled + interp",
+};
+
+export const processingLabel = (p: Pick<Pack, "processing">, short = false) =>
+  p.processing ? (short ? processingShort : processingLabels)[p.processing] : undefined;
+
+/** Scenepack ka type: "Normal", "Parallel", ya uploader ka likha naam */
+export function scenepackTypeLabel(p: Pick<Pack, "scenepackType" | "customType">) {
+  if (p.scenepackType === "custom") return p.customType || "Custom";
+  if (p.scenepackType === "parallel") return "Parallel";
+  return "Normal";
+}
+
+/** "Scenepack", "Parallel scenepack", "Fight scenes scenepack", "Clip pack" */
+export function packKindLabel(p: Pick<Pack, "type" | "scenepackType" | "customType">) {
+  if (p.type === "clippack") return "Clip pack";
+  return p.scenepackType && p.scenepackType !== "normal" ? `${scenepackTypeLabel(p)} scenepack` : "Scenepack";
+}
+
+/**
+ * Alag-alag clip files wala pack: sirf isi mein clip library milti hai (select, ek clip, ZIP).
+ * Mega / Drive link packs mein library nahi hoti (client spec §4).
+ */
+export const hasClipLibrary = (p: Pick<Pack, "type" | "format" | "host">) =>
+  p.type === "clippack" && p.format === "separate" && p.host === "r2";
+
+/** Clips ka chhota text: "24 clips" / "24 separate clips". Scenepack pe kuch nahi */
+export function clipsLabel(p: Pick<Pack, "clips" | "format">) {
+  if (!p.clips) return undefined;
+  return p.format === "separate" ? `${p.clips} separate clips` : `${p.clips} clips`;
+}
+
+/**
+ * Preview popup / pack page ki spec tiles. Scenepack: Type + koi clip count nahi.
+ * Clip pack: Clips + Processing.
+ */
+export function packSpecs(p: Pack, opts: { downloads: string }): [label: string, value: string][] {
+  const tail: [string, string][] = [
+    ["Quality", p.quality],
+    ["FPS", `${p.fps}`],
+    ["Length", p.duration],
+    ["Size", `${p.sizeGb} GB`],
+  ];
+  if (p.type === "scenepack") return [["Type", scenepackTypeLabel(p)], ...tail, ["Downloads", opts.downloads]];
+  return [
+    ["Clips", `${p.clips ?? 0}`],
+    ["Processing", processingLabel(p, true) ?? "Raw"],
+    ...tail,
+  ];
+}

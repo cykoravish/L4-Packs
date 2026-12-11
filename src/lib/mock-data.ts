@@ -21,6 +21,12 @@ export type Quality = "4K" | "2K" | "1080p" | "REMUX";
 export type AudioTrack = "dub" | "sub";
 /** Files kahan hain: hamare R2 storage pe upload, ya bahar ka Mega / Google Drive link (client ko dono chahiye) */
 export type PackHost = "r2" | "mega" | "drive";
+/** Scenepack ka type (client spec, 10 Dec). "custom" pe uploader khud naam likhta hai (customType) */
+export type ScenepackType = "normal" | "parallel" | "custom";
+/** Clip pack ke clips ke saath kya kiya gaya hai. Scenepack hamesha raw hota hai */
+export type ClipProcessing = "raw" | "upscaled" | "interpolated" | "upscaled-interpolated";
+/** Clip pack: saare clips ek video mein (combined), ya har clip alag file (separate, sirf R2 pe) */
+export type ClipFormat = "combined" | "separate";
 
 export type Category = {
   id: CategoryId;
@@ -60,7 +66,16 @@ export type Pack = {
   type: PackType;
   quality: Quality;
   sizeGb: number;
-  clips: number;
+  /** Sirf clip packs. Scenepack ek poori video hai, uska clip count nahi dikhta (client spec) */
+  clips?: number;
+  /** Sirf scenepacks */
+  scenepackType?: ScenepackType;
+  /** scenepackType "custom" ho toh uploader ka likha naam ("Action", "Fight scenes") */
+  customType?: string;
+  /** Sirf clip packs */
+  processing?: ClipProcessing;
+  /** Sirf clip packs */
+  format?: ClipFormat;
   downloads: number;
   ago: string;
   /** 16:9 preview frame (pack rows, preview player) */
@@ -82,7 +97,10 @@ export type Pack = {
 };
 
 /** The fields a hand-written pack needs; the rest is filled in by `withDetails`. */
-type CuratedPack = Omit<Pack, "season" | "audio" | "duration" | "credit" | "description" | "host" | "fps">;
+type CuratedPack = Omit<
+  Pack,
+  "season" | "audio" | "duration" | "credit" | "description" | "host" | "fps" | "scenepackType" | "customType" | "processing" | "format"
+>;
 
 export type HeroSlide = {
   sourceSlug: string;
@@ -1016,18 +1034,18 @@ const newThisWeekOrder = [
 
 /** Hand-picked packs with real character portraits (homepage "Latest packs" row). */
 const curatedPacks: CuratedPack[] = [
-  { id: "p1", character: "Satoru Gojo", sourceSlug: "jujutsu-kaisen", type: "scenepack", quality: "4K", sizeGb: 3.8, clips: 64, downloads: 12400, ago: "2h ago", thumb: tmdb("fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", "w780"), image: tmdb("3yFHMtdhriig4sm1w8oMQfA2gFN.jpg") },
-  { id: "p2", character: "Thomas Shelby", sourceSlug: "peaky-blinders", type: "scenepack", quality: "1080p", sizeGb: 2.1, clips: 48, downloads: 8900, ago: "5h ago", thumb: tmdb("dzq83RHwQcnP6WGJ6YkenIqeaa5.jpg", "w780"), image: tmdb("2lKs67r7FI4bPu0AXxMUJZxmUXn.jpg") },
+  { id: "p1", character: "Satoru Gojo", sourceSlug: "jujutsu-kaisen", type: "scenepack", quality: "4K", sizeGb: 3.8, downloads: 12400, ago: "2h ago", thumb: tmdb("fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", "w780"), image: tmdb("3yFHMtdhriig4sm1w8oMQfA2gFN.jpg") },
+  { id: "p2", character: "Thomas Shelby", sourceSlug: "peaky-blinders", type: "scenepack", quality: "1080p", sizeGb: 2.1, downloads: 8900, ago: "5h ago", thumb: tmdb("dzq83RHwQcnP6WGJ6YkenIqeaa5.jpg", "w780"), image: tmdb("2lKs67r7FI4bPu0AXxMUJZxmUXn.jpg") },
   { id: "p3", character: "Arthur Morgan", sourceSlug: "red-dead-redemption-2", type: "clippack", quality: "4K", sizeGb: 5.4, clips: 112, downloads: 6200, ago: "8h ago", thumb: steam(1174180, "library_hero.jpg"), image: steam(1174180, "library_600x900_2x.jpg") },
-  { id: "p4", character: "Sung Jinwoo", sourceSlug: "solo-leveling", type: "scenepack", quality: "4K", sizeGb: 2.9, clips: 52, downloads: 10100, ago: "12h ago", thumb: tmdb("geCRueV3ElhRTr0xtJuEWJt6dJ1.jpg", "w780"), image: anilistCharacter("b129928-BCEjVaP0AQSw.png") },
-  { id: "p5", character: "Bruce Wayne", sourceSlug: "the-batman", type: "scenepack", quality: "REMUX", sizeGb: 7.2, clips: 39, downloads: 7800, ago: "1d ago", thumb: tmdb("rvtdN5XkWAfGX6xDuPL6yYS2seK.jpg", "w780"), image: tmdb("3qZ09UE7lN6AtorfXFRYpEtSY93.jpg") },
+  { id: "p4", character: "Sung Jinwoo", sourceSlug: "solo-leveling", type: "scenepack", quality: "4K", sizeGb: 2.9, downloads: 10100, ago: "12h ago", thumb: tmdb("geCRueV3ElhRTr0xtJuEWJt6dJ1.jpg", "w780"), image: anilistCharacter("b129928-BCEjVaP0AQSw.png") },
+  { id: "p5", character: "Bruce Wayne", sourceSlug: "the-batman", type: "scenepack", quality: "REMUX", sizeGb: 7.2, downloads: 7800, ago: "1d ago", thumb: tmdb("rvtdN5XkWAfGX6xDuPL6yYS2seK.jpg", "w780"), image: tmdb("3qZ09UE7lN6AtorfXFRYpEtSY93.jpg") },
   { id: "p6", character: "Homelander", sourceSlug: "the-boys", type: "clippack", quality: "1080p", sizeGb: 1.6, clips: 74, downloads: 5400, ago: "1d ago", thumb: tmdb("bq28ajZaoMyzEIm6REelqyqtEDZ.jpg", "w780"), image: tmdb("xx3As5SWcE8vYOKZgtjDjqmT3jc.jpg") },
-  { id: "p7", character: "Tanjiro Kamado", sourceSlug: "demon-slayer", type: "scenepack", quality: "4K", sizeGb: 3.3, clips: 58, downloads: 9300, ago: "2d ago", thumb: tmdb("xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "w780"), image: anilistCharacter("b126071-BTNEc1nRIv68.png") },
-  { id: "p8", character: "Walter White", sourceSlug: "breaking-bad", type: "scenepack", quality: "1080p", sizeGb: 2.4, clips: 45, downloads: 8100, ago: "2d ago", thumb: tmdb("tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg", "w780"), image: tmdb("7Jahy5LZX2Fo8fGJltMreAI49hC.jpg") },
-  { id: "p9", character: "Paul Atreides", sourceSlug: "dune-part-two", type: "scenepack", quality: "4K", sizeGb: 4.6, clips: 41, downloads: 4700, ago: "3d ago", thumb: tmdb("eZ239CUp1d6OryZEBPnO2n87gMG.jpg", "w780"), image: tmdb("dFxpwRpmzpVfP1zjluH68DeQhyj.jpg") },
+  { id: "p7", character: "Tanjiro Kamado", sourceSlug: "demon-slayer", type: "scenepack", quality: "4K", sizeGb: 3.3, downloads: 9300, ago: "2d ago", thumb: tmdb("xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "w780"), image: anilistCharacter("b126071-BTNEc1nRIv68.png") },
+  { id: "p8", character: "Walter White", sourceSlug: "breaking-bad", type: "scenepack", quality: "1080p", sizeGb: 2.4, downloads: 8100, ago: "2d ago", thumb: tmdb("tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg", "w780"), image: tmdb("7Jahy5LZX2Fo8fGJltMreAI49hC.jpg") },
+  { id: "p9", character: "Paul Atreides", sourceSlug: "dune-part-two", type: "scenepack", quality: "4K", sizeGb: 4.6, downloads: 4700, ago: "3d ago", thumb: tmdb("eZ239CUp1d6OryZEBPnO2n87gMG.jpg", "w780"), image: tmdb("dFxpwRpmzpVfP1zjluH68DeQhyj.jpg") },
   { id: "p10", character: "Jinx", sourceSlug: "arcane", type: "clippack", quality: "4K", sizeGb: 2.2, clips: 96, downloads: 6900, ago: "3d ago", thumb: tmdb("5cvnxEHT3e39DvT6ARw4GNCFrB0.jpg", "w780"), image: tmdb("2a9yqmNUtdHg3QPUxB6JFO3Z7sz.jpg") },
   { id: "p11", character: "Denji", sourceSlug: "chainsaw-man", type: "clippack", quality: "1080p", sizeGb: 1.3, clips: 81, downloads: 5100, ago: "4d ago", thumb: tmdb("fOUKSCbZzaoQKsO39enivHnWDid.jpg", "w780"), image: anilistCharacter("b130102-FO1VHNnEnLlB.png") },
-  { id: "p12", character: "Kratos", sourceSlug: "god-of-war", type: "scenepack", quality: "4K", sizeGb: 3.1, clips: 36, downloads: 3900, ago: "5d ago", thumb: steam(1593500, "library_hero.jpg"), image: steam(1593500, "library_600x900_2x.jpg") },
+  { id: "p12", character: "Kratos", sourceSlug: "god-of-war", type: "scenepack", quality: "4K", sizeGb: 3.1, downloads: 3900, ago: "5d ago", thumb: steam(1593500, "library_hero.jpg"), image: steam(1593500, "library_600x900_2x.jpg") },
 ];
 
 // ---------- Generated packs ----------
@@ -1083,24 +1101,58 @@ function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">
   const season = seasonLabel(r, source, base.type);
   const seconds = base.type === "scenepack" ? 90 + Math.floor(r() * 960) : 12 + Math.floor(r() * 150);
   const moment = pick(r, clipMoments);
+  const audio: AudioTrack | undefined = source.category === "anime" ? (r() < 0.55 ? "sub" : "dub") : undefined;
+  const duration = formatDuration(seconds);
+  const credit = pick(r, credits);
+  const host = (r() < 0.12 ? "mega" : r() < 0.1 ? "drive" : "r2") as PackHost;
+  // fps aur naye spec fields sabse aakhir mein: baaki random values (season, credit…) pehle jaisi hi rehti hain
+  const fps = source.category === "game" ? 60 : pick(r, [24, 24, 24, 30, 60]);
+  const common = { season, audio, duration, credit, host };
+
+  if (base.type === "scenepack") {
+    const roll = r();
+    const scenepackType: ScenepackType = roll < 0.6 ? "normal" : roll < 0.85 ? "parallel" : "custom";
+    const customType = scenepackType === "custom" ? pick(r, customScenepackTypes) : undefined;
+    return {
+      ...common,
+      fps,
+      scenepackType,
+      customType,
+      description:
+        scenepackType === "parallel"
+          ? `${base.character}'s scenes${season ? ` from ${season}` : ""} as parallel cuts, raw and clean with no subtitles.`
+          : customType
+            ? `${customType}: ${base.character}${season ? ` in ${season}` : ""}, raw footage with no subtitles.`
+            : `Every ${base.character} scene${season ? ` from ${season}` : ""}, raw and clean with no subtitles.`,
+    } satisfies Partial<Pack>;
+  }
+
+  const processing = pick(r, ["raw", "raw", "upscaled", "interpolated", "upscaled-interpolated"] as const);
+  // Alag-alag clips sirf hamare R2 pe ho sakte hain (Mega / Drive link = ek hi download)
+  const format: ClipFormat = host === "r2" && r() < 0.6 ? "separate" : "combined";
+  const clips = 12 + Math.floor(r() * 48);
   return {
-    season,
-    audio: source.category === "anime" ? (r() < 0.55 ? "sub" : "dub") : undefined,
-    duration: formatDuration(seconds),
-    credit: pick(r, credits),
-    host: (r() < 0.12 ? "mega" : r() < 0.1 ? "drive" : "r2") as PackHost,
+    ...common,
+    // Interpolated clips 60 fps pe hote hain
+    fps: processing.includes("interpolated") ? 60 : fps,
+    processing,
+    format,
+    clips,
     description:
-      base.type === "scenepack"
-        ? `Every ${base.character} scene${season ? ` from ${season}` : ""}, cut clean with no subtitles.`
-        : `${base.character} — ${moment}, full scene in one clip.`,
-    // fps sabse aakhir mein: baaki random values (season, credit…) pehle jaisi hi rehti hain
-    fps: source.category === "game" ? 60 : pick(r, [24, 24, 24, 30, 60]),
+      format === "separate"
+        ? `${clips} ${base.character} clips (${moment}), each one its own file. Pick only the ones you need.`
+        : `${clips} ${base.character} clips (${moment}), joined into one video.`,
   } satisfies Partial<Pack>;
 }
 
+/** "custom" scenepacks pe uploader ke likhe type (mock) */
+const customScenepackTypes = ["Fight scenes", "Action", "Sad scenes", "Aura moments", "Villain arc", "Training"];
+
 function withDetails(p: CuratedPack): Pack {
   // `sources.find`, not getSource(): the slug map further down isn't initialised yet at this point
-  return { ...p, ...detailsFor(p, sources.find((s) => s.slug === p.sourceSlug)!) };
+  const details = detailsFor(p, sources.find((s) => s.slug === p.sourceSlug)!);
+  // Curated clip packs ka apna clip count hai, woh rehta hai
+  return { ...p, ...details, ...(p.clips ? { clips: p.clips } : {}) };
 }
 
 /** Portraits we have for specific characters; everything else falls back to the title's poster. */
@@ -1114,7 +1166,8 @@ function generatePacks(source: Source): Pack[] {
       const type: PackType = i === 0 || r() < 0.55 ? "scenepack" : "clippack";
       const quality: Quality =
         source.category === "movie" && r() < 0.25 ? "REMUX" : (pick(r, ["4K", "4K", "1080p", "1080p", "2K"]) as Quality);
-      const clips = type === "scenepack" ? 20 + Math.floor(r() * 90) : 1 + Math.floor(r() * 4);
+      // Scenepack ke size ka andaza. r() ki ginti pehle jaisi, taaki baaki values (downloads, ago…) na badlein
+      const sceneUnits = 20 + Math.floor(r() * 90);
       const perClipGb = { REMUX: 0.18, "4K": 0.09, "2K": 0.05, "1080p": 0.03 }[quality];
       const days = Math.floor(r() * 60);
       const base = {
@@ -1123,12 +1176,13 @@ function generatePacks(source: Source): Pack[] {
         sourceSlug: source.slug,
         type,
       };
+      const details = detailsFor(base, source);
+      const units = "clips" in details ? details.clips : sceneUnits;
       return {
         ...base,
-        ...detailsFor(base, source),
+        ...details,
         quality,
-        clips,
-        sizeGb: Math.max(0.1, Math.round(clips * perClipGb * (0.6 + r()) * 10) / 10),
+        sizeGb: Math.max(0.1, Math.round(units * perClipGb * (0.6 + r()) * 10) / 10),
         downloads: 80 + Math.floor(r() * (ci === 0 ? 14000 : 6000)),
         ago: formatAgo(days),
         thumb: source.backdrop,

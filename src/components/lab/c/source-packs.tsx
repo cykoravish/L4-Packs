@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Check, ChevronDown, Download, LoaderCircle, Play, Search, SlidersHorizontal, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { Pack, PackType } from "@/lib/mock-data";
+import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
 import { cn, formatCount } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";
 import { Avatar, cropFor, rowTitle, type CharacterHead, type DownloadState, type ListPack } from "./pack-bits";
@@ -362,15 +363,20 @@ function PackRow({
         <p className="truncate text-[13.5px] leading-tight font-semibold text-white">{rowTitle(p)}</p>
         {/* Kam jagah: specs ek line mein (columns chaudi list mein dikhte hain) */}
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/55 @3xl:hidden">
-          <span className="font-semibold text-accent-300">{p.quality}</span> · {p.fps} fps · {p.sizeGb} GB · ↓ {formatCount(p.downloads)}
+          <span className="font-semibold text-accent-300">{p.quality}</span>
+          {p.clips ? ` · ${p.clips} clips` : ""} · {p.fps} fps · {p.sizeGb} GB · ↓ {formatCount(p.downloads)}
         </p>
         {/* Tags (SUB / DUB, Mega / Drive) yahan, taaki title kabhi na kate */}
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] leading-snug whitespace-nowrap text-white/40">
+          {/* Clip pack: processing + "pick clips" (alag files). Scenepack pe clip count nahi (client spec) */}
+          {p.type === "clippack" && p.processing !== "raw" && <Tag lime>{processingLabel(p, true)}</Tag>}
+          {hasClipLibrary(p) && <Tag>Pick clips</Tag>}
           {p.audio && <Tag>{p.audio}</Tag>}
           {p.host !== "r2" && <Tag>{p.host === "mega" ? "MEGA" : "DRIVE"}</Tag>}
           <span className="truncate">
             by <span className="text-white/65">{p.credit}</span>
-            <span className="hidden @md:inline"> · {p.clips} clips</span> · {p.ago}
+            {/* Clip count chaudi list mein yahan; patli list mein upar wali meta line mein */}
+            {p.clips && <span className="hidden @3xl:inline"> · {p.clips} clips</span>} · {p.ago}
           </span>
         </p>
       </div>
@@ -414,9 +420,16 @@ function PackRow({
 
 /* ---------------- Small parts ---------------- */
 
-function Tag({ children }: { children: React.ReactNode }) {
+function Tag({ lime, children }: { lime?: boolean; children: React.ReactNode }) {
   return (
-    <span className="shrink-0 rounded border border-white/10 px-1 py-px font-mono text-[9px] font-medium tracking-wide text-white/55 uppercase">{children}</span>
+    <span
+      className={cn(
+        "shrink-0 rounded border px-1 py-px font-mono text-[9px] font-medium tracking-wide uppercase",
+        lime ? "border-accent-400/25 text-accent-300/90" : "border-white/10 text-white/55",
+      )}
+    >
+      {children}
+    </span>
   );
 }
 

@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Download, Link2, LoaderCircle, Maximize, Play, Volume2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, Layers, Link2, LoaderCircle, Maximize, Play, Volume2, X } from "lucide-react";
 import { cn, formatCount } from "@/lib/utils";
+import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { Avatar, cropFor, rowTitle, type DownloadState, type ListPack } from "./pack-bits";
 
 /**
@@ -68,16 +69,9 @@ export function PreviewDialog({
 
   const hasPrev = index > 0;
   const hasNext = index >= 0 && index < total - 1;
-  const specs = pack
-    ? [
-        ["Quality", pack.quality],
-        ["FPS", `${pack.fps}`],
-        ["Length", pack.duration],
-        ["Clips", `${pack.clips}`],
-        ["Size", `${pack.sizeGb} GB`],
-        ["Downloads", formatCount(pack.downloads)],
-      ]
-    : [];
+  // Scenepack: Type + Downloads, koi clip count nahi. Clip pack: Clips + Processing (client spec §1, §7)
+  const specs = pack ? packSpecs(pack, { downloads: formatCount(pack.downloads) }) : [];
+  const library = !!pack && hasClipLibrary(pack);
 
   return (
     <dialog
@@ -180,6 +174,9 @@ export function PreviewDialog({
             <div className="flex min-w-0 flex-col">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Chip lime>{pack.type === "scenepack" ? "Scenepack" : "Clip pack"}</Chip>
+                {/* Scenepack hamesha raw footage; clip pack apni processing batata hai */}
+                <Chip>{pack.type === "scenepack" ? "Raw footage" : processingLabel(pack)}</Chip>
+                {library && <Chip>Separate clips</Chip>}
                 {pack.audio && <Chip>{pack.audio}</Chip>}
                 {pack.host !== "r2" && <Chip>{pack.host === "mega" ? "MEGA link" : "Drive link"}</Chip>}
               </div>
@@ -196,8 +193,20 @@ export function PreviewDialog({
               </dl>
 
               <p className="mt-3 text-[11.5px] text-white/45">
-                Cut by <span className="text-white/75">{pack.credit}</span> · {pack.ago}
+                Cut by <span className="text-white/75">{pack.credit}</span>
+                {/* Clip pack ki tiles mein Downloads nahi hai, isliye yahan */}
+                {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
               </p>
+
+              {/* Alag clips wala pack: poora ZIP yahan, pasand ke clips clip library mein */}
+              {library && (
+                <p className="mt-3 flex items-start gap-2 rounded-xl bg-accent-400/[0.07] px-3 py-2.5 text-[12px] leading-snug text-white/70 ring-1 ring-accent-400/15">
+                  <Layers className="mt-px size-3.5 shrink-0 text-accent-300" />
+                  <span>
+                    Need only a few? Open the clip library to preview each clip and download just the ones you pick.
+                  </span>
+                </p>
+              )}
 
               <div className="mt-5 flex gap-2 lg:mt-auto lg:pt-5">
                 <button
@@ -209,7 +218,7 @@ export function PreviewDialog({
                   )}
                 >
                   {dl ? dl.done ? <Check className="size-4" /> : <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
-                  {dl ? (dl.done ? "Opens at launch" : "Preparing…") : `Download · ${pack.sizeGb} GB`}
+                  {dl ? (dl.done ? "Opens at launch" : "Preparing…") : `${library ? "Full ZIP" : "Download"} · ${pack.sizeGb} GB`}
                 </button>
                 <button
                   type="button"

@@ -19,7 +19,8 @@ type DockInfo = {
   image: string;
   sizeGb: number;
   quality: string;
-  clips: number;
+  /** Sirf clip packs (scenepack ka clip count nahi dikhta) */
+  clips?: number;
   external: string | null;
 };
 
@@ -170,7 +171,8 @@ export function PackDownload({ info }: { info: DockInfo }) {
                   {info.label}
                 </span>
                 <span className="block truncate font-mono text-[10.5px] text-white/45">
-                  {info.quality} · {info.clips} clips · {info.sizeGb} GB
+                  {info.quality}
+                  {info.clips ? ` · ${info.clips} clips` : ""} · {info.sizeGb} GB
                 </span>
               </span>
               <a

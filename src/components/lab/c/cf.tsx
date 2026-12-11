@@ -6,6 +6,7 @@ import { ResourceIcon } from "@/components/ui/category-icon";
 import { posterFrameClass } from "@/components/ui/poster-card";
 import { getSource, type Pack } from "@/lib/mock-data";
 import { resources } from "@/lib/mock-resources";
+import { packKindLabel } from "@/lib/pack-meta";
 import { cn, formatCount } from "@/lib/utils";
 import { LabMobileMenu } from "../mobile-menu";
 
@@ -215,8 +216,9 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
                   <span className="mt-1.5 truncate text-[14.5px] font-semibold text-white">{p.character}</span>
                   <span className="truncate text-[12px] text-white/50">{source.title}</span>
                   <span className="mt-auto flex gap-3 pt-2 font-mono text-[10.5px] text-white/45">
-                    <span>{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
-                    <span>{p.clips} clips</span>
+                    <span className="truncate">{packKindLabel(p)}</span>
+                    {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
+                    <span className="shrink-0">{p.clips ? `${p.clips} clips` : `${p.fps} fps`}</span>
                     <span>{p.sizeGb} GB</span>
                   </span>
                 </span>

@@ -33,7 +33,16 @@
   - Scenepacks show **no clip count** (the preview popup currently shows "Clips").
   - Clip packs show their processing (raw / upscaled / interpolated).
   - Separate-clip packs need a clip library (select, single download, selected/full ZIP).
-- The client asked for suggestions on the ZIP approach (spec §8). A reply is still to be sent.
+- The client asked for suggestions on the ZIP approach (spec §8). **Ravish will reply only after
+  showing new work** (C design on the real site + the clip library demo). Don't push a reply earlier.
+- **11 Dec, done (local, committed):** mock `Pack` follows the spec: `clips?` (clip packs only),
+  `scenepackType` + `customType`, `processing`, `format` (separate only on R2). Labels live in
+  `src/lib/pack-meta.ts` (`packKindLabel`, `packSpecs`, `hasClipLibrary`, …): use them everywhere.
+  The lab source rows + preview popup are dynamic (scenepack: Type tile, "Raw footage", no clips;
+  clip pack: Clips + Processing tiles, "Pick clips" tag, "Full ZIP" button + clip library hint).
+- **Next (agreed 11 Dec):** step 3 = move the C design onto the real site (`(site)` layout header +
+  background, `/` = C homepage, `/source/[slug]` = C source page, retire Browse / TitleAside /
+  PackBrowser / PackRow / splash), deploy. Step 4 = new `/pack/[id]` + clip library demo. Then reply.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

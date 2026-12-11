@@ -7,6 +7,7 @@ import { CfFooter, CfHeader, CfHeading } from "@/components/lab/c/cf";
 import { characterEntries } from "@/components/lab/c/characters";
 import { PackDownload, PackPreview } from "@/components/lab/c/pack-download";
 import { findPack, getCategory, getSource, latestPacks, packsForSource, relatedSources } from "@/lib/mock-data";
+import { packKindLabel, scenepackTypeLabel } from "@/lib/pack-meta";
 import { packLabel } from "@/lib/search";
 import { cn, formatCount } from "@/lib/utils";
 
@@ -39,7 +40,8 @@ export default async function ConceptCPack({ params }: PageProps<"/lab/c/pack/[i
 
   const specs = [
     { label: "Quality", value: pack.quality },
-    { label: "Clips", value: String(pack.clips) },
+    // Scenepack: type; clip pack: clips (client spec, scenepack ka clip count nahi)
+    pack.clips ? { label: "Clips", value: String(pack.clips) } : { label: "Type", value: scenepackTypeLabel(pack) },
     { label: "Length", value: pack.duration },
     { label: "Size", value: `${pack.sizeGb} GB` },
   ];
@@ -155,7 +157,8 @@ export default async function ConceptCPack({ params }: PageProps<"/lab/c/pack/[i
                                 {v.audio && <span className="text-white/45"> · {v.audio === "dub" ? "Dub" : "Sub"}</span>}
                               </span>
                               <span className="block truncate font-mono text-[10.5px] text-white/45">
-                                {v.type === "scenepack" ? "Scenepack" : "Clip pack"} · {v.clips} clips · {v.sizeGb} GB
+                                {packKindLabel(v)}
+                                {v.clips ? ` · ${v.clips} clips` : ""} · {v.sizeGb} GB
                               </span>
                             </span>
                             {on && <span className="font-mono text-[10px] text-accent-300">NOW</span>}
