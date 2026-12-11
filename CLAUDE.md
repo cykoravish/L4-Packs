@@ -85,8 +85,15 @@
   `TitleLibrary` (`site/title-library.tsx`: sticky toolbar with search, era select (not for
   people), sort, count; `poster-grid`; "Show more"). `ToolbarSelect` moved to `site/toolbar.tsx`.
   Deleted the old `Hero`, `SourceRow` and `featuredSlides()`. `TitleGrid` stays for /trending, /new.
-- **Next:** redesign the old pages one by one (search, request, resources, trending/new/packs,
-  404). Deploy all together when Ravish says.
+- **11 Dec, search page done (committed, NOT deployed):** `/search` = `SearchView`
+  (`site/search-view.tsx`): big `cf-search` box (results update while typing, `?q=` replaced
+  after 350 ms), popular chips, sticky tabs All / Characters / Titles / Packs with counts.
+  Characters come first as `CharacterCard`s (same name + title deduped: anime + manga), then
+  `PosterCard`s, then compact pack rows (→ pack page, Download → `/download/<id>`). Empty query:
+  trending characters, `CategoryNav`, trending titles. `SearchSkeleton`. Deleted `PackRow` +
+  `SearchResults` (`PackTag` now lives in `audio-row.tsx`). The Ctrl+K palette is still old.
+- **Next:** redesign the old pages one by one (request, resources, trending/new/packs, 404,
+  search palette). Deploy all together when Ravish says.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

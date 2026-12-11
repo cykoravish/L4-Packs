@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
-import { pageMeta } from "@/lib/seo";
 import { Suspense } from "react";
-import { SearchResults } from "@/components/search/search-results";
-import { PosterGridSkeleton } from "@/components/ui/skeleton";
+import { pageMeta } from "@/lib/seo";
+import { SearchView } from "@/components/site/search-view";
+import { SearchSkeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = {
   ...pageMeta({
     title: "Search",
-    description: "Search scenepacks and clip packs by title or character.",
+    description: "Search scenepacks and clip packs by character, title or pack.",
     path: "/search",
   }),
-  // result pages are endless variations of the same content
+  // result pages ek hi content ke anginat variations hain
   robots: { index: false },
 };
 
+// Search page (naya design, 11 Dec): bada search box, phir Characters → Titles → Packs (tabs + count).
+// ?q= URL mein rehta hai, isliye Suspense (useSearchParams).
 export default function SearchPage() {
   return (
-    <div className="pt-28 sm:pt-32">
-      <Suspense fallback={<PosterGridSkeleton />}>
-        <SearchResults />
-      </Suspense>
-    </div>
+    <Suspense fallback={<SearchSkeleton />}>
+      <SearchView />
+    </Suspense>
   );
 }

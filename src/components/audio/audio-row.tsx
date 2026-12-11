@@ -4,9 +4,22 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Check, Download, Music, Pause, Play } from "lucide-react";
 import { formatSeconds, waveform, type AudioItem } from "@/lib/mock-resources";
-import { PackTag } from "@/components/packs/pack-row";
 import { cn, formatCount } from "@/lib/utils";
 import { setPlaying, usePlaying } from "./audio-store";
+
+/** Chhota mono tag (genre, mood …) */
+function PackTag({ children, accent }: { children: React.ReactNode; accent?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md border px-1.5 py-px font-mono text-[10px] font-medium tracking-wider uppercase",
+        accent ? "border-accent-400/35 text-accent-200" : "border-white/10 bg-white/[0.03] text-white/65",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 type AudioRowProps = {
   item: AudioItem;

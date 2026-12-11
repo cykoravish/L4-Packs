@@ -1,0 +1,353 @@
+"use client";
+
+import Image from "next/image";
+import { useDeferredValue, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, Download, MessageSquarePlus, Search, TrendingUp, X } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
+import { PosterCard } from "@/components/ui/poster-card";
+import { findPack, findSource, getSource, trending, trendingSearches, type Pack } from "@/lib/mock-data";
+import { searchPacks, searchTitles } from "@/lib/search";
+import { cn, formatCount } from "@/lib/utils";
+import { CfHeading, CharacterCard, type CharacterEntry } from "./cf";
+import { CategoryNav } from "./category-nav";
+import { characterEntries } from "./characters";
+import { cropFor, rowTitle } from "./pack-bits";
+
+type Tab = "all" | "characters" | "titles" | "packs";
+const tabLabels: [Tab, string][] = [
+  ["all", "All"],
+  ["characters", "Characters"],
+  ["titles", "Titles"],
+  ["packs", "Packs"],
+];
+/** "All" tab mein har group ke kitne; apne tab mein itne ek baar mein ("Show more" se aur) */
+const preview: Record<Exclude<Tab, "all">, number> = { characters: 6, titles: 6, packs: 8 };
+const PAGE = 24;
+
+// Characters ek baar bante hain (1156 packs se), har keystroke pe nahi
+let entries: CharacterEntry[] | null = null;
+const allCharacters = () => (entries ??= characterEntries());
+
+/**
+ * Character search: naam pe match, jo naam se shuru ho woh pehle, phir downloads.
+ * Anime + manga dono mein same character (Gojo, Gon) ek hi baar: zyada downloads wala.
+ */
+function searchCharacterEntries(q: string) {
+  const starts = (name: string) => name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || name.toLowerCase().startsWith(q);
+  return allCharacters()
+    .filter((c) => c.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(starts(b.name)) - Number(starts(a.name)) || b.downloads - a.downloads)
+    .filter((c, i, list) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
+}
+
+/** Full search page (/search?q=…). Likhte hi results badalte hain; URL thodi der baad update hota hai (share-able). */
+export function SearchView() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const urlQuery = useSearchParams().get("q") ?? "";
+
+  const [input, setInput] = useState(urlQuery);
+  // Bahar se naya ?q= aaya (palette, back button): input usse milao
+  const [seenUrl, setSeenUrl] = useState(urlQuery);
+  if (urlQuery !== seenUrl) {
+    setSeenUrl(urlQuery);
+    if (urlQuery !== input.trim()) setInput(urlQuery);
+  }
+
+  // Likhna rukne ke 350 ms baad URL (history mein nayi entry nahi, replace)
+  useEffect(() => {
+    const next = input.trim();
+    if (next === urlQuery) return;
+    const t = setTimeout(() => router.replace(next ? `${pathname}?q=${encodeURIComponent(next)}` : pathname, { scroll: false }), 350);
+    return () => clearTimeout(t);
+  }, [input, urlQuery, pathname, router]);
+
+  const q = useDeferredValue(input.trim().toLowerCase());
+  const [rawTab, setTab] = useState<Tab>("all");
+  // "Show more": query badle toh phir se pehle page se
+  const [more, setMore] = useState({ q, n: PAGE });
+  const limit = more.q === q ? more.n : PAGE;
+
+  const characters = q ? searchCharacterEntries(q) : [];
+  const titles = q ? searchTitles(q).map((r) => findSource(r.href.replace("/source/", ""))).filter((s) => s !== undefined) : [];
+  const packs = q ? searchPacks(q).map((r) => findPack(r.id.slice(2))).filter((p) => p !== undefined) : [];
+  const counts: Record<Tab, number> = { all: characters.length + titles.length + packs.length, characters: characters.length, titles: titles.length, packs: packs.length };
+  // Jis tab mein ab kuch nahi, woh "All" pe gir jaata hai
+  const tab = counts[rawTab] ? rawTab : "all";
+  const take = (group: Exclude<Tab, "all">) => (tab === "all" ? preview[group] : limit);
+  const shows = (group: Exclude<Tab, "all">) => (tab === "all" || tab === group) && counts[group] > 0;
+
+  const pick = (term: string) => {
+    setInput(term);
+    setTab("all");
+  };
+
+  return (
+    // pt-14: fixed header ki jagah
+    <div className="pt-14">
+      {/* -------- Search box -------- */}
+      <header className="shell pt-10 sm:pt-16">
+        <div className="mx-auto max-w-3xl text-center">
+          <h1 className="cfh-in font-display text-[clamp(2rem,4.5vw,3.2rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">
+            {q ? (
+              <>
+                Results for <span className="text-accent-300">“{input.trim()}”</span>
+              </>
+            ) : (
+              "Find any character"
+            )}
+          </h1>
+          <form
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              (e.currentTarget.querySelector("input") as HTMLInputElement | null)?.blur();
+            }}
+            className="cf-search cfh-in mt-7 flex h-14 items-center gap-3 rounded-2xl border border-white/12 bg-[#111213] pr-2 pl-5 text-left transition-shadow [animation-delay:80ms] sm:h-16"
+          >
+            <Search className="size-5 shrink-0 text-accent-300" />
+            <label htmlFor="search-page-input" className="sr-only">
+              Search characters, titles and packs
+            </label>
+            <input
+              id="search-page-input"
+              type="search"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Characters, titles, packs…"
+              autoFocus={!urlQuery}
+              autoComplete="off"
+              className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/35 sm:text-[17px] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {input && (
+              <button type="button" onClick={() => pick("")} aria-label="Clear search" className="grid size-10 shrink-0 place-items-center rounded-xl text-white/50 hover:bg-white/[0.06] hover:text-white">
+                <X className="size-4" />
+              </button>
+            )}
+          </form>
+          {!q && (
+            <div className="cfh-in mt-5 flex flex-wrap items-center justify-center gap-1.5 [animation-delay:140ms]">
+              <span className="mr-1 inline-flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.14em] text-white/40 uppercase">
+                <TrendingUp className="size-3.5 text-accent-300" /> Popular
+              </span>
+              {trendingSearches.slice(0, 6).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => pick(t)}
+                  className="h-8 rounded-lg bg-white/[0.04] px-3 text-[12.5px] text-white/70 ring-1 ring-white/[0.07] transition-colors hover:bg-accent-400/15 hover:text-white"
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {!q ? (
+        <Discover />
+      ) : counts.all === 0 ? (
+        <NoResults query={input.trim()} onPick={pick} />
+      ) : (
+        <div className="shell mt-10">
+          {/* -------- Tabs (count ke saath), scroll pe header ke neeche chipke -------- */}
+          <div className="z-30 flex justify-center md:sticky md:top-[62px]">
+            <div role="tablist" aria-label="Result type" className="cfs-chips no-scrollbar max-w-full overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl">
+              <div className="flex w-max gap-1">
+                {tabLabels.map(([t, label]) => (
+                  <button
+                    key={t}
+                    role="tab"
+                    type="button"
+                    aria-selected={tab === t}
+                    disabled={counts[t] === 0}
+                    onClick={() => setTab(t)}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-[13px] whitespace-nowrap transition-colors disabled:opacity-35",
+                      tab === t ? "bg-accent-400 font-semibold text-on-accent" : "text-white/65 hover:bg-white/[0.04] hover:text-white",
+                    )}
+                  >
+                    {label}
+                    <span className={cn("font-mono text-[10.5px]", tab === t ? "text-on-accent/60" : "text-white/35")}>{counts[t]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 space-y-14">
+            {shows("characters") && (
+              <Group title="Characters" count={characters.length} onAll={tab === "all" && characters.length > preview.characters ? () => setTab("characters") : undefined}>
+                <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+                  {characters.slice(0, take("characters")).map((c) => (
+                    <li key={c.key}>
+                      <CharacterCard c={c} />
+                    </li>
+                  ))}
+                </ol>
+                {tab === "characters" && <More left={characters.length - limit} onMore={() => setMore({ q, n: limit + PAGE })} />}
+              </Group>
+            )}
+
+            {shows("titles") && (
+              <Group title="Titles" count={titles.length} onAll={tab === "all" && titles.length > preview.titles ? () => setTab("titles") : undefined}>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+                  {titles.slice(0, take("titles")).map((s) => (
+                    <PosterCard key={s.slug} source={s} fluid />
+                  ))}
+                </div>
+                {tab === "titles" && <More left={titles.length - limit} onMore={() => setMore({ q, n: limit + PAGE })} />}
+              </Group>
+            )}
+
+            {shows("packs") && (
+              <Group title="Packs" count={packs.length} onAll={tab === "all" && packs.length > preview.packs ? () => setTab("packs") : undefined}>
+                <ul className="divide-y divide-white/[0.05] rounded-2xl border border-white/[0.07] bg-white/[0.015] p-1.5">
+                  {packs.slice(0, take("packs")).map((p, i) => (
+                    <PackLine key={p.id} p={p} order={Math.min(i, 14)} />
+                  ))}
+                </ul>
+                {tab === "packs" && <More left={packs.length - limit} onMore={() => setMore({ q, n: limit + PAGE })} />}
+              </Group>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Pieces ---------------- */
+
+function Group({ title, count, onAll, children }: { title: string; count: number; onAll?: () => void; children: React.ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <div className="mb-5 flex items-end justify-between gap-4">
+        <h2 className="font-display text-[1.4rem] leading-none font-bold tracking-[-0.025em]">
+          {title} <span className="ml-1 font-mono text-[12px] font-normal tracking-normal text-white/35">{count}</span>
+        </h2>
+        {onAll && (
+          <button
+            type="button"
+            onClick={() => {
+              onAll();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-[12.5px] text-white/70 transition-colors hover:border-white/25 hover:text-white"
+          >
+            See all {count} <ArrowRight className="size-3.5" />
+          </button>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function More({ left, onMore }: { left: number; onMore: () => void }) {
+  if (left <= 0) return null;
+  return (
+    <div className="mt-8 flex justify-center">
+      <button
+        type="button"
+        onClick={onMore}
+        className="inline-flex h-10 items-center gap-2.5 rounded-xl border border-white/12 px-5 text-[13px] font-medium text-white/85 transition-colors hover:border-accent-400/50 hover:text-white"
+      >
+        Show more <span className="font-mono text-[11px] text-white/40">{left} left</span>
+      </button>
+    </div>
+  );
+}
+
+/** Ek pack, source page ki row jaisa compact: thumbnail, character + type, specs, Download */
+function PackLine({ p, order }: { p: Pack; order: number }) {
+  const source = getSource(p.sourceSlug);
+  return (
+    <li className="cfs-row cfs-row-in group/row relative grid grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-1.5 py-1.5 sm:grid-cols-[104px_minmax(0,1fr)_auto]" style={{ ["--i" as string]: order }}>
+      <Link href={`/pack/${p.id}`} prefetch={false} tabIndex={-1} aria-hidden suppressHydrationWarning className="img-skeleton relative aspect-video w-full overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]">
+        <Image src={p.thumb} alt="" fill sizes="112px" className="scale-[1.35] object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover/row:scale-[1.45]" style={{ objectPosition: cropFor(p.id) }} />
+        <span className="absolute right-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 font-mono text-[9px] leading-[1.5] text-white/90">{p.duration}</span>
+      </Link>
+      <div className="min-w-0">
+        <p className="truncate text-[13.5px] leading-tight font-semibold text-white">
+          <Link href={`/pack/${p.id}`} prefetch={false} className="underline-offset-2 transition-colors hover:text-accent-200 hover:underline">
+            {p.character} <span className="font-normal text-white/50">· {rowTitle(p)}</span>
+          </Link>
+        </p>
+        <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/50">
+          <span className="text-white/70">{source.title}</span> · <span className="font-semibold text-accent-300">{p.quality}</span> · {p.fps} fps · {p.sizeGb} GB
+          <span className="max-sm:hidden"> · ↓ {formatCount(p.downloads)}</span>
+        </p>
+      </div>
+      <Link
+        href={`/download/${p.id}`}
+        prefetch={false}
+        aria-label={`Download ${p.character} ${rowTitle(p)}`}
+        className="relative z-10 inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/[0.05] px-2.5 text-[12.5px] font-medium text-white/85 ring-1 ring-white/[0.08] transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400 sm:px-3.5"
+      >
+        <Download className="size-4" /> <span className="max-sm:hidden">Download</span>
+      </Link>
+    </li>
+  );
+}
+
+/** Khaali query: trending characters, categories, trending titles */
+function Discover() {
+  const list = allCharacters();
+  const withPortrait = list.filter((c) => c.image !== getSource(c.sourceSlug).poster).slice(0, 6);
+  return (
+    <div className="mt-16 space-y-16">
+      <section className="shell">
+        <CfHeading title="Trending characters" text="Who editors are downloading this week." href="/trending" />
+        <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+          {withPortrait.map((c, i) => (
+            <li key={c.key}>
+              <CharacterCard c={c} rank={i + 1} />
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="shell">
+        <CfHeading title="Browse by category" text="Or jump straight into a category." />
+        <div className="mt-6">
+          <CategoryNav />
+        </div>
+      </section>
+      <section className="shell">
+        <CfHeading title="Trending titles" text="The most downloaded titles right now." />
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+          {trending.slice(0, 12).map((s) => (
+            <PosterCard key={s.slug} source={s} fluid />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function NoResults({ query, onPick }: { query: string; onPick: (t: string) => void }) {
+  return (
+    <div className="shell mt-12">
+      <div className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
+        <p className="font-display text-[20px] font-bold text-white">Nothing for “{query}” yet</p>
+        <p className="mt-2 text-[14px] text-white/50">Check the spelling, or request it and we&apos;ll put it in the next drop.</p>
+        <Link
+          href={`/request?q=${encodeURIComponent(query)}`}
+          className="mt-6 inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent-400 px-5 text-[13px] font-semibold text-on-accent"
+        >
+          <MessageSquarePlus className="size-4" /> Request “{query}”
+        </Link>
+        <p className="mt-8 font-mono text-[10.5px] tracking-[0.14em] text-white/40 uppercase">Or try</p>
+        <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+          {trendingSearches.slice(0, 5).map((t) => (
+            <button key={t} type="button" onClick={() => onPick(t)} className="h-8 rounded-lg bg-white/[0.04] px-3 text-[12.5px] text-white/70 ring-1 ring-white/[0.07] hover:text-white">
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

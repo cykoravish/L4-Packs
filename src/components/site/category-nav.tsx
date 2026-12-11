@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  * Category pages ke beech switch: homepage ki Library jaise tabs, par yeh asli links hain.
  * Phone pe side-scroll (fade edges `.cfs-chips` se), active wala lime.
  */
-export function CategoryNav({ active }: { active: CategoryId }) {
+export function CategoryNav({ active }: { active?: CategoryId }) {
   return (
     <nav aria-label="Categories" className="cfs-chips no-scrollbar -mx-(--gutter) overflow-x-auto px-(--gutter)">
       <div className="flex w-max gap-1 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/70 p-1 backdrop-blur-xl">

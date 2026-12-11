@@ -33,6 +33,29 @@ export function PosterGridSkeleton({ count = 12 }: { count?: number }) {
   );
 }
 
+/** Search page: heading + bada search box, phir cards ki ek row. */
+export function SearchSkeleton() {
+  return (
+    <div className="pt-14" role="status" aria-label="Loading">
+      <div className="shell pt-10 sm:pt-16">
+        <div className="mx-auto flex max-w-3xl flex-col items-center">
+          <Skeleton className="h-11 w-72 max-w-full" />
+          <Skeleton className="mt-7 h-14 w-full rounded-2xl sm:h-16" />
+          <Skeleton className="mt-5 h-8 w-96 max-w-full" />
+        </div>
+      </div>
+      <div className="shell mt-16">
+        <Skeleton className="h-7 w-56" />
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className={cn("aspect-[2/3] w-full", i > 1 && "max-sm:hidden", i > 2 && "max-lg:hidden")} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Category page (/anime …): naam + numbers | top 5, category tabs, top characters, title grid. */
 export function CategorySkeleton() {
   return (
