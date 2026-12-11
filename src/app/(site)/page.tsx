@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { Hero } from "@/components/home/hero";
-import { Browse } from "@/components/home/browse";
-import { TrendingTop10 } from "@/components/home/trending-top10";
-import { SourceRow } from "@/components/home/source-row";
-import { LatestPacks } from "@/components/home/latest-packs";
-import { RequestCta } from "@/components/home/request-cta";
-import { ResourcesStrip } from "@/components/home/resources-strip";
+import { CfHero } from "@/components/site/cf-hero";
+import { characterEntries } from "@/components/site/characters";
+import { LibrarySwitcher } from "@/components/site/library-switcher";
+import { CfHeading, CharacterWall, CreatorKit, FreshDrops, TrendingCharacters } from "@/components/site/cf";
+import { categories, getSource, latestPacks, siteStats, sourcesByCategory, trendingSearches } from "@/lib/mock-data";
 import { pageMeta, SITE_DESCRIPTION } from "@/lib/seo";
-import { featuredSlides, getCategory, newThisWeek, sources, sourcesByCategory, type CategoryId } from "@/lib/mock-data";
+import { formatCount } from "@/lib/utils";
 
 const homeMeta = pageMeta({
   title: "L4PACKS — Free Scenepacks & Clip Packs for Editors",
@@ -17,48 +15,48 @@ const homeMeta = pageMeta({
 // absolute: homepage pe template ("%s · L4PACKS") nahi lagta, naam pehle se title mein hai
 export const metadata: Metadata = { ...homeMeta, title: { absolute: homeMeta.title as string } };
 
+// Naya homepage (Concept C "Character First", client ne 8 Dec approve kiya).
+// Search sabse aage, characters ki wall, trending characters, ek switchable Library, fresh drops, creator kit.
 export default function HomePage() {
-  const row = (id: CategoryId) => {
-    const c = getCategory(id);
-    return (
-      <SourceRow
-        key={c.id}
-        id={c.id}
-        title={c.plural}
-        meta={`${c.titles} titles`}
-        href={c.href}
-        sources={sourcesByCategory(c.id)}
-        showCategory={false}
-      />
-    );
-  };
-
-  // Actors aur celebrities ki ek mili-juli row (sabse zyada downloads pehle)
-  const people = sources
-    .filter((s) => s.category === "actor" || s.category === "celebrity")
-    .sort((a, b) => b.downloads - a.downloads);
+  const all = characterEntries();
+  const withPortrait = all.filter((c) => c.image !== getSource(c.sourceSlug).poster);
+  const others = all.filter((c) => c.image === getSource(c.sourceSlug).poster);
+  const wall = [...withPortrait, ...others].slice(0, 28);
+  const trendingList = withPortrait.slice(0, 6);
+  // Spotlight: trending ke baad ke characters, har title se sirf ek (repeat na lage)
+  const seen = new Set<string>();
+  const spotlight = withPortrait.slice(6).filter((c) => !seen.has(c.sourceSlug) && seen.add(c.sourceSlug)).slice(0, 5);
+  const stats = [
+    { value: formatCount(siteStats.packs), label: "Packs" },
+    { value: formatCount(siteStats.titles), label: "Titles" },
+    { value: siteStats.downloads, label: "Downloads" },
+  ];
+  const tabs = categories.map((category) => ({
+    category,
+    sources: sourcesByCategory(category.id).sort((a, b) => b.downloads - a.downloads).slice(0, 12),
+  }));
 
   return (
-    <>
-      <Hero slides={featuredSlides()} />
+    // pt-14: fixed header ki jagah
+    <div className="pt-14">
+      <CfHero spotlight={spotlight} chips={trendingSearches.slice(0, 5)} stats={stats} />
 
-      <div className="mt-10 space-y-12 sm:mt-12 sm:space-y-14">
-        <Browse />
-        <TrendingTop10 />
-        <SourceRow id="new" title="New this week" href="/new" sources={newThisWeek} />
-        <LatestPacks />
-        {row("anime")}
-        {row("movie")}
-        <RequestCta />
-        {row("series")}
-        {row("game")}
-        <ResourcesStrip />
-        {row("manga")}
-        {row("sports")}
-        {row("streamer")}
-        {row("kpop")}
-        <SourceRow id="people" title="Actors & celebrities" href="/actors" sources={people} />
+      {/* Character wall: hero ke neeche do chalti rows */}
+      <div className="-mt-4">
+        <CharacterWall top={wall.slice(0, 14)} bottom={wall.slice(14, 28)} />
       </div>
-    </>
+
+      <div className="mt-20 space-y-20">
+        <TrendingCharacters list={trendingList} />
+        <section className="shell">
+          <CfHeading id="library" title="The library" text="Pick a category. Top titles first." />
+          <div className="mt-6">
+            <LibrarySwitcher tabs={tabs} />
+          </div>
+        </section>
+        <FreshDrops packs={latestPacks.slice(0, 8)} />
+        <CreatorKit />
+      </div>
+    </div>
   );
 }

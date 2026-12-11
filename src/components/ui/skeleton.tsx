@@ -77,3 +77,43 @@ export function CategorySkeleton() {
     </div>
   );
 }
+
+/** Naye source page ka placeholder: poster + info | title + pack rows | sponsor rail (xl+). */
+export function SourceSkeleton() {
+  return (
+    <div className="pt-14" role="status" aria-label="Loading">
+      <div className="shell grid gap-7 pt-8 sm:pt-12 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-9 xl:grid-cols-[232px_minmax(0,1fr)_256px] 2xl:grid-cols-[272px_minmax(0,1fr)_296px] 2xl:gap-11">
+        <div className="flex gap-4 lg:block">
+          <Skeleton className="aspect-[2/3] w-24 shrink-0 rounded-2xl sm:w-36 lg:w-full" />
+          <div className="flex-1 space-y-3 lg:mt-5">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </div>
+        </div>
+        <div className="min-w-0">
+          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="mt-4 h-12 w-3/4 max-w-xl" />
+          <Skeleton className="mt-4 h-4 w-full max-w-lg" />
+          <Skeleton className="mt-7 h-12 w-full" />
+          <div className="mt-6 space-y-2">
+            {Array.from({ length: 7 }, (_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="aspect-video w-24 shrink-0 rounded-md" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+                <Skeleton className="h-8 w-9 rounded-lg sm:w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="hidden space-y-4 xl:block">
+          <Skeleton className="h-56 w-full rounded-2xl" />
+          <Skeleton className="h-44 w-full rounded-2xl" />
+        </div>
+      </div>
+    </div>
+  );
+}

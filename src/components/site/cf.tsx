@@ -2,13 +2,12 @@ import Image from "next/image";
 import { ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Image as ImageIcon, Minus, PlayCircle } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Logo } from "@/components/ui/logo";
+import { InstagramIcon } from "@/components/ui/brand-icons";
 import { ResourceIcon } from "@/components/ui/category-icon";
 import { posterFrameClass } from "@/components/ui/poster-card";
 import { getSource, type Pack } from "@/lib/mock-data";
 import { resources } from "@/lib/mock-resources";
-import { packKindLabel } from "@/lib/pack-meta";
 import { cn, formatCount } from "@/lib/utils";
-import { LabMobileMenu } from "../mobile-menu";
 
 /** Ek character (title ke andar), uske saare packs mila ke */
 export type CharacterEntry = {
@@ -29,7 +28,7 @@ export type CharacterEntry = {
 /**
  * Concept C ke har page ke peeche fixed layer (client, 8 Dec: "visually appealing backgrounds, without
  * affecting performance"): dheere tairte lime / teal glows, do patli projector-beam lakeerein, upar dot
- * grid, aur grain. Sab CSS (`.cfbg*` lab.css mein), sirf transform animate hota hai.
+ * grid, aur grain. Sab CSS (`.cfbg*` app/site.css mein), sirf transform animate hota hai.
  * Pages ka apna solid background nahi hona chahiye, warna yeh chhup jaata hai.
  */
 export function CfBackground() {
@@ -43,38 +42,6 @@ export function CfBackground() {
       <div className="cfbg-grid" />
       <div className="cfbg-grain" />
     </div>
-  );
-}
-
-/* ---------------- Header ---------------- */
-
-export function CfHeader() {
-  const links = [
-    ["Characters", "/lab/c#characters"],
-    ["Library", "/lab/c#library"],
-    ["Fresh", "/lab/c#fresh"],
-    ["Creator kit", "/lab/c#kit"],
-    ["Requests", "/request"],
-  ];
-  return (
-    // site-header naam: page transition ke dauraan header apni jagah tika rehta hai
-    <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#08090a]/85 backdrop-blur-xl">
-      <div className="shell flex h-14 items-center gap-6">
-        <Logo />
-        <nav className="mx-auto hidden items-center gap-1 md:flex">
-          {links.map(([l, h]) => (
-            <Link key={l} href={h} className="rounded-lg px-3 py-1.5 text-[13px] text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white">
-              {l}
-            </Link>
-          ))}
-        </nav>
-        <button className="ml-auto h-9 rounded-xl border border-white/12 px-4 text-[12.5px] text-white/85 transition-colors hover:border-accent-400/60 md:ml-0">
-          <span className="sm:hidden">Log in</span>
-          <span className="hidden sm:inline">Log in with Discord</span>
-        </button>
-        <LabMobileMenu links={links as [string, string][]} />
-      </div>
-    </header>
   );
 }
 
@@ -202,10 +169,10 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
           return (
             <li key={p.id}>
               <Link
-                href={`/lab/c/source/${p.sourceSlug}#p-${p.id}`}
+                href={`/source/${p.sourceSlug}#p-${p.id}`}
                 className="group flex gap-3.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 transition-colors hover:border-accent-400/40 hover:bg-white/[0.035]"
               >
-                <span className="img-skeleton relative aspect-[2/3] w-[68px] shrink-0 overflow-hidden rounded-xl bg-ink-800">
+                <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-[68px] shrink-0 overflow-hidden rounded-xl bg-ink-800">
                   <Image src={p.image} alt="" fill sizes="96px" className="object-cover object-top transition-transform duration-500 group-hover:scale-105" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col py-0.5">
@@ -215,11 +182,12 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
                   </span>
                   <span className="mt-1.5 truncate text-[14.5px] font-semibold text-white">{p.character}</span>
                   <span className="truncate text-[12px] text-white/50">{source.title}</span>
-                  <span className="mt-auto flex gap-3 pt-2 font-mono text-[10.5px] text-white/45">
-                    <span className="truncate">{packKindLabel(p)}</span>
+                  <span className="mt-auto flex gap-2.5 pt-2 font-mono text-[10.5px] whitespace-nowrap text-white/45">
+                    {/* Chhota card: sirf "Scenepack" / "Clip pack" (poora type source page pe) */}
+                    <span className="min-w-0 truncate">{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
                     {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
                     <span className="shrink-0">{p.clips ? `${p.clips} clips` : `${p.fps} fps`}</span>
-                    <span>{p.sizeGb} GB</span>
+                    <span className="shrink-0">{p.sizeGb} GB</span>
                   </span>
                 </span>
               </Link>
@@ -236,8 +204,8 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
 export function CreatorKit() {
   const items = [
     ...resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: `${r.count} files`, icon: <ResourceIcon id={r.id} className="size-5" />, soon: false })),
-    { key: "pictures", label: "Pictures", text: "HD stills and wallpapers for thumbnails and covers.", href: "/lab/c#kit", count: "New look soon", icon: <ImageIcon className="size-5" />, soon: true },
-    { key: "tutorials", label: "Tutorials", text: "Hand-picked YouTube tutorials to level up your edits.", href: "/lab/c#kit", count: "New", icon: <PlayCircle className="size-5" />, soon: true },
+    { key: "pictures", label: "Pictures", text: "HD stills and wallpapers for thumbnails and covers.", href: "/#kit", count: "New look soon", icon: <ImageIcon className="size-5" />, soon: true },
+    { key: "tutorials", label: "Tutorials", text: "Hand-picked YouTube tutorials to level up your edits.", href: "/#kit", count: "New", icon: <PlayCircle className="size-5" />, soon: true },
   ];
   return (
     <section className="shell">
@@ -267,17 +235,42 @@ export function CreatorKit() {
 
 /* ---------------- Footer ---------------- */
 
+const footerLinks: [label: string, href: string][] = [
+  ["Anime", "/anime"],
+  ["Movies", "/movies"],
+  ["Series", "/series"],
+  ["Games", "/games"],
+  ["Trending", "/trending"],
+  ["Latest packs", "/packs"],
+  ["Music", "/music"],
+  ["SFX", "/sfx"],
+  ["Voice lines", "/voice-lines"],
+  ["Requests", "/request"],
+  ["Support", "mailto:support@l4packs.com"],
+];
+
 export function CfFooter() {
   return (
     <footer className="mt-24 border-t border-white/[0.06] pb-20">
-      <div className="shell flex flex-col gap-8 py-10 md:flex-row md:items-center md:justify-between">
+      <div className="shell flex flex-col gap-8 py-10 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
           <Logo />
           <span className="text-[12.5px] text-white/40">Free scenepacks for editors.</span>
+          <a
+            href="https://www.instagram.com/l4scenepacks/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="L4 on Instagram"
+            className="grid size-8 place-items-center rounded-lg border border-white/10 text-white/55 transition-colors hover:border-white/25 hover:text-white"
+          >
+            <InstagramIcon className="size-3.5" />
+          </a>
         </div>
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-white/55">
-          {[["Anime", "/anime"], ["Movies", "/movies"], ["Series", "/series"], ["Games", "/games"], ["Music", "/music"], ["SFX", "/sfx"], ["Requests", "/request"], ["Support", "mailto:support@l4packs.com"]].map(([l, h]) => (
-            <Link key={l} href={h} className="transition-colors hover:text-white">{l}</Link>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-white/55">
+          {footerLinks.map(([l, h]) => (
+            <Link key={l} href={h} className="transition-colors hover:text-white">
+              {l}
+            </Link>
           ))}
         </nav>
       </div>

@@ -1,26 +1,28 @@
-import { Navbar } from "./navbar";
-import { Footer } from "./footer";
-import { FloatingRequest } from "./floating-request";
 import { MorphLayer, PageTransition } from "./page-transition";
 import { NavProgress } from "./nav-progress";
-import { SiteBackground } from "./site-background";
 import { SearchPalette } from "@/components/search/search-palette";
+import { CfBackground, CfFooter } from "@/components/site/cf";
+import { SiteHeader } from "@/components/site/site-header";
 import { TiltLayer } from "@/components/ui/tilt-layer";
 import { ImageLoadLayer } from "@/components/ui/image-load-layer";
 
-/** Public-site chrome around every page (the admin panel will get its own layout later). */
+/**
+ * Public site ka chrome, har page ke around (admin panel ka layout baad mein alag hoga).
+ * 11 Dec: naya design (Concept C). Header fixed hai: naye pages upar `pt-14` chhodte hain,
+ * purane pages (abhi redesign baaki) ka apna bada top padding pehle se hai.
+ */
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <SiteBackground />
+      <CfBackground />
       <NavProgress />
-      <Navbar />
+      <SiteHeader />
       <main>
         <PageTransition>{children}</PageTransition>
       </main>
-      <Footer />
-      <FloatingRequest />
+      <CfFooter />
       <SearchPalette />
+      {/* Poster cards ka tilt / glare / edge light (client ko pasand hai, 7 Dec) */}
       <TiltLayer />
       <ImageLoadLayer />
       <MorphLayer />

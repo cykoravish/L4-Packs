@@ -39,7 +39,7 @@ function SponsorCard({ p }: { p: Promo }) {
       rel="sponsored noopener"
       className="cfr-sponsor group relative block h-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e0f10]"
     >
-      <span className="img-skeleton relative block aspect-[16/10] overflow-hidden">
+      <span suppressHydrationWarning className="img-skeleton relative block aspect-[16/10] overflow-hidden">
         {p.video ? (
           <video src={p.video} poster={p.image} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
         ) : (

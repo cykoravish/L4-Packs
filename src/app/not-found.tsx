@@ -1,7 +1,6 @@
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowLeft } from "lucide-react";
 import { SiteShell } from "@/components/layout/site-shell";
-import { Browse } from "@/components/home/browse";
 import { SearchButton } from "@/components/ui/search-button";
 
 // Root not-found renders outside the (site) layout, so it brings the site chrome itself.
@@ -31,7 +30,6 @@ export default function NotFound() {
           <SearchButton>Search packs</SearchButton>
         </div>
       </section>
-      <Browse heading={false} />
     </SiteShell>
   );
 }

@@ -53,7 +53,7 @@ export function LibrarySwitcher({ tabs }: { tabs: LibraryTab[] }) {
         {tab.sources.map((s, i) => (
           // Asli PosterCard (purana hover motion), bas stagger ke liye wrapper
           <div key={s.slug} style={{ ["--i" as string]: i }}>
-            <PosterCard source={s} fluid showCategory={false} href={`/lab/c/source/${s.slug}`} />
+            <PosterCard source={s} fluid showCategory={false} href={`/source/${s.slug}`} />
           </div>
         ))}
       </div>

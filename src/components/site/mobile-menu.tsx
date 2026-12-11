@@ -6,16 +6,14 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { cn } from "@/lib/utils";
 
 /**
- * Phone pe header ke links (desktop pe yeh button chhupa rehta hai). Teeno concepts yahi use karte hain,
- * bas `tone` se style thoda badalta hai. Link pe click karte hi menu band.
+ * Phone pe header ke links (desktop pe yeh button chhupa rehta hai).
+ * Link pe click karte hi menu band.
  */
-export function LabMobileMenu({
+export function MobileMenu({
   links,
-  tone = "square",
   className,
 }: {
   links: [label: string, href: string][];
-  tone?: "square" | "round";
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -27,10 +25,7 @@ export function LabMobileMenu({
         aria-label={open ? "Close menu" : "Open menu"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={cn(
-          "grid size-9 place-items-center border border-white/12 text-white/80 transition-colors hover:border-white/30",
-          tone === "round" ? "rounded-full" : "rounded-md",
-        )}
+        className="grid size-9 place-items-center rounded-md border border-white/12 text-white/80 transition-colors hover:border-white/30"
       >
         {open ? <X className="size-4" /> : <Menu className="size-4" />}
       </button>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Hero } from "@/components/home/hero";
-import { Browse } from "@/components/home/browse";
 import { SourceRow } from "@/components/home/source-row";
 import { TitleGrid } from "@/components/browse/title-grid";
 import { pageMeta } from "@/lib/seo";
@@ -35,8 +34,6 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
       <Hero slides={featuredSlides(category.id)} />
 
       <div className="mt-10 space-y-10 sm:mt-12">
-        <Browse active={category.id} heading={false} />
-
         <TitleGrid
           title={category.plural}
           description={category.description}

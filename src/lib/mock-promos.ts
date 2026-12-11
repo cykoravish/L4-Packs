@@ -45,7 +45,7 @@ export const promos: Promo[] = [
     title: "Unlimited downloads",
     text: "Skip the wait, get every pack in one click, and grab new drops first.",
     cta: "Coming soon",
-    href: "/lab/c",
+    href: "/",
     enabled: true,
     sort: 2,
   },

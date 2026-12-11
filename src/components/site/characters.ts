@@ -25,7 +25,7 @@ export function characterEntries(): CharacterEntry[] {
         packs: 1,
         downloads: p.downloads,
         // Lab demo: naye source page pe us character ka section
-        href: `/lab/c/source/${p.sourceSlug}#c-${characterSlug(p.character)}`,
+        href: `/source/${p.sourceSlug}#c-${characterSlug(p.character)}`,
         move: 0,
       });
     }

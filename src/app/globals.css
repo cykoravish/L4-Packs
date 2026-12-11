@@ -125,7 +125,7 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* body transparent: html ka background canvas pe hai, aur fixed .site-bg (z-index -1) uske upar dikhe */
+/* body transparent: html ka background canvas pe hai, aur fixed .cfbg (z-index -1) uske upar dikhe */
 body {
   color: var(--fg);
   font-family: var(--font-sans);
@@ -455,60 +455,7 @@ body {
   }
 }
 
-/* ------------------------------------------------------------------
-   Site background (<SiteBackground />): fixed, poori site ke peeche
-------------------------------------------------------------------- */
-.site-bg {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.site-bg-glow {
-  position: absolute;
-  border-radius: 9999px;
-  will-change: transform;
-}
-.site-bg-glow-a {
-  width: 75vmax;
-  height: 75vmax;
-  left: -28vmax;
-  top: -32vmax;
-  background: radial-gradient(closest-side, rgb(195 239 46 / 0.09), transparent);
-  animation: drift-a 40s ease-in-out infinite alternate;
-}
-.site-bg-glow-b {
-  width: 60vmax;
-  height: 60vmax;
-  right: -26vmax;
-  top: 18vh;
-  background: radial-gradient(closest-side, rgb(45 212 191 / 0.05), transparent);
-  animation: drift-b 48s ease-in-out infinite alternate;
-}
-.site-bg-glow-c {
-  width: 58vmax;
-  height: 58vmax;
-  left: 18vw;
-  bottom: -38vmax;
-  background: radial-gradient(closest-side, rgb(135 179 16 / 0.07), transparent);
-  animation: drift-c 56s ease-in-out infinite alternate;
-}
-/* faint dot grid, sirf upar ki taraf (neeche fade) */
-.site-bg-grid {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgb(255 255 255 / 0.075) 1px, transparent 1.5px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(ellipse 90% 65% at 50% 0%, black 10%, transparent 75%);
-}
-.site-bg-grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
+/* Background glows ke drift (.cfbg-glow, app/site.css) */
 @keyframes drift-a {
   to { transform: translate3d(18vw, 14vh, 0) scale(1.15); }
 }
@@ -517,57 +464,6 @@ body {
 }
 @keyframes drift-c {
   to { transform: translate3d(-16vw, -18vh, 0) scale(1.1); }
-}
-
-/* ------------------------------------------------------------------
-   Browse tiles (<Browse />): category tile mein 3 posters ka pankha, hover pe khulta hai
-------------------------------------------------------------------- */
-/* poster ki height tile se, width aspect-ratio se; isliye har tile size pe pankha same dikhta hai */
-.fan {
-  --fan-x: 54%;
-  --fan-x-open: 74%;
-}
-@media (min-width: 768px) {
-  .fan {
-    --fan-x: 62%;
-    --fan-x-open: 80%;
-  }
-}
-.fan-card {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  height: 92%;
-  aspect-ratio: 2 / 3;
-  transform-origin: 50% 100%;
-  translate: calc(-50% + var(--i) * var(--fan-x)) calc(var(--d) * 7%);
-  rotate: calc(var(--i) * 9deg);
-  transition:
-    translate 0.7s var(--ease-spring),
-    rotate 0.7s var(--ease-spring),
-    scale 0.7s var(--ease-spring);
-}
-.browse-tile:hover .fan-card,
-.browse-tile:focus-visible .fan-card,
-.browse-tile[aria-current="page"] .fan-card {
-  translate: calc(-50% + var(--i) * var(--fan-x-open)) calc(var(--d) * 3% - 6%);
-  rotate: calc(var(--i) * 14deg);
-}
-.browse-tile:hover .fan-card-center,
-.browse-tile[aria-current="page"] .fan-card-center {
-  scale: 1.08;
-}
-/* Audio resources ke chhote equalizer bars: hover pe hi naachte hain */
-.eq-mini > span {
-  height: 35%;
-  animation: eq 0.8s ease-in-out infinite alternate;
-  animation-play-state: paused;
-}
-.eq-mini > span:nth-child(2) { animation-delay: -0.3s; }
-.eq-mini > span:nth-child(3) { animation-delay: -0.55s; }
-.eq-mini > span:nth-child(4) { animation-delay: -0.15s; }
-.browse-pill:hover .eq-mini > span {
-  animation-play-state: running;
 }
 
 /* ------------------------------------------------------------------
@@ -699,101 +595,6 @@ body {
   8% { transform: scaleX(0.3); }
   30% { transform: scaleX(0.62); }
   100% { transform: scaleX(0.92); }
-}
-
-/* ------------------------------------------------------------------
-   Intro splash (<Splash />): session mein ek baar, ~1.25 s
-   0–0.65 s outline banti hai · 0.4–0.75 s fill + PACKS · bar 0–0.9 s · 0.85 s se fade out
-------------------------------------------------------------------- */
-.splash {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  display: grid;
-  place-items: center;
-  background: var(--ink-950);
-  pointer-events: none;
-  animation: splash-out 0.4s ease 0.85s forwards;
-}
-.no-splash .splash {
-  display: none;
-}
-.splash-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  animation: splash-lift 0.4s ease-in 0.85s forwards;
-}
-.splash-lockup {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.splash-mark {
-  height: 58px;
-  width: auto;
-  overflow: visible;
-}
-.splash-mark-line {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation:
-    splash-draw 0.65s cubic-bezier(0.65, 0, 0.35, 1) forwards,
-    splash-fade 0.3s ease 0.55s forwards;
-}
-.splash-mark-fill {
-  opacity: 0;
-  filter: drop-shadow(0 0 18px rgb(195 239 46 / 0.35));
-  animation: splash-show 0.35s ease-out 0.4s forwards;
-}
-.splash-word {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 38px;
-  letter-spacing: 0.02em;
-  color: #fff;
-  clip-path: inset(0 100% 0 0);
-  translate: -8px 0;
-  animation: splash-word 0.45s var(--ease-out-expo) 0.4s forwards;
-}
-.splash-bar {
-  width: 150px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgb(255 255 255 / 0.08);
-}
-.splash-bar-fill {
-  display: block;
-  height: 100%;
-  transform-origin: left;
-  transform: scaleX(0);
-  background: linear-gradient(90deg, var(--accent-600), var(--accent-300));
-  animation: progress 0.9s var(--ease-out-expo) forwards;
-}
-@keyframes splash-draw {
-  to { stroke-dashoffset: 0; }
-}
-@keyframes splash-fade {
-  to { opacity: 0; }
-}
-@keyframes splash-show {
-  to { opacity: 1; }
-}
-@keyframes splash-word {
-  to { clip-path: inset(0 0 0 0); translate: 0 0; }
-}
-@keyframes splash-lift {
-  to { transform: translateY(-8px) scale(1.03); filter: blur(4px); }
-}
-@keyframes splash-out {
-  to { opacity: 0; visibility: hidden; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .splash {
-    display: none;
-  }
 }
 
 /* ------------------------------------------------------------------

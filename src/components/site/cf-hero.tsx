@@ -94,7 +94,7 @@ export function CfHero({ spotlight, chips, stats }: { spotlight: CharacterEntry[
                 >
                   {front ? (
                     <Link href={c.href} data-tilt className="group/pack block h-full outline-none">
-                      <div className={cn(posterFrameClass("pack"), "h-full rounded-2xl shadow-[0_40px_80px_-30px_rgb(0_0_0/0.95)]")}>
+                      <div suppressHydrationWarning className={cn(posterFrameClass("pack"), "h-full rounded-2xl shadow-[0_40px_80px_-30px_rgb(0_0_0/0.95)]")}>
                         <Image src={c.image} alt={c.name} fill priority={i === 0} sizes="(min-width: 1024px) 290px, 60vw" className="poster-img object-cover object-top" />
                         <div className="poster-shade poster-shade-rest" />
                         <div className="poster-info">

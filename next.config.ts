@@ -8,6 +8,14 @@ const nextConfig: NextConfig = {
   // cacheComponents band hai: Cloudflare (OpenNext) pe abhi hang hota hai (opennextjs-cloudflare PR #1318).
   // Iski jagah purana model: unstable_cache + `revalidate` (ISR). partialPrefetching bhi isi pe depend karta tha.
   reactCompiler: true,
+  // /lab (redesign concepts) 11 Dec ko hat gaya, naya design ab asli pages pe hai.
+  // Client ko bheje gaye purane links naye pages pe jaayein.
+  async redirects() {
+    return [
+      { source: "/lab/c/source/:slug", destination: "/source/:slug", permanent: true },
+      { source: "/lab/:path*", destination: "/", permanent: true },
+    ];
+  },
   images: {
     // Server pe resize nahi: images seedha TMDB / AniList / R2 CDN se aati hain (src/lib/image-loader.ts)
     loader: "custom",

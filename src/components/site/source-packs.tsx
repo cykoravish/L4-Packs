@@ -340,6 +340,7 @@ function PackRow({
         type="button"
         onClick={onPreview}
         aria-label={`Preview ${character} ${rowTitle(p)}`}
+        suppressHydrationWarning
         className="img-skeleton relative aspect-video w-full overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]"
       >
         <Image

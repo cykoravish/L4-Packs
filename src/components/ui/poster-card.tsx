@@ -29,7 +29,7 @@ type PosterCardProps = {
   fluid?: boolean;
   /** Top 10 row: card ke top-left kone pe rank ka notch (status badge tab top-right chala jaata hai) */
   rank?: number;
-  /** Default /source/<slug>; lab concept apne naye source page pe bhejta hai */
+  /** Default /source/<slug>; zaroorat ho toh koi aur page (jaise kisi pack ka anchor) */
   href?: string;
 };
 

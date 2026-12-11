@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { preconnect } from "react-dom";
 import "./globals.css";
-import { Splash, SplashGate } from "@/components/layout/splash";
+import "./site.css";
 import { MEDIA_URL } from "@/lib/media";
 import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -68,15 +68,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      // SplashGate paint se pehle html pe `no-splash` laga sakta hai
-      suppressHydrationWarning
       className={`${bricolage.variable} ${geist.variable} ${geistMono.variable} antialiased`}
     >
-      <head>
-        <SplashGate />
-      </head>
       <body className="min-h-dvh overflow-x-clip">
-        <Splash />
         {children}
       </body>
     </html>

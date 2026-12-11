@@ -40,9 +40,23 @@
   `src/lib/pack-meta.ts` (`packKindLabel`, `packSpecs`, `hasClipLibrary`, …): use them everywhere.
   The lab source rows + preview popup are dynamic (scenepack: Type tile, "Raw footage", no clips;
   clip pack: Clips + Processing tiles, "Pick clips" tag, "Full ZIP" button + clip library hint).
-- **Next (agreed 11 Dec):** step 3 = move the C design onto the real site (`(site)` layout header +
-  background, `/` = C homepage, `/source/[slug]` = C source page, retire Browse / TitleAside /
-  PackBrowser / PackRow / splash), deploy. Step 4 = new `/pack/[id]` + clip library demo. Then reply.
+- **11 Dec, step 3 done (committed, NOT deployed yet):** the C design is on the real site.
+  - Components moved `src/components/lab/c/` → **`src/components/site/`**; CSS `lab.css` →
+    **`src/app/site.css`** (imported by the root layout). `/lab` is deleted; `next.config.ts`
+    redirects `/lab/c/source/:slug` → `/source/:slug` and every other `/lab/*` → `/`.
+  - `SiteShell` = `CfBackground` + `NavProgress` + **`SiteHeader`** (`site/site-header.tsx`: fixed
+    h-14, real Discord `UserMenu`, search button → palette, `MobileMenu`) + `CfFooter` + palette,
+    tilt, image-load and morph layers. **New pages start with `pt-14`** (fixed header); old pages
+    keep their own `pt-24…32` until they are redesigned.
+  - `/` = C homepage, `/source/[slug]` = C source page (all 116 prerendered, `SourceSkeleton`).
+  - Deleted: old navbar, footer, floating request button, `SiteBackground`, **splash intro**,
+    `Browse` (also removed from `/[category]`, `/resources`, 404), `LatestPacks`, `RequestCta`,
+    `ResourcesStrip`, `PackBrowser`, `Reveal`, lab concepts A/B + `ConceptSwitcher`, and their CSS.
+  - Still old (next to redesign): `/pack/[id]` (TitleAside, PackRow), `/[category]` (old Hero,
+    TitleGrid), `/trending`, `/new`, `/packs`, `/search`, `/request`, resources pages, 404.
+  - Every `.img-skeleton` / poster frame needs `suppressHydrationWarning` (ImageLoadLayer sets
+    `data-loaded` before hydration).
+- **Next:** deploy step 3 (Ravish's go). Step 4 = new `/pack/[id]` + clip library demo. Then reply.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

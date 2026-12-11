@@ -6,7 +6,6 @@ import { music, voiceLines } from "@/lib/mock-resources";
 import { ResourceHeader } from "@/components/resources/resource-header";
 import { ResourceCards } from "@/components/resources/resource-cards";
 import { AudioRow } from "@/components/audio/audio-row";
-import { Browse } from "@/components/home/browse";
 
 export const metadata: Metadata = pageMeta({
   title: "Resources for editors",
@@ -42,10 +41,6 @@ export default function ResourcesPage() {
             ))}
           </ListBlock>
         </div>
-      </div>
-
-      <div className="mt-16">
-        <Browse heading={false} />
       </div>
     </>
   );
