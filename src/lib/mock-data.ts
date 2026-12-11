@@ -1272,24 +1272,3 @@ export const characterSlug = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
-
-export type FeaturedSlide = { source: Source; tagline: string; backdrop: string };
-
-/** Hero slides: the hand-picked homepage set, or a category's five most downloaded titles. */
-export function featuredSlides(category?: CategoryId): FeaturedSlide[] {
-  if (!category) {
-    return heroSlides.map((h) => ({ source: getSource(h.sourceSlug), tagline: h.tagline, backdrop: h.backdrop }));
-  }
-  return sourcesByCategory(category)
-    .sort((a, b) => b.downloads - a.downloads)
-    .slice(0, 5)
-    .map((source) => {
-      const curated = heroSlides.find((h) => h.sourceSlug === source.slug);
-      return {
-        source,
-        tagline: curated?.tagline ?? describeSource(source),
-        // full-size TMDB backdrop for the full-width hero
-        backdrop: curated?.backdrop ?? source.backdrop.replace("/w1280/", "/original/"),
-      };
-    });
-}

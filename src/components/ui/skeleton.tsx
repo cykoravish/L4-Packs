@@ -33,13 +33,32 @@ export function PosterGridSkeleton({ count = 12 }: { count?: number }) {
   );
 }
 
-/** Category page (/anime …): hero ki jagah ek bada block, phir poster grid. */
+/** Category page (/anime …): naam + numbers | top 5, category tabs, top characters, title grid. */
 export function CategorySkeleton() {
   return (
-    <div role="status" aria-label="Loading">
-      <Skeleton className="h-[600px] w-full rounded-none sm:h-[640px] lg:h-[min(88svh,760px)]" />
-      <div className="mt-10">
-        <PosterGridSkeleton />
+    <div className="pt-14" role="status" aria-label="Loading">
+      <div className="shell pt-8 sm:pt-12">
+        <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-14">
+          <div>
+            <Skeleton className="h-3.5 w-28" />
+            <div className="mt-5 flex items-center gap-4">
+              <Skeleton className="size-12 rounded-2xl sm:size-14" />
+              <Skeleton className="h-12 w-56" />
+            </div>
+            <Skeleton className="mt-5 h-4 w-full max-w-md" />
+            <Skeleton className="mt-6 h-3.5 w-72 max-w-full" />
+          </div>
+          <Skeleton className="h-[300px] w-full rounded-2xl max-sm:hidden" />
+        </div>
+        <Skeleton className="mt-10 h-11 w-full max-w-4xl rounded-2xl" />
+      </div>
+      <div className="shell mt-16">
+        <Skeleton className="h-7 w-48" />
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className={cn("aspect-[2/3] w-full", i > 1 && "max-sm:hidden", i > 2 && "max-lg:hidden")} />
+          ))}
+        </div>
       </div>
     </div>
   );

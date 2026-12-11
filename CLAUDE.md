@@ -79,8 +79,14 @@
     `freeLimit`, `freePeriod`). The real check must be server-side (spec §6 note).
   - Every Download button (source rows, popup, pack page + dock, clip library) → this page.
   - Open client questions: login required to download? 5 free per day / month / total?
-- **Next:** redesign the old pages one by one (category, search, request, resources,
-  trending/new/packs, 404). Deploy all together when Ravish says.
+- **11 Dec, category page done (committed, NOT deployed):** `/[category]` = header (icon tile,
+  name, stats, faded art of the #1 title) + "Top 5 this week" leaderboard (sm+) + `CategoryNav`
+  (`site/category-nav.tsx`, links to all 10) + "Top {characters|roles}" (`CharacterCard`) +
+  `TitleLibrary` (`site/title-library.tsx`: sticky toolbar with search, era select (not for
+  people), sort, count; `poster-grid`; "Show more"). `ToolbarSelect` moved to `site/toolbar.tsx`.
+  Deleted the old `Hero`, `SourceRow` and `featuredSlides()`. `TitleGrid` stays for /trending, /new.
+- **Next:** redesign the old pages one by one (search, request, resources, trending/new/packs,
+  404). Deploy all together when Ravish says.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
