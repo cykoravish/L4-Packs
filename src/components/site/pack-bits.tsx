@@ -14,7 +14,6 @@ export type CharacterHead = {
   image: string | null;
   count: number;
 };
-export type DownloadState = { id: string; done: boolean } | null;
 
 /** Mock packs ek hi backdrop share karte hain: crop badal ke list copy-paste jaisi na lage */
 const crops = ["50% 40%", "20% 30%", "80% 50%", "35% 70%", "65% 25%", "10% 60%"];

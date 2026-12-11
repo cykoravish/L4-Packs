@@ -69,8 +69,18 @@
     Demo pack: `/pack/p11` (Denji, 81 separate clips).
   - Source rows: title → pack page; the popup has "Full details" + "Open the clip library".
   - Deleted `TitleAside`, `PackActions`, `DetailSkeleton`. `PackRow` stays (search results).
-- **Next:** step 5 = download page design (spec §6: one request = one download, gateway once,
-  premium skip). Then the old pages one by one. Deploy all together when Ravish says.
+- **11 Dec, step 5 done (committed, NOT deployed):** download page `/download/[id]`
+  (`?clips=3,7,8` = picked clips, no param = whole pack / full ZIP), noindex, `DownloadSkeleton`.
+  - `DownloadGateway` (`site/download-gateway.tsx`): steps Sponsor → Download, sponsor stage
+    (promo placement `download-gateway`), countdown ring (pauses on hidden tab) → "Download now" /
+    "Continue to Mega", "Counts as 1 download", free meter (logged in) or Discord login prompt,
+    Premium "skip the wait" card ("Soon"). Gateway off → just the centred card.
+  - Admin settings mock: `src/lib/mock-download.ts` (`gatewayEnabled`, `countdownSeconds`,
+    `freeLimit`, `freePeriod`). The real check must be server-side (spec §6 note).
+  - Every Download button (source rows, popup, pack page + dock, clip library) → this page.
+  - Open client questions: login required to download? 5 free per day / month / total?
+- **Next:** redesign the old pages one by one (category, search, request, resources,
+  trending/new/packs, 404). Deploy all together when Ravish says.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

@@ -3,14 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  Check,
-  Download,
-  Heart,
-  Link2,
-  LoaderCircle,
-  Play,
-} from "lucide-react";
+import { Check, Download, Heart, Link2, Play } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { cn } from "@/lib/utils";
 
 type DockInfo = {
@@ -21,17 +15,18 @@ type DockInfo = {
   quality: string;
   /** Sirf clip packs (scenepack ka clip count nahi dikhta) */
   clips?: number;
-  /** Main button ka text: "Download video", "Full ZIP", "Continue to Mega" (pack type ke hisaab se) */
+  /** Main button ka text: "Download video", "Full ZIP", "Get on Mega" (pack type ke hisaab se) */
   action: string;
+  /** Download page (sponsor gateway): /download/<id> */
+  href: string;
 };
 
 /**
- * Pack page ke actions (11 Dec se asli /pack/[id] pe): hero mein bada Download + Copy link + Save, aur jaise hi woh scroll ho
- * ke upar nikal jaate hain, neeche ek glass "dock" aata hai jisme wahi Download rehta hai.
- * Download abhi demo hai (R2 uploads Phase D/E mein): button sach batata hai ki launch pe chalega.
+ * Pack page ke actions (11 Dec se asli /pack/[id] pe): hero mein bada Download + Copy link + Save, aur jaise hi
+ * woh scroll ho ke upar nikal jaate hain, neeche ek glass "dock" aata hai jisme wahi Download rehta hai.
+ * Download button download page (/download/<id>) kholta hai: sponsor gateway + free downloads (client spec §6).
  */
 export function PackDownload({ info }: { info: DockInfo }) {
-  const [state, setState] = useState<"idle" | "preparing" | "ready">("idle");
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [dock, setDock] = useState(false);
@@ -51,11 +46,6 @@ export function PackDownload({ info }: { info: DockInfo }) {
     return () => io.disconnect();
   }, []);
 
-  const download = () => {
-    if (state !== "idle") return;
-    setState("preparing");
-    window.setTimeout(() => setState("ready"), 1100);
-  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href.split("#")[0]);
@@ -64,36 +54,18 @@ export function PackDownload({ info }: { info: DockInfo }) {
     } catch {}
   };
 
-  const label =
-    state === "preparing"
-      ? "Preparing…"
-      : state === "ready"
-        ? "Opens at launch"
-        : info.action;
-
   const mainButton = (big: boolean) => (
-    <button
-      type="button"
-      onClick={download}
+    <Link
+      href={info.href}
       className={cn(
-        "shine group inline-flex items-center justify-center gap-2.5 rounded-xl bg-accent-400 font-semibold text-on-accent shadow-[0_14px_36px_-12px_rgb(195_239_46/0.7)] transition-[background-color,scale] hover:bg-accent-300 active:scale-[0.98]",
-        big ? "h-12 px-5 text-[15px] whitespace-nowrap" : "h-10 px-4 text-[13.5px] whitespace-nowrap",
+        "shine group inline-flex items-center justify-center gap-2.5 rounded-xl bg-accent-400 font-semibold whitespace-nowrap text-on-accent shadow-[0_14px_36px_-12px_rgb(195_239_46/0.7)] transition-[background-color,scale] hover:bg-accent-300 active:scale-[0.98]",
+        big ? "h-12 px-5 text-[15px]" : "h-10 px-4 text-[13.5px]",
       )}
     >
-      {state === "preparing" ? (
-        <LoaderCircle className="size-4.5 animate-spin" />
-      ) : state === "ready" ? (
-        <Check className="size-4.5" />
-      ) : (
-        <Download className="size-4.5 transition-transform group-hover:translate-y-px" />
-      )}
-      {label}
-      {state === "idle" && (
-        <span className="font-mono text-[12px] opacity-60">
-          {info.sizeGb} GB
-        </span>
-      )}
-    </button>
+      <Download className="size-4.5 transition-transform group-hover:translate-y-px" />
+      {info.action}
+      <span className="font-mono text-[12px] opacity-60">{info.sizeGb} GB</span>
+    </Link>
   );
 
   return (
@@ -135,12 +107,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
           />
         </button>
       </div>
-      <p
-        aria-live="polite"
-        className="mt-3 min-h-[1.25rem] text-[12.5px] text-white/50"
-      >
-        {state === "ready" ? "Downloads switch on when the site launches. This is a design preview." : null}
-      </p>
+      <p className="mt-3 mb-3 text-[12px] text-white/40">Free download · counts as 1 of your free downloads.</p>
 
       {/* Neeche ka dock: hero ke buttons nikalne ke baad. Portal se body mein, kyunki hero column ka
           transform animation fixed element ko column ke andar hi bandh deta hai */}

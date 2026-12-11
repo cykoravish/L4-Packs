@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Download, LoaderCircle, Play, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Download, Play, Search, SlidersHorizontal, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { Pack, PackType } from "@/lib/mock-data";
 import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
 import { cn, formatCount } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";
-import { Avatar, cropFor, rowTitle, type CharacterHead, type DownloadState, type ListPack } from "./pack-bits";
+import { Avatar, cropFor, rowTitle, type CharacterHead, type ListPack } from "./pack-bits";
 
 export type { CharacterHead, ListPack } from "./pack-bits";
 
@@ -34,7 +34,7 @@ const seasonOf = (p: Pack) => p.season?.split(" EP")[0];
  * - har character ki chhoti heading ke neeche ~56px ki compact rows, units ke saath ("60 fps", "3.8 GB")
  *   taaki column heads ki zaroorat na pade. List ek container hai: jagah ho toh details columns
  *   mein, kam ho toh title ke neeche ek line mein (container query, screen size nahi).
- * - Preview ek popup mein (prev / next ke saath), Download abhi demo.
+ * - Preview ek popup mein (prev / next ke saath); Download = /download/<id> (sponsor gateway page).
  */
 export function SourcePacks({
   packs,
@@ -54,7 +54,6 @@ export function SourcePacks({
   const [character, setCharacter] = useState("all");
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [downloading, setDownloading] = useState<DownloadState>(null);
   const sheet = useRef<HTMLDialogElement>(null);
 
   const seasons = [...new Set(packs.map(seasonOf).filter(Boolean) as string[])].sort((a, b) =>
@@ -96,12 +95,6 @@ export function SourcePacks({
   const openPreview = (id: string) => {
     setPreviewId(id);
     setPreviewOpen(true);
-  };
-  // Download abhi demo: "Preparing" → "At launch" (R2 uploads Phase D/E mein)
-  const download = (id: string) => {
-    setDownloading({ id, done: false });
-    window.setTimeout(() => setDownloading({ id, done: true }), 900);
-    window.setTimeout(() => setDownloading((d) => (d?.id === id ? null : d)), 2800);
   };
 
   const preview = previewId ? (packs.find((p) => p.id === previewId) ?? null) : null;
@@ -211,9 +204,7 @@ export function SourcePacks({
                     p={p}
                     character={g.name}
                     order={Math.min(offset + i + 1, 14)}
-                    dl={downloading?.id === p.id ? downloading : null}
                     onPreview={() => openPreview(p.id)}
-                    onDownload={() => download(p.id)}
                   />
                 ))}
               </ul>
@@ -304,8 +295,6 @@ export function SourcePacks({
           const next = ordered[previewIndex + d];
           if (next) setPreviewId(next.id);
         }}
-        dl={preview && downloading?.id === preview.id ? downloading : null}
-        onDownload={() => preview && download(preview.id)}
       />
     </div>
   );
@@ -317,16 +306,12 @@ function PackRow({
   p,
   character,
   order,
-  dl,
   onPreview,
-  onDownload,
 }: {
   p: ListPack;
   character: string;
   order: number;
-  dl: DownloadState;
   onPreview: () => void;
-  onDownload: () => void;
 }) {
   const stat = "hidden font-mono text-[11.5px] whitespace-nowrap text-white/70 @3xl:block";
   return (
@@ -407,18 +392,16 @@ function PackRow({
           <Play className="size-3.5" />
           <span className="hidden @4xl:inline">Preview</span>
         </button>
-        <button
-          type="button"
-          onClick={onDownload}
+        {/* Download = sponsor gateway page (client spec §6); prefetch nahi, har pack ka page alag hai */}
+        <Link
+          href={`/download/${p.id}`}
+          prefetch={false}
           aria-label={`Download ${character} ${rowTitle(p)}`}
-          className={cn(
-            "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2 text-[12px] font-semibold transition-colors @xl:h-8 @xl:min-w-[98px] @xl:px-3",
-            dl?.done ? "bg-white/[0.08] text-white" : "bg-accent-400 text-on-accent hover:bg-accent-300",
-          )}
+          className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg bg-accent-400 px-2 text-[12px] font-semibold text-on-accent transition-colors hover:bg-accent-300 @xl:h-8 @xl:min-w-[98px] @xl:px-3"
         >
-          {dl ? dl.done ? <Check className="size-3.5" /> : <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-          <span className="hidden @xl:inline">{dl ? (dl.done ? "At launch" : "Preparing") : "Download"}</span>
-        </button>
+          <Download className="size-3.5" />
+          <span className="hidden @xl:inline">Download</span>
+        </Link>
       </div>
     </li>
   );

@@ -95,6 +95,21 @@ extra storage or processing cost. Current thinking (verify the limits before bui
   time. Cheaper low-res previews would need transcoding (Cloudflare Stream is paid → ask first).
 - **One download = one request:** issue a short-lived download token after the gateway / limit
   check. The token covers that one request (file, clip list or full ZIP, or external link).
+- **Gateway can't be skipped:** the countdown in the browser is only UI. The server stamps the
+  request when the download page opens and refuses the token until the sponsor time has passed
+  (and checks the free limit at the same moment). Premium users get the token at once.
+
+## Design built (11 Dec, demo)
+
+- `/download/[id]` (`?clips=3,7,8` for picked clips; no param = whole pack / full ZIP):
+  sponsor stage (`promos` placement `download-gateway`) + countdown ring that pauses while the
+  tab is hidden → "Download now" / "Continue to Mega". Card shows what is being downloaded,
+  size, "Counts as 1 download", the free downloads meter (logged in) or a Discord login prompt,
+  and a Premium "skip the wait" card. Admin settings mock: `src/lib/mock-download.ts`.
+- Every Download button (source rows, preview popup, pack page + dock, clip library: single
+  clip, selected ZIP, full ZIP) opens this page.
+- Open question for the client: must users log in to download at all, or can guests download
+  with the gateway (and only accounts get the free-limit counter)?
 
 ## Data model impact (draft)
 

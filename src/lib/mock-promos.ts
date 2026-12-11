@@ -7,8 +7,8 @@ export type Promo = {
   id: string;
   /** sponsor = bahar ka brand (paid), banner = L4 ka apna promo (Premium, Discord, ...) */
   kind: "sponsor" | "banner";
-  /** Kis jagah dikhe; abhi sirf source page ki rail */
-  placement: "source-rail";
+  /** Kis jagah dikhe: source / pack page ki rail, ya download page ka sponsor gateway */
+  placement: "source-rail" | "download-gateway";
   /** Chhota label upar: "Sponsored", "L4 Premium" */
   label: string;
   title: string;
@@ -60,6 +60,20 @@ export const promos: Promo[] = [
     href: "/request",
     enabled: true,
     sort: 3,
+  },
+  {
+    // Download page ka sponsor (client spec §6): har download request pe ek baar, countdown ke saath
+    id: "gateway-sponsor",
+    kind: "sponsor",
+    placement: "download-gateway",
+    label: "Sponsored",
+    title: "Your brand here, seen on every download",
+    text: "Sponsors keep every pack free. Your image or video shows here for a few seconds while the download gets ready.",
+    cta: "Advertise with us",
+    href: "mailto:contact@l4packs.com?subject=Sponsoring%20L4Packs",
+    image: "https://image.tmdb.org/t/p/w1280/xMNH87maNLt9n2bMDYeI6db5VFm.jpg",
+    enabled: true,
+    sort: 1,
   },
 ];
 

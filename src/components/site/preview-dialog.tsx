@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Download, Layers, Link2, LoaderCircle, Maximize, Play, Volume2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, Layers, Link2, Maximize, Play, Volume2, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { cn, formatCount } from "@/lib/utils";
 import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
-import { Avatar, cropFor, rowTitle, type DownloadState, type ListPack } from "./pack-bits";
+import { Avatar, cropFor, rowTitle, type ListPack } from "./pack-bits";
 
 /**
  * Source page ka preview popup (client, 8 Dec: "more polished, consistent with the site").
@@ -23,8 +23,6 @@ export function PreviewDialog({
   index,
   total,
   onStep,
-  dl,
-  onDownload,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,8 +32,6 @@ export function PreviewDialog({
   index: number;
   total: number;
   onStep: (delta: -1 | 1) => void;
-  dl: DownloadState;
-  onDownload: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Note / "copied" kis pack ke liye hai: agle pack pe apne aap reset (effect ki zaroorat nahi)
@@ -218,17 +214,15 @@ export function PreviewDialog({
               )}
 
               <div className="mt-5 flex gap-2 lg:mt-auto lg:pt-5">
-                <button
-                  type="button"
-                  onClick={onDownload}
-                  className={cn(
-                    "shine inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-[13.5px] font-semibold transition-colors",
-                    dl?.done ? "bg-white/[0.08] text-white" : "bg-accent-400 text-on-accent hover:bg-accent-300",
-                  )}
+                {/* Download = sponsor gateway page (client spec §6) */}
+                <Link
+                  href={`/download/${pack.id}`}
+                  prefetch={false}
+                  className="shine inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent-400 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300"
                 >
-                  {dl ? dl.done ? <Check className="size-4" /> : <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
-                  {dl ? (dl.done ? "Opens at launch" : "Preparing…") : `${library ? "Full ZIP" : "Download"} · ${pack.sizeGb} GB`}
-                </button>
+                  <Download className="size-4" />
+                  {`${library ? "Full ZIP" : "Download"} · ${pack.sizeGb} GB`}
+                </Link>
                 <button
                   type="button"
                   onClick={copy}

@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckSquare, ChevronLeft, ChevronRight, Download, FileArchive, LoaderCircle, Play, Square, X } from "lucide-react";
+import { Check, CheckSquare, ChevronLeft, ChevronRight, Download, FileArchive, Play, Square, X } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { Clip } from "@/lib/mock-clips";
 import { formatMb } from "@/lib/mock-clips";
 import { cn } from "@/lib/utils";
@@ -12,16 +13,17 @@ import { cn } from "@/lib/utils";
  * har clip ka number, preview, checkbox aur apna download; Select all / Deselect all;
  * selected clips ka ZIP ya poora ZIP. Selection hote hi neeche bar: kitne clips + kul size.
  * Ek request = ek download (chahe 1 clip ho ya 50), isliye bar pe "Counts as 1 download".
- * Downloads abhi demo hain (R2 + ZIP stream functionality phase mein).
+ * Har download button download page kholta hai: /download/<id> (poora ZIP) ya ?clips=3,7,8 (chune hue / ek clip).
  */
-type Job = { key: string; done: boolean } | null;
 
 export function ClipLibrary({
+  packId,
   clips,
   thumb,
   packSizeGb,
   label,
 }: {
+  packId: string;
   clips: Clip[];
   thumb: string;
   packSizeGb: number;
@@ -30,7 +32,6 @@ export function ClipLibrary({
 }) {
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [previewN, setPreviewN] = useState<number | null>(null);
-  const [job, setJob] = useState<Job>(null);
   const lastToggled = useRef<number | null>(null);
 
   const selectedMb = useMemo(() => clips.reduce((s, c) => (selected.has(c.n) ? s + c.sizeMb : s), 0), [clips, selected]);
@@ -56,14 +57,10 @@ export function ClipLibrary({
     lastToggled.current = n;
   };
 
-  // Demo download: "Preparing…" → "Opens at launch"
-  const run = (key: string) => {
-    if (job && !job.done) return;
-    setJob({ key, done: false });
-    window.setTimeout(() => setJob({ key, done: true }), 1100);
-    window.setTimeout(() => setJob((j) => (j?.key === key ? null : j)), 4200);
-  };
-  const state = (key: string) => (job?.key === key ? job : null);
+  // Download page ke links: ek request = ek download
+  const fullHref = `/download/${packId}`;
+  const clipsHref = (ns: number[]) => `/download/${packId}?clips=${ns.join(",")}`;
+  const selectedHref = clipsHref([...selected].sort((a, b) => a - b));
 
   const preview = previewN ? clips[previewN - 1] : null;
 
@@ -87,9 +84,9 @@ export function ClipLibrary({
             {allSelected ? <Square className="size-3.5" /> : <CheckSquare className="size-3.5" />}
             {allSelected ? "Deselect all" : "Select all"}
           </button>
-          <JobButton state={state("full")} onClick={() => run("full")} className="h-9 px-3.5 text-[12.5px]">
+          <Link href={fullHref} prefetch={false} className={cn(primary, "h-9 px-3.5 text-[12.5px]")}>
             <FileArchive className="size-3.5" /> Full ZIP · {packSizeGb} GB
-          </JobButton>
+          </Link>
         </div>
       </div>
 
@@ -98,7 +95,6 @@ export function ClipLibrary({
       <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
         {clips.map((c) => {
           const on = selected.has(c.n);
-          const dl = state(`clip-${c.n}`);
           return (
             <li key={c.n} className="cfc-clip group/clip" data-on={on ? "" : undefined} style={{ ["--i" as string]: Math.min(c.n - 1, 24) }}>
               <div className="relative">
@@ -151,18 +147,15 @@ export function ClipLibrary({
                   <span className="block text-[13px] font-medium text-white">Clip {pad(c.n)}</span>
                   <span className="block font-mono text-[10.5px] text-white/45">{formatMb(c.sizeMb)}</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => run(`clip-${c.n}`)}
+                <Link
+                  href={clipsHref([c.n])}
+                  prefetch={false}
                   aria-label={`Download clip ${pad(c.n)}`}
-                  title={dl?.done ? "Downloads open at launch" : "Download this clip"}
-                  className={cn(
-                    "grid size-8 shrink-0 place-items-center rounded-lg ring-1 transition-colors",
-                    dl?.done ? "text-accent-300 ring-accent-400/40" : "text-white/70 ring-white/12 hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400",
-                  )}
+                  title="Download this clip"
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-white/70 ring-1 ring-white/12 transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400"
                 >
-                  {dl ? dl.done ? <Check className="size-3.5" /> : <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-                </button>
+                  <Download className="size-3.5" />
+                </Link>
               </div>
             </li>
           );
@@ -178,7 +171,7 @@ export function ClipLibrary({
               <span className="font-normal text-white/50"> · {formatMb(selectedMb)}</span>
             </span>
             <span className="block truncate font-mono text-[10.5px] text-white/40">
-              {state("zip")?.done ? "Downloads open at launch. This is a design preview." : "One ZIP, original quality. Counts as 1 download."}
+              {selected.size === 1 ? "Original file" : "One ZIP, original quality"}. Counts as 1 download.
             </span>
           </span>
           <button
@@ -189,9 +182,9 @@ export function ClipLibrary({
           >
             Clear
           </button>
-          <JobButton state={state("zip")} onClick={() => run("zip")} tabIndex={selected.size ? undefined : -1} className="h-10 px-4 text-[13.5px]">
-            <Download className="size-4" /> <span className="max-sm:hidden">Download</span> ZIP
-          </JobButton>
+          <Link href={selectedHref} prefetch={false} tabIndex={selected.size ? undefined : -1} className={cn(primary, "h-10 px-4 text-[13.5px]")}>
+            <Download className="size-4" /> <span className="max-sm:hidden">Download</span> {selected.size === 1 ? "clip" : "ZIP"}
+          </Link>
         </div>
       </div>
 
@@ -204,43 +197,14 @@ export function ClipLibrary({
         onToggle={() => preview && toggle(preview.n)}
         onStep={(d) => setPreviewN((n) => (n ? Math.min(clips.length, Math.max(1, n + d)) : n))}
         onClose={() => setPreviewN(null)}
-        dl={preview ? state(`clip-${preview.n}`) : null}
-        onDownload={() => preview && run(`clip-${preview.n}`)}
+        downloadHref={preview ? clipsHref([preview.n]) : fullHref}
       />
     </section>
   );
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-
-function JobButton({
-  state,
-  onClick,
-  className,
-  tabIndex,
-  children,
-}: {
-  state: Job;
-  onClick: () => void;
-  className?: string;
-  tabIndex?: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      tabIndex={tabIndex}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold whitespace-nowrap transition-colors",
-        state?.done ? "bg-white/[0.08] text-white" : "bg-accent-400 text-on-accent hover:bg-accent-300",
-        className,
-      )}
-    >
-      {state ? state.done ? <><Check className="size-4" /> Opens at launch</> : <><LoaderCircle className="size-4 animate-spin" /> Preparing…</> : children}
-    </button>
-  );
-}
+const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-accent-400 font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-300";
 
 /* ---------------- Ek clip ka preview (native <dialog>, source page ke popup jaisa) ---------------- */
 
@@ -253,8 +217,7 @@ function ClipDialog({
   onToggle,
   onStep,
   onClose,
-  dl,
-  onDownload,
+  downloadHref,
 }: {
   clip: Clip | null;
   total: number;
@@ -264,8 +227,7 @@ function ClipDialog({
   onToggle: () => void;
   onStep: (d: -1 | 1) => void;
   onClose: () => void;
-  dl: Job;
-  onDownload: () => void;
+  downloadHref: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const open = !!clip;
@@ -350,9 +312,9 @@ function ClipDialog({
                 {selected ? <CheckSquare className="size-4" /> : <Square className="size-4" />}
                 {selected ? "Selected" : "Select"}
               </button>
-              <JobButton state={dl} onClick={onDownload} className="h-10 px-4 text-[13px]">
+              <Link href={downloadHref} prefetch={false} className={cn(primary, "h-10 px-4 text-[13px]")}>
                 <Download className="size-4" /> Download clip
-              </JobButton>
+              </Link>
             </div>
           </div>
         </div>

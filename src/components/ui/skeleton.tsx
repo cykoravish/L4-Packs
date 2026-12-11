@@ -111,3 +111,22 @@ export function PackSkeleton() {
     </div>
   );
 }
+
+/** Download page ka placeholder: sponsor | download card. */
+export function DownloadSkeleton() {
+  return (
+    <div className="shell pt-6 sm:pt-10" role="status" aria-label="Loading">
+      <Skeleton className="h-3.5 w-28" />
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8">
+        <div>
+          <Skeleton className="h-5 w-72 max-w-full" />
+          <Skeleton className="mt-4 aspect-video w-full rounded-3xl" />
+        </div>
+        <div className="space-y-4">
+          <Skeleton className="h-80 w-full rounded-3xl" />
+          <Skeleton className="h-20 w-full rounded-2xl" />
+        </div>
+      </div>
+    </div>
+  );
+}

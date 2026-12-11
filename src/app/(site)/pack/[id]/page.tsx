@@ -159,6 +159,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                     quality: pack.quality,
                     clips: pack.clips,
                     action: actionFor(pack),
+                    href: `/download/${pack.id}`,
                   }}
                 />
                 {clips.length > 0 && (
@@ -188,7 +189,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       {/* -------- Neeche: clip library / versions | sponsor rail -------- */}
       <div className="shell mt-16 grid gap-12 xl:grid-cols-[minmax(0,1fr)_256px] xl:gap-10 2xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="min-w-0 space-y-16">
-          {clips.length > 0 && <ClipLibrary clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${pack.character} · ${rowTitle(pack)}`} />}
+          {clips.length > 0 && <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${pack.character} · ${rowTitle(pack)}`} />}
 
           <section aria-labelledby="versions-title">
             <h2 id="versions-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
