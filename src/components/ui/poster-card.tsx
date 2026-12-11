@@ -29,15 +29,17 @@ type PosterCardProps = {
   fluid?: boolean;
   /** Top 10 row: card ke top-left kone pe rank ka notch (status badge tab top-right chala jaata hai) */
   rank?: number;
+  /** Default /source/<slug>; lab concept apne naye source page pe bhejta hai */
+  href?: string;
 };
 
 /** 2:3 poster card used in every source row and grid. Width comes from --poster-w so everything matches. */
-export function PosterCard({ source, className, showCategory = true, fluid = false, rank }: PosterCardProps) {
+export function PosterCard({ source, className, showCategory = true, fluid = false, rank, href }: PosterCardProps) {
   const category = getCategory(source.category);
 
   return (
     <Link
-      href={`/source/${source.slug}`}
+      href={href ?? `/source/${source.slug}`}
       prefetchOnView
       data-tilt
       data-morph={`poster-${source.slug}`}

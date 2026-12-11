@@ -17,7 +17,25 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ⚠️ 4–5 Dec 2026: editpacks complaint → full frontend REDESIGN (top priority)
+## ▶ RESUME HERE (status 11 Dec 2026): concept C APPROVED → redesign the remaining pages
+
+**11 Dec status:**
+- The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
+- The client replied the same day: "really happy with the current design including the source
+  page pack layout, sponsor section and preview popup… continue working on the remaining pages
+  **without changing the current design**". So the homepage + source page + preview popup are
+  final. No more approval rounds: roll the C design out to every remaining page (step 3 below).
+- He also sent the full **pack system spec** (scenepack types, clip pack formats, clip selection
+  + ZIP, R2 vs Mega/Drive, dynamic upload form, one request = one download, gateway).
+  It is in **`docs/pack-system-spec.md`**. Read it before you design the pack page, the clip
+  library, the download/gateway flow or the upload page. Build it in the functionality phase.
+  Design-side changes now:
+  - Scenepacks show **no clip count** (the preview popup currently shows "Clips").
+  - Clip packs show their processing (raw / upscaled / interpolated).
+  - Separate-clip packs need a clip library (select, single download, selected/full ZIP).
+- The client asked for suggestions on the ZIP approach (spec §8). A reply is still to be sent.
+
+**History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
 **What happened (4 Dec):**
 - The client showed l4packs.com to "Op", the owner of editpacks.org.
@@ -37,9 +55,23 @@
   other page that looks like editpacks.
 - **Keep:** branding colours (Lime + graphite), the logo and the core functionality.
 - **Change:** layouts, components and overall UX must have their own identity.
-- **Remove for now:** Shop, Tools and Pictures sections.
+- **Remove for now:** Shop, Tools and Pictures sections (Pictures reversed on 5 Dec, see below).
 - **Remove** all placeholder packs / content taken from editpacks.
 - Backend work may continue, but **the redesign comes first, before the official launch**.
+
+**Client's reply (5 Dec, Discord, after Ravish's update):**
+- OK with the extra time: "focus on making the website unique and premium".
+- Send him the **homepage + pack page designs before** building the rest.
+- **Admin access must be restricted to his Discord user id.** Already true: prod
+  `OWNER_DISCORD_IDS` = his id only, and staff get nothing unless the owner grants it.
+  Keep it that way in Phase C/D (every admin route/action checks owner or a granted flag).
+- **Change of plan: keep Pictures** and redesign it (it was removed on 5 Dec). The old code is
+  in git before `9ad3538` (`/pictures`, `PictureGrid`, mock `pictures`); the D1 `picture` rows
+  were deleted, and the `resources` CHECK still allows `picture`. Rebuild it in the new design.
+- **New: Tutorials page.** He adds YouTube tutorial links from the admin panel; the site shows
+  them with thumbnail + title. Plan: a `tutorials` table (url/video id, title, thumbnail,
+  sort, published), title + thumbnail fetched from YouTube oEmbed on save
+  (thumbnail `i.ytimg.com/vi/<id>/hqdefault.jpg`, no API key needed). Not in the ₹10k scope list.
 
 **Rollout (Ravish, 5 Dec):** no "coming soon" / maintenance page. The site stays live and the
 redesign ships page by page, with a live deploy after each step.
@@ -52,10 +84,9 @@ components or wording. Don't copy any other site's structure either. References 
 - `TitleAside` + `PackBrowser` + `PackRow` (source / pack page structure and row fields).
 - `TitleGrid` (H1 + scoped search + sort chips + grid + Load more).
 - `RequestForm` + `RequestBoard` (form + vote board).
-- Tools page + `ToolsTeaser` + `tools` mock list; Pictures page.
 - Splash (word + bar, it was modelled on editpacks' splash).
-- Mock credits `"Op"` (and the other invented names) in `mock-data.ts` / `mock-resources.ts`,
-  also already in the **remote D1** `packs.credit` / `resources.credit`.
+- ~~Mock credits `"Op"` and the other invented names~~ (fixed 5 Dec, see below).
+- ~~Tools page + `ToolsTeaser`; Pictures page~~ (removed 5 Dec).
 
 **Hotfix done and LIVE (5 Dec, deployed together with the Discord swap):**
 - All credits are now "L4 Team" (`credits` in both mock files; remote + local D1 `UPDATE … credit`).
@@ -65,9 +96,95 @@ components or wording. Don't copy any other site's structure either. References 
   Voice lines (3 cards per row). Browse row 2 = 3 resources + 5 shortcuts in 4 columns.
 - The `resources` table CHECK still allows `picture`; leave it until the client decides.
 
-**Discord app = the client's, LIVE (5 Dec):** see Phase C below.
+**Discord app = the client's, LIVE (5 Dec):** see Phase C below. Ravish's old testing app was
+deleted on 5 Dec. Committed + pushed as `9ad3538` (hotfix + Phase C login).
 
-## ▶ RESUME HERE (status 3 Dec 2026)
+**Client update sent (5 Dec, Ravish):** told him the redesign is a big job (close to rebuilding
+the frontend), listed the hotfix + Discord work, asked him to log in once on l4packs.com (his
+first login makes him owner), and said Ravish will share the new homepage + pack page designs
+for approval first, then roll out page by page. No extra price was mentioned.
+
+### Next plan (5 Dec)
+1. ~~**Client's first login**~~ ✅ verified 6 Dec: "Ｌ Ａ Ｘ Ｙ" logged in on 5 Dec and has
+   `role = 'owner'` in remote D1 (the owner bootstrap hook works on prod). Remote reads (`wrangler d1 execute DB --remote --command "SELECT …"`) work for Claude; remote
+   writes/migrations are blocked by the auto-mode classifier, so Ravish runs those.
+2. **6 Dec: 3 concepts built (deployed 6 Dec, live at l4packs.com/lab, noindex; not committed)** as hidden routes `/lab/a` (Editing
+   Suite), `/lab/b` (Cinematic), `/lab/c` (Character First). `src/app/lab/` has its own layout
+   (noindex, no SiteShell, `ConceptSwitcher` pill) + `lab.css`; components in `src/components/lab/`.
+   **7 Dec: client picked C (Character First).** He asked for a more polished, premium hero
+   and to **keep the old poster-card animations** (tilt/parallax/edge/glare/info panel).
+   Done locally (not deployed yet): new `CfHero` (`src/components/lab/c/cf-hero.tsx`, CSS `.cfh-*`):
+   headline + search + stats on the left, a "Spotlight" card stack (cycles every 6 s, front card
+   uses `posterFrameClass` + `data-tilt`) with an ambient blur of the active character. The
+   marquee wall now sits below the hero. Trending characters use the PackCard motion, the Library
+   uses the real `PosterCard`; `TiltLayer` was added to the lab layout.
+   **Pack page (C style) built 7 Dec:** `/lab/c/pack/[id]` ("character dossier": breadcrumb, small
+   tilt portrait, chips, huge character name, 4 spec tiles, Download / Copy link / Save, 16:9
+   `PackPreview`, "Pick a version" chips (the same character's other packs), Good-to-know facts,
+   other characters as tiles (portrait or lime monogram), related `PosterCard`s, request strip).
+   `PackDownload` shows a bottom glass dock once the hero buttons scroll away; the dock is portaled
+   to `body` because the `.cfh-in` transform animation traps `position: fixed`. ConceptSwitcher
+   hides on `/lab/c/pack/*`. Lab C homepage links (spotlight, trending, wall, Fresh drops) open
+   these pack pages; `characterEntries()` moved to `src/components/lab/c/characters.ts`.
+   **8 Dec client feedback:** homepage approved; the C pack page felt "messy". He wants the **old
+   source page layout** (poster + info left, packs right) with: no card container per pack, a
+   compact list with subtle dividers, packs grouped under character headings with photo + name
+   (like "411"), a compact search/filter bar, all details visible (quality, **fps**, duration,
+   size, downloads, credit), thumbnail + Preview (popup) + Download per row, our own styling.
+   (Note: this is the structure Op complained about; the client chose it himself, Ravish said go.)
+   **Built + deployed 8 Dec (lab code still not committed):** `/lab/c/source/[slug]` + `SourcePacks`
+   (`src/components/lab/c/source-packs.tsx`, CSS `.cfs-*`): sticky toolbar on lg (search, type
+   segmented, season + sort selects, character avatar chips = filter), groups with avatar headings
+   (portrait or monogram), `.cfs-cols` grid rows with column heads on xl, preview in a native
+   `<dialog>`, demo Download states, `#c-<slug>` / `#p-<id>` deep links (`:target` flash).
+   Mock `Pack.fps` added (games 60, else 24/30/60). `PosterCard` got an optional `href`.
+   Lab C links now go to this source page; `/lab/c/pack/[id]` still exists but nothing links to it.
+   ConceptSwitcher hides on all `/lab/c/*` subpages.
+   **8 Dec client feedback on the source page (Discord; he pinged "???" on 9 Dec, still unanswered
+   on 10 Dec):** "overall layout is good", refine:
+   - Pack list more compact; less spacing between the pack details.
+   - Leave a **right-side column for sponsor cards + promo banners**, managed and toggled from the
+     admin panel (Phase D; build the slot now with mock cards).
+   - Preview popup: more polished, consistent with the site.
+   - Backgrounds + motion on every page: smooth transitions, subtle animations, appealing
+     backgrounds, clean and premium, **without hurting performance**.
+   - Mobile screenshot: he circled the filter toolbar (search, type chips, season select,
+     character chips). It takes too much space on mobile → make it compact.
+   - "Once you're done with the pack page, redesign the remaining pages, then the next phase."
+     So: no more approval rounds per page; finish the source page, then roll out the rest.
+   **Built 10 Dec (deployed 10 Dec, not committed):**
+   - Layout: xl+ = poster | packs | **sponsor rail** (232/256px, 2xl 272/296); below xl the
+     promos show as a side-scroll strip under the list. Rail sticky only if viewport ≥ 820px tall.
+   - `src/lib/mock-promos.ts` (`Promo`: kind sponsor/banner, placement, label, title, text, cta,
+     href, image/video, `enabled`, sort; `promosFor()`) → future `promos` table + admin toggles.
+     `PromoRail` (`src/components/lab/c/promo-rail.tsx`, CSS `.cfr-*`).
+   - Rows ~56px (were ~84): units in values ("60 fps", "3.8 GB"), no column heads, tags on line 2.
+     The list is a **container query** (`@container`): columns from 48rem wide, else one meta line.
+     Toolbar too: full controls from 720px container width, else search + "Filters" sheet
+     (bottom sheet on phones, centred popup on sm+).
+   - `PreviewDialog` (`preview-dialog.tsx`): player-style frame (Ken Burns, pulse play, fake
+     controls), prev/next + ←/→ through the filtered list, 6 spec tiles, Download, Copy link.
+     Open/close via `@starting-style` + `allow-discrete`; `html:has(.cfs-modal[open])` locks scroll.
+     Shared helpers in `pack-bits.tsx` (avoids a circular import).
+   - `src/app/lab/c/layout.tsx`: `CfBackground` (`.cfbg*`: drifting glows, 2 slow light beams,
+     dot grid, grain; transform-only) + `NavProgress` + `PageTransition`. `CfHeader` has
+     `viewTransitionName: site-header`. C pages no longer set their own solid background.
+   - The client's circled screenshot (old live mobile): controls + chips were hard-clipped at the
+     box edge ("Newes…") in two side-scroll rows. Fix: one row (search + Filters) and `.cfs-chips`
+     with scroll-driven fade edges (`@property --cfs-fl/--cfs-fr`, `animation-timeline: scroll()`).
+   - Tailwind gotcha: base `mb-0` beat `sm:m-auto` on the dialog; use `m-auto max-sm:mb-0` instead.
+   **Redesign direction:** 2–3 homepage concepts (quick mockups, own identity; one idea is an
+   "editing suite" theme: timecodes, timeline, 16:9 clip tiles). Ravish picks one → client
+   approves the homepage + pack/source page designs before the rest is built.
+3. **Build the redesign page by page, deploying after each:** shared pieces first (cards, navbar,
+   section headers, splash) → homepage → source page → pack page → category pages (and a new
+   Browse) → request flow → resources pages (incl. a redesigned Pictures) → Tutorials → search. Tick off the list above as each one goes.
+4. **Backend alongside, after the redesign is moving:** Phase C rest (`can(user, flag)`, staff
+   permissions, request votes per user), then Phase D (admin panel).
+5. **Housekeeping:** delete Vercel `l4-packs` + Neon `l4packs`. Ask the client (when downloads are
+   built): are the 5 free downloads per day, per month, or in total?
+
+## Infra & deploy status (from 3 Dec 2026, still valid)
 
 **LIVE on Cloudflare (3 Dec): https://l4packs.com** (the workers.dev URL https://l4packs.l4packs-admin.workers.dev still works too)
 - **Domain `l4packs.com` (3 Dec):**
@@ -99,9 +216,10 @@ components or wording. Don't copy any other site's structure either. References 
   - If 1102 errors appear under real traffic, Workers Paid ($5) is the fix, but **ask the client first**.
 - Demo Worker `old-limit-7df5` never existed on the account, so there was nothing to delete.
 - Ravish **paused the Vercel project** (3 Dec). Still to do:
-  - Send the client the new link.
+  - ~~Send the client the new link.~~ (done)
   - Delete or disconnect Vercel `l4-packs` and Neon `l4packs`.
-  - Before pushing to GitHub, confirm that Vercel won't try to build.
+  - Pushed to GitHub on 5 Dec while the Vercel project was paused. If Vercel still builds and
+    sends "build failed" mails, ignore them or delete the project.
 - Gotcha: leftover `wrangler dev` / `workerd.exe` processes (orphaned, they survive a VS Code restart) lock `.open-next` and make the build fail with `EPERM rmSync .open-next`. Ravish has to kill them; the auto-mode classifier blocks Claude from doing it.
 
 **4 Dec: client asked (Discord) for link previews, faster navigation, a loading intro and skeletons. Built before Phase C; see "Loading, speed and link previews" in §2.**
@@ -110,7 +228,7 @@ components or wording. Don't copy any other site's structure either. References 
 - Discord app: the **client's** app "L4Packs", owned by his Developer Portal team "L4Packs".
   Ravish is a team member (accepted 5 Dec; joining needed 2FA on his Discord account).
   - Client ID `1578311832077205594` (in `wrangler.jsonc` vars). Ravish's old personal testing app
-    (`1578273836703416443`, also named "L4Packs") is unused now; it can be deleted.
+    (`1578273836703416443`, also named "L4Packs") was deleted on 5 Dec.
   - Redirects: `http://localhost:3000/api/auth/callback/discord` + `https://l4packs.com/...` (same path).
   - Login only works on those two origins (not workers.dev, not `npm run preview` :8787).
 - `OWNER_DISCORD_IDS`: prod (`wrangler.jsonc`) = client only (`1238346124444831764`); local
@@ -455,9 +573,10 @@ Rough monthly cost: $5 (Workers Paid, once needed) + R2 storage beyond 10 GB + d
 Main development phases (agreed 28 Nov). Ask the client each phase's question only when we get there:
 | Phase | Work | Ask the client then |
 |---|---|---|
-| **A** ✅ 28 Nov | Public pages with mock data: category, source, pack detail, search, request, Tools "coming soon", /trending, /new, /packs, 404. Pending: client review | — (design already approved) |
+| **A** ✅ 28 Nov | Public pages with mock data: category, source, pack detail, search, request, Tools "coming soon", /trending, /new, /packs, 404. **Being redesigned from 5 Dec** (editpacks complaint) | — |
 | **B** ✅ 1 Dec, redone on **D1** 3 Dec; R2 pending | Backend foundation. First version: Postgres + `pg` (1 Dec). Rebuilt on Cloudflare D1 on 3 Dec: migrations 0001–0007, seed, `/request` wired, Worker deploy setup. Still pending: R2 and the first deploy (both wait on the client's permissions) | ✅ Answered 28 Nov: R2 files + optional Mega/Drive links |
-| **C** 🔄 4 Dec (login works locally) | Auth + permissions: Better Auth with **Discord login for everyone** (client, 3 Dec), owner bootstrap, staff permissions | Answered 3 Dec: Discord-only, and visitors get accounts. Still open: are the 5 free downloads per day, per month, or in total? |
+| **R** 🔄 5 Dec | **Frontend redesign** (top priority, see RESUME HERE): own identity, page by page, live deploys | Client approves homepage + pack page designs first |
+| **C** 🔄 5 Dec (login LIVE) | Auth + permissions: Better Auth with **Discord login for everyone** (client, 3 Dec), owner bootstrap, staff permissions | Answered 3 Dec: Discord-only, and visitors get accounts. Still open: are the 5 free downloads per day, per month, or in total? |
 | **D** | Admin panel: dashboard, sources (TMDB/AniList import) + characters, pack upload, requests, staff & permissions, homepage content | Editpacks admin walkthrough (client offered) |
 | **E** | Wire public pages to the DB: downloads, search, caching, SEO (metadata, sitemap, OG images) | Requests via site form, Discord, or both? |
 | **F** | Launch: migrate old content, domain, production deploy | Old content size/location, domain, logo, final name, monetisation |

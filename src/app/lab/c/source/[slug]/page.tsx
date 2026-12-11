@@ -1,0 +1,151 @@
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { ChevronRight, MessageSquarePlus } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
+import { PosterCard, posterFrameClass } from "@/components/ui/poster-card";
+import { StatusBadge } from "@/components/ui/badges";
+import { CfFooter, CfHeader, CfHeading } from "@/components/lab/c/cf";
+import { SourcePacks, type CharacterHead } from "@/components/lab/c/source-packs";
+import { PromoRail } from "@/components/lab/c/promo-rail";
+import { promosFor } from "@/lib/mock-promos";
+import { agoToHours, characterSlug, findSource, getCategory, latestPacks, packsForSource, relatedSources } from "@/lib/mock-data";
+import { cn, formatCount } from "@/lib/utils";
+
+// Concept C ka source page (client, 8 Dec): purana source layout (left poster + info, right packs),
+// par packs character headings ke neeche compact list mein, aur preview popup mein.
+export function generateStaticParams() {
+  // Homepage pe jo titles dikhte hain unke packs ke sources; baaki pehli visit pe render
+  return [...new Set(latestPacks.map((p) => p.sourceSlug))].map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: PageProps<"/lab/c/source/[slug]">) {
+  const source = findSource((await params).slug);
+  return { title: source ? `${source.title} packs · Concept C` : "Concept C" };
+}
+
+export default async function ConceptCSource({ params }: PageProps<"/lab/c/source/[slug]">) {
+  const source = findSource((await params).slug);
+  if (!source) notFound();
+
+  const category = getCategory(source.category);
+  const packs = packsForSource(source.slug).map((p) => ({ ...p, hours: agoToHours(p.ago) }));
+  const updated = [...packs].sort((a, b) => a.hours - b.hours)[0]?.ago ?? "—";
+  // Character headings: title ke cast ke order mein; photo tabhi jab asli portrait ho (poster nahi)
+  const characters: CharacterHead[] = source.characters
+    .map((name) => {
+      const own = packs.filter((p) => p.character === name);
+      const portrait = own.find((p) => p.image !== source.poster)?.image ?? null;
+      return { name, slug: characterSlug(name), image: portrait, count: own.length };
+    })
+    .filter((c) => c.count > 0);
+  const qualities = [...new Set(packs.map((p) => p.quality))].join(" · ");
+  const promos = promosFor("source-rail");
+  const related = relatedSources(source, 6);
+  // Asli pack count ke saath (describeSource ka number mock mein alag hai)
+  const names = characters.slice(0, 3).map((c) => c.name).join(", ");
+  const blurb = `${packs.length} packs of ${names}${characters.length > 3 ? " and more" : ""}, cut clean and ready to edit.`;
+
+  const info = [
+    { label: "Category", value: <Link href={category.href} className="hover:text-accent-300">{category.label}</Link> },
+    { label: category.people ? "Active since" : "Year", value: source.year },
+    { label: "Packs", value: packs.length },
+    { label: "Downloads", value: formatCount(source.downloads) },
+    { label: "Quality", value: qualities },
+    { label: "Updated", value: updated },
+  ];
+
+  return (
+    <div className="min-h-dvh">
+      <CfHeader />
+
+      <div className="relative isolate">
+        {/* Peeche faded backdrop (people / manga: blurred poster) */}
+        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[560px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_50%,transparent)]">
+          {category.ambient ? (
+            <Image src={source.poster} alt="" fill sizes="320px" className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
+          ) : (
+            <Image src={source.backdrop} alt="" fill priority sizes="100vw" className="object-cover opacity-30" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#08090a]/40 via-[#08090a]/80 to-[#08090a]" />
+          <div className="cfh-grid absolute inset-0" />
+        </div>
+
+        {/* lg: poster | packs. xl+: poster | packs | sponsor rail (client, 8 Dec) */}
+        <div className="shell grid gap-7 pt-8 sm:pt-12 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-9 xl:grid-cols-[232px_minmax(0,1fr)_256px] 2xl:grid-cols-[272px_minmax(0,1fr)_296px] 2xl:gap-11">
+          {/* -------- Left: poster + info -------- */}
+          <aside className="cfh-in lg:sticky lg:top-24 lg:self-start">
+            <div className="flex gap-4 lg:block">
+              <div data-tilt className="w-24 shrink-0 sm:w-36 lg:w-full">
+                <div className={cn(posterFrameClass("card"), "rounded-2xl shadow-[0_30px_60px_-24px_rgb(0_0_0/0.9)]")}>
+                  <Image src={source.poster} alt={`${source.title} poster`} fill priority sizes="(min-width: 1024px) 280px, 144px" className={cn("poster-img object-cover", category.people && "object-top")} />
+                  <div className="poster-glare" />
+                  <div className="poster-edge" />
+                  {source.status && <StatusBadge status={source.status} className="poster-badge absolute top-2.5 left-2.5" />}
+                </div>
+              </div>
+              <dl className="min-w-0 flex-1 divide-y divide-white/[0.06] text-[13px] lg:mt-5">
+                {info.map((r, i) => (
+                  <div key={r.label} className={cn("flex items-baseline justify-between gap-4 py-2", i > 3 && "max-lg:hidden")}>
+                    <dt className="shrink-0 text-white/45">{r.label}</dt>
+                    <dd className="min-w-0 truncate text-right text-white/85">{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </aside>
+
+          {/* -------- Right: title + packs -------- */}
+          <div className="min-w-0">
+            <div className="cfh-in [animation-delay:80ms]">
+              <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-white/45">
+                <Link href="/lab/c" className="hover:text-white">Home</Link>
+                <ChevronRight className="size-3.5" />
+                <Link href={category.href} className="hover:text-white">{category.plural}</Link>
+              </nav>
+              <h1 className="mt-3 font-display text-[clamp(2rem,4.2vw,3.4rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">
+                {source.title} {!category.people && <span className="font-bold text-white/30">({source.year})</span>}
+              </h1>
+              <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-white/60">{blurb}</p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px] text-white/50">
+                <span><span className="text-white">{packs.length}</span> packs</span>
+                <span><span className="text-white">{characters.length}</span> {category.groupLabel.toLowerCase()}</span>
+                <span><span className="text-white">{formatCount(source.downloads)}</span> downloads</span>
+                <Link href={`/request?q=${encodeURIComponent(source.title)}`} className="inline-flex items-center gap-1.5 font-sans text-[12.5px] text-white/70 hover:text-accent-300">
+                  <MessageSquarePlus className="size-3.5" /> Missing {category.people ? "a moment" : "a character"}? Request it
+                </Link>
+              </div>
+            </div>
+
+            <div id="packs" className="cfh-in mt-7 [animation-delay:160ms]">
+              <SourcePacks packs={packs} characters={characters} sourceTitle={source.title} groupLabel={category.groupLabel} />
+            </div>
+
+            {/* Chhote screens: sponsors list ke neeche, side-scroll */}
+            <div className="mt-12 xl:hidden">
+              <PromoRail promos={promos} layout="strip" />
+            </div>
+          </div>
+
+          {/* -------- Right: sponsor cards + promo banners (admin se on / off, Phase D) -------- */}
+          <div className="hidden xl:block">
+            <div className="[@media(min-height:820px)]:sticky [@media(min-height:820px)]:top-[72px]">
+              <PromoRail promos={promos} layout="rail" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* -------- Related -------- */}
+      <section className="shell mt-24">
+        <CfHeading title={`More ${category.plural.toLowerCase()}`} text="Titles editors are cutting right now." href={category.href} linkLabel={`All ${category.plural.toLowerCase()}`} />
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+          {related.map((s) => (
+            <PosterCard key={s.slug} source={s} fluid showCategory={false} href={`/lab/c/source/${s.slug}`} />
+          ))}
+        </div>
+      </section>
+
+      <CfFooter />
+    </div>
+  );
+}

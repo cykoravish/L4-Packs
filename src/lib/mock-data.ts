@@ -73,6 +73,8 @@ export type Pack = {
   audio?: AudioTrack;
   /** Length of the pack's footage, "16:05" */
   duration: string;
+  /** Frame rate of the clips (24 / 30 / 60) */
+  fps: number;
   /** Who cut / uploaded it */
   credit: string;
   host: PackHost;
@@ -80,7 +82,7 @@ export type Pack = {
 };
 
 /** The fields a hand-written pack needs; the rest is filled in by `withDetails`. */
-type CuratedPack = Omit<Pack, "season" | "audio" | "duration" | "credit" | "description" | "host">;
+type CuratedPack = Omit<Pack, "season" | "audio" | "duration" | "credit" | "description" | "host" | "fps">;
 
 export type HeroSlide = {
   sourceSlug: string;
@@ -1091,6 +1093,8 @@ function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">
       base.type === "scenepack"
         ? `Every ${base.character} scene${season ? ` from ${season}` : ""}, cut clean with no subtitles.`
         : `${base.character} — ${moment}, full scene in one clip.`,
+    // fps sabse aakhir mein: baaki random values (season, credit…) pehle jaisi hi rehti hain
+    fps: source.category === "game" ? 60 : pick(r, [24, 24, 24, 30, 60]),
   } satisfies Partial<Pack>;
 }
 
