@@ -93,12 +93,13 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
   const period = settings.freePeriod === "day" ? " today" : settings.freePeriod === "month" ? " this month" : "";
 
   return (
-    <div className="shell pt-6 pb-10 sm:pt-10">
+    // --shell-max 1240px: client (12 Dec) chahta hai poora page desktop screen mein aaye, sponsor stage itna bada na ho
+    <div className="shell pt-6 pb-10 [--shell-max:1240px] sm:pt-10">
       <Link href={`/pack/${pack.id}`} className="inline-flex items-center gap-1.5 text-[12.5px] text-white/50 transition-colors hover:text-white">
         <ArrowLeft className="size-3.5" /> Back to pack
       </Link>
 
-      <div className={cn("mt-5 grid gap-6 lg:gap-8", gateway && "lg:grid-cols-[minmax(0,1fr)_400px]")}>
+      <div className={cn("mt-5 grid gap-6 lg:gap-8", gateway && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
         {/* -------- Sponsor stage -------- */}
         {gateway && promo && (
           <section aria-label="Sponsor" className="cfh-in min-w-0">
@@ -109,7 +110,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
               rel="sponsored noopener"
               className="group relative mt-4 block overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e] transition-colors hover:border-white/20"
             >
-              <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden bg-ink-900">
+              <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden bg-ink-900 lg:max-h-[calc(100svh-300px)] lg:min-h-[300px]">
                 {promo.video ? (
                   <video src={promo.video} poster={promo.image} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
                 ) : (

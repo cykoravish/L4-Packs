@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowDown, ChevronRight, ExternalLink, Layers } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PosterCard } from "@/components/ui/poster-card";
 import { CfHeading } from "@/components/site/cf";
@@ -74,9 +74,87 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
     ...(external ? [{ text: `${external} link` }] : []),
   ];
 
+  const library = clips.length > 0;
+
+  // "Cut by L4 Team · ↓ 5.1k · 4d ago"
+  const credit = (
+    <p className="mt-2 text-[11.5px] text-white/45">
+      Cut by <span className="text-white/75">{pack.credit}</span>
+      {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
+    </p>
+  );
+
+  // Info panel (popup jaisa): character, chips, title, specs, download. Preview wale packs mein description
+  // preview ke neeche jaati hai (panel chhota rahe), clip library wale mein panel ke andar.
+  const panel = (
+    <div className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e]/90 p-5 shadow-[0_40px_100px_-40px_rgb(0_0_0/0.9)]", !library && "cfh-in [animation-delay:120ms] sm:p-6")}>
+      <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
+      <Link href={`/source/${source.slug}#c-${characterSlug(pack.character)}`} className="group flex items-center gap-3">
+        <Avatar name={pack.character} image={portrait} className="size-10 text-[15px]" />
+        <span className="min-w-0">
+          <span className="block truncate text-[14.5px] leading-tight font-semibold group-hover:text-accent-300">{pack.character}</span>
+          <span className="block truncate text-[12.5px] text-white/45">{source.title}</span>
+        </span>
+      </Link>
+
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        {chips.map((c) => (
+          <span
+            key={c.text}
+            className={cn(
+              "rounded-md px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide uppercase",
+              c.lime ? "bg-accent-400/12 text-accent-300" : "text-white/60 ring-1 ring-white/10",
+            )}
+          >
+            {c.text}
+          </span>
+        ))}
+      </div>
+      <h1 className="mt-3 font-display text-[clamp(1.5rem,2.3vw,1.9rem)] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance">{rowTitle(pack)}</h1>
+      {library && (
+        <>
+          {/* Phone pe description nahi: clips jaldi dikhein (client: bina scroll ke chunna shuru) */}
+          <p className="mt-2 text-[13px] leading-relaxed text-white/55 max-lg:hidden">{pack.description}</p>
+          {credit}
+        </>
+      )}
+
+      <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]">
+        {specs.map(([l, v]) => (
+          <div key={l} className="bg-[#0f1011] px-3 py-2.5">
+            <dt className="font-mono text-[9px] tracking-[0.14em] text-white/40 uppercase">{l}</dt>
+            <dd className={cn("mt-1 text-[14px] leading-tight font-semibold", l === "Quality" ? "text-accent-300" : "text-white")}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-5">
+        <PackDownload
+          info={{
+            character: pack.character,
+            label: `${pack.character} · ${rowTitle(pack)}`,
+            image: pack.image,
+            sizeGb: pack.sizeGb,
+            quality: pack.quality,
+            clips: pack.clips,
+            action: actionFor(pack),
+            href: `/download/${pack.id}`,
+          }}
+        />
+        {external && (
+          <p className="-mt-1 flex items-start gap-2 text-[12px] leading-snug text-white/45">
+            <ExternalLink className="mt-px size-3.5 shrink-0" />
+            Hosted on {external}. Your download opens there after our download page.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     // pt-14: fixed header ki jagah
-    <div className="pt-14">
+    // --shell-max: is page ki saari shells 1320px tak (badi screens pe preview / library had mein)
+    <div className="pt-14 [--shell-max:1320px]">
       <div className="relative isolate">
         {/* Peeche faded backdrop (people / manga: blurred poster) */}
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[620px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
@@ -102,95 +180,28 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
             </Link>
           </nav>
 
-          {/* -------- Hero: preview | info panel (popup jaisa) -------- */}
-          <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
-            <div className="cfh-in min-w-0 [animation-delay:60ms]">
-              <PackPreview image={pack.thumb} label={`${pack.character} ${rowTitle(pack)}`} duration={pack.duration} />
+          {library ? (
+            // Separate clips (client, 12 Dec): bada preview nahi. Library left, info + downloads right.
+            <div className="mt-5">
+              <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${pack.character} · ${rowTitle(pack)}`} aside={panel} />
             </div>
-
-            <div className="cfh-in relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e]/90 p-5 shadow-[0_40px_100px_-40px_rgb(0_0_0/0.9)] [animation-delay:120ms] sm:p-6">
-              <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
-              <Link href={`/source/${source.slug}#c-${characterSlug(pack.character)}`} className="group flex items-center gap-3">
-                <Avatar name={pack.character} image={portrait} className="size-10 text-[15px]" />
-                <span className="min-w-0">
-                  <span className="block truncate text-[14.5px] leading-tight font-semibold group-hover:text-accent-300">{pack.character}</span>
-                  <span className="block truncate text-[12.5px] text-white/45">{source.title}</span>
-                </span>
-              </Link>
-
-              <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                {chips.map((c) => (
-                  <span
-                    key={c.text}
-                    className={cn(
-                      "rounded-md px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide uppercase",
-                      c.lime ? "bg-accent-400/12 text-accent-300" : "text-white/60 ring-1 ring-white/10",
-                    )}
-                  >
-                    {c.text}
-                  </span>
-                ))}
+          ) : (
+            // Scenepack / combined: chhota preview (≈60%) | info panel (≈40%), dono ki height barabar
+            <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
+              <div className="cfh-in min-w-0 [animation-delay:60ms]">
+                <PackPreview image={pack.thumb} label={`${pack.character} ${rowTitle(pack)}`} duration={pack.duration} />
+                <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-white/55">{pack.description}</p>
+                {credit}
               </div>
-              <h1 className="mt-3 font-display text-[clamp(1.6rem,2.6vw,2.1rem)] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance">
-                {rowTitle(pack)}
-              </h1>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/55">{pack.description}</p>
-
-              <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]">
-                {specs.map(([l, v]) => (
-                  <div key={l} className="bg-[#0f1011] px-3 py-2.5">
-                    <dt className="font-mono text-[9px] tracking-[0.14em] text-white/40 uppercase">{l}</dt>
-                    <dd className={cn("mt-1 text-[14px] leading-tight font-semibold", l === "Quality" ? "text-accent-300" : "text-white")}>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-3 text-[11.5px] text-white/45">
-                Cut by <span className="text-white/75">{pack.credit}</span>
-                {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
-              </p>
-
-              <div className="mt-5 lg:mt-auto lg:pt-5">
-                <PackDownload
-                  info={{
-                    character: pack.character,
-                    label: `${pack.character} · ${rowTitle(pack)}`,
-                    image: pack.image,
-                    sizeGb: pack.sizeGb,
-                    quality: pack.quality,
-                    clips: pack.clips,
-                    action: actionFor(pack),
-                    href: `/download/${pack.id}`,
-                  }}
-                />
-                {clips.length > 0 && (
-                  <a
-                    href="#clips"
-                    className="-mt-1 flex items-center gap-2.5 rounded-xl bg-accent-400/[0.07] px-3 py-2.5 text-[12.5px] leading-snug text-white/75 ring-1 ring-accent-400/15 transition-colors hover:bg-accent-400/[0.12]"
-                  >
-                    <Layers className="size-4 shrink-0 text-accent-300" />
-                    <span className="flex-1">
-                      Need only a few? <span className="text-white">Pick clips from the library</span>
-                    </span>
-                    <ArrowDown className="size-4 text-accent-300" />
-                  </a>
-                )}
-                {external && (
-                  <p className="-mt-1 flex items-start gap-2 text-[12px] leading-snug text-white/45">
-                    <ExternalLink className="mt-px size-3.5 shrink-0" />
-                    Hosted on {external}. Your download opens there after our download page.
-                  </p>
-                )}
-              </div>
+              {panel}
             </div>
-          </div>
+          )}
         </div>
       </div>
 
       {/* -------- Neeche: clip library / versions | sponsor rail -------- */}
       <div className="shell mt-16 grid gap-12 xl:grid-cols-[minmax(0,1fr)_256px] xl:gap-10 2xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="min-w-0 space-y-16">
-          {clips.length > 0 && <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${pack.character} · ${rowTitle(pack)}`} />}
-
           <section aria-labelledby="versions-title">
             <h2 id="versions-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
               All {pack.character} packs

@@ -134,9 +134,31 @@
     `searchCharacterEntries` / `allCharacters` moved to `site/characters.ts`.
   - Deleted: TitleGrid, FilterChip, PackGrid, TrendingTop10, Rail, PackCard, SectionHeading,
     SearchButton, old palette (`components/{browse,packs,home,search}` are gone).
-- **Next:** client reply for this batch (Ravish asks), then deploy when he says. After that:
-  functionality phase (pack system spec, Phase C rest, Phase D admin). Deploy all together when
-  Ravish says.
+- **12 Dec: everything above is deployed** (Ravish ran `npm run deploy`; checked live).
+- **12 Dec, client's final design round → `docs/client-feedback-design-final.md` (checklist).**
+  Read it before any design or functionality work. Short version:
+  - Fix: smaller preview on scenepack / combined pack pages; separate clip packs = no preview,
+    clip library left + info / download right at the top; compact download gateway (fits desktop).
+  - New: navbar redesign (dropdowns, Premium, Discord, account menu), footer, Creators + creator
+    profile, L4 Premium (no prices), Support us, Advertise (stats from real data later + inquiry
+    form), About, Contact, Terms / Privacy / DMCA (layout only), account pages (profile, download
+    history, my uploads, subscription, settings).
+  - Decided: guests browse / search / preview; **Discord login required to download or upload**;
+    **5 free downloads per day**, limit + reset period + gateway on/off + countdown all admin
+    settings; 1 request = 1 download; ZIP plan approved, must be tested incl. > 4 GB.
+  - Design phase first, then functionality. No rush. editpacks only to learn a page's purpose.
+  - Many of these pages are beyond the ₹10k scope list (§3); pricing is Ravish's call, never
+    mention money in client drafts unless he asks.
+  - **Work order (Ravish, 12 Dec): no client reply until a batch is done.** 1) 3 fixes →
+    2) navbar + footer → 3) Premium, Support, Advertise, About, Contact, Legal → 4) Creators +
+    profile → 5) account pages. Tick items in the doc as they land.
+- **12 Dec, step 1 (3 fixes) done (committed, NOT deployed):**
+  - Pack page wrapper `[--shell-max:1320px]`; scenepack / combined = preview (1.55fr) | panel
+    (≥360px) side by side, preview ~714px wide at 1440.
+  - Separate clip packs: no preview; `ClipLibrary aside={panel}` = clips left, sticky panel right
+    (+ `SelectionCard`: picked clip chips + "Download selected ZIP"); floating bar only below lg.
+    Phone: panel first, description + tip hidden so clips show sooner.
+  - Gateway: `[--shell-max:1240px]`, sponsor media capped at `100svh-300px`; fits 1366×768.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

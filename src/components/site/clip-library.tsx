@@ -22,6 +22,7 @@ export function ClipLibrary({
   thumb,
   packSizeGb,
   label,
+  aside,
 }: {
   packId: string;
   clips: Clip[];
@@ -29,6 +30,11 @@ export function ClipLibrary({
   packSizeGb: number;
   /** "Denji · S1 · Clip pack" (popup / aria labels) */
   label: string;
+  /**
+   * Pack page ka info panel (client, 12 Dec: separate clip packs pe bada preview nahi). Diya ho toh
+   * layout split: library left, yeh panel + selection card right (lg pe sticky). Phone pe panel upar.
+   */
+  aside?: React.ReactNode;
 }) {
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [previewN, setPreviewN] = useState<number | null>(null);
@@ -64,106 +70,132 @@ export function ClipLibrary({
 
   const preview = previewN ? clips[previewN - 1] : null;
 
+  // Library ka header + clips grid (dono layouts mein same)
+  const library = (
+    <>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="clips-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
+              Clip library
+            </h2>
+            <p className="mt-2 text-[13.5px] text-white/50">
+              {clips.length} clips, each its own file. Preview any clip, then grab just the ones you need.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelected(allSelected ? new Set() : new Set(clips.map((c) => c.n)))}
+              className="inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[12.5px] text-white/75 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30"
+            >
+              {allSelected ? <Square className="size-3.5" /> : <CheckSquare className="size-3.5" />}
+              {allSelected ? "Deselect all" : "Select all"}
+            </button>
+            {!aside && (
+              <Link href={fullHref} prefetch={false} className={cn(primary, "h-9 px-3.5 text-[12.5px]")}>
+                <FileArchive className="size-3.5" /> Full ZIP · {packSizeGb} GB
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <p className="mt-3 font-mono text-[11px] text-white/35 max-lg:hidden">Tip: shift + click to select a range.</p>
+
+        <ul className={cn("mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3", aside ? "xl:grid-cols-4" : "lg:grid-cols-4 2xl:grid-cols-5")}>
+          {clips.map((c) => {
+            const on = selected.has(c.n);
+            return (
+              <li key={c.n} className="cfc-clip group/clip" data-on={on ? "" : undefined} style={{ ["--i" as string]: Math.min(c.n - 1, 24) }}>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewN(c.n)}
+                    aria-label={`Preview clip ${pad(c.n)}`}
+                    suppressHydrationWarning
+                    className={cn(
+                      "img-skeleton relative block aspect-video w-full overflow-hidden rounded-xl bg-ink-800 ring-1 transition-[box-shadow] duration-300",
+                      on ? "ring-2 ring-accent-400" : "ring-white/[0.08] group-hover/clip:ring-white/25",
+                    )}
+                  >
+                    <Image
+                      src={thumb}
+                      alt=""
+                      fill
+                      sizes="(min-width: 1536px) 18vw, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 46vw"
+                      className="cfc-clip-img scale-[1.6] object-cover"
+                      style={{ objectPosition: c.crop }}
+                    />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
+                    <span className="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white backdrop-blur-sm">
+                      {pad(c.n)}
+                    </span>
+                    <span className="absolute right-2 bottom-2 rounded bg-black/65 px-1 font-mono text-[10px] text-white/90">{c.duration}</span>
+                    <span className="absolute inset-0 grid place-items-center opacity-0 transition-opacity duration-300 group-hover/clip:opacity-100">
+                      <span className="grid size-10 place-items-center rounded-full bg-accent-400 text-on-accent">
+                        <Play className="ml-0.5 size-4 fill-current" />
+                      </span>
+                    </span>
+                  </button>
+                  {/* Checkbox: thumbnail ke upar, apna alag button (preview na khule) */}
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    aria-label={`Select clip ${pad(c.n)}`}
+                    onClick={(e) => toggle(c.n, e.shiftKey)}
+                    className={cn(
+                      "absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-lg transition-[background-color,color,box-shadow]",
+                      on ? "bg-accent-400 text-on-accent" : "bg-black/55 text-transparent ring-1 ring-white/40 backdrop-blur-sm hover:ring-white/80",
+                    )}
+                  >
+                    <Check className="size-4" strokeWidth={3} />
+                  </button>
+                </div>
+                <div className="mt-2 flex items-center gap-2 px-0.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-medium text-white">Clip {pad(c.n)}</span>
+                    <span className="block font-mono text-[10.5px] text-white/45">{formatMb(c.sizeMb)}</span>
+                  </span>
+                  <Link
+                    href={clipsHref([c.n])}
+                    prefetch={false}
+                    aria-label={`Download clip ${pad(c.n)}`}
+                    title="Download this clip"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg text-white/70 ring-1 ring-white/12 transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400"
+                  >
+                    <Download className="size-3.5" />
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+    </>
+  );
+
   return (
     <section id="clips" aria-labelledby="clips-title" className="scroll-mt-20">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 id="clips-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
-            Clip library
-          </h2>
-          <p className="mt-2 text-[13.5px] text-white/50">
-            {clips.length} clips, each its own file. Preview any clip, then grab just the ones you need.
-          </p>
+      {aside ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Right panel (phone pe upar): pack info + Full ZIP, neeche chune hue clips ka card */}
+          <aside className="cfh-in min-w-0 space-y-3 self-start [animation-delay:120ms] no-scrollbar lg:sticky lg:top-[72px] lg:order-2 lg:max-h-[calc(100svh-88px)] lg:overflow-y-auto">
+            {aside}
+            <SelectionCard
+              count={selected.size}
+              sizeMb={selectedMb}
+              numbers={[...selected].sort((a, b) => a - b)}
+              href={selectedHref}
+              onClear={() => setSelected(new Set())}
+            />
+          </aside>
+          <div className="cfh-in min-w-0 [animation-delay:60ms] lg:order-1">{library}</div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSelected(allSelected ? new Set() : new Set(clips.map((c) => c.n)))}
-            className="inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[12.5px] text-white/75 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30"
-          >
-            {allSelected ? <Square className="size-3.5" /> : <CheckSquare className="size-3.5" />}
-            {allSelected ? "Deselect all" : "Select all"}
-          </button>
-          <Link href={fullHref} prefetch={false} className={cn(primary, "h-9 px-3.5 text-[12.5px]")}>
-            <FileArchive className="size-3.5" /> Full ZIP · {packSizeGb} GB
-          </Link>
-        </div>
-      </div>
-
-      <p className="mt-3 font-mono text-[11px] text-white/35">Tip: shift + click to select a range.</p>
-
-      <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-        {clips.map((c) => {
-          const on = selected.has(c.n);
-          return (
-            <li key={c.n} className="cfc-clip group/clip" data-on={on ? "" : undefined} style={{ ["--i" as string]: Math.min(c.n - 1, 24) }}>
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setPreviewN(c.n)}
-                  aria-label={`Preview clip ${pad(c.n)}`}
-                  suppressHydrationWarning
-                  className={cn(
-                    "img-skeleton relative block aspect-video w-full overflow-hidden rounded-xl bg-ink-800 ring-1 transition-[box-shadow] duration-300",
-                    on ? "ring-2 ring-accent-400" : "ring-white/[0.08] group-hover/clip:ring-white/25",
-                  )}
-                >
-                  <Image
-                    src={thumb}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1536px) 18vw, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 46vw"
-                    className="cfc-clip-img scale-[1.6] object-cover"
-                    style={{ objectPosition: c.crop }}
-                  />
-                  <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
-                  <span className="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white backdrop-blur-sm">
-                    {pad(c.n)}
-                  </span>
-                  <span className="absolute right-2 bottom-2 rounded bg-black/65 px-1 font-mono text-[10px] text-white/90">{c.duration}</span>
-                  <span className="absolute inset-0 grid place-items-center opacity-0 transition-opacity duration-300 group-hover/clip:opacity-100">
-                    <span className="grid size-10 place-items-center rounded-full bg-accent-400 text-on-accent">
-                      <Play className="ml-0.5 size-4 fill-current" />
-                    </span>
-                  </span>
-                </button>
-                {/* Checkbox: thumbnail ke upar, apna alag button (preview na khule) */}
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  aria-label={`Select clip ${pad(c.n)}`}
-                  onClick={(e) => toggle(c.n, e.shiftKey)}
-                  className={cn(
-                    "absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-lg transition-[background-color,color,box-shadow]",
-                    on ? "bg-accent-400 text-on-accent" : "bg-black/55 text-transparent ring-1 ring-white/40 backdrop-blur-sm hover:ring-white/80",
-                  )}
-                >
-                  <Check className="size-4" strokeWidth={3} />
-                </button>
-              </div>
-              <div className="mt-2 flex items-center gap-2 px-0.5">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-white">Clip {pad(c.n)}</span>
-                  <span className="block font-mono text-[10.5px] text-white/45">{formatMb(c.sizeMb)}</span>
-                </span>
-                <Link
-                  href={clipsHref([c.n])}
-                  prefetch={false}
-                  aria-label={`Download clip ${pad(c.n)}`}
-                  title="Download this clip"
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-white/70 ring-1 ring-white/12 transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400"
-                >
-                  <Download className="size-3.5" />
-                </Link>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      ) : (
+        library
+      )}
 
       {/* Selection bar: kuch bhi chuna ho toh neeche tairta hai */}
-      <div className="cfc-bar fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5" data-on={selected.size ? "" : undefined} aria-hidden={!selected.size}>
+      <div className={cn("cfc-bar fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5", !!aside && "lg:hidden")} data-on={selected.size ? "" : undefined} aria-hidden={!selected.size}>
         <div className="mx-auto flex max-w-[760px] items-center gap-3 rounded-2xl border border-white/10 bg-[#111213]/95 p-2 pl-4 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.95)] backdrop-blur-xl">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-semibold text-white" aria-live="polite">
@@ -335,5 +367,50 @@ function RoundButton({ label, onClick, disabled, children }: { label: string; on
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Split layout ka right card (lg+; phone pe neeche wala floating bar hi hai): kuch na chuna ho toh
+ * hint, chune ho toh numbers + kul size + "Download selected ZIP". Ek request = ek download.
+ */
+function SelectionCard({ count, sizeMb, numbers, href, onClear }: { count: number; sizeMb: number; numbers: number[]; href: string; onClear: () => void }) {
+  if (!count) {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl border border-dashed border-white/12 p-4 text-[12.5px] leading-relaxed text-white/50 max-lg:hidden">
+        <CheckSquare className="mt-0.5 size-4 shrink-0 text-accent-300" />
+        <p>
+          <span className="text-white/80">Need only a few?</span> Tick clips on the left (shift + click for a range) and get them as one ZIP.
+        </p>
+      </div>
+    );
+  }
+  const shown = numbers.slice(0, 14);
+  return (
+    <div className="cfs-swap rounded-2xl border border-accent-400/25 bg-accent-400/[0.05] p-4 max-lg:hidden">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[14px] font-semibold text-white" aria-live="polite">
+          {count} {count === 1 ? "clip" : "clips"} selected
+        </p>
+        <span className="font-mono text-[11px] text-white/55">{formatMb(sizeMb)}</span>
+      </div>
+      <p className="mt-2 flex flex-wrap gap-1">
+        {shown.map((n) => (
+          <span key={n} className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10.5px] text-white/75">
+            {pad(n)}
+          </span>
+        ))}
+        {numbers.length > shown.length && <span className="px-1 font-mono text-[10.5px] text-white/45">+{numbers.length - shown.length}</span>}
+      </p>
+      <div className="mt-3.5 flex items-center gap-2">
+        <Link href={href} prefetch={false} className={cn(primary, "h-10 flex-1 px-4 text-[13.5px]")}>
+          <Download className="size-4" /> {count === 1 ? "Download clip" : "Download selected ZIP"}
+        </Link>
+        <button type="button" onClick={onClear} className="h-10 rounded-xl px-3 text-[12.5px] text-white/60 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30">
+          Clear
+        </button>
+      </div>
+      <p className="mt-2 font-mono text-[10.5px] text-white/40">{count === 1 ? "Original file" : "One ZIP, original quality"} · counts as 1 download</p>
+    </div>
   );
 }

@@ -71,7 +71,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
   return (
     <>
       <div ref={anchor} className="flex items-center gap-2.5">
-        <span className="min-w-0 flex-1 [&>button]:w-full">
+        <span className="min-w-0 flex-1 [&>a]:w-full">
           {mainButton(true)}
         </span>
         <button
