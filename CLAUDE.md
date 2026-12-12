@@ -173,6 +173,22 @@
   - `SiteFooter` (`site/site-footer.tsx`) replaced `CfFooter`. `mock-download` `freePeriod: "day"`.
   - ⚠️ New links point to pages from steps 3–5 (/premium, /support, /advertise, /about,
     /contact, /terms, /privacy, /dmca, /creators, /account/*). **Don't deploy until they exist.**
+- **12 Dec, step 3 (info pages) done (committed, NOT deployed):** `/premium`, `/support`,
+  `/advertise`, `/about`, `/contact`, `/terms`, `/privacy`, `/dmca` (all static).
+  - Blocks in `site/info.tsx`: `InfoSection`, `Faq` (native details), `LegalPage` (sticky
+    "On this page" + numbered sections + amber "Draft" note; `.legal-body` list CSS).
+    `PageHeader` got an `actions` slot (buttons right under the text).
+  - Premium: `DownloadPaths` timeline (Free: click → sponsor Ns → file; Premium: click → file),
+    plan cards (no prices, "Price announced at launch"), `CompareTable`, FAQ. Numbers come from
+    `downloadSettings`, so admin changes show up here too.
+  - Advertise: `audienceStats()` (`lib/site-stats.ts`): untracked numbers are `null` →
+    "Live at launch" + their source (client: no fake numbers); placement mini wireframes;
+    `AdInquiry` form = demo (later: server action → `ad_inquiries` + email, Turnstile).
+  - Support: 5 ways (no donations), `#discord` anchor; Contact: topic cards with `#support`,
+    `#business`, `#partnerships`, `#creators`, `#copyright` anchors + `CopyEmail`.
+  - Legal text = short placeholder, client finalises before launch. DMCA goes to support@ for
+    now (a dmca@ address needs a new Email Routing rule).
+  - The Ctrl+K palette also matches these pages by name (`sitePages`).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

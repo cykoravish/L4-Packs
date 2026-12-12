@@ -501,3 +501,10 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
 @starting-style { .cfm-sheet { opacity: 0; translate: 0 -8px; } }
 html:has(.cfm-sheet) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .cfm-sheet { transition: none; } }
+
+/* Legal pages (Terms / Privacy / DMCA): article ke andar lists + bold */
+.legal-body ul, .legal-body ol { padding-left: 1.15rem; display: grid; gap: 0.45rem; }
+.legal-body ul { list-style: disc; }
+.legal-body ol { list-style: decimal; }
+.legal-body li::marker { color: rgb(195 239 46 / 0.7); }
+.legal-body strong { color: rgb(255 255 255 / 0.85); font-weight: 600; }

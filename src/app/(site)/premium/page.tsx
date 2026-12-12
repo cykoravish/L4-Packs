@@ -1,0 +1,164 @@
+import type { Metadata } from "next";
+import { ArrowRight, Check, Gem } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
+import { DiscordIcon } from "@/components/ui/brand-icons";
+import { PageHeader } from "@/components/site/page-header";
+import { Faq, InfoSection } from "@/components/site/info";
+import { CompareTable, DownloadPaths, type PlanRow } from "@/components/site/premium-bits";
+import { discordExternal, discordHref } from "@/components/site/site-nav";
+import { downloadSettings } from "@/lib/mock-download";
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "L4 Premium",
+  description: "Unlimited downloads, no sponsor wait and direct files. See what Free and Premium include on L4PACKS.",
+  path: "/premium",
+});
+
+/**
+ * /premium (12 Dec, client point 6): Free vs Premium. Prices abhi nahi, plans + prices baad mein
+ * admin se (Phase D). Free limit / countdown mock-download se, taaki admin badle toh yahan bhi badle.
+ */
+export default function PremiumPage() {
+  const { freeLimit, countdownSeconds } = downloadSettings;
+  const per = downloadSettings.freePeriod === "month" ? "a month" : "a day";
+
+  const free = [
+    "Browse and search every pack",
+    "Watch pack previews",
+    `${freeLimit} downloads ${per}`,
+    "Your download history",
+    "Downloads through a short sponsor page",
+  ];
+  const premium = [
+    "Everything in Free",
+    "Unlimited downloads",
+    "No sponsor page, no countdown",
+    "Direct downloads, straight to the file",
+    "Selected-clip ZIPs without limits",
+  ];
+  const rows: PlanRow[] = [
+    { label: "Browse, search and previews", free: true, premium: true },
+    { label: "Downloads", free: `${freeLimit} ${per}`, premium: "Unlimited" },
+    { label: "Download history", free: true, premium: true },
+    { label: "Sponsor page before a download", free: "When enabled", premium: "Skipped" },
+    { label: "Wait before the file", free: `Up to ${countdownSeconds}s`, premium: "None" },
+    { label: "Direct downloads", free: false, premium: true },
+    { label: "Full and selected-clip ZIPs", free: "Counts toward the limit", premium: "Unlimited" },
+  ];
+
+  return (
+    <div className="pt-14">
+      <PageHeader
+        crumb="L4 Premium"
+        icon={<Gem />}
+        title={
+          <>
+            L4 <span className="text-accent-300">Premium</span>
+          </>
+        }
+        text="Unlimited downloads, no sponsor wait, straight to the file. Free stays free: Premium is for editors who download every day."
+        aside={<DownloadPaths countdown={countdownSeconds} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex h-8 items-center gap-2 rounded-full border border-accent-400/30 bg-accent-400/10 px-3 font-mono text-[11px] tracking-wide text-accent-200 uppercase">
+              <span className="size-1.5 rounded-full bg-accent-400" />
+              Launching soon
+            </span>
+            <a href="#plans" className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent">
+              Compare plans <ArrowRight className="size-4" />
+            </a>
+            <Link
+              href={discordHref}
+              {...(discordExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-[13.5px] text-white/80 hover:border-white/25 hover:text-white"
+            >
+              <DiscordIcon className="size-4" />
+              Get launch news
+            </Link>
+          </div>
+        }
+      />
+
+      {/* Phone pe header ka aside chhupa hai, isliye timeline yahan */}
+      <div className="shell mt-8 lg:hidden">
+        <DownloadPaths countdown={countdownSeconds} />
+      </div>
+
+      <InfoSection id="plans" eyebrow="Plans" title="Free or Premium" text="Pricing is announced at launch. Here is exactly what each plan gets you.">
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
+            <p className="eyebrow text-[10.5px] text-white/45">Free</p>
+            <h3 className="mt-2 font-display text-[1.6rem] font-bold tracking-[-0.02em]">For everyone</h3>
+            <p className="mt-1 text-[13px] text-white/50">Log in with Discord and start downloading.</p>
+            <ul className="mt-6 space-y-2.5">
+              {free.map((f) => (
+                <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-white/75">
+                  <Check className="mt-0.5 size-4 shrink-0 text-white/50" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-7 rounded-xl border border-white/[0.07] bg-black/20 px-4 py-3 text-[12.5px] text-white/50">
+              Free forever. No card needed.
+            </p>
+          </article>
+
+          <article className="cfm-premium-card relative overflow-hidden rounded-2xl p-6">
+            <span aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-accent-400/15 blur-3xl" />
+            <p className="eyebrow flex items-center gap-1.5 text-[10.5px] text-accent-300">
+              <Gem className="size-3.5" /> Premium
+            </p>
+            <h3 className="mt-2 font-display text-[1.6rem] font-bold tracking-[-0.02em]">For daily editors</h3>
+            <p className="mt-1 text-[13px] text-white/55">No limits, no waiting, nothing between you and the file.</p>
+            <ul className="mt-6 space-y-2.5">
+              {premium.map((f) => (
+                <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-white/85">
+                  <Check className="mt-0.5 size-4 shrink-0 text-accent-300" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-7 flex items-center justify-between gap-3 rounded-xl bg-accent-400/10 px-4 py-3 text-[12.5px] text-accent-100 ring-1 ring-accent-400/25">
+              Price announced at launch
+              <span className="font-mono text-[10.5px] tracking-wide text-accent-300 uppercase">Soon</span>
+            </p>
+          </article>
+        </div>
+      </InfoSection>
+
+      <InfoSection eyebrow="Side by side" title="What changes when you go Premium">
+        <CompareTable rows={rows} />
+      </InfoSection>
+
+      <InfoSection eyebrow="FAQ" title="Questions">
+        <div className="max-w-3xl">
+          <Faq
+            items={[
+              {
+                q: "Will the free plan stay free?",
+                a: `Yes. Browsing, previews and ${freeLimit} downloads ${per} stay free. Premium only removes the limit and the wait.`,
+              },
+              {
+                q: "When does my free limit reset?",
+                a: `Your free downloads refill ${per === "a day" ? "every day" : "every month"}. The account menu shows how many you have left.`,
+              },
+              {
+                q: "Does a ZIP of 20 clips count as 20 downloads?",
+                a: "No. One download request is one download, whether it is a single video, a full ZIP or the clips you picked.",
+              },
+              {
+                q: "Is the quality any different on Premium?",
+                a: "No. Everyone gets the same original files. Premium changes how fast you get them, not what you get.",
+              },
+              {
+                q: "Do I need an account?",
+                a: "You can browse, search and watch previews without one. Downloading needs a free Discord login, so we can keep the limits fair.",
+              },
+            ]}
+          />
+        </div>
+      </InfoSection>
+    </div>
+  );
+}

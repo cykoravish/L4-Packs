@@ -7,7 +7,8 @@ type Stat = { value: string | number; label: string };
 /**
  * Listing pages (/trending, /new, /packs) ka header: category page jaisa hi look (breadcrumb, lime
  * icon tile + bada naam, ek line text, mono stats). `aside` = right side ka chhota panel (lg+),
- * `children` = header ke neeche wali line (tabs / chips).
+ * `children` = header ke neeche wali line (tabs / chips). `actions` = text ke theek neeche buttons
+ * (info pages: Premium, Advertise).
  */
 export function PageHeader({
   crumb,
@@ -16,6 +17,7 @@ export function PageHeader({
   text,
   stats,
   aside,
+  actions,
   children,
 }: {
   crumb: string;
@@ -24,6 +26,7 @@ export function PageHeader({
   text: string;
   stats?: Stat[];
   aside?: React.ReactNode;
+  actions?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
@@ -52,6 +55,7 @@ export function PageHeader({
               ))}
             </dl>
           )}
+          {actions && <div className="mt-7">{actions}</div>}
         </div>
         {aside && <div className="cfh-in [animation-delay:100ms] max-lg:hidden">{aside}</div>}
       </div>

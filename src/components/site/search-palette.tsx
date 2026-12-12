@@ -3,11 +3,12 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CornerDownLeft, Layers, LayoutGrid, MessageSquarePlus, Search, Sparkles, TrendingUp, X } from "lucide-react";
+import { ArrowRight, CornerDownLeft, FileText, Gem, Layers, LayoutGrid, MessageSquarePlus, Search, Sparkles, TrendingUp, X } from "lucide-react";
 import { getSource } from "@/lib/mock-data";
 import { searchPacks, searchTitles } from "@/lib/search";
 import { cn, formatCount } from "@/lib/utils";
 import { allCharacters, searchCharacterEntries } from "./characters";
+import { companyLinks, legalLinks } from "./site-nav";
 import { Avatar } from "./pack-bits";
 
 type Kind = "page" | "character" | "title" | "pack";
@@ -32,6 +33,19 @@ const shortcuts: Item[] = [
   { id: "g-packs", kind: "page", title: "All packs", subtitle: "Search and filter the library", href: "/packs", icon: <Layers /> },
   { id: "g-kit", kind: "page", title: "Creator kit", subtitle: "Music, SFX, voice lines, pictures, tutorials", href: "/resources", icon: <LayoutGrid /> },
   { id: "g-request", kind: "page", title: "Request a pack", subtitle: "Can't find them? Ask", href: "/request", icon: <MessageSquarePlus /> },
+];
+
+// Type karne pe in pages ke naam bhi milte hain ("premium", "dmca", "contact"…)
+const sitePages: Item[] = [
+  ...shortcuts,
+  ...[...companyLinks, ...legalLinks, { label: "Creators", href: "/creators" }].map<Item>((l) => ({
+    id: `g-${l.href}`,
+    kind: "page",
+    title: l.label,
+    subtitle: `l4packs.com${l.href}`,
+    href: l.href,
+    icon: l.href === "/premium" ? <Gem /> : <FileText />,
+  })),
 ];
 
 const groupLabels: Record<Kind, string> = { page: "Jump to", character: "Characters", title: "Titles", pack: "Packs" };
@@ -66,7 +80,8 @@ export function SearchPalette() {
       .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: portrait(c.image, c.sourceSlug), meta: `${c.packs} packs` }));
     const titles = searchTitles(q, PER_GROUP).map<Item>((r) => ({ id: r.id, kind: "title", title: r.title, subtitle: r.subtitle, href: r.href, image: r.image, meta: r.meta }));
     const packs = searchPacks(q, PER_GROUP).map<Item>((r) => ({ id: r.id, kind: "pack", title: r.title, subtitle: r.subtitle, href: r.href, image: r.image, meta: r.meta }));
-    return [...characters, ...titles, ...packs];
+    const pages = sitePages.filter((p) => p.title.toLowerCase().includes(q)).slice(0, 3);
+    return [...pages, ...characters, ...titles, ...packs];
   }, [q, open]);
 
   useEffect(() => {

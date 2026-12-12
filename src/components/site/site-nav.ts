@@ -44,3 +44,9 @@ export const accountLinks: (NavLink & { key: "profile" | "downloads" | "uploads"
   { key: "subscription", label: "Subscription", href: "/account/subscription" },
   { key: "settings", label: "Settings", href: "/account/settings" },
 ];
+
+/** Official emails (Cloudflare Email Routing → client ka Gmail, 3 Dec) */
+export const emails = {
+  support: "support@l4packs.com",
+  contact: "contact@l4packs.com",
+};

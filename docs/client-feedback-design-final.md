@@ -35,22 +35,22 @@ after L4Packs.
 - [ ] **5. Creators page** + **creator profile**. Card = avatar, username, role, verified badge
   (approved creators), total packs, total downloads. Profile = all packs by that creator.
   No socials, followers, likes or extra stats. Simple and compact.
-- [ ] **6. L4 Premium page:** free vs premium. No prices yet.
+- [x] **6. L4 Premium page:** free vs premium. No prices yet.
   - Free: browse + search, pack previews, limited downloads, download history, downloads via
     the sponsor gateway (when enabled).
   - Premium: everything in free + unlimited downloads, gateway bypass, direct downloads, no wait.
-- [ ] **7. Support us page:** contribute packs, contribute resources, share with editors, join
+- [x] **7. Support us page:** contribute packs, contribute resources, share with editors, join
   Discord, promotions + partnerships. No donations / payments.
-- [ ] **8. Advertise page** (important: sponsorships = main monetisation).
+- [x] **8. Advertise page** (important: sponsorships = main monetisation).
   - Audience + opportunities.
   - Stats section: monthly visitors, monthly page views, monthly downloads, registered users,
     total packs, Discord members. **Must come from real data later, not fake numbers.**
   - Placements: pack page sponsor cards, download gateway, homepage / category placements.
   - Inquiry form: brand / product, website, contact name, email, est. monthly budget, message.
     Wire to business email or admin panel in the functionality phase.
-- [ ] **9. About page** (what L4Packs is, how it helps editors) + **Contact page** (support,
+- [x] **9. About page** (what L4Packs is, how it helps editors) + **Contact page** (support,
   business, partnerships; official emails + Discord).
-- [ ] **10. Legal:** Terms of Service, Privacy Policy, DMCA / Copyright Removal (how to submit a
+- [x] **10. Legal:** Terms of Service, Privacy Policy, DMCA / Copyright Removal (how to submit a
   removal request + contact). Layout and structure now; the client finalises the text before
   launch.
 - [ ] **12. Account pages:** profile, download history, my uploads, subscription management,
