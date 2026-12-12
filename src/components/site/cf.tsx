@@ -99,7 +99,7 @@ export function CfHeading({ id, title, text, href, linkLabel }: { id?: string; t
 
 /* ---------------- Trending characters ---------------- */
 
-function Move({ move }: { move: number }) {
+export function Move({ move }: { move: number }) {
   if (move === 0) return <span className="inline-flex items-center gap-0.5 text-white/40"><Minus className="size-3" /></span>;
   return move > 0 ? (
     <span className="inline-flex items-center gap-0.5 text-accent-300"><ArrowUp className="size-3" />{move}</span>
@@ -164,38 +164,49 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
     <section className="shell">
       <CfHeading id="fresh" title="Fresh drops" text="The newest packs, straight from the cutting room." href="/packs" linkLabel="All packs" />
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {packs.map((p) => {
-          const source = getSource(p.sourceSlug);
-          return (
-            <li key={p.id}>
-              <Link
-                href={`/source/${p.sourceSlug}#p-${p.id}`}
-                className="group flex gap-3.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 transition-colors hover:border-accent-400/40 hover:bg-white/[0.035]"
-              >
-                <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-[68px] shrink-0 overflow-hidden rounded-xl bg-ink-800">
-                  <Image src={p.image} alt="" fill sizes="96px" className="object-cover object-top transition-transform duration-500 group-hover:scale-105" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col py-0.5">
-                  <span className="flex items-center justify-between gap-2 font-mono text-[10.5px] text-white/40">
-                    <span>{p.ago}</span>
-                    <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 text-accent-300">{p.quality}</span>
-                  </span>
-                  <span className="mt-1.5 truncate text-[14.5px] font-semibold text-white">{p.character}</span>
-                  <span className="truncate text-[12px] text-white/50">{source.title}</span>
-                  <span className="mt-auto flex gap-2.5 pt-2 font-mono text-[10.5px] whitespace-nowrap text-white/45">
-                    {/* Chhota card: sirf "Scenepack" / "Clip pack" (poora type source page pe) */}
-                    <span className="min-w-0 truncate">{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
-                    {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
-                    <span className="shrink-0">{p.clips ? `${p.clips} clips` : `${p.fps} fps`}</span>
-                    <span className="shrink-0">{p.sizeGb} GB</span>
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+        {packs.map((p) => (
+          <li key={p.id}>
+            <PackTicket p={p} href={`/source/${p.sourceSlug}#p-${p.id}`} />
+          </li>
+        ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * Ek pack ka "ticket": chhota 2:3 thumb, umar + quality, character, title, type / clips / size.
+ * Homepage Fresh drops, /new aur /packs teeno yahi use karte hain.
+ * `meta`: neeche ki line mein size ki jagah kuch aur (jaise /trending pe downloads).
+ */
+export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: string }) {
+  const source = getSource(p.sourceSlug);
+  return (
+    <Link
+      href={href ?? `/pack/${p.id}`}
+      // Pack pages zyadatar prerender nahi hote: unka prefetch Worker CPU khaata hai, isliye band
+      {...(href ? {} : { prefetch: false })}
+      className="group flex gap-3.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 transition-colors hover:border-accent-400/40 hover:bg-white/[0.035]"
+    >
+      <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-[68px] shrink-0 overflow-hidden rounded-xl bg-ink-800">
+        <Image src={p.image} alt="" fill sizes="96px" className="object-cover object-top transition-transform duration-500 group-hover:scale-105" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col py-0.5">
+        <span className="flex items-center justify-between gap-2 font-mono text-[10.5px] text-white/40">
+          <span>{p.ago}</span>
+          <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 text-accent-300">{p.quality}</span>
+        </span>
+        <span className="mt-1.5 truncate text-[14.5px] font-semibold text-white">{p.character}</span>
+        <span className="truncate text-[12px] text-white/50">{source.title}</span>
+        <span className="mt-auto flex gap-2.5 pt-2 font-mono text-[10.5px] whitespace-nowrap text-white/45">
+          {/* Chhota card: sirf "Scenepack" / "Clip pack" (poora type source page pe) */}
+          <span className="min-w-0 truncate">{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
+          {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
+          <span className="shrink-0">{p.clips ? `${p.clips} clips` : `${p.fps} fps`}</span>
+          <span className="shrink-0">{meta ?? `${p.sizeGb} GB`}</span>
+        </span>
+      </span>
+    </Link>
   );
 }
 
@@ -238,7 +249,8 @@ const footerLinks: [label: string, href: string][] = [
   ["Series", "/series"],
   ["Games", "/games"],
   ["Trending", "/trending"],
-  ["Latest packs", "/packs"],
+  ["Fresh", "/new"],
+  ["All packs", "/packs"],
   ["Music", "/music"],
   ["SFX", "/sfx"],
   ["Voice lines", "/voice-lines"],

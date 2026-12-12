@@ -1,6 +1,6 @@
 import { MorphLayer, PageTransition } from "./page-transition";
 import { NavProgress } from "./nav-progress";
-import { SearchPalette } from "@/components/search/search-palette";
+import { SearchPalette } from "@/components/site/search-palette";
 import { CfBackground, CfFooter } from "@/components/site/cf";
 import { SiteHeader } from "@/components/site/site-header";
 import { TiltLayer } from "@/components/ui/tilt-layer";

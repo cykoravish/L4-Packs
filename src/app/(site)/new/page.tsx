@@ -1,28 +1,77 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import { Sparkles } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
+import { FreshTimeline } from "@/components/site/fresh-timeline";
+import { PageHeader } from "@/components/site/page-header";
+import { agoToHours, getCategory, newThisWeek, packs } from "@/lib/mock-data";
 import { pageMeta } from "@/lib/seo";
-import { TitleGrid } from "@/components/browse/title-grid";
-import { newThisWeek, sources } from "@/lib/mock-data";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
-  title: "New this week",
-  description: "Fresh scenepacks and clip packs added to L4PACKS this week.",
+  title: "Fresh drops",
+  description: "Every new scenepack and clip pack on L4PACKS, day by day.",
   path: "/new",
 });
 
+// /new (naya design, 12 Dec): "Fresh" timeline. Header ke saath is hafte ke naye titles,
+// neeche FreshTimeline (Today / Yesterday / Earlier this week / This month).
 export default function NewPage() {
-  // This week's drops first, then everything else newest-release first
-  const fresh = new Set(newThisWeek.map((s) => s.slug));
-  const rest = sources.filter((s) => !fresh.has(s.slug)).sort((a, b) => b.year - a.year);
+  const hours = packs.map((p) => agoToHours(p.ago));
+  const today = hours.filter((h) => h < 24).length;
+  const week = hours.filter((h) => h < 24 * 7).length;
+  const titles = newThisWeek.slice(0, 4);
 
   return (
-    <div className="pt-28 sm:pt-32">
-      <TitleGrid
-        title="New this week"
-        description="Fresh drops and titles we're still adding to. Check back often — new packs land every week."
-        sources={[...newThisWeek, ...rest]}
-        searchPlaceholder="Search new titles…"
-        showCategory
+    // pt-14: fixed header ki jagah
+    <div className="pt-14">
+      <PageHeader
+        crumb="Fresh"
+        icon={<Sparkles />}
+        title={
+          <>
+            Fresh <span className="text-accent-300">drops</span>
+          </>
+        }
+        text="Every new pack, day by day, straight from the cutting room. New ones land every day, so check back often."
+        stats={[
+          { value: today, label: "today" },
+          { value: week, label: "this week" },
+          { value: newThisWeek.length, label: "new titles" },
+        ]}
+        aside={
+          <aside aria-label="New titles this week" className="rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-1.5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur-xl">
+            <p className="flex items-center justify-between px-2.5 pt-2 pb-2.5 font-mono text-[10.5px] tracking-[0.14em] text-white/45 uppercase">
+              New titles this week <Sparkles className="size-3.5 text-accent-300" />
+            </p>
+            <ul>
+              {titles.map((s) => {
+                const category = getCategory(s.category);
+                return (
+                  <li key={s.slug}>
+                    <Link href={`/source/${s.slug}`} className="group flex items-center gap-3 rounded-xl p-1.5 pr-2.5 transition-colors hover:bg-white/[0.045]">
+                      <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-9 shrink-0 overflow-hidden rounded-md bg-ink-800">
+                        <Image src={s.poster} alt="" fill sizes="96px" className={cn("object-cover transition-transform duration-500 group-hover:scale-110", category.people && "object-top")} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-semibold text-white/90 group-hover:text-white">{s.title}</span>
+                        <span className="block truncate text-[11.5px] text-white/45">
+                          {category.label} · {s.packs} packs
+                        </span>
+                      </span>
+                      <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[10px] text-accent-300">NEW</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+        }
       />
+
+      <div className="mt-10">
+        <FreshTimeline />
+      </div>
     </div>
   );
 }

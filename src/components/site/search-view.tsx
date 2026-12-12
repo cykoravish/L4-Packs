@@ -9,9 +9,9 @@ import { PosterCard } from "@/components/ui/poster-card";
 import { findPack, findSource, getSource, trending, trendingSearches, type Pack } from "@/lib/mock-data";
 import { searchPacks, searchTitles } from "@/lib/search";
 import { cn, formatCount } from "@/lib/utils";
-import { CfHeading, CharacterCard, type CharacterEntry } from "./cf";
+import { CfHeading, CharacterCard } from "./cf";
 import { CategoryNav } from "./category-nav";
-import { characterEntries } from "./characters";
+import { allCharacters, searchCharacterEntries } from "./characters";
 import { cropFor, rowTitle } from "./pack-bits";
 
 type Tab = "all" | "characters" | "titles" | "packs";
@@ -24,22 +24,6 @@ const tabLabels: [Tab, string][] = [
 /** "All" tab mein har group ke kitne; apne tab mein itne ek baar mein ("Show more" se aur) */
 const preview: Record<Exclude<Tab, "all">, number> = { characters: 6, titles: 6, packs: 8 };
 const PAGE = 24;
-
-// Characters ek baar bante hain (1156 packs se), har keystroke pe nahi
-let entries: CharacterEntry[] | null = null;
-const allCharacters = () => (entries ??= characterEntries());
-
-/**
- * Character search: naam pe match, jo naam se shuru ho woh pehle, phir downloads.
- * Anime + manga dono mein same character (Gojo, Gon) ek hi baar: zyada downloads wala.
- */
-function searchCharacterEntries(q: string) {
-  const starts = (name: string) => name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || name.toLowerCase().startsWith(q);
-  return allCharacters()
-    .filter((c) => c.name.toLowerCase().includes(q))
-    .sort((a, b) => Number(starts(b.name)) - Number(starts(a.name)) || b.downloads - a.downloads)
-    .filter((c, i, list) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
-}
 
 /** Full search page (/search?q=…). Likhte hi results badalte hain; URL thodi der baad update hota hai (share-able). */
 export function SearchView() {

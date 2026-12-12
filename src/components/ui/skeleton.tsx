@@ -13,13 +13,18 @@ export function Skeleton({ className }: { className?: string }) {
   );
 }
 
-/** Placeholder for a listing page: title, filter row and a grid of 2:3 cards. */
+/** Listing pages ka placeholder (naya PageHeader jaisa): breadcrumb, icon tile + naam, text, toolbar, cards. */
 export function PosterGridSkeleton({ count = 12 }: { count?: number }) {
   return (
-    <div className="shell" role="status" aria-label="Loading">
-      <Skeleton className="h-10 w-56" />
-      <Skeleton className="mt-3 h-4 w-80 max-w-full" />
-      <Skeleton className="mt-8 h-8 w-full max-w-lg rounded-full" />
+    <div className="shell pt-8 sm:pt-12" role="status" aria-label="Loading">
+      <Skeleton className="h-3.5 w-28" />
+      <div className="mt-5 flex items-center gap-4">
+        <Skeleton className="size-12 shrink-0 rounded-2xl sm:size-14" />
+        <Skeleton className="h-11 w-64 max-w-[70%] sm:h-14" />
+      </div>
+      <Skeleton className="mt-5 h-4 w-96 max-w-full" />
+      <Skeleton className="mt-2 h-4 w-72 max-w-[80%]" />
+      <Skeleton className="mt-10 h-12 w-full rounded-2xl" />
       <div className="poster-grid mt-6">
         {Array.from({ length: count }, (_, i) => (
           <div key={i}>
@@ -168,6 +173,20 @@ export function DownloadSkeleton() {
           <Skeleton className="h-80 w-full rounded-3xl" />
           <Skeleton className="h-20 w-full rounded-2xl" />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** /packs ke toolbar + tickets ki jagah (PackLibrary URL padhta hai, isliye Suspense ke peeche) */
+export function TicketGridSkeleton({ count = 12 }: { count?: number }) {
+  return (
+    <div className="shell" role="status" aria-label="Loading">
+      <Skeleton className="h-[86px] w-full rounded-2xl" />
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        {Array.from({ length: count }, (_, i) => (
+          <Skeleton key={i} className="h-[124px] rounded-2xl" />
+        ))}
       </div>
     </div>
   );

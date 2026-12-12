@@ -454,5 +454,12 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
   to { transform: translateX(250%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cfq-live, .cfq-bar { animation: none; }
+  .cfq-live, .cfq-bar, .cfn-live { animation: none; }
+}
+
+/* /new timeline: aaj wala dot (lime pulse; pehli shadow = page bg ki ring) */
+.cfn-live { animation: cfn-live 2.2s ease-out infinite; }
+@keyframes cfn-live {
+  0% { box-shadow: 0 0 0 4px #08090a, 0 0 0 4px rgb(195 239 46 / 0.55); }
+  70%, 100% { box-shadow: 0 0 0 4px #08090a, 0 0 0 11px rgb(195 239 46 / 0); }
 }

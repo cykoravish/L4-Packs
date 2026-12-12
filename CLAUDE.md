@@ -115,7 +115,27 @@
     (progress bar) / Just dropped ("Get it" → search). Mobile = tabs, lg = 3 columns.
   - Submit and +1 are browser-only demos until Phase C/E (votes per user). Deleted
     `components/request/*` (old form + vote board).
-- **Next:** trending/new/packs, 404, search palette. Deploy all together when
+- **12 Dec, listing pages + 404 + palette done (committed, NOT deployed):** every public page is
+  now in the C design.
+  - `site/page-header.tsx` `PageHeader` (breadcrumb, icon tile, H1, stats, optional right `aside`).
+    `PackTicket` (in `cf.tsx`) = the Fresh drops ticket, reused everywhere (pack pages get
+    `prefetch: false`).
+  - `/trending` = "This week's chart": "Biggest movers" aside + `TrendingBoard` (sticky category
+    chips → top characters / "moments" for people, title chart with rank + move + downloads bar,
+    top packs). Moves are mock (slug hash) until Phase E has weekly snapshots.
+  - `/new` = "Fresh drops" timeline (`FreshTimeline`): Today / Yesterday / Earlier this week /
+    This month, sticky day labels on a line (Today dot pulses), "Show more" per day, type chips +
+    category. Header "Fresh" now links here; footer has Fresh + All packs.
+  - `/packs` = `PackLibrary` (search, category, sort, type chips synced to `?type=`, quality).
+  - 404 (`app/not-found.tsx`): "missing frame" (timecode 00:04:04, timeline gap), hero search,
+    trending characters, `CategoryNav`.
+  - Ctrl+K palette → `site/search-palette.tsx`: characters first (avatars), titles, packs; empty =
+    "Jump to" pages + trending characters; builds nothing while closed.
+    `searchCharacterEntries` / `allCharacters` moved to `site/characters.ts`.
+  - Deleted: TitleGrid, FilterChip, PackGrid, TrendingTop10, Rail, PackCard, SectionHeading,
+    SearchButton, old palette (`components/{browse,packs,home,search}` are gone).
+- **Next:** client reply for this batch (Ravish asks), then deploy when he says. After that:
+  functionality phase (pack system spec, Phase C rest, Phase D admin). Deploy all together when
   Ravish says.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN

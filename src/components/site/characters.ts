@@ -34,3 +34,19 @@ export function characterEntries(): CharacterEntry[] {
     .sort((a, b) => b.downloads - a.downloads)
     .map((e, i) => ({ ...e, move: [3, 0, 1, -1, 5, 2, -2, 0, 4, -3, 1, 6][i % 12] }));
 }
+
+// Characters ek baar bante hain (1156 packs se), har keystroke pe nahi
+let entries: CharacterEntry[] | null = null;
+export const allCharacters = () => (entries ??= characterEntries());
+
+/**
+ * Character search (/search page + Ctrl+K palette): naam pe match, jo naam se shuru ho woh pehle, phir downloads.
+ * Anime + manga dono mein same character (Gojo, Gon) ek hi baar: zyada downloads wala. `q` lowercase ho.
+ */
+export function searchCharacterEntries(q: string) {
+  const starts = (name: string) => name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || name.toLowerCase().startsWith(q);
+  return allCharacters()
+    .filter((c) => c.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(starts(b.name)) - Number(starts(a.name)) || b.downloads - a.downloads)
+    .filter((c, i, list) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
+}

@@ -11,7 +11,7 @@ import { MobileMenu } from "./mobile-menu";
 const links: [label: string, href: string][] = [
   ["Characters", "/#characters"],
   ["Library", "/#library"],
-  ["Fresh", "/#fresh"],
+  ["Fresh", "/new"],
   ["Creator kit", "/resources"],
   ["Requests", "/request"],
 ];
