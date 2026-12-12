@@ -189,6 +189,20 @@
   - Legal text = short placeholder, client finalises before launch. DMCA goes to support@ for
     now (a dmca@ address needs a new Email Routing rule).
   - The Ctrl+K palette also matches these pages by name (`sitePages`).
+- **12 Dec, step 4 (creators) done (committed, NOT deployed):** `/creators` + `/creators/[slug]`
+  (7 prerendered).
+  - `lib/mock-creators.ts` (no imports): "L4 Team" (official) is real, the other 6 names are
+    **demo** (made up, not any real uploader). `creatorForPackId()` gives every pack a creator by
+    weighted hash, and `mock-data` `credit` now comes from it (the old `pick(r, credits)` call
+    stays so the other random values don't shift). Real later: creator = Discord user with
+    upload permission; owner gives the verified badge.
+  - `site/creator-bits.tsx`: `creatorTotals()` (packs + downloads per credit), `CreatorAvatar`
+    (L4 mark / hue gradient + initial; real = Discord avatar), `VerifiedBadge`, `RoleChip`,
+    `CreatorCard`, `CreditLink` ("Cut by X ✓" → profile; used on pack page, preview popup,
+    source rows).
+  - `CreatorDirectory` (search, Everyone / L4 team / Creators / Verified, sort) and
+    `CreatorPacks` (profile: search, type chips with counts, sort, Show more). Card = only the
+    6 things the client asked for (no socials / followers / likes).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

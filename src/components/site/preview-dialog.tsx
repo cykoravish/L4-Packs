@@ -7,6 +7,7 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { cn, formatCount } from "@/lib/utils";
 import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { Avatar, cropFor, rowTitle, type ListPack } from "./pack-bits";
+import { CreditLink } from "./creator-bits";
 
 /**
  * Source page ka preview popup (client, 8 Dec: "more polished, consistent with the site").
@@ -190,7 +191,7 @@ export function PreviewDialog({
               </dl>
 
               <p className="mt-3 text-[11.5px] text-white/45">
-                Cut by <span className="text-white/75">{pack.credit}</span>
+                Cut by <CreditLink name={pack.credit} className="text-white/75" />
                 {/* Clip pack ki tiles mein Downloads nahi hai, isliye yahan */}
                 {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
                 {" · "}

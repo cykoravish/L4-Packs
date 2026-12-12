@@ -10,6 +10,7 @@ import { cn, formatCount } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";
 import { ToolbarSelect } from "./toolbar";
 import { Avatar, cropFor, rowTitle, type CharacterHead, type ListPack } from "./pack-bits";
+import { CreditLink } from "./creator-bits";
 
 export type { CharacterHead, ListPack } from "./pack-bits";
 
@@ -366,7 +367,7 @@ function PackRow({
           {p.audio && <Tag>{p.audio}</Tag>}
           {p.host !== "r2" && <Tag>{p.host === "mega" ? "MEGA" : "DRIVE"}</Tag>}
           <span className="truncate">
-            by <span className="text-white/65">{p.credit}</span>
+            by <CreditLink name={p.credit} className="text-white/65" badge={false} />
             {/* Clip count chaudi list mein yahan; patli list mein upar wali meta line mein */}
             {p.clips && <span className="hidden @3xl:inline"> · {p.clips} clips</span>} · {p.ago}
           </span>

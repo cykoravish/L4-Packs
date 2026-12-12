@@ -32,7 +32,7 @@ after L4Packs.
 
 ## C. New pages (design now, wire up in the functionality phase)
 
-- [ ] **5. Creators page** + **creator profile**. Card = avatar, username, role, verified badge
+- [x] **5. Creators page** + **creator profile**. Card = avatar, username, role, verified badge
   (approved creators), total packs, total downloads. Profile = all packs by that creator.
   No socials, followers, likes or extra stats. Simple and compact.
 - [x] **6. L4 Premium page:** free vs premium. No prices yet.

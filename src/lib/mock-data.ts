@@ -4,6 +4,8 @@
  * Images: TMDB (movies/series/people), AniList (anime/manga), Steam (games). TMDB must be credited in the footer.
  */
 
+import { creatorForPackId } from "./mock-creators";
+
 export type CategoryId =
   | "anime"
   | "movie"
@@ -1074,7 +1076,8 @@ function seeded(seed: number) {
 }
 
 const pick = <T,>(r: () => number, list: readonly T[]) => list[Math.floor(r() * list.length)];
-// Sirf apna naam: kisi aur site ke uploaders ke naam nahi (4 Dec, editpacks wala issue)
+// Sirf apne naam: kisi aur site ke uploaders ke naam nahi (4 Dec, editpacks wala issue).
+// 12 Dec: credit ab creators list se (mock-creators.ts); yeh array sirf random sequence same rakhne ko
 const credits = ["L4 Team"] as const;
 const clipMoments = ["best moments", "fight scene", "entrance", "final scene", "calm scenes", "edit-ready shots"] as const;
 
@@ -1104,7 +1107,8 @@ function detailsFor(base: Pick<Pack, "id" | "character" | "sourceSlug" | "type">
   const moment = pick(r, clipMoments);
   const audio: AudioTrack | undefined = source.category === "anime" ? (r() < 0.55 ? "sub" : "dub") : undefined;
   const duration = formatDuration(seconds);
-  const credit = pick(r, credits);
+  pick(r, credits); // r() ek baar chalna zaroori: baaki random values (host, fps…) na badlein
+  const credit = creatorForPackId(base.id).name;
   const host = (r() < 0.12 ? "mega" : r() < 0.1 ? "drive" : "r2") as PackHost;
   // fps aur naye spec fields sabse aakhir mein: baaki random values (season, credit…) pehle jaisi hi rehti hain
   const fps = source.category === "game" ? 60 : pick(r, [24, 24, 24, 30, 60]);

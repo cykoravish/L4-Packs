@@ -16,6 +16,7 @@ import { clipsLabel, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pa
 import { packLabel } from "@/lib/search";
 import { ogImage, pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
+import { CreditLink } from "@/components/site/creator-bits";
 
 // Pack page (naya design, 11 Dec). Client spec §7: popup jaisa visual style, par info aur buttons
 // pack type ke hisaab se: scenepack / combined clip pack = poori video, separate clips = clip library,
@@ -79,7 +80,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   // "Cut by L4 Team · ↓ 5.1k · 4d ago"
   const credit = (
     <p className="mt-2 text-[11.5px] text-white/45">
-      Cut by <span className="text-white/75">{pack.credit}</span>
+      Cut by <CreditLink name={pack.credit} className="text-white/75" />
       {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
     </p>
   );
