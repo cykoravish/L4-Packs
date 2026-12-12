@@ -441,3 +441,18 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .cfp-tile, .cft-card { animation: none; }
 }
+
+/* ---------- Request queue (12 Dec): "Cutting now" ki jalti-bujhti dot aur chalti patti ---------- */
+.cfq-live { box-shadow: 0 0 0 0 rgb(252 211 77 / 0.5); animation: cfq-live 2s ease-out infinite; }
+@keyframes cfq-live {
+  70% { box-shadow: 0 0 0 6px rgb(252 211 77 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(252 211 77 / 0); }
+}
+.cfq-bar { animation: cfq-bar 2.4s ease-in-out infinite; }
+@keyframes cfq-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfq-live, .cfq-bar { animation: none; }
+}

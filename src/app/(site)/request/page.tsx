@@ -1,69 +1,52 @@
 import type { Metadata } from "next";
+import { ChevronRight } from "lucide-react";
 import { pageMeta } from "@/lib/seo";
-import { Suspense } from "react";
-import { RequestBoard } from "@/components/request/request-board";
-import { RequestForm } from "@/components/request/request-form";
-import { Skeleton } from "@/components/ui/skeleton";
+import { IntentLink as Link } from "@/components/ui/intent-link";
+import { RequestDesk } from "@/components/site/request-desk";
 import { listRequests } from "@/db/queries/requests";
 
 // ISR: page static banta hai, aur har 60 sec mein (pehle visitor pe) background mein naya banta hai
 export const revalidate = 60;
 
 export const metadata: Metadata = pageMeta({
-  title: "Request a pack",
-  description: "Can't find a character? Request a scenepack — the most-voted requests get cut and uploaded first.",
+  title: "Request a character",
+  description: "Can't find who you need? Request a scenepack or clip pack. The most wanted get cut first.",
   path: "/request",
 });
 
-const steps = [
-  { n: "01", title: "Request it", text: "Tell us the character and the title." },
-  { n: "02", title: "Others vote", text: "The most-wanted requests rise to the top." },
-  { n: "03", title: "We cut it", text: "Top requests get cut, upscaled and uploaded." },
-];
-
-export default function RequestPage() {
-  return (
-    <section className="shell pt-28 sm:pt-32" aria-labelledby="request-title">
-      <div className="max-w-2xl">
-        <h1
-          id="request-title"
-          className="flex items-center gap-3 font-display text-[clamp(1.75rem,3vw,2.4rem)] leading-tight font-bold tracking-[-0.03em] text-white"
-        >
-          <span aria-hidden className="h-[0.8em] w-1 shrink-0 rounded-full bg-accent-400" />
-          Request a pack
-        </h1>
-        <p className="mt-2 text-[14.5px] leading-relaxed text-(--subtle)">
-          Can&apos;t find your character? Ask for it. The most-voted requests get cut and uploaded first — usually within the week.
-        </p>
-      </div>
-
-      <ol className="mt-8 grid gap-3 sm:grid-cols-3">
-        {steps.map((s) => (
-          <li key={s.n} className="flex items-start gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
-            <span className="font-mono text-[11px] text-accent-300">{s.n}</span>
-            <div>
-              <p className="text-[14px] font-semibold text-white">{s.title}</p>
-              <p className="mt-0.5 text-[13px] text-white/50">{s.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8">
-        {/* The form reads ?q= to prefill, so it renders in the browser */}
-        <Suspense fallback={<Skeleton className="h-[460px] w-full rounded-2xl" />}>
-          <RequestForm />
-        </Suspense>
-        <Suspense fallback={<Skeleton className="h-[460px] w-full rounded-2xl" />}>
-          <DbRequestBoard />
-        </Suspense>
-      </div>
-    </section>
-  );
-}
-
-// Server pe DB se requests laata hai (cached), phir browser wale board ko de deta hai
-async function DbRequestBoard() {
+// Request page (naya flow, 12 Dec): composer (pehle check, phir request) + queue ke teen lanes.
+// Requests D1 se aati hain (cached), baaki sab browser mein.
+export default async function RequestPage() {
   const requests = await listRequests();
-  return <RequestBoard requests={requests} />;
+  const count = (s: string) => requests.filter((r) => r.status === s).length;
+
+  return (
+    // pt-14: fixed header ki jagah
+    <div className="pt-14">
+      <div className="shell pt-8 sm:pt-12">
+        <nav aria-label="Breadcrumb" className="cfh-in flex items-center gap-1.5 text-[12.5px] text-white/45">
+          <Link href="/" className="hover:text-white">Home</Link>
+          <ChevronRight className="size-3.5" />
+          <span className="text-white/70">Requests</span>
+        </nav>
+        <div className="cfh-in mx-auto mt-6 max-w-3xl text-center">
+          <h1 className="font-display text-[clamp(2.2rem,5vw,3.6rem)] leading-[0.95] font-extrabold tracking-[-0.045em] text-balance">
+            Can&apos;t find them? <span className="text-accent-300">Ask.</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-white/60">
+            Type the character. If they&apos;re already here we&apos;ll show you, if someone asked first you can +1 it, and if not, it goes in the queue.
+          </p>
+          <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 font-mono text-[11.5px] text-white/50">
+            <span><span className="text-white">{count("open")}</span> queued</span>
+            <span><span className="text-white">{count("in-progress")}</span> cutting now</span>
+            <span><span className="text-white">{count("done")}</span> dropped</span>
+          </p>
+        </div>
+
+        <div className="mt-8">
+          <RequestDesk requests={requests} />
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -106,7 +106,16 @@
   - Mock: `pictures`, `tutorials` in `mock-resources.ts`; `ResourceId` now has 5 kits.
   - Header "Creator kit" → `/resources`; homepage `CreatorKit` + footer link all 5 pages.
   - Deleted `components/resources/*` and `audio/audio-row.tsx` (`audio-store.ts` stays).
-- **Next:** request page, trending/new/packs, 404, search palette. Deploy all together when
+- **12 Dec, request page done (committed, NOT deployed):** `/request` (ISR 60 s, D1 `listRequests()`).
+  - `RequestComposer` (`site/request-composer.tsx`): step 1 = big "Who do you need?" box with
+    live "Already on L4" (character matches → source anchors) + "Already requested" (+1 it);
+    Enter → step 2 = title (datalist, sets category), category chips, kind (Either / Scenepack /
+    Clip pack), note, Discord ping hint → step 3 = "in the queue" card. `?q=` prefills.
+  - `RequestDesk` (`site/request-desk.tsx`): "The queue" = 3 lanes Queued (+1) / Cutting now
+    (progress bar) / Just dropped ("Get it" → search). Mobile = tabs, lg = 3 columns.
+  - Submit and +1 are browser-only demos until Phase C/E (votes per user). Deleted
+    `components/request/*` (old form + vote board).
+- **Next:** trending/new/packs, 404, search palette. Deploy all together when
   Ravish says.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
