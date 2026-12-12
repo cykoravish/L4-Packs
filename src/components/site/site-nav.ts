@@ -1,3 +1,5 @@
+import { Gem, History, Settings, Upload, UserRound } from "lucide-react";
+
 /**
  * Header, mobile menu aur footer ke links ek jagah (12 Dec, client ka navbar + footer round).
  * Naya page bane toh link yahin jodo, teeno jagah apne aap aa jayega.
@@ -44,6 +46,9 @@ export const accountLinks: (NavLink & { key: "profile" | "downloads" | "uploads"
   { key: "subscription", label: "Subscription", href: "/account/subscription" },
   { key: "settings", label: "Settings", href: "/account/settings" },
 ];
+
+/** Account links ke icons (user menu + account pages ka nav) */
+export const accountIcons = { profile: UserRound, downloads: History, uploads: Upload, subscription: Gem, settings: Settings };
 
 /** Official emails (Cloudflare Email Routing → client ka Gmail, 3 Dec) */
 export const emails = {

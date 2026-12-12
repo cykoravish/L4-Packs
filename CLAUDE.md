@@ -203,6 +203,24 @@
   - `CreatorDirectory` (search, Everyone / L4 team / Creators / Verified, sort) and
     `CreatorPacks` (profile: search, type chips with counts, sort, Show more). Card = only the
     6 things the client asked for (no socials / followers / likes).
+- **12 Dec, step 5 (account pages) done (committed, NOT deployed). Design phase items 1–12 are
+  all built; every nav link has a route now, so a deploy is safe.**
+  - `/account` (Profile), `/account/downloads`, `/account/uploads`, `/account/subscription`,
+    `/account/settings`; `account/layout.tsx` = noindex + `AccountShell`.
+  - `site/account-shell.tsx`: session in the browser (pages stay static); logged out → Discord
+    login card; logged in → header (avatar, plan, role, member since, free meter, Premium) + nav
+    (lg sticky sidebar, phone tabs that scroll the active one to the centre). `useAccount()`,
+    `isTeam()` (owner / staff).
+  - `site/account-views.tsx`: Profile (3 stats, recent downloads, saved packs), Download history
+    (search, type chips, Today / Yesterday / This week / Earlier, "Again" → `/download/<id>`
+    with `?clips=`), My uploads (non-team = "apply as a creator" empty state; team = status
+    chips Published / In review / Draft, Upload + Edit "Soon"), Subscription (Free meter,
+    Premium "Notify me" demo, empty billing), Settings (Discord profile, connected account,
+    notification toggles demo, sign out, delete account confirm = disabled until functionality).
+  - Mock: `lib/mock-account.ts` (history mixes separate clip packs, saved packs, uploads).
+    `UserAvatar`, `SessionUser` exported from `user-menu.tsx`; `accountIcons` in `site-nav.ts`.
+  - QA trick: puppeteer `setRequestInterception` → fake `/api/auth/get-session` JSON (role
+    owner / user / `null`) to screenshot logged-in pages.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

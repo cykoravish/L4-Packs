@@ -53,7 +53,7 @@ after L4Packs.
 - [x] **10. Legal:** Terms of Service, Privacy Policy, DMCA / Copyright Removal (how to submit a
   removal request + contact). Layout and structure now; the client finalises the text before
   launch.
-- [ ] **12. Account pages:** profile, download history, my uploads, subscription management,
+- [x] **12. Account pages:** profile, download history, my uploads, subscription management,
   account settings. The user menu links to all of them. Admin dashboard + staff permissions are
   discussed separately in the functionality phase.
 

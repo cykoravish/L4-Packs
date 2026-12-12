@@ -1,0 +1,172 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Check, Gem, ShieldCheck } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
+import { DiscordIcon } from "@/components/ui/brand-icons";
+import { UserAvatar, type SessionUser } from "@/components/layout/user-menu";
+import { authClient, signInWithDiscord } from "@/lib/auth-client";
+import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
+import { cn } from "@/lib/utils";
+import { accountIcons, accountLinks } from "./site-nav";
+
+/**
+ * /account/* ka frame (12 Dec, client point 12). Session browser mein aata hai (pages static rehte
+ * hain). Logged out → Discord login card. Logged in → upar account header, lg+ pe left nav,
+ * phone pe tabs. Pages `useAccount()` se user lete hain.
+ */
+
+const AccountContext = createContext<SessionUser | null>(null);
+export const useAccount = () => useContext(AccountContext)!;
+export const isTeam = (u: SessionUser) => u.role === "owner" || u.role === "staff";
+
+export function AccountShell({ children }: { children: React.ReactNode }) {
+  const { data, isPending } = authClient.useSession();
+  const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+
+  // Phone pe tabs side-scroll hote hain: active tab beech mein laao (warna "My uploads" kinare pe kat jaata)
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && el && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = el.offsetLeft - (nav.clientWidth - el.clientWidth) / 2;
+  }, [pathname, data]);
+
+  if (isPending) return <ShellSkeleton />;
+  if (!data) return <LoginGate />;
+  const user = data.user as SessionUser;
+
+  return (
+    <AccountContext.Provider value={user}>
+      <div className="shell pt-8 sm:pt-10">
+        <AccountHeader user={user} />
+        <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
+          <nav ref={navRef} aria-label="Account" className="cfs-chips no-scrollbar relative -mx-(--gutter) overflow-x-auto px-(--gutter) lg:mx-0 lg:overflow-visible lg:px-0">
+            <ul className="flex w-max gap-1 lg:sticky lg:top-24 lg:w-auto lg:flex-col">
+              {accountLinks.map((l) => {
+                const Icon = accountIcons[l.key];
+                const on = pathname === l.href;
+                return (
+                  <li key={l.key}>
+                    <Link
+                      href={l.href}
+                      aria-current={on ? "page" : undefined}
+                      className={cn(
+                        "flex h-10 items-center gap-2.5 rounded-xl px-3.5 text-[13.5px] whitespace-nowrap transition-colors",
+                        on ? "bg-white/[0.07] font-medium text-white ring-1 ring-white/10" : "text-white/55 hover:bg-white/[0.04] hover:text-white",
+                      )}
+                    >
+                      <Icon className={cn("size-4", on ? "text-accent-300" : "text-white/40")} />
+                      {l.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <div key={pathname} className="cfh-in min-w-0">
+            {children}
+          </div>
+        </div>
+      </div>
+    </AccountContext.Provider>
+  );
+}
+
+function AccountHeader({ user }: { user: SessionUser }) {
+  const { freeLimit, freePeriod } = downloadSettings;
+  const left = Math.max(0, freeLimit - mockUsedDownloads);
+  const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : null;
+
+  return (
+    <header className="cfh-in flex flex-col gap-5 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-5 backdrop-blur-xl sm:flex-row sm:items-center sm:p-6">
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        <UserAvatar user={user} className="size-16 text-[22px] ring-2 ring-white/10" />
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-[1.6rem] leading-tight font-bold tracking-[-0.025em]">{user.name}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-white/45">
+            <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-white/60 uppercase">Free plan</span>
+            {isTeam(user) && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-accent-300 uppercase">
+                <ShieldCheck className="size-3" />
+                {user.role}
+              </span>
+            )}
+            {since && <span>Member since {since}</span>}
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center gap-4 sm:border-l sm:border-white/[0.07] sm:pl-6">
+        <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+          <p className="flex items-baseline justify-between text-[12px] text-white/50">
+            Free downloads
+            <span className="font-mono text-[11px] text-white/85">
+              {left}/{freeLimit} {freePeriod === "day" ? "today" : ""}
+            </span>
+          </p>
+          <div className="mt-2 flex gap-1" aria-hidden>
+            {Array.from({ length: freeLimit }, (_, i) => (
+              <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < left ? "bg-accent-400" : "bg-white/10")} />
+            ))}
+          </div>
+        </div>
+        <Link href="/premium" className="cfm-premium flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold">
+          <Gem className="size-3.5" />
+          Premium
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+function LoginGate() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="shell grid min-h-[70svh] place-items-center py-16">
+      <div className="cfh-in w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#0c0d0e]/85 p-7 text-center backdrop-blur-xl">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#5865f2] text-white">
+          <DiscordIcon className="size-7" />
+        </span>
+        <h1 className="mt-5 font-display text-[1.6rem] font-bold tracking-[-0.025em]">Your L4 account</h1>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-white/55">Log in with Discord to see your account. It takes one click, no new password.</p>
+        <ul className="mx-auto mt-5 w-fit space-y-2 text-left">
+          {["Your download history", "Saved packs", "Free downloads left today", "Requests and settings"].map((t) => (
+            <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/70">
+              <Check className="size-4 text-accent-300" />
+              {t}
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            signInWithDiscord().catch(() => setBusy(false));
+          }}
+          className="mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#5865f2] text-[14px] font-semibold text-white transition-opacity disabled:opacity-60"
+        >
+          <DiscordIcon className="size-4" />
+          {busy ? "Opening Discord…" : "Log in with Discord"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div className="shell pt-8 sm:pt-10" aria-busy>
+      <div className="h-[106px] animate-pulse rounded-2xl bg-white/[0.04]" />
+      <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
+        <div className="hidden space-y-2 lg:block">
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="h-10 animate-pulse rounded-xl bg-white/[0.03]" />
+          ))}
+        </div>
+        <div className="h-80 animate-pulse rounded-2xl bg-white/[0.03]" />
+      </div>
+    </div>
+  );
+}

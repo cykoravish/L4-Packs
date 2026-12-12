@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Gem, History, LogOut, Settings, ShieldCheck, Upload, UserRound } from "lucide-react";
+import { Gem, LogOut, ShieldCheck } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
-import { accountLinks } from "@/components/site/site-nav";
+import { accountIcons, accountLinks } from "@/components/site/site-nav";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
 import { cn } from "@/lib/utils";
 
-const accountIcons = { profile: UserRound, downloads: History, uploads: Upload, subscription: Gem, settings: Settings };
 
 /**
  * Navbar ka login: logged out → "Log in" (Discord), logged in → avatar + chhota menu.
@@ -43,7 +42,7 @@ export function UserMenu() {
   return <AccountMenu user={data.user} />;
 }
 
-type SessionUser = { name: string; email: string; image?: string | null; role?: string | null };
+export type SessionUser = { name: string; email: string; image?: string | null; role?: string | null; createdAt?: Date | string };
 
 function AccountMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false);
@@ -77,7 +76,7 @@ function AccountMenu({ user }: { user: SessionUser }) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <Avatar user={user} className="size-7" />
+        <UserAvatar user={user} className="size-7" />
       </button>
 
       <div
@@ -88,7 +87,7 @@ function AccountMenu({ user }: { user: SessionUser }) {
         )}
       >
         <div className="flex items-center gap-3 px-2.5 py-2">
-          <Avatar user={user} className="size-9" />
+          <UserAvatar user={user} className="size-9" />
           <div className="min-w-0">
             <p className="truncate text-[13.5px] font-semibold text-white">{user.name}</p>
             <p className="truncate font-mono text-[10.5px] text-(--subtle)">{user.email}</p>
@@ -169,7 +168,7 @@ function FreeMeter() {
   );
 }
 
-function Avatar({ user, className }: { user: SessionUser; className?: string }) {
+export function UserAvatar({ user, className }: { user: SessionUser; className?: string }) {
   if (user.image) {
     // Discord CDN ki chhoti avatar, next/image ki zarurat nahi
     // eslint-disable-next-line @next/next/no-img-element
