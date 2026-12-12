@@ -27,9 +27,11 @@ export function CfHero({ spotlight, chips, stats }: { spotlight: CharacterEntry[
   const next = () => setActive((a) => (a + 1) % n);
 
   return (
-    <section className="cfh relative isolate overflow-hidden">
+    // z-20 + sirf x pe clip: search ki suggestions list hero ke neeche nikal ke poster wall ke
+    // upar dikhti hai (client, 12 Dec: list wall ke peeche chhup rahi thi). Background khud clip hota hai.
+    <section className="cfh relative isolate z-20 overflow-x-clip">
       {/* Background: active character ki blur roshni (crossfade) + dot grid + neeche fade */}
-      <div aria-hidden className="absolute inset-0 -z-10">
+      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
         {spotlight.map((c, i) => (
           <div key={c.key} className="cfh-ambient absolute inset-0" data-active={i === active ? "" : undefined}>
             <Image src={c.image} alt="" fill sizes="320px" className="object-cover" />

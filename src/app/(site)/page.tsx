@@ -42,7 +42,7 @@ export default function HomePage() {
       <CfHero spotlight={spotlight} chips={trendingSearches.slice(0, 5)} stats={stats} />
 
       {/* Character wall: hero ke neeche do chalti rows */}
-      <div className="-mt-4">
+      <div>
         <CharacterWall top={wall.slice(0, 14)} bottom={wall.slice(14, 28)} />
       </div>
 
