@@ -1,7 +1,8 @@
 import { MorphLayer, PageTransition } from "./page-transition";
 import { NavProgress } from "./nav-progress";
 import { SearchPalette } from "@/components/site/search-palette";
-import { CfBackground, CfFooter } from "@/components/site/cf";
+import { CfBackground } from "@/components/site/cf";
+import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { TiltLayer } from "@/components/ui/tilt-layer";
 import { ImageLoadLayer } from "@/components/ui/image-load-layer";
@@ -20,7 +21,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <main>
         <PageTransition>{children}</PageTransition>
       </main>
-      <CfFooter />
+      <SiteFooter />
       <SearchPalette />
       {/* Poster cards ka tilt / glare / edge light (client ko pasand hai, 7 Dec) */}
       <TiltLayer />

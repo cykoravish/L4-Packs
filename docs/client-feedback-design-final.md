@@ -23,11 +23,11 @@ after L4Packs.
 
 ## B. Navbar + footer
 
-- [ ] **4. Navbar redesign** (current one "too basic"). Easy access to: home, categories (anime,
+- [x] **4. Navbar redesign** (current one "too basic"). Easy access to: home, categories (anime,
   movies, series, games + the rest), creator kit / resources, requests, **L4 Premium**, search,
   **Discord community**, user account menu. Dropdowns are fine to keep it compact. Desktop +
   mobile.
-- [ ] **11. Footer:** organised, not too big. Links: pack categories, creator kit, creators,
+- [x] **11. Footer:** organised, not too big. Links: pack categories, creator kit, creators,
   L4 Premium, support us, advertise, about, contact, terms, privacy, DMCA, Discord + socials.
 
 ## C. New pages (design now, wire up in the functionality phase)

@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { Gem, History, LogOut, Settings, ShieldCheck, Upload, UserRound } from "lucide-react";
+import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
+import { accountLinks } from "@/components/site/site-nav";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
+import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
 import { cn } from "@/lib/utils";
+
+const accountIcons = { profile: UserRound, downloads: History, uploads: Upload, subscription: Gem, settings: Settings };
 
 /**
  * Navbar ka login: logged out → "Log in" (Discord), logged in → avatar + chhota menu.
@@ -26,11 +31,11 @@ export function UserMenu() {
           setBusy(true);
           signInWithDiscord().catch(() => setBusy(false));
         }}
-        className="flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-60 sm:border sm:border-white/10 sm:bg-white/[0.04] sm:px-3"
+        className="flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[12.5px] font-medium text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-60"
         aria-label="Log in with Discord"
       >
         <DiscordIcon className={cn("size-4", busy && "animate-pulse")} />
-        <span className="hidden sm:inline">{busy ? "Opening…" : "Log in"}</span>
+        <span>{busy ? "Opening…" : "Log in"}</span>
       </button>
     );
   }
@@ -78,7 +83,7 @@ function AccountMenu({ user }: { user: SessionUser }) {
       <div
         role="menu"
         className={cn(
-          "glass-strong absolute top-full right-0 mt-2 w-60 origin-top-right rounded-2xl p-1.5 transition-[opacity,scale,translate] duration-300 ease-(--ease-out-expo)",
+          "glass-strong absolute top-full right-0 mt-2 w-64 origin-top-right rounded-2xl p-1.5 transition-[opacity,scale,translate] duration-300 ease-(--ease-out-expo)",
           open ? "visible translate-y-0 scale-100 opacity-100" : "invisible -translate-y-1 scale-[0.97] opacity-0",
         )}
       >
@@ -95,6 +100,25 @@ function AccountMenu({ user }: { user: SessionUser }) {
             {user.role}
           </p>
         )}
+        <FreeMeter />
+        <div className="my-1 h-px bg-white/[0.07]" />
+        {/* Account pages (client point 12): link dabao → menu band */}
+        <nav onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}>
+          {accountLinks.map((l) => {
+            const Icon = accountIcons[l.key];
+            return (
+              <Link
+                key={l.key}
+                href={l.href}
+                role="menuitem"
+                className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white"
+              >
+                <Icon className="size-4 text-white/50" />
+                {l.label}
+              </Link>
+            );
+          })}
+        </nav>
         <div className="my-1 h-px bg-white/[0.07]" />
         <button
           type="button"
@@ -112,6 +136,35 @@ function AccountMenu({ user }: { user: SessionUser }) {
           {signingOut ? "Signing out…" : "Sign out"}
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Free plan ka meter: aaj kitne downloads bache (mock; asli count Phase E mein server se).
+ * Premium user ko yeh nahi dikhega, "Premium · unlimited" dikhega.
+ */
+function FreeMeter() {
+  const { freeLimit, freePeriod } = downloadSettings;
+  const left = Math.max(0, freeLimit - mockUsedDownloads);
+  const when = freePeriod === "day" ? "today" : freePeriod === "month" ? "this month" : "";
+  return (
+    <div className="mx-1 mt-1 rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5">
+      <div className="flex items-baseline justify-between text-[12px]">
+        <span className="text-white/55">Free plan</span>
+        <span className="font-mono text-[11px] text-white/80">
+          {left} of {freeLimit} left {when}
+        </span>
+      </div>
+      <div className="mt-2 flex gap-1" aria-hidden>
+        {Array.from({ length: freeLimit }, (_, i) => (
+          <span key={i} className={cn("h-1 flex-1 rounded-full", i < left ? "bg-accent-400" : "bg-white/10")} />
+        ))}
+      </div>
+      <Link href="/premium" className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-accent-300 hover:text-accent-200">
+        <Gem className="size-3.5" />
+        Go unlimited with Premium
+      </Link>
     </div>
   );
 }

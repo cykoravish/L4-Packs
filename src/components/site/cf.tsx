@@ -1,8 +1,6 @@
 import Image from "next/image";
 import { ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Minus } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { Logo } from "@/components/ui/logo";
-import { InstagramIcon } from "@/components/ui/brand-icons";
 import { ResourceIcon } from "@/components/ui/category-icon";
 import { posterFrameClass } from "@/components/ui/poster-card";
 import { getSource, type Pack } from "@/lib/mock-data";
@@ -241,51 +239,3 @@ export function CreatorKit() {
   );
 }
 
-/* ---------------- Footer ---------------- */
-
-const footerLinks: [label: string, href: string][] = [
-  ["Anime", "/anime"],
-  ["Movies", "/movies"],
-  ["Series", "/series"],
-  ["Games", "/games"],
-  ["Trending", "/trending"],
-  ["Fresh", "/new"],
-  ["All packs", "/packs"],
-  ["Music", "/music"],
-  ["SFX", "/sfx"],
-  ["Voice lines", "/voice-lines"],
-  ["Pictures", "/pictures"],
-  ["Tutorials", "/tutorials"],
-  ["Requests", "/request"],
-  ["Support", "mailto:support@l4packs.com"],
-];
-
-export function CfFooter() {
-  return (
-    <footer className="mt-24 border-t border-white/[0.06] pb-20">
-      <div className="shell flex flex-col gap-8 py-10 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-4">
-          <Logo />
-          <span className="text-[12.5px] text-white/40">Free scenepacks for editors.</span>
-          <a
-            href="https://www.instagram.com/l4scenepacks/"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="L4 on Instagram"
-            className="grid size-8 place-items-center rounded-lg border border-white/10 text-white/55 transition-colors hover:border-white/25 hover:text-white"
-          >
-            <InstagramIcon className="size-3.5" />
-          </a>
-        </div>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-white/55">
-          {footerLinks.map(([l, h]) => (
-            <Link key={l} href={h} className="transition-colors hover:text-white">
-              {l}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      <p className="shell text-[12px] text-white/30">© 2026 L4PACKS · Metadata and images from TMDB, AniList and Steam.</p>
-    </footer>
-  );
-}

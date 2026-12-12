@@ -463,3 +463,41 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
   0% { box-shadow: 0 0 0 4px #08090a, 0 0 0 4px rgb(195 239 46 / 0.55); }
   70%, 100% { box-shadow: 0 0 0 4px #08090a, 0 0 0 11px rgb(195 239 46 / 0); }
 }
+
+/* ---------- Header menus (12 Dec navbar redesign) ---------- */
+/* Dropdown panel: upar lime hairline, baaki glass-strong (solid) */
+.cfm-panel { position: relative; }
+.cfm-panel::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(195 239 46 / 0.55), transparent);
+}
+
+/* Premium pill: gradient border (lime → teal), andar graphite; hover pe halka bhar jaata hai */
+.cfm-premium {
+  color: var(--accent-200);
+  background:
+    linear-gradient(#0d0f0c, #0d0f0c) padding-box,
+    linear-gradient(120deg, rgb(195 239 46 / 0.75), rgb(45 212 191 / 0.45)) border-box;
+  border: 1px solid transparent;
+  transition: background 0.3s, color 0.3s, box-shadow 0.3s;
+}
+.cfm-premium:hover, .cfm-premium.is-on {
+  color: #fff;
+  background:
+    linear-gradient(rgb(195 239 46 / 0.14), rgb(195 239 46 / 0.06)) padding-box,
+    linear-gradient(120deg, rgb(195 239 46 / 0.95), rgb(45 212 191 / 0.6)) border-box;
+  box-shadow: 0 0 24px -8px rgb(195 239 46 / 0.6);
+}
+.cfm-premium-card {
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(195 239 46 / 0.13), transparent 60%) padding-box,
+    linear-gradient(#0d0f0c, #0d0f0c) padding-box,
+    linear-gradient(120deg, rgb(195 239 46 / 0.6), rgb(45 212 191 / 0.35)) border-box;
+  border: 1px solid transparent;
+}
+
+/* Mobile sheet: aate waqt fade + halka neeche se (sirf khuli ho tab DOM mein hoti hai) */
+.cfm-sheet { transition: opacity 0.25s ease, translate 0.35s var(--ease-out-expo); }
+@starting-style { .cfm-sheet { opacity: 0; translate: 0 -8px; } }
+html:has(.cfm-sheet) { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .cfm-sheet { transition: none; } }

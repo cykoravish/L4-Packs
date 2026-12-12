@@ -159,6 +159,20 @@
     (+ `SelectionCard`: picked clip chips + "Download selected ZIP"); floating bar only below lg.
     Phone: panel first, description + tip hidden so clips show sooner.
   - Gateway: `[--shell-max:1240px]`, sponsor media capped at `100svh-300px`; fits 1366×768.
+- **12 Dec, step 2 (navbar + footer) done (committed, NOT deployed):**
+  - All header / mobile / footer links live in **`site/site-nav.ts`** (`discoverLinks`,
+    `companyLinks`, `legalLinks`, `accountLinks`, `social`). Add new pages there.
+  - **Discord invite is unknown:** `social.discord = null` → Discord buttons go to
+    `/support#discord`. Ask the client for the invite link (just-in-time).
+  - Header (lg+): Browse ▾ (`BrowsePanel`: 10 categories + Discover + search / request strip) ·
+    Fresh · Creator kit ▾ (`KitPanel`) · Requests | search · Discord · Premium (`.cfm-premium`) ·
+    `UserMenu`. `NavDropdown` (`site/nav-menus.tsx`) = hover-intent + click + Esc / outside.
+  - Below lg: `MobileMenu` sheet, portaled to body (header backdrop-blur traps `fixed`), rendered
+    only while open (`@starting-style` entry), `html:has(.cfm-sheet)` locks scroll.
+  - `UserMenu`: "Log in" text always; account menu = free meter (mock) + 5 account links + Sign out.
+  - `SiteFooter` (`site/site-footer.tsx`) replaced `CfFooter`. `mock-download` `freePeriod: "day"`.
+  - ⚠️ New links point to pages from steps 3–5 (/premium, /support, /advertise, /about,
+    /contact, /terms, /privacy, /dmca, /creators, /account/*). **Don't deploy until they exist.**
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
