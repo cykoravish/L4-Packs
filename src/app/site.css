@@ -432,3 +432,12 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
   8%, 92% { --cfs-fl: 28px; --cfs-fr: 40px; }
   100% { --cfs-fl: 28px; --cfs-fr: 0px; }
 }
+
+/* ---------- Creator kit (12 Dec): picture tiles aur tutorial cards stagger ke saath aate hain ---------- */
+.cfp-tile, .cft-card {
+  animation: cf-in 0.6s var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfp-tile, .cft-card { animation: none; }
+}

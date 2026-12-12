@@ -1,10 +1,11 @@
 /**
- * Resource pages ka mock data: Music, SFX aur Voice lines. (Pictures 4 Dec ko hata diya, client ke kehne pe.)
+ * Creator kit ka mock data: Music, SFX, Voice lines, Pictures aur Tutorials.
+ * (Pictures 5 Dec ko hata ke client ke kehne pe wapas aaya; Tutorials naya hai, admin YouTube links daalega.)
  * mock-data.ts ki tarah yeh bhi temporary hai: baad mein yahi shapes Postgres se aayenge.
  */
-import { getCategory, getSource, latestPacks, type CategoryId } from "./mock-data";
+import { categories, getCategory, getSource, latestPacks, sources, type CategoryId } from "./mock-data";
 
-export type ResourceId = "voice-lines" | "music" | "sfx";
+export type ResourceId = "voice-lines" | "music" | "sfx" | "pictures" | "tutorials";
 
 export type Resource = {
   id: ResourceId;
@@ -35,6 +36,20 @@ export const resources: Resource[] = [
     href: "/sfx",
     description: "Whooshes, impacts, risers and transitions, sorted into folders.",
     count: 310,
+  },
+  {
+    id: "pictures",
+    label: "Pictures",
+    href: "/pictures",
+    description: "HD stills and wallpapers for thumbnails, covers and intros.",
+    count: 1200,
+  },
+  {
+    id: "tutorials",
+    label: "Tutorials",
+    href: "/tutorials",
+    description: "Hand-picked video tutorials to level up your edits.",
+    count: 48,
   },
 ];
 
@@ -252,3 +267,104 @@ export function voiceLinesBySource(list: VoiceLine[]) {
   const order = [...new Set(list.map((v) => v.sourceSlug))];
   return order.map((slug) => ({ source: getSource(slug), lines: list.filter((v) => v.sourceSlug === slug) }));
 }
+
+// ---------- Pictures ----------
+export type PictureKind = "still" | "wallpaper";
+export type Picture = {
+  id: string;
+  title: string;
+  sourceSlug: string;
+  sourceTitle: string;
+  category: CategoryId;
+  kind: PictureKind;
+  image: string;
+  /** "3840 × 2160" */
+  resolution: string;
+  size: string;
+  ago: string;
+  downloads: number;
+};
+
+const byDownloads = [...sources].sort((a, b) => b.downloads - a.downloads);
+const wide = (c: CategoryId) => !getCategory(c).ambient;
+
+/** Stills = wide art (16:9), wallpapers = poster / photo (2:3). Har title se ek, mix order mein. */
+export const pictures: Picture[] = [
+  ...byDownloads.filter((s) => wide(s.category)).slice(0, 18).map((s) => ({ s, kind: "still" as const })),
+  ...byDownloads.slice(0, 22).map((s) => ({ s, kind: "wallpaper" as const })),
+]
+  .map(({ s, kind }) => {
+    const id = `pic-${kind}-${s.slug}`;
+    const r = seeded(hash(id));
+    const d = details(id, 1, 2, 1);
+    const mb = kind === "still" ? 2.2 + r() * 3.4 : 1.4 + r() * 2.2;
+    return {
+      id,
+      title: kind === "still" ? `${s.title} key art` : getCategory(s.category).people ? `${s.title} portrait` : `${s.title} wallpaper`,
+      sourceSlug: s.slug,
+      sourceTitle: s.title,
+      category: s.category,
+      kind,
+      image: kind === "still" ? s.backdrop : s.poster,
+      resolution: kind === "still" ? (r() > 0.4 ? "3840 × 2160" : "1920 × 1080") : r() > 0.5 ? "2160 × 3240" : "1440 × 2160",
+      size: `${mb.toFixed(1)} MB`,
+      ago: d.ago,
+      downloads: d.downloads,
+      order: r(),
+    };
+  })
+  // Stills aur wallpapers mila ke (masonry mein ek hi shape ki lambi lines na banein)
+  .sort((a, b) => a.order - b.order)
+  .map((p) => ({ ...p, order: undefined }));
+
+/** Pictures wali categories, gallery ke filter ke liye (sirf jinke pictures hain) */
+export const pictureCategories = categories.filter((c) => pictures.some((p) => p.category === c.id));
+
+// ---------- Tutorials ----------
+export const tutorialApps = ["After Effects", "CapCut", "Alight Motion", "Premiere Pro", "DaVinci Resolve"] as const;
+export type TutorialApp = (typeof tutorialApps)[number];
+export type TutorialLevel = "Beginner" | "Intermediate" | "Advanced";
+export type Tutorial = {
+  id: string;
+  title: string;
+  app: TutorialApp;
+  level: TutorialLevel;
+  /** "12:40" */
+  duration: string;
+  channel: string;
+  /** Asli mein YouTube thumbnail (i.ytimg.com); mock mein title ki art */
+  image: string;
+  ago: string;
+  views: number;
+};
+
+const tutorialList: [string, TutorialApp, TutorialLevel, string][] = [
+  ["Smooth velocity edits from scratch", "After Effects", "Beginner", "jujutsu-kaisen"],
+  ["Twixtor slow motion without the warping", "After Effects", "Intermediate", "the-batman"],
+  ["Beat sync in 5 minutes with markers", "Premiere Pro", "Beginner", "peaky-blinders"],
+  ["Shake and impact presets you can reuse", "After Effects", "Intermediate", "demon-slayer"],
+  ["Velocity + flash transitions on your phone", "CapCut", "Beginner", "solo-leveling"],
+  ["Color grading anime scenepacks", "DaVinci Resolve", "Intermediate", "attack-on-titan"],
+  ["Upscaling clips to 4K the right way", "DaVinci Resolve", "Advanced", "breaking-bad"],
+  ["Interpolating to 60 fps without artifacts", "After Effects", "Advanced", "the-boys"],
+  ["Alight Motion shake and glow pack", "Alight Motion", "Beginner", "naruto-shippuden"],
+  ["Text animations for character edits", "After Effects", "Intermediate", "red-dead-redemption-2"],
+  ["Clean cuts: finding the best frames in a scenepack", "Premiere Pro", "Beginner", "john-wick-4"],
+  ["Smooth zoom transitions in CapCut", "CapCut", "Intermediate", "god-of-war"],
+];
+
+export const tutorials: Tutorial[] = tutorialList.map(([title, app, level, slug], i) => {
+  const id = `t${i + 1}`;
+  const r = seeded(hash(id));
+  return {
+    id,
+    title,
+    app,
+    level,
+    duration: formatSeconds(240 + Math.round(r() * 900)),
+    channel: "L4 Team",
+    image: getSource(slug).backdrop,
+    ago: ages[Math.floor(r() * ages.length)],
+    views: 800 + Math.floor(r() * 90000),
+  };
+});

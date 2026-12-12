@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Image as ImageIcon, Minus, PlayCircle } from "lucide-react";
+import { ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Minus } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Logo } from "@/components/ui/logo";
 import { InstagramIcon } from "@/components/ui/brand-icons";
@@ -7,7 +7,7 @@ import { ResourceIcon } from "@/components/ui/category-icon";
 import { posterFrameClass } from "@/components/ui/poster-card";
 import { getSource, type Pack } from "@/lib/mock-data";
 import { resources } from "@/lib/mock-resources";
-import { cn, formatCount } from "@/lib/utils";
+import { formatCount } from "@/lib/utils";
 
 /** Ek character (title ke andar), uske saare packs mila ke */
 export type CharacterEntry = {
@@ -202,14 +202,11 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
 /* ---------------- Creator kit: audio, pictures, tutorials ---------------- */
 
 export function CreatorKit() {
-  const items = [
-    ...resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: `${r.count} files`, icon: <ResourceIcon id={r.id} className="size-5" />, soon: false })),
-    { key: "pictures", label: "Pictures", text: "HD stills and wallpapers for thumbnails and covers.", href: "/#kit", count: "New look soon", icon: <ImageIcon className="size-5" />, soon: true },
-    { key: "tutorials", label: "Tutorials", text: "Hand-picked YouTube tutorials to level up your edits.", href: "/#kit", count: "New", icon: <PlayCircle className="size-5" />, soon: true },
-  ];
+  // Paanchon kits (music, SFX, voice lines, pictures, tutorials), sab ke apne pages
+  const items = resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: `${formatCount(r.count)} files`, icon: <ResourceIcon id={r.id} className="size-5" /> }));
   return (
     <section className="shell">
-      <CfHeading id="kit" title="Creator kit" text="Everything else your edit needs, in one place." />
+      <CfHeading id="kit" title="Creator kit" text="Everything else your edit needs, in one place." href="/resources" linkLabel="Open the kit" />
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {items.map((it) => (
           <li key={it.key}>
@@ -221,7 +218,7 @@ export function CreatorKit() {
                 <span className="grid size-10 place-items-center rounded-xl bg-accent-400/10 text-accent-300 transition-colors group-hover:bg-accent-400 group-hover:text-on-accent">
                   {it.icon}
                 </span>
-                <span className={cn("font-mono text-[10.5px]", it.soon ? "text-accent-300" : "text-white/40")}>{it.count}</span>
+                <span className="font-mono text-[10.5px] text-white/40">{it.count}</span>
               </span>
               <span className="mt-6 text-[15px] font-semibold text-white">{it.label}</span>
               <span className="mt-1 text-[12.5px] leading-snug text-white/50">{it.text}</span>
@@ -245,6 +242,8 @@ const footerLinks: [label: string, href: string][] = [
   ["Music", "/music"],
   ["SFX", "/sfx"],
   ["Voice lines", "/voice-lines"],
+  ["Pictures", "/pictures"],
+  ["Tutorials", "/tutorials"],
   ["Requests", "/request"],
   ["Support", "mailto:support@l4packs.com"],
 ];

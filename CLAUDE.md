@@ -92,8 +92,22 @@
   `PosterCard`s, then compact pack rows (→ pack page, Download → `/download/<id>`). Empty query:
   trending characters, `CategoryNav`, trending titles. `SearchSkeleton`. Deleted `PackRow` +
   `SearchResults` (`PackTag` now lives in `audio-row.tsx`). The Ctrl+K palette is still old.
-- **Next:** redesign the old pages one by one (request, resources, trending/new/packs, 404,
-  search palette). Deploy all together when Ravish says.
+- **12 Dec:** client reported the homepage search dropdown hidden behind the character wall →
+  fixed (`cf-hero` section `z-20 overflow-x-clip`, bg layer clips itself). He also asked which
+  pages are pending. **Ravish will reply only after the next batch of pages is done.**
+- **12 Dec, Creator kit done (committed, NOT deployed):** `/resources` (overview), `/music`,
+  `/sfx`, `/voice-lines`, **new `/pictures`** and **new `/tutorials`**.
+  - `site/kit.tsx`: `KitHeader` (breadcrumb, icon tile, stats) + `KitNav` tabs + `KitChip` +
+    `KitToolbar`. `ToolbarSearch` added to `site/toolbar.tsx`.
+  - `site/audio-kit.tsx`: `AudioLine` rows (source-row style, waveform only when the list is wide:
+    `@container` on `AudioList`), `MusicBrowser` / `SfxBrowser` / `VoiceBrowser`. Downloads = demo.
+  - `site/picture-gallery.tsx`: CSS-columns masonry (16:9 stills + 2:3 wallpapers), popup with
+    ←/→. `site/tutorial-grid.tsx`: 16:9 cards, app chips, popup "player" (real: YouTube embed).
+  - Mock: `pictures`, `tutorials` in `mock-resources.ts`; `ResourceId` now has 5 kits.
+  - Header "Creator kit" → `/resources`; homepage `CreatorKit` + footer link all 5 pages.
+  - Deleted `components/resources/*` and `audio/audio-row.tsx` (`audio-store.ts` stays).
+- **Next:** request page, trending/new/packs, 404, search palette. Deploy all together when
+  Ravish says.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

@@ -1,80 +1,100 @@
 import type { Metadata } from "next";
+import { ArrowUpRight } from "lucide-react";
 import { pageMeta } from "@/lib/seo";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { ChevronRight, MessageSquareQuote, Music } from "lucide-react";
-import { music, voiceLines } from "@/lib/mock-resources";
-import { ResourceHeader } from "@/components/resources/resource-header";
-import { ResourceCards } from "@/components/resources/resource-cards";
-import { AudioRow } from "@/components/audio/audio-row";
+import { ResourceIcon } from "@/components/ui/category-icon";
+import { music, resources, voiceLines } from "@/lib/mock-resources";
+import { CfHeading } from "@/components/site/cf";
+import { KitHeader } from "@/components/site/kit";
+import { AudioLine, AudioList } from "@/components/site/audio-kit";
+import { PictureGallery } from "@/components/site/picture-gallery";
+import { TutorialGrid } from "@/components/site/tutorial-grid";
+import { formatCount } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
-  title: "Resources for editors",
-  description: "Music, sound effects and voice lines for your edits, all free.",
+  title: "Creator kit: music, SFX, voice lines, pictures, tutorials",
+  description: "Everything your edit needs besides the clips: music, sound effects, voice lines, pictures and tutorials. All free.",
   path: "/resources",
 });
 
-/** /resources hub: chaaron resource types ke cards, phir trending audio + naye voice lines */
+// Creator kit overview (naya design, 12 Dec): 5 kit cards, phir har kit ki chhoti jhalak
 export default function ResourcesPage() {
+  const total = resources.reduce((n, r) => n + r.count, 0);
   const trendingAudio = [...music].sort((a, b) => b.downloads - a.downloads).slice(0, 5);
   const latestLines = voiceLines.slice(0, 5);
 
   return (
-    <>
-      <ResourceHeader
+    <div className="pt-14">
+      <KitHeader
         active="all"
-        title="Resources"
-        description="Everything around the clips: music, sound effects and voice lines for your edits. All free."
+        title="Creator kit"
+        text="Everything your edit needs besides the clips: music, sound effects, voice lines, pictures and tutorials. All free."
+        stats={[
+          { value: formatCount(total), label: "files" },
+          { value: resources.length, label: "kits" },
+          { value: "Free", label: "always" },
+        ]}
       />
 
-      <div className="shell mt-8">
-        <ResourceCards className="lg:grid-cols-4" />
+      <div className="shell mt-10 space-y-16">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {resources.map((r, i) => (
+            <li key={r.id} className="cft-card" style={{ ["--i" as string]: i }}>
+              <Link
+                href={r.href}
+                className="group flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[linear-gradient(160deg,rgb(255_255_255/0.035),transparent_60%)] p-5 transition-colors hover:border-accent-400/40"
+              >
+                <span className="flex items-center justify-between">
+                  <span className="grid size-10 place-items-center rounded-xl bg-accent-400/10 text-accent-300 transition-colors group-hover:bg-accent-400 group-hover:text-on-accent">
+                    <ResourceIcon id={r.id} className="size-5" />
+                  </span>
+                  <ArrowUpRight className="size-4 text-white/30 transition-[color,rotate] duration-500 group-hover:rotate-45 group-hover:text-accent-300" />
+                </span>
+                <span className="mt-6 text-[15px] font-semibold text-white">{r.label}</span>
+                <span className="mt-1 text-[12.5px] leading-snug text-white/50">{r.description}</span>
+                <span className="mt-auto pt-4 font-mono text-[10.5px] text-white/40">{formatCount(r.count)} files</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
 
-        <div className="mt-14 grid gap-10 xl:grid-cols-2 xl:gap-8">
-          <ListBlock title="Trending audio" href="/music" icon={<Music className="size-4" />}>
-            {trendingAudio.map((m) => (
-              <AudioRow key={m.id} item={m} compact />
-            ))}
-          </ListBlock>
-          <ListBlock title="Latest voice lines" href="/voice-lines" icon={<MessageSquareQuote className="size-4" />}>
-            {latestLines.map((v) => (
-              <AudioRow key={v.id} item={v} compact />
-            ))}
-          </ListBlock>
+        <div className="grid gap-12 xl:grid-cols-2 xl:gap-8">
+          <section>
+            <CfHeading title="Trending music" text="What editors are cutting to this week." href="/music" linkLabel="All music" />
+            <div className="mt-5">
+              <AudioList>
+                {trendingAudio.map((m, i) => (
+                  <AudioLine key={m.id} item={m} order={i} />
+                ))}
+              </AudioList>
+            </div>
+          </section>
+          <section>
+            <CfHeading title="Fresh voice lines" text="Clean lines, no music under them." href="/voice-lines" linkLabel="All voice lines" />
+            <div className="mt-5">
+              <AudioList>
+                {latestLines.map((v, i) => (
+                  <AudioLine key={v.id} item={v} order={i} />
+                ))}
+              </AudioList>
+            </div>
+          </section>
         </div>
-      </div>
-    </>
-  );
-}
 
-function ListBlock({
-  title,
-  href,
-  icon,
-  children,
-}: {
-  title: string;
-  href: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section aria-label={title}>
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="flex items-center gap-2.5 text-[17px] font-bold text-white">
-          <span className="grid size-8 place-items-center rounded-lg bg-white/[0.05] text-accent-300 ring-1 ring-white/10">
-            {icon}
-          </span>
-          {title}
-        </h2>
-        <Link
-          href={href}
-          className="group inline-flex items-center gap-0.5 text-[13px] font-medium text-white/55 transition-colors hover:text-white"
-        >
-          View all
-          <ChevronRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-        </Link>
+        <section>
+          <CfHeading title="Pictures" text="Stills and wallpapers for thumbnails and covers." href="/pictures" linkLabel="All pictures" />
+          <div className="mt-6">
+            <PictureGallery limit={10} />
+          </div>
+        </section>
+
+        <section>
+          <CfHeading title="Tutorials" text="Level up your edits, one video at a time." href="/tutorials" linkLabel="All tutorials" />
+          <div className="mt-6">
+            <TutorialGrid limit={4} />
+          </div>
+        </section>
       </div>
-      <div className="mt-4 space-y-2">{children}</div>
-    </section>
+    </div>
   );
 }

@@ -12,7 +12,7 @@ const links: [label: string, href: string][] = [
   ["Characters", "/#characters"],
   ["Library", "/#library"],
   ["Fresh", "/#fresh"],
-  ["Creator kit", "/#kit"],
+  ["Creator kit", "/resources"],
   ["Requests", "/request"],
 ];
 
