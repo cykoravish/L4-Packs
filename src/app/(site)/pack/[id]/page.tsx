@@ -18,6 +18,7 @@ import { ogImage, pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
 import { CreditLink } from "@/components/site/creator-bits";
 import { SourceCard } from "@/components/site/source-card";
+import { ReportPack } from "@/components/site/report-pack";
 
 // Pack page (naya design, 11 Dec). Client spec §7: popup jaisa visual style, par info aur buttons
 // pack type ke hisaab se: scenepack / combined clip pack = poori video, separate clips = clip library,
@@ -149,6 +150,10 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
             Hosted on {external}. Your download opens there after our download page.
           </p>
         )}
+      </div>
+      {/* Kharab file / galat pack: chhota sa link, panel ke neeche */}
+      <div className="mt-4 border-t border-white/[0.06] pt-3">
+        <ReportPack label={`${pack.character} · ${rowTitle(pack)}`} external={!!external} />
       </div>
     </div>
   );
