@@ -37,7 +37,7 @@ export default function SupportPage() {
         {/* 5 cards: xl pe Discord 2 columns leta hai, md pe aakhri card poori width: koi khaali slot nahi */}
         <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Way n={1} icon={<Film />} title="Contribute packs" text="Cut clean scenepacks or clip packs? Join as a creator. Your packs get your name and their own download stats.">
-            <CardLink href="/contact#creators">Apply as a creator</CardLink>
+            <CardLink href="/creators/apply">Apply as a creator</CardLink>
           </Way>
           <Way n={2} icon={<Music />} title="Contribute resources" text="Music, SFX, voice lines, pictures or a tutorial worth sharing. Send it in and we add it to the creator kit.">
             <CardLink href="/contact#creators">Send resources</CardLink>

@@ -22,7 +22,7 @@ export default function CreatorsPage() {
   // "Creator bano" card: lg+ pe header ki right side, chhoti screen pe grid ke neeche
   const apply = (
     <Link
-      href="/contact#creators"
+      href="/creators/apply"
       className="group block rounded-2xl border border-white/[0.08] bg-[#0c0d0e]/80 p-5 backdrop-blur-xl transition-colors hover:border-accent-400/40"
     >
       <p className="flex items-center gap-2 text-[14.5px] font-semibold">
