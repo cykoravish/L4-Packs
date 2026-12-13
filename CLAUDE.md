@@ -240,6 +240,16 @@
   ⚠️ No prettier in this repo (no config → 80-col rewrap). Gotcha: a `truncate` child in a
   1-column grid needs `grid-cols-[minmax(0,1fr)]`, and the overflow check must ignore `body`
   (it has `overflow-x: clip`, which hides page-wide overflow).
+- **13 Dec, item 17 (missing flows) done (committed, NOT deployed):**
+  - Download gateway states: guest = Discord login button, limit = locked button + refill
+    time + highlighted Premium card (`?demo=guest` / `?demo=limit` to preview).
+  - `/account/uploads/new` = `UploadForm` (`site/upload-form.tsx`): kind → style → format →
+    method → details (only the fields that pack needs, per spec), live preview + "Still to do".
+    Shared form pieces in `site/form-bits.tsx`. Non-team users see a "creators only" gate.
+  - `/creators/apply` = `CreatorApply` (Discord, what you cut, categories, work links, pace).
+  - Pack page panel: `ReportPack` (`site/report-pack.tsx`) dialog; copyright → DMCA page.
+  - All demo only (nothing is sent) until the functionality phase.
+  - Item 18 waits on Ravish: Email Routing rule `dmca@` → then `emails.dmca` in `site-nav.ts`.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
