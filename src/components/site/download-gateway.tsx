@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, FileArchive, Film, LoaderCircle, Pause } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, FileArchive, Film, LoaderCircle, Lock, Pause } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
@@ -58,6 +58,13 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
   }, [params, clips, pack.kind]);
   const what = describe(pack, picked);
 
+  // Kaun download kar sakta hai (client, 12 Dec): Discord login zaroori, free = har period mein freeLimit.
+  // ?demo=guest | ?demo=limit: sirf design preview mein client ko ye states dikhane ke liye (mock).
+  const demo = params.get("demo");
+  const used = demo === "limit" ? settings.freeLimit : settings.usedDownloads;
+  const access: "pending" | "guest" | "limit" | "ok" =
+    demo === "guest" ? "guest" : demo === "limit" ? "limit" : isPending ? "pending" : !session ? "guest" : used >= settings.freeLimit ? "limit" : "ok";
+
   const gateway = settings.gatewayEnabled && !!promo;
   const [left, setLeft] = useState(gateway ? settings.countdownSeconds : 0);
   const [paused, setPaused] = useState(false);
@@ -66,9 +73,11 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
   const phase: Phase = left > 0 ? "waiting" : stage;
   const waiting = left > 0;
 
-  // Countdown: har second ek kam; tab chhupa ho toh ruk jaata hai
+  // Countdown: har second ek kam; tab chhupa ho toh ruk jaata hai. Guest / limit pe chalta hi nahi
+  // (login ke baad page wapas aata hai aur countdown shuru se).
+  const canRun = access === "ok";
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || !canRun) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
       setLeft((s) => Math.max(0, s - 1));
@@ -79,7 +88,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [waiting]);
+  }, [waiting, canRun]);
 
   const start = () => {
     if (phase !== "ready") return;
@@ -89,7 +98,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
 
   const total = settings.countdownSeconds;
   const progress = gateway ? (total - left) / total : 1;
-  const remaining = Math.max(0, settings.freeLimit - settings.usedDownloads);
+  const remaining = Math.max(0, settings.freeLimit - used);
   const period = settings.freePeriod === "day" ? " today" : settings.freePeriod === "month" ? " this month" : "";
 
   return (
@@ -176,125 +185,152 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
               ))}
             </dl>
 
-            {/* Countdown ring + button */}
-            <div className="mt-5 flex items-center gap-4">
-              {gateway && (
-                <span className="relative grid size-14 shrink-0 place-items-center" aria-hidden>
-                  <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90">
-                    <circle cx="24" cy="24" r="21" fill="none" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
-                    <circle
-                      cx="24"
-                      cy="24"
-                      r="21"
-                      fill="none"
-                      stroke="var(--color-accent-400)"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeDasharray={2 * Math.PI * 21}
-                      strokeDashoffset={2 * Math.PI * 21 * (1 - progress)}
-                      className="transition-[stroke-dashoffset] duration-1000 ease-linear"
-                    />
-                  </svg>
-                  {phase === "waiting" ? (
-                    paused ? <Pause className="size-4 text-white/70" /> : <span className="font-mono text-[15px] font-semibold tabular-nums">{left}</span>
-                  ) : (
-                    <Check className="size-5 text-accent-300" />
-                  )}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={start}
-                disabled={phase === "waiting"}
-                aria-live="polite"
-                className={cn(
-                  "shine inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold whitespace-nowrap transition-colors",
-                  phase === "waiting" && "cursor-not-allowed bg-white/[0.06] text-white/45",
-                  phase === "ready" && "bg-accent-400 text-on-accent shadow-[0_14px_36px_-12px_rgb(195_239_46/0.7)] hover:bg-accent-300",
-                  (phase === "starting" || phase === "done") && "bg-white/[0.08] text-white",
-                )}
-              >
-                {phase === "waiting" && (paused ? "Paused, come back to this tab" : `Ready in ${left}s`)}
-                {phase === "ready" &&
-                  (pack.kind === "external" ? (
-                    <>
-                      <ExternalLink className="size-4" /> Continue to {pack.hostName}
-                    </>
-                  ) : (
-                    <>
-                      <Download className="size-4" /> Download now
-                    </>
-                  ))}
-                {phase === "starting" && (
-                  <>
-                    <LoaderCircle className="size-4 animate-spin" /> Preparing…
-                  </>
-                )}
-                {phase === "done" && (
-                  <>
-                    <Check className="size-4" /> Opens at launch
-                  </>
-                )}
-              </button>
-            </div>
-            <p className="mt-3 min-h-[2.5em] text-[12px] leading-snug text-white/45">
-              {phase === "done"
-                ? "Downloads switch on when the site launches. This is a design preview."
-                : pack.kind === "external"
-                  ? `This pack is hosted on ${pack.hostName}. It opens there in a new tab.`
-                  : pack.kind === "library" && picked.length > 1
-                    ? "Your clips come as one ZIP with the original files, no re-encoding."
-                    : "Original quality, straight from our storage."}
-            </p>
-          </div>
-
-          {/* Free downloads */}
-          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
-            {isPending ? (
-              <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
-            ) : session ? (
-              <>
-                <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                  <span className="text-white/70">Free downloads{period}</span>
-                  <span className="font-mono text-white">
-                    {remaining} <span className="text-white/40">/ {settings.freeLimit} left</span>
-                  </span>
-                </div>
-                <div className="mt-2.5 flex gap-1">
-                  {Array.from({ length: settings.freeLimit }, (_, i) => (
-                    <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < remaining ? "bg-accent-400" : "bg-white/10")} />
-                  ))}
-                </div>
-                <p className="mt-2 text-[11.5px] text-white/40">This one uses 1, however many clips it has.</p>
-              </>
-            ) : (
-              <div className="flex items-center gap-3">
-                <p className="flex-1 text-[12.5px] leading-snug text-white/60">
-                  Log in with Discord to get your {settings.freeLimit} free downloads and keep track of them.
-                </p>
+            {access === "guest" ? (
+              // Guest (client, 12 Dec): download ke liye Discord login zaroori. Browse / preview bina login ke.
+              <div className="mt-5">
                 <button
                   type="button"
                   onClick={() => signInWithDiscord()}
-                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl bg-[#5865F2] px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#4752c4]"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] text-[14.5px] font-semibold text-white shadow-[0_14px_36px_-14px_rgb(88_101_242/0.8)] transition-colors hover:bg-[#4752c4]"
                 >
-                  <DiscordIcon className="size-4" /> Log in
+                  <DiscordIcon className="size-5" /> Log in with Discord to download
                 </button>
+                <ul className="mt-3.5 space-y-1.5 text-[12.5px] text-white/55">
+                  {[`Free account, ${settings.freeLimit} downloads${period === " today" ? " a day" : period === " this month" ? " a month" : ""}`, "One click, no password: we only get your Discord name and avatar", "You come straight back to this download"].map((t) => (
+                    <li key={t} className="flex gap-2">
+                      <Check className="mt-0.5 size-3.5 shrink-0 text-accent-300" />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
               </div>
+            ) : access === "limit" ? (
+              // Free limit khatam: button band, reset kab hoga, Premium (neeche card highlight)
+              <div className="mt-5">
+                <div className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white/[0.06] text-[14px] font-semibold text-white/55">
+                  <Lock className="size-4" /> {settings.freeLimit} of {settings.freeLimit} free downloads used
+                </div>
+                <p className="mt-3 text-[12.5px] leading-snug text-white/55">
+                  {settings.freePeriod ? (
+                    <>
+                      Your free downloads refill <span suppressHydrationWarning className="text-white">{resetIn(settings.freePeriod)}</span>. This pack will still be here.
+                    </>
+                  ) : (
+                    "You have used all your free downloads."
+                  )}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="mt-5 flex items-center gap-4">
+                  {gateway && (
+                    <span className="relative grid size-14 shrink-0 place-items-center" aria-hidden>
+                      <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90">
+                        <circle cx="24" cy="24" r="21" fill="none" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
+                        <circle
+                          cx="24"
+                          cy="24"
+                          r="21"
+                          fill="none"
+                          stroke="var(--color-accent-400)"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 21}
+                          strokeDashoffset={2 * Math.PI * 21 * (1 - progress)}
+                          className="transition-[stroke-dashoffset] duration-1000 ease-linear"
+                        />
+                      </svg>
+                      {phase === "waiting" ? (
+                        paused ? <Pause className="size-4 text-white/70" /> : <span className="font-mono text-[15px] font-semibold tabular-nums">{left}</span>
+                      ) : (
+                        <Check className="size-5 text-accent-300" />
+                      )}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={start}
+                    disabled={phase === "waiting"}
+                    aria-live="polite"
+                    className={cn(
+                      "shine inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold whitespace-nowrap transition-colors",
+                      phase === "waiting" && "cursor-not-allowed bg-white/[0.06] text-white/45",
+                      phase === "ready" && "bg-accent-400 text-on-accent shadow-[0_14px_36px_-12px_rgb(195_239_46/0.7)] hover:bg-accent-300",
+                      (phase === "starting" || phase === "done") && "bg-white/[0.08] text-white",
+                    )}
+                  >
+                    {phase === "waiting" && (paused ? "Paused, come back to this tab" : `Ready in ${left}s`)}
+                    {phase === "ready" &&
+                      (pack.kind === "external" ? (
+                        <>
+                          <ExternalLink className="size-4" /> Continue to {pack.hostName}
+                        </>
+                      ) : (
+                        <>
+                          <Download className="size-4" /> Download now
+                        </>
+                      ))}
+                    {phase === "starting" && (
+                      <>
+                        <LoaderCircle className="size-4 animate-spin" /> Preparing…
+                      </>
+                    )}
+                    {phase === "done" && (
+                      <>
+                        <Check className="size-4" /> Opens at launch
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="mt-3 min-h-[2.5em] text-[12px] leading-snug text-white/45">
+                  {phase === "done"
+                    ? "Downloads switch on when the site launches. This is a design preview."
+                    : pack.kind === "external"
+                      ? `This pack is hosted on ${pack.hostName}. It opens there in a new tab.`
+                      : pack.kind === "library" && picked.length > 1
+                        ? "Your clips come as one ZIP with the original files, no re-encoding."
+                        : "Original quality, straight from our storage."}
+                </p>
+              </>
             )}
           </div>
 
-          {/* Premium */}
-          {gateway && (
-            <div className="flex items-center gap-3 rounded-2xl border border-accent-400/20 bg-[linear-gradient(140deg,rgb(195_239_46/0.08),transparent_60%)] p-4">
+          {/* Free downloads (guest ko upar hi login dikhta hai, yahan nahi) */}
+          {access !== "guest" && (
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+              {access === "pending" ? (
+                <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
+              ) : (
+                <>
+                  <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                    <span className="text-white/70">Free downloads{period}</span>
+                    <span className="font-mono text-white">
+                      {remaining} <span className="text-white/40">/ {settings.freeLimit} left</span>
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex gap-1">
+                    {Array.from({ length: settings.freeLimit }, (_, i) => (
+                      <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < remaining ? "bg-accent-400" : "bg-white/10")} />
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[11.5px] text-white/40">{access === "limit" ? "Premium has no limit." : "This one uses 1, however many clips it has."}</p>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Premium (limit khatam ho toh zyada ubhra hua, gateway band ho tab bhi) */}
+          {(gateway || access === "limit") && (
+            <Link href="/premium" className={cn("flex items-center gap-3 rounded-2xl border bg-[linear-gradient(140deg,rgb(195_239_46/0.08),transparent_60%)] p-4", access === "limit" ? "border-accent-400/50 shadow-[0_18px_50px_-24px_rgb(195_239_46/0.5)]" : "border-accent-400/20 hover:border-accent-400/45")}>
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-400 text-on-accent">
                 <Crown className="size-4.5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13.5px] font-semibold">Skip the wait with Premium</span>
+                <span className="block text-[13.5px] font-semibold">{access === "limit" ? "Keep downloading with Premium" : "Skip the wait with Premium"}</span>
                 <span className="block text-[12px] text-white/50">No sponsor screen, no limits, every download in one click.</span>
               </span>
               <span className="shrink-0 font-mono text-[10px] tracking-[0.12em] text-accent-300 uppercase">Soon</span>
-            </div>
+            </Link>
           )}
         </section>
       </div>
@@ -305,6 +341,18 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
 /* ---------------- Helpers ---------------- */
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Free limit kab bharega: "in 5h 12m" (din) / "on 1 Jan" (mahina). Mock: browser ka local time; asli reset server batayega */
+function resetIn(period: "day" | "month") {
+  const now = new Date();
+  if (period === "month") {
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    return `on ${next.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+  }
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const mins = Math.max(1, Math.round((next.getTime() - now.getTime()) / 60000));
+  return `in ${Math.floor(mins / 60)}h ${mins % 60}m`;
+}
 
 /** Kya download ho raha hai: label (chip), detail (clips list) aur size */
 function describe(pack: GatewayPack, picked: Clip[]) {
