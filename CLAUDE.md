@@ -222,6 +222,16 @@
   - QA trick: puppeteer `setRequestInterception` → fake `/api/auth/get-session` JSON (role
     owner / user / `null`) to screenshot logged-in pages.
 
+- **13 Dec: client's follow-up round** → section E of `docs/client-feedback-design-final.md`
+  (items 15–18: pack page source info, site-wide empty-space / mobile pass, our own review of
+  missing pages + flows, `dmca@l4packs.com`). He is making a NEW L4Packs Discord server (no
+  invite yet); Discord integration is discussed in the backend phase. The 13 Dec
+  `discord.gg/HNMhrtmYYk` link is an unrelated 18+ server: never use it.
+- **13 Dec, item 15 done (committed, NOT deployed):** `site/source-card.tsx` `SourceCard`
+  (`aside` | `strip`). Pack page at 2xl+ = `--shell-max:1640px`, grid 224px sticky source aside
+  | everything else (hero + versions + promo rail); below 2xl a source strip sits above
+  "All {character} packs". `PackSkeleton` matches.
+
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
 **What happened (4 Dec):**

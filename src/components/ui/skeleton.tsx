@@ -135,10 +135,16 @@ export function SourceSkeleton() {
 /** Naye pack page ka placeholder: breadcrumb, 16:9 preview | info panel. */
 export function PackSkeleton() {
   return (
-    <div className="pt-14" role="status" aria-label="Loading">
+    // Page jaisa: 2xl+ pe left mein source aside (poster + facts)
+    <div className="pt-14 [--shell-max:1320px] 2xl:[--shell-max:1640px]" role="status" aria-label="Loading">
       <div className="shell pt-6 sm:pt-10">
         <Skeleton className="h-3.5 w-64 max-w-full" />
-        <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8 2xl:grid-cols-[224px_minmax(0,1.55fr)_minmax(360px,1fr)] 2xl:gap-x-10">
+          <div className="hidden space-y-3 2xl:block">
+            <Skeleton className="aspect-[2/3] w-full rounded-xl" />
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-24 w-full" />
+          </div>
           <Skeleton className="aspect-video w-full rounded-2xl" />
           <div className="rounded-3xl border border-white/10 p-5 sm:p-6">
             <div className="flex items-center gap-3">

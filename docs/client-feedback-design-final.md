@@ -77,3 +77,29 @@ after L4Packs.
   - Gateway on/off and countdown length are configurable in the admin panel.
 - He asked us to keep track of **all** earlier functionality requirements too (see CLAUDE.md §3
   "Client's full requirements list" and `docs/pack-system-spec.md`).
+
+## E. Follow-up round (12 Dec evening, after the batch deploy)
+
+"The design looks much better now." He wants the design phase **fully** finished (desktop + mobile
+optimised, consistent everywhere) before backend + the Discord server setup. No rush.
+
+- [x] **15. Pack page: source info on the left.** Lots of empty space on the sides (his screenshot:
+  `/pack/...` Bruce Wayne, The Batman, at a wide desktop). Add a compact source section on the
+  left: source poster, name, release year, category, and a button "view all packs from this
+  source". Don't force extra elements where the layout already looks good.
+- [ ] **16. Site-wide pass:** fix unnecessary empty space / layout issues anywhere; check desktop
+  + mobile consistency.
+- [ ] **17. Our own review:** any important page, design element or user flow he may have
+  forgotten → review and complete it.
+- [ ] **18. DMCA email = `dmca@l4packs.com`** (separate). Support and business inquiries stay
+  separate (support@ vs contact@ already). Needs a new Cloudflare Email Routing rule (Ravish,
+  dashboard) → then the DMCA page uses it.
+- **Discord:** he will create a **new dedicated L4Packs Discord server** (no invite yet; keep
+  `social.discord = null`). Future integration (backend phase, details to discuss then):
+  support tickets, pack requests, creator / uploader roles, category-specific uploader roles
+  (anime, movies, series, games, resources), new-upload notifications, premium roles. This is why
+  Discord is the only login. He shared the editpacks Discord invite for reference only
+  (organisation of community / systems), we build our own.
+- ⚠️ 13 Dec 07:13 he sent a `discord.gg/HNMhrtmYYk` invite to an unrelated 18+ server
+  ("content", 200+ private channels). Not ours, most likely a spam / compromised-account or
+  mis-paste. Ignore it, never link it on the site.
