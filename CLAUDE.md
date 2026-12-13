@@ -231,6 +231,15 @@
   (`aside` | `strip`). Pack page at 2xl+ = `--shell-max:1640px`, grid 224px sticky source aside
   | everything else (hero + versions + promo rail); below 2xl a source strip sits above
   "All {character} packs". `PackSkeleton` matches.
+- **13 Dec, item 16 (QA pass) done (committed, NOT deployed):** puppeteer screenshots of all
+  public + account pages at 1920 / 390 (reduced motion, fake session). No horizontal overflow left.
+  Fixes: search side-by-side row for few results (characters | titles | packs); ClipLibrary shows
+  24 clips + Show more / Show all; phones: 4 Fresh drops, 4 per day on /new until Show more,
+  6 top characters on /trending, compact Creator kit rows, smaller PackTicket thumbs; PosterCard
+  hides downloads in cards < 150px (`@container`); /packs 6 cols from 1800px (pages of 24).
+  ⚠️ No prettier in this repo (no config → 80-col rewrap). Gotcha: a `truncate` child in a
+  1-column grid needs `grid-cols-[minmax(0,1fr)]`, and the overflow check must ignore `body`
+  (it has `overflow-x: clip`, which hides page-wide overflow).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

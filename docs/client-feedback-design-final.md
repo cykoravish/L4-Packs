@@ -87,7 +87,7 @@ optimised, consistent everywhere) before backend + the Discord server setup. No 
   `/pack/...` Bruce Wayne, The Batman, at a wide desktop). Add a compact source section on the
   left: source poster, name, release year, category, and a button "view all packs from this
   source". Don't force extra elements where the layout already looks good.
-- [ ] **16. Site-wide pass:** fix unnecessary empty space / layout issues anywhere; check desktop
+- [x] **16. Site-wide pass:** fix unnecessary empty space / layout issues anywhere; check desktop
   + mobile consistency.
 - [ ] **17. Our own review:** any important page, design element or user flow he may have
   forgotten → review and complete it.
