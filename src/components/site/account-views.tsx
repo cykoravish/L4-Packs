@@ -234,7 +234,7 @@ export function UploadsView() {
             Cut clean packs? Apply as a creator. Once L4 approves you, your uploads and their downloads show up here.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <Link href="/contact#creators" className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent">
+            <Link href="/creators/apply" className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent">
               Apply as a creator <ArrowRight className="size-4" />
             </Link>
             <Link href="/support" className="inline-flex h-10 items-center rounded-xl border border-white/10 px-4 text-[13.5px] text-white/75 hover:border-white/25 hover:text-white">
@@ -257,10 +257,9 @@ export function UploadsView() {
         title="My uploads"
         text={`${uploads.length} packs · ${formatCount(downloads)} downloads on published packs`}
         action={
-          <span className="inline-flex h-10 cursor-not-allowed items-center gap-2 rounded-xl bg-accent-400/60 px-4 text-[13.5px] font-semibold text-on-accent" title="Opens with the admin panel">
+          <Link href="/account/uploads/new" className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
             <Upload className="size-4" /> Upload a pack
-            <span className="rounded bg-black/15 px-1.5 py-0.5 font-mono text-[9.5px] tracking-wide uppercase">Soon</span>
-          </span>
+          </Link>
         }
       />
       <div className="cfs-chips no-scrollbar flex items-center gap-1 overflow-x-auto">

@@ -46,7 +46,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
             <ul className="flex w-max gap-1 lg:sticky lg:top-24 lg:w-auto lg:flex-col">
               {accountLinks.map((l) => {
                 const Icon = accountIcons[l.key];
-                const on = pathname === l.href;
+                const on = pathname === l.href || (l.href !== "/account" && pathname.startsWith(l.href + "/"));
                 return (
                   <li key={l.key}>
                     <Link
