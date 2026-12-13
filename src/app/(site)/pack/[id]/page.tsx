@@ -9,24 +9,10 @@ import { ClipLibrary } from "@/components/site/clip-library";
 import { Avatar, cropFor, rowTitle } from "@/components/site/pack-bits";
 import { PackDownload, PackPreview } from "@/components/site/pack-download";
 import { PromoRail } from "@/components/site/promo-rail";
-import {
-  characterSlug,
-  findPack,
-  getCategory,
-  getSource,
-  latestPacks,
-  packsForSource,
-  relatedSources,
-  type Pack,
-} from "@/lib/mock-data";
+import { characterSlug, findPack, getCategory, getSource, latestPacks, packsForSource, relatedSources, type Pack } from "@/lib/mock-data";
 import { clipsFor } from "@/lib/mock-clips";
 import { promosFor } from "@/lib/mock-promos";
-import {
-  clipsLabel,
-  hasClipLibrary,
-  packSpecs,
-  processingLabel,
-} from "@/lib/pack-meta";
+import { clipsLabel, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { packLabel } from "@/lib/search";
 import { ogImage, pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
@@ -43,9 +29,7 @@ export function generateStaticParams() {
   return latestPacks.map((p) => ({ id: p.id }));
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/pack/[id]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Promise<Metadata> {
   const pack = findPack((await params).id);
   if (!pack) return {};
   const source = getSource(pack.sourceSlug);
@@ -56,18 +40,14 @@ export async function generateMetadata({
     description: pack.description,
     path: `/pack/${pack.id}`,
     // preview: title ki wide backdrop (people / manga: character ka portrait)
-    image: ogImage(
-      wide ? source.backdrop : pack.image,
-      `${pack.character} — ${source.title} pack on L4PACKS`,
-    ),
+    image: ogImage(wide ? source.backdrop : pack.image, `${pack.character} — ${source.title} pack on L4PACKS`),
   });
 }
 
 /** Main download button ka text */
 function actionFor(pack: Pack) {
   // Chhota text: info panel ki button row patli hai (poora naam neeche wale note mein)
-  if (pack.host !== "r2")
-    return `Get on ${pack.host === "mega" ? "Mega" : "Drive"}`;
+  if (pack.host !== "r2") return `Get on ${pack.host === "mega" ? "Mega" : "Drive"}`;
   if (hasClipLibrary(pack)) return "Full ZIP";
   return "Download video";
 }
@@ -90,17 +70,8 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   const chips = [
     { text: pack.type === "scenepack" ? "Scenepack" : "Clip pack", lime: true },
     // Scenepack hamesha raw footage; clip pack apni processing batata hai
-    {
-      text:
-        pack.type === "scenepack"
-          ? "Raw footage"
-          : (processingLabel(pack) ?? "Raw"),
-    },
-    ...(hasClipLibrary(pack)
-      ? [{ text: "Separate clips" }]
-      : pack.type === "clippack"
-        ? [{ text: "One video" }]
-        : []),
+    { text: pack.type === "scenepack" ? "Raw footage" : (processingLabel(pack) ?? "Raw") },
+    ...(hasClipLibrary(pack) ? [{ text: "Separate clips" }] : pack.type === "clippack" ? [{ text: "One video" }] : []),
     ...(pack.audio ? [{ text: pack.audio }] : []),
     ...(external ? [{ text: `${external} link` }] : []),
   ];
@@ -111,41 +82,20 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   const credit = (
     <p className="mt-2 text-[11.5px] text-white/45">
       Cut by <CreditLink name={pack.credit} className="text-white/75" />
-      {pack.type === "clippack" && (
-        <> · ↓ {formatCount(pack.downloads)}</>
-      )} · {pack.ago}
+      {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
     </p>
   );
 
   // Info panel (popup jaisa): character, chips, title, specs, download. Preview wale packs mein description
   // preview ke neeche jaati hai (panel chhota rahe), clip library wale mein panel ke andar.
   const panel = (
-    <div
-      className={cn(
-        "relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e]/90 p-5 shadow-[0_40px_100px_-40px_rgb(0_0_0/0.9)]",
-        !library && "cfh-in [animation-delay:120ms] sm:p-6",
-      )}
-    >
-      <span
-        aria-hidden
-        className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent"
-      />
-      <Link
-        href={`/source/${source.slug}#c-${characterSlug(pack.character)}`}
-        className="group flex items-center gap-3"
-      >
-        <Avatar
-          name={pack.character}
-          image={portrait}
-          className="size-10 text-[15px]"
-        />
+    <div className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e]/90 p-5 shadow-[0_40px_100px_-40px_rgb(0_0_0/0.9)]", !library && "cfh-in [animation-delay:120ms] sm:p-6")}>
+      <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
+      <Link href={`/source/${source.slug}#c-${characterSlug(pack.character)}`} className="group flex items-center gap-3">
+        <Avatar name={pack.character} image={portrait} className="size-10 text-[15px]" />
         <span className="min-w-0">
-          <span className="block truncate text-[14.5px] leading-tight font-semibold group-hover:text-accent-300">
-            {pack.character}
-          </span>
-          <span className="block truncate text-[12.5px] text-white/45">
-            {source.title}
-          </span>
+          <span className="block truncate text-[14.5px] leading-tight font-semibold group-hover:text-accent-300">{pack.character}</span>
+          <span className="block truncate text-[12.5px] text-white/45">{source.title}</span>
         </span>
       </Link>
 
@@ -155,24 +105,18 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
             key={c.text}
             className={cn(
               "rounded-md px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide uppercase",
-              c.lime
-                ? "bg-accent-400/12 text-accent-300"
-                : "text-white/60 ring-1 ring-white/10",
+              c.lime ? "bg-accent-400/12 text-accent-300" : "text-white/60 ring-1 ring-white/10",
             )}
           >
             {c.text}
           </span>
         ))}
       </div>
-      <h1 className="mt-3 font-display text-[clamp(1.5rem,2.3vw,1.9rem)] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance">
-        {rowTitle(pack)}
-      </h1>
+      <h1 className="mt-3 font-display text-[clamp(1.5rem,2.3vw,1.9rem)] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance">{rowTitle(pack)}</h1>
       {library && (
         <>
           {/* Phone pe description nahi: clips jaldi dikhein (client: bina scroll ke chunna shuru) */}
-          <p className="mt-2 text-[13px] leading-relaxed text-white/55 max-lg:hidden">
-            {pack.description}
-          </p>
+          <p className="mt-2 text-[13px] leading-relaxed text-white/55 max-lg:hidden">{pack.description}</p>
           {credit}
         </>
       )}
@@ -180,17 +124,8 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]">
         {specs.map(([l, v]) => (
           <div key={l} className="bg-[#0f1011] px-3 py-2.5">
-            <dt className="font-mono text-[9px] tracking-[0.14em] text-white/40 uppercase">
-              {l}
-            </dt>
-            <dd
-              className={cn(
-                "mt-1 text-[14px] leading-tight font-semibold",
-                l === "Quality" ? "text-accent-300" : "text-white",
-              )}
-            >
-              {v}
-            </dd>
+            <dt className="font-mono text-[9px] tracking-[0.14em] text-white/40 uppercase">{l}</dt>
+            <dd className={cn("mt-1 text-[14px] leading-tight font-semibold", l === "Quality" ? "text-accent-300" : "text-white")}>{v}</dd>
           </div>
         ))}
       </dl>
@@ -211,8 +146,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
         {external && (
           <p className="-mt-1 flex items-start gap-2 text-[12px] leading-snug text-white/45">
             <ExternalLink className="mt-px size-3.5 shrink-0" />
-            Hosted on {external}. Your download opens there after our download
-            page.
+            Hosted on {external}. Your download opens there after our download page.
           </p>
         )}
       </div>
@@ -226,92 +160,46 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
     <div className="pt-14 [--shell-max:1320px] 2xl:[--shell-max:1640px]">
       <div className="relative isolate">
         {/* Peeche faded backdrop (people / manga: blurred poster) */}
-        <div
-          aria-hidden
-          className="absolute inset-x-0 top-0 -z-10 h-[620px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_45%,transparent)]"
-        >
+        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[620px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
           {category.ambient ? (
-            <Image
-              src={source.poster}
-              alt=""
-              fill
-              sizes="320px"
-              quality={50}
-              className="scale-125 object-cover opacity-40 blur-3xl saturate-150"
-            />
+            <Image src={source.poster} alt="" fill sizes="320px" quality={50} className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
           ) : (
-            <Image
-              src={pack.thumb}
-              alt=""
-              fill
-              sizes="100vw"
-              quality={60}
-              className="scale-110 object-cover opacity-25 blur-sm"
-              style={{ objectPosition: cropFor(pack.id) }}
-            />
+            <Image src={pack.thumb} alt="" fill sizes="100vw" quality={60} className="scale-110 object-cover opacity-25 blur-sm" style={{ objectPosition: cropFor(pack.id) }} />
           )}
           <div className="absolute inset-0 bg-gradient-to-b from-[#08090a]/40 via-[#08090a]/80 to-[#08090a]" />
           <div className="cfh-grid absolute inset-0" />
         </div>
 
         <div className="shell pt-6 sm:pt-10">
-          <nav
-            aria-label="Breadcrumb"
-            className="cfh-in flex flex-wrap items-center gap-1.5 text-[12.5px] text-white/45"
-          >
-            <Link href="/" className="hover:text-white">
-              Home
-            </Link>
+          <nav aria-label="Breadcrumb" className="cfh-in flex flex-wrap items-center gap-1.5 text-[12.5px] text-white/45">
+            <Link href="/" className="hover:text-white">Home</Link>
             <ChevronRight className="size-3.5" />
-            <Link href={category.href} className="hover:text-white">
-              {category.plural}
-            </Link>
+            <Link href={category.href} className="hover:text-white">{category.plural}</Link>
             <ChevronRight className="size-3.5" />
-            <Link href={`/source/${source.slug}`} className="hover:text-white">
-              {source.title}
-            </Link>
+            <Link href={`/source/${source.slug}`} className="hover:text-white">{source.title}</Link>
             <ChevronRight className="size-3.5" />
-            <Link
-              href={`/source/${source.slug}#c-${characterSlug(pack.character)}`}
-              className="text-white/70 hover:text-white"
-            >
+            <Link href={`/source/${source.slug}#c-${characterSlug(pack.character)}`} className="text-white/70 hover:text-white">
               {pack.character}
             </Link>
           </nav>
 
-          {/* 2xl+: source aside | baaki sab. Chhote screens pe aside nahi, neeche strip aata hai */}
+          {/* 2xl+: source aside | baaki sab (hero + versions + sponsors). Chhote screens pe aside nahi, strip aata hai */}
           <div className="2xl:grid 2xl:grid-cols-[224px_minmax(0,1fr)] 2xl:gap-10">
-            <aside
-              aria-label="Source"
-              className="hidden 2xl:sticky 2xl:top-[72px] 2xl:mt-5 2xl:block 2xl:self-start"
-            >
+            <aside aria-label="Source" className="hidden 2xl:sticky 2xl:top-[72px] 2xl:mt-5 2xl:block 2xl:self-start">
               <SourceCard source={source} packs={all.length} layout="aside" />
             </aside>
             <div className="min-w-0">
               {library ? (
                 // Separate clips (client, 12 Dec): bada preview nahi. Library left, info + downloads right.
                 <div className="mt-5">
-                  <ClipLibrary
-                    packId={pack.id}
-                    clips={clips}
-                    thumb={pack.thumb}
-                    packSizeGb={pack.sizeGb}
-                    label={`${pack.character} · ${rowTitle(pack)}`}
-                    aside={panel}
-                  />
+                  <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${pack.character} · ${rowTitle(pack)}`} aside={panel} />
                 </div>
               ) : (
                 // Scenepack / combined: chhota preview (≈60%) | info panel (≈40%), dono ki height barabar
                 <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
                   <div className="cfh-in min-w-0 [animation-delay:60ms]">
-                    <PackPreview
-                      image={pack.thumb}
-                      label={`${pack.character} ${rowTitle(pack)}`}
-                      duration={pack.duration}
-                    />
-                    <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-white/55">
-                      {pack.description}
-                    </p>
+                    <PackPreview image={pack.thumb} label={`${pack.character} ${rowTitle(pack)}`} duration={pack.duration} />
+                    <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-white/55">{pack.description}</p>
                     {credit}
                   </div>
                   {panel}
@@ -323,22 +211,12 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                 <div className="min-w-0 space-y-16">
                   <section aria-labelledby="versions-title">
                     {/* 2xl se chhote screens: source ek patli strip (aside wahan nahi hai) */}
-                    <SourceCard
-                      source={source}
-                      packs={all.length}
-                      layout="strip"
-                      className="mb-10 2xl:hidden"
-                    />
-                    <h2
-                      id="versions-title"
-                      className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]"
-                    >
+                    <SourceCard source={source} packs={all.length} layout="strip" className="mb-10 2xl:hidden" />
+                    <h2 id="versions-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
                       All {pack.character} packs
                     </h2>
                     <p className="mt-2 text-[13.5px] text-white/50">
-                      {versions.length}{" "}
-                      {versions.length === 1 ? "pack" : "packs"} from{" "}
-                      {source.title}.
+                      {versions.length} {versions.length === 1 ? "pack" : "packs"} from {source.title}.
                     </p>
                     <ul className="mt-5 divide-y divide-white/[0.05] border-y border-white/[0.05]">
                       {versions.map((v) => {
@@ -348,48 +226,22 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                             <Link
                               href={`/pack/${v.id}`}
                               aria-current={on ? "page" : undefined}
-                              className={cn(
-                                "group flex items-center gap-3 rounded-lg px-1.5 py-2 transition-colors",
-                                on
-                                  ? "bg-accent-400/[0.06]"
-                                  : "hover:bg-white/[0.03]",
-                              )}
+                              className={cn("group flex items-center gap-3 rounded-lg px-1.5 py-2 transition-colors", on ? "bg-accent-400/[0.06]" : "hover:bg-white/[0.03]")}
                             >
-                              <span
-                                suppressHydrationWarning
-                                className="img-skeleton relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]"
-                              >
-                                <Image
-                                  src={v.thumb}
-                                  alt=""
-                                  fill
-                                  sizes="96px"
-                                  className="scale-[1.35] object-cover"
-                                  style={{ objectPosition: cropFor(v.id) }}
-                                />
+                              <span suppressHydrationWarning className="img-skeleton relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]">
+                                <Image src={v.thumb} alt="" fill sizes="96px" className="scale-[1.35] object-cover" style={{ objectPosition: cropFor(v.id) }} />
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span
-                                  className={cn(
-                                    "block truncate text-[13.5px] font-semibold",
-                                    on
-                                      ? "text-accent-300"
-                                      : "text-white group-hover:text-accent-200",
-                                  )}
-                                >
+                                <span className={cn("block truncate text-[13.5px] font-semibold", on ? "text-accent-300" : "text-white group-hover:text-accent-200")}>
                                   {rowTitle(v)}
                                 </span>
                                 <span className="mt-0.5 block truncate font-mono text-[10.5px] text-white/45">
-                                  {v.quality} ·{" "}
-                                  {clipsLabel(v) ?? `${v.fps} fps`} · {v.sizeGb}{" "}
-                                  GB · ↓ {formatCount(v.downloads)}
+                                  {v.quality} · {clipsLabel(v) ?? `${v.fps} fps`} · {v.sizeGb} GB · ↓ {formatCount(v.downloads)}
                                   {v.audio && ` · ${v.audio.toUpperCase()}`}
                                 </span>
                               </span>
                               {on ? (
-                                <span className="font-mono text-[10px] tracking-[0.14em] text-accent-300">
-                                  VIEWING
-                                </span>
+                                <span className="font-mono text-[10px] tracking-[0.14em] text-accent-300">VIEWING</span>
                               ) : (
                                 <ChevronRight className="size-4 text-white/30 transition-transform group-hover:translate-x-0.5 group-hover:text-white/70" />
                               )}
@@ -398,12 +250,8 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                         );
                       })}
                     </ul>
-                    <Link
-                      href={`/source/${source.slug}`}
-                      className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-accent-300 hover:text-accent-200"
-                    >
-                      All {all.length} {source.title} packs{" "}
-                      <ChevronRight className="size-4" />
+                    <Link href={`/source/${source.slug}`} className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-accent-300 hover:text-accent-200">
+                      All {all.length} {source.title} packs <ChevronRight className="size-4" />
                     </Link>
                   </section>
 
@@ -427,12 +275,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
 
       {/* -------- Related titles -------- */}
       <section className="shell mt-24">
-        <CfHeading
-          title={`More ${category.plural.toLowerCase()}`}
-          text="Titles editors are cutting right now."
-          href={category.href}
-          linkLabel={`All ${category.plural.toLowerCase()}`}
-        />
+        <CfHeading title={`More ${category.plural.toLowerCase()}`} text="Titles editors are cutting right now." href={category.href} linkLabel={`All ${category.plural.toLowerCase()}`} />
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
           {related.map((s) => (
             <PosterCard key={s.slug} source={s} fluid showCategory={false} />
