@@ -42,7 +42,7 @@ export default function ContactPage() {
           <Topic id="creators" icon={<Film />} title="Creators" text="Want to upload packs or share resources on L4? Tell us what you cut and send a sample." email={emails.contact}>
             <InlineLink href="/support">How to contribute</InlineLink>
           </Topic>
-          <Topic id="copyright" icon={<ShieldAlert />} title="Copyright" text="Rights holders can ask us to remove content. Please use the DMCA page so we get every detail we need.">
+          <Topic id="copyright" icon={<ShieldAlert />} title="Copyright" text="Rights holders can ask us to remove content. Please use the DMCA page so we get every detail we need." email={emails.dmca}>
             <InlineLink href="/dmca">Open the DMCA page</InlineLink>
           </Topic>
           <article className="flex scroll-mt-24 flex-col rounded-2xl border border-[#5865f2]/35 bg-[#5865f2]/[0.07] p-6">

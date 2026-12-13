@@ -92,7 +92,7 @@ optimised, consistent everywhere) before backend + the Discord server setup. No 
 - [x] **17. Our own review:** any important page, design element or user flow he may have
   forgotten → review and complete it. Done 13 Dec: gateway guest / limit states, upload form
   (`/account/uploads/new`), creator application (`/creators/apply`), pack "Report a problem".
-- [ ] **18. DMCA email = `dmca@l4packs.com`** (separate). Support and business inquiries stay
+- [x] **18. DMCA email = `dmca@l4packs.com`** (rule live 13 Dec; DMCA + Contact pages use it) (separate). Support and business inquiries stay
   separate (support@ vs contact@ already). Needs a new Cloudflare Email Routing rule (Ravish,
   dashboard) → then the DMCA page uses it.
 - **Discord:** he will create a **new dedicated L4Packs Discord server** (no invite yet; keep

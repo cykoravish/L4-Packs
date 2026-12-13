@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
 
 /**
  * /dmca (12 Dec, client point 10): removal request kaise bhejein + contact.
- * Abhi support@ pe jaata hai; alag dmca@ address chahiye toh Email Routing mein ek rule jodna hoga.
+ * Notice dmca@ pe aata hai (Email Routing rule 13 Dec se, client ke Gmail pe forward).
  */
 export default function DmcaPage() {
   return (
@@ -55,7 +55,7 @@ export default function DmcaPage() {
             <>
               <p>Email your notice with the subject “Copyright removal” to:</p>
               <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
-                <CopyEmail email={emails.support} />
+                <CopyEmail email={emails.dmca} />
               </div>
             </>
           ),

@@ -54,4 +54,6 @@ export const accountIcons = { profile: UserRound, downloads: History, uploads: U
 export const emails = {
   support: "support@l4packs.com",
   contact: "contact@l4packs.com",
+  // 13 Dec: copyright notices ke liye alag address (client point 18)
+  dmca: "dmca@l4packs.com",
 };
