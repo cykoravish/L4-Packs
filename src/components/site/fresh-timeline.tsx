@@ -10,6 +10,7 @@ import { KitChip } from "./kit";
 import { ToolbarSelect } from "./toolbar";
 
 const STEP = 12;
+const PHONE_FIRST = 4;
 
 // Timeline ke khaane: kitne ghante tak kaunsa
 const buckets = [
@@ -93,6 +94,11 @@ export function FreshTimeline() {
 
         {groups.map((g) => {
           const shown = open[g.id] ?? STEP;
+          // Phone pe pehli baar sirf 4 tickets har din (QA, 13 Dec: 4 din × 12 = bahut lamba page).
+          // CSS se chhupte hain (SSR / hydration same), "Show more" dabate hi normal paging.
+          const collapsed = open[g.id] === undefined;
+          const moreDesktop = g.items.length > shown;
+          const moreMobile = collapsed ? g.items.length > PHONE_FIRST : moreDesktop;
           return (
             <section key={g.id} aria-labelledby={`fresh-${g.id}`} className="grid lg:grid-cols-[200px_minmax(0,1fr)]">
               {/* Left: din ka label, lakeer pe ek dot (lg+). Aaj wala dot lime + pulse */}
@@ -118,19 +124,32 @@ export function FreshTimeline() {
               <div className="pb-14 lg:pl-8">
                 <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {g.items.slice(0, shown).map(({ p }) => (
-                    <li key={p.id}>
+                    <li key={p.id} className={cn(collapsed && "max-sm:nth-[n+5]:hidden")}>
                       <PackTicket p={p} />
                     </li>
                   ))}
                 </ul>
-                {g.items.length > shown && (
+                {(moreDesktop || moreMobile) && (
                   <button
                     type="button"
-                    onClick={() => setOpen((o) => ({ ...o, [g.id]: shown + STEP }))}
-                    className="mt-4 inline-flex h-9 items-center gap-2.5 rounded-xl border border-white/12 px-4 text-[12.5px] font-medium text-white/80 transition-colors hover:border-accent-400/50 hover:text-white"
+                    onClick={() => {
+                      const phone = collapsed && matchMedia("(max-width: 639px)").matches;
+                      setOpen((o) => ({ ...o, [g.id]: phone ? STEP : shown + STEP }));
+                    }}
+                    className={cn(!moreDesktop && "sm:hidden", !moreMobile && "max-sm:hidden", "mt-4 inline-flex h-9 items-center gap-2.5 rounded-xl border border-white/12 px-4 text-[12.5px] font-medium text-white/80 transition-colors hover:border-accent-400/50 hover:text-white")}
                   >
                     Show more
-                    <span className="font-mono text-[11px] text-white/40">{g.items.length - shown} left</span>
+                    <span className="font-mono text-[11px] text-white/40">
+                      {collapsed ? (
+                        <>
+                          <span className="sm:hidden">{g.items.length - PHONE_FIRST}</span>
+                          <span className="max-sm:hidden">{g.items.length - shown}</span>
+                        </>
+                      ) : (
+                        g.items.length - shown
+                      )}{" "}
+                      left
+                    </span>
                   </button>
                 )}
               </div>

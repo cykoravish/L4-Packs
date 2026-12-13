@@ -60,7 +60,7 @@ export function TrendingBoard() {
             <CfHeading title={`Top ${label}${group}`} text="Ranked by downloads this week. Arrows show the move since last week." />
             <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
               {topCharacters.map((c, i) => (
-                <li key={c.key}>
+                <li key={c.key} className="max-sm:nth-[n+7]:hidden">
                   <CharacterCard c={c} rank={i + 1} />
                 </li>
               ))}

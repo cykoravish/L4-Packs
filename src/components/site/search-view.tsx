@@ -62,6 +62,13 @@ export function SearchView() {
   const take = (group: Exclude<Tab, "all">) => (tab === "all" ? preview[group] : limit);
   const shows = (group: Exclude<Tab, "all">) => (tab === "all" || tab === group) && counts[group] > 0;
 
+  // Kam results (jaise 1 character + 1 title): dono groups lg pe ek hi row mein, warna har group
+  // mein ek akela card aur right side khaali (QA, 13 Dec). Card size 6-column grid jaisa hi rehta hai.
+  const shownChars = shows("characters") ? Math.min(characters.length, take("characters")) : 0;
+  const shownTitles = shows("titles") ? Math.min(titles.length, take("titles")) : 0;
+  const sideBySide = tab === "all" && shownChars > 0 && shownTitles > 0 && shownChars + shownTitles <= 6;
+  const gridCols = (n: number) => (sideBySide ? { className: "lg:grid-cols-[repeat(var(--n),minmax(0,1fr))]", style: { ["--n" as string]: n } } : { className: "lg:grid-cols-6" });
+
   const pick = (term: string) => {
     setInput(term);
     setTab("all");
@@ -161,10 +168,11 @@ export function SearchView() {
             </div>
           </div>
 
-          <div className="mt-10 space-y-14">
+          {/* sideBySide (lg): characters | titles | packs ek hi row mein */}
+          <div className={cn("mt-10 space-y-14", sideBySide && "lg:flex lg:items-start lg:gap-4 lg:space-y-0")}>
             {shows("characters") && (
-              <Group title="Characters" count={characters.length} onAll={tab === "all" && characters.length > preview.characters ? () => setTab("characters") : undefined}>
-                <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+              <Group title="Characters" count={characters.length} grow={sideBySide ? shownChars : undefined} onAll={tab === "all" && characters.length > preview.characters ? () => setTab("characters") : undefined}>
+                <ol className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4", gridCols(shownChars).className)} style={gridCols(shownChars).style}>
                   {characters.slice(0, take("characters")).map((c) => (
                     <li key={c.key}>
                       <CharacterCard c={c} />
@@ -176,8 +184,8 @@ export function SearchView() {
             )}
 
             {shows("titles") && (
-              <Group title="Titles" count={titles.length} onAll={tab === "all" && titles.length > preview.titles ? () => setTab("titles") : undefined}>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+              <Group title="Titles" count={titles.length} grow={sideBySide ? shownTitles : undefined} onAll={tab === "all" && titles.length > preview.titles ? () => setTab("titles") : undefined}>
+                <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4", gridCols(shownTitles).className)} style={gridCols(shownTitles).style}>
                   {titles.slice(0, take("titles")).map((s) => (
                     <PosterCard key={s.slug} source={s} fluid />
                   ))}
@@ -187,7 +195,7 @@ export function SearchView() {
             )}
 
             {shows("packs") && (
-              <Group title="Packs" count={packs.length} onAll={tab === "all" && packs.length > preview.packs ? () => setTab("packs") : undefined}>
+              <Group title="Packs" count={packs.length} fill={sideBySide} onAll={tab === "all" && packs.length > preview.packs ? () => setTab("packs") : undefined}>
                 <ul className="divide-y divide-white/[0.05] rounded-2xl border border-white/[0.07] bg-white/[0.015] p-1.5">
                   {packs.slice(0, take("packs")).map((p, i) => (
                     <PackLine key={p.id} p={p} order={Math.min(i, 14)} />
@@ -205,9 +213,15 @@ export function SearchView() {
 
 /* ---------------- Pieces ---------------- */
 
-function Group({ title, count, onAll, children }: { title: string; count: number; onAll?: () => void; children: React.ReactNode }) {
+/** grow: side-by-side row mein group kitne cards jitna chauda ho. fill: row ki bachi jagah le */
+function Group({ title, count, grow, fill, onAll, children }: { title: string; count: number; grow?: number; fill?: boolean; onAll?: () => void; children: React.ReactNode }) {
   return (
-    <section aria-label={title}>
+    <section
+      aria-label={title}
+      // lg: n cards = 6-column grid ke n columns jitna chauda (gap-4 = 1rem), taaki card size same rahe. fill = bachi jagah
+      className={cn("min-w-0", !!grow && "lg:w-(--group-w) lg:flex-none", fill && "lg:ml-4 lg:flex-1")}
+      style={grow ? { ["--group-w" as string]: `calc((100% - 5rem) / 6 * ${grow} + ${grow - 1}rem)` } : undefined}
+    >
       <div className="mb-5 flex items-end justify-between gap-4">
         <h2 className="font-display text-[1.4rem] leading-none font-bold tracking-[-0.025em]">
           {title} <span className="ml-1 font-mono text-[12px] font-normal tracking-normal text-white/35">{count}</span>

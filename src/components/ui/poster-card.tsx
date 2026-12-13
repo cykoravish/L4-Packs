@@ -108,13 +108,14 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
         <h3 className="truncate text-[13.5px] font-medium text-white/90 transition-colors duration-300 group-hover/card:text-accent-200">
           {source.title}
         </h3>
-        <div className="mt-1 flex items-center gap-2.5 font-mono text-[10.5px] text-white/40">
+        {/* @container: patle cards (phone pe 3-column grid) mein downloads chhupta hai, warna line agle card mein ghusti thi */}
+        <div className="@container mt-1 flex items-center gap-2.5 overflow-hidden font-mono text-[10.5px] whitespace-nowrap text-white/40">
           {showCategory || category.people ? <span>{category.label}</span> : <span>{source.year}</span>}
           <span className="inline-flex items-center gap-1">
             <Layers className="size-3" />
             {source.packs}
           </span>
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-1 @max-[150px]:hidden">
             <Download className="size-3" />
             {formatCount(source.downloads)}
           </span>

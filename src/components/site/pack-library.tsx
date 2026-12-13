@@ -119,7 +119,7 @@ export function PackLibrary() {
 
       {/* -------- Grid -------- */}
       {shown.length > 0 ? (
-        <ul key={`${type}-${category}-${quality}-${sort}`} className="cfs-swap mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <ul key={`${type}-${category}-${quality}-${sort}`} className="cfs-swap mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-6">
           {shown.map(({ p }) => (
             <li key={p.id}>
               <PackTicket p={p} />

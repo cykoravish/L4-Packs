@@ -8,6 +8,8 @@ import type { Clip } from "@/lib/mock-clips";
 import { formatMb } from "@/lib/mock-clips";
 import { cn } from "@/lib/utils";
 
+const CLIP_PAGE = 24;
+
 /**
  * Alag-alag files wale clip pack ki library (client spec §2–3, docs/pack-system-spec.md):
  * har clip ka number, preview, checkbox aur apna download; Select all / Deselect all;
@@ -38,6 +40,9 @@ export function ClipLibrary({
 }) {
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [previewN, setPreviewN] = useState<number | null>(null);
+  // Pehle 24 clips, phir "Show more" (QA, 13 Dec): 81 clips ek saath phone pe ~10k px lamba page bana dete the
+  // aur source / versions bahut neeche chale jaate. Select all aur Full ZIP phir bhi saare clips lete hain.
+  const [shown, setShown] = useState(CLIP_PAGE);
   const lastToggled = useRef<number | null>(null);
 
   const selectedMb = useMemo(() => clips.reduce((s, c) => (selected.has(c.n) ? s + c.sizeMb : s), 0), [clips, selected]);
@@ -102,7 +107,7 @@ export function ClipLibrary({
         <p className="mt-3 font-mono text-[11px] text-white/35 max-lg:hidden">Tip: shift + click to select a range.</p>
 
         <ul className={cn("mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3", aside ? "xl:grid-cols-4" : "lg:grid-cols-4 2xl:grid-cols-5")}>
-          {clips.map((c) => {
+          {clips.slice(0, shown).map((c) => {
             const on = selected.has(c.n);
             return (
               <li key={c.n} className="cfc-clip group/clip" data-on={on ? "" : undefined} style={{ ["--i" as string]: Math.min(c.n - 1, 24) }}>
@@ -170,6 +175,20 @@ export function ClipLibrary({
             );
           })}
         </ul>
+        {shown < clips.length && (
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShown((n) => n + CLIP_PAGE)}
+              className="inline-flex h-10 items-center gap-2.5 rounded-xl border border-white/12 px-5 text-[13px] font-medium text-white/85 transition-colors hover:border-accent-400/50 hover:text-white"
+            >
+              Show more <span className="font-mono text-[11px] text-white/40">{clips.length - shown} left</span>
+            </button>
+            <button type="button" onClick={() => setShown(clips.length)} className="h-10 rounded-xl px-4 text-[13px] text-white/55 transition-colors hover:text-white">
+              Show all {clips.length}
+            </button>
+          </div>
+        )}
     </>
   );
 

@@ -163,7 +163,8 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
       <CfHeading id="fresh" title="Fresh drops" text="The newest packs, straight from the cutting room." href="/packs" linkLabel="All packs" />
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {packs.map((p) => (
-          <li key={p.id}>
+          // Phone pe sirf 4 (8 lambe tickets bahut scroll the); baaki "All packs" pe
+          <li key={p.id} className="max-sm:nth-[n+5]:hidden">
             <PackTicket p={p} href={`/source/${p.sourceSlug}#p-${p.id}`} />
           </li>
         ))}
@@ -186,7 +187,7 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
       {...(href ? {} : { prefetch: false })}
       className="group flex gap-3.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 transition-colors hover:border-accent-400/40 hover:bg-white/[0.035]"
     >
-      <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-[68px] shrink-0 overflow-hidden rounded-xl bg-ink-800">
+      <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-xl bg-ink-800 sm:w-[68px]">
         <Image src={p.image} alt="" fill sizes="96px" className="object-cover object-top transition-transform duration-500 group-hover:scale-105" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col py-0.5">
@@ -216,21 +217,26 @@ export function CreatorKit() {
   return (
     <section className="shell">
       <CfHeading id="kit" title="Creator kit" text="Everything else your edit needs, in one place." href="/resources" linkLabel="Open the kit" />
-      <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {items.map((it) => (
           <li key={it.key}>
             <Link
               href={it.href}
-              className="group flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[linear-gradient(160deg,rgb(255_255_255/0.035),transparent_60%)] p-5 transition-colors hover:border-accent-400/40"
+              // Phone: patli row (icon | naam + ek line); sm+: card
+              className="group flex h-full items-center gap-4 rounded-2xl border border-white/[0.07] bg-[linear-gradient(160deg,rgb(255_255_255/0.035),transparent_60%)] p-3.5 transition-colors hover:border-accent-400/40 sm:flex-col sm:items-stretch sm:gap-0 sm:p-5"
             >
-              <span className="flex items-center justify-between">
+              <span className="flex shrink-0 items-center justify-between">
                 <span className="grid size-10 place-items-center rounded-xl bg-accent-400/10 text-accent-300 transition-colors group-hover:bg-accent-400 group-hover:text-on-accent">
                   {it.icon}
                 </span>
-                <span className="font-mono text-[10.5px] text-white/40">{it.count}</span>
+                <span className="font-mono text-[10.5px] text-white/40 max-sm:hidden">{it.count}</span>
               </span>
-              <span className="mt-6 text-[15px] font-semibold text-white">{it.label}</span>
-              <span className="mt-1 text-[12.5px] leading-snug text-white/50">{it.text}</span>
+              <span className="flex min-w-0 flex-col sm:mt-6">
+                <span className="text-[15px] font-semibold text-white">
+                  {it.label} <span className="ml-1 font-mono text-[10.5px] font-normal text-white/40 sm:hidden">{it.count}</span>
+                </span>
+                <span className="mt-1 text-[12.5px] leading-snug text-white/50 max-sm:truncate">{it.text}</span>
+              </span>
             </Link>
           </li>
         ))}
