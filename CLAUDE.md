@@ -252,6 +252,40 @@
 - **13 Dec, item 18 done:** Email Routing rule `dmca@l4packs.com` → `l4packs.admin@gmail.com`
   (Ravish, dashboard). `emails.dmca` in `site-nav.ts`, used on /dmca and the Contact copyright card.
 
+- **13 Dec: DESIGN PHASE OFFICIALLY COMPLETE (client).** Legal / creator rules / form text get
+  finalised later, during development. He sent the admin panel + creator permission spec →
+  **`docs/admin-panel-requirements.md`**. Next: send him a **development roadmap** (covers every
+  earlier requirement + Discord server integration) and our suggestions (add / improve / remove)
+  **before** backend work starts. Shop postponed, no creator analytics.
+- **14 Dec:** roadmap sent; client: website part looks good, wants a **separate Discord bot
+  roadmap** first. Bot must do: pack search, music / SFX search, requests, creator applications
+  (both land in the admin panel), announcements **only for new sources**, creator + premium role
+  sync, support tickets, request / application status DMs. Our draft: HTTP-interactions bot on
+  Cloudflare (no gateway), slash commands + modals, tickets = private channels + transcripts.
+  ⚠️ His Discord status said "i am hacked again": owner access = his Discord login → push 2FA,
+  plan re-auth for sensitive admin actions + "log out all sessions".
+- **14 Dec: ROADMAP APPROVED → `docs/roadmap.md` (website Phases 1–9 + Discord D1–D6) is the
+  plan; his decisions verbatim in `docs/roadmap-decisions.md`.** Researched the editpacks server
+  (bots use prefix cmds `ep`/`-s`/`-v`, ticket dropdown, apply button → site, new-source posts,
+  priority-requests forum for premium + boosters). Ours: HTTP-interactions slash commands.
+  No audio grabber, no leveling / voice, no trusted-creator publishing, tickets staff-only.
+  **Next: Phase 1** (roles + per-person permissions, `/admin` shell, users/staff/creator
+  permission pages, ban/suspend, audit log, staging env) → share with client to test.
+- **14 Dec: client moved to a NEW Discord account (old one was compromised). All done + deployed:**
+  - New owner Discord id `1581936504761098322` ("𝚅𝚒𝚜𝚑𝚎𝚜𝚑", aka.laxy) = prod `OWNER_DISCORD_IDS`;
+    he logged in and is `owner` in remote D1. Old account `1238346124444831764` → `user`, sessions
+    deleted. Never give the old id access again.
+  - Developer team "L4Packs" ownership moved to the new account (old one removed); Ravish still a
+    member. Same app / client id. **`DISCORD_CLIENT_SECRET` rotated** (prod secret + `.dev.vars`),
+    login tested. No bot exists yet: create the bot under this app in Discord phase D1.
+  - New L4Packs Discord server made by the new account ("L4Packs Website"; invite
+    `discord.gg/Fpgf6smjv`, Ravish joined). Not on the site yet (`social.discord` still null).
+  - Remote D1 writes worked from Claude this time (`wrangler d1 execute --remote --file`).
+  - Fix: phone showed the site unstyled after a deploy (old cached HTML → old CSS hashes 404).
+    `STYLE_GUARD` inline script in `app/layout.tsx` `<head>` reloads once (60 s guard) if
+    `--gutter` is missing. Live.
+  - **Phase 1 starts 15 Dec (new session).** Client said "go ahead with phase 1".
+
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
 **What happened (4 Dec):**
@@ -448,7 +482,7 @@ for approval first, then roll out page by page. No extra price was mentioned.
     (`1578273836703416443`, also named "L4Packs") was deleted on 5 Dec.
   - Redirects: `http://localhost:3000/api/auth/callback/discord` + `https://l4packs.com/...` (same path).
   - Login only works on those two origins (not workers.dev, not `npm run preview` :8787).
-- `OWNER_DISCORD_IDS`: prod (`wrangler.jsonc`) = client only (`1238346124444831764`); local
+- `OWNER_DISCORD_IDS`: prod (`wrangler.jsonc`) = client only: NEW account `1581936504761098322` since 14 Dec (old `1238346124444831764` was compromised, demoted); local
   `.dev.vars` = Ravish + client. On prod Ravish is a normal user until the owner grants more.
 - Remote D1 has migration 0008 (Ravish ran it, 5 Dec). Prod secrets set: BETTER_AUTH_SECRET,
   DISCORD_CLIENT_SECRET. **Gotcha:** in Git Bash, `node … | wrangler secret put` uploads an EMPTY

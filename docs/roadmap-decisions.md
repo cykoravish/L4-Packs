@@ -1,0 +1,79 @@
+# Client final roadmap decisions (14 Dec 2026, verbatim)
+
+```text
+thanks bro i have reviewed both the backend and discord roadmaps and everything looks good to me
+
+here are my final decisions and a few clarifications
+
+1. Discord Auto Join
+
+* yes we can enable automatic server joining during website login with user consent
+
+2. Staff Permissions
+
+* i want customizable permissions for each staff member
+* i should be able to decide who can manage content requests reports and support tickets
+* final upload approval and sensitive settings should remain under my control
+* creators should not have access to staff features unless i specifically grant permission
+
+3. Duplicate ScenePacks
+
+* your suggested duplicate detection system is fine
+* i should also be able to manually allow exceptions when needed
+
+4. Discord Roles & Server Structure
+
+* your suggested role and channel structure is fine
+* we can finalize the channel names and layout during development
+* website upload permissions should remain individually customizable as previously discussed
+* automatic public announcements should only be sent when a new source is published
+* other announcements can be posted manually
+* onboarding and optional notification roles are fine
+* AutoMod and spam protection should be included
+* private staff logs should be included
+* leveling and join to create voice channels are not needed for now
+
+5. Discord Search
+
+* include search functionality for all available resource types including pictures and tutorials
+* keep the system flexible enough to support future resource types
+* all downloads should go through the website
+
+6. Support Tickets
+
+* only the owner and authorized staff should handle support tickets
+* normal creators should not have access to tickets
+
+7. Priority Requests
+
+* yes we can provide priority requests for premium members and server boosters
+* premium pricing and payment methods can be finalized later
+
+8. Upload Approvals
+
+* we do not need the trusted creator direct publishing option
+* every creator upload must go through my approval before being published
+
+9. Additional Technical Requirements
+
+* please clarify how download limits will work with external Mega and Google Drive links
+* track individual pack views and downloads separately from overall website traffic
+* include storage limits and incomplete upload cleanup
+* include Cloudflare usage and cost monitoring
+* preserve old website links during migration wherever possible
+* use a separate testing environment before making major changes to the live website
+* make sure the Discord bot hosting supports all required features reliably
+
+10. Discord Server Access
+
+i will create the dedicated L4Packs Discord server and provide you with the required permissions for setting up the bot and channels
+
+everything else in both roadmaps looks good to me
+
+please update the roadmaps with these decisions and you can proceed with phase 1
+
+keep sharing progress after every phase so i can review and test everything before we move forward
+
+also if you have any better ideas or technical suggestions during development feel free to discuss them with me
+
+```
