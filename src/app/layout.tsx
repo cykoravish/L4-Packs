@@ -62,6 +62,11 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
+// Naye deploy ke baad purani CSS files hat jaati hain. Phone ne purana HTML (cache / band tab) dobara khola toh
+// woh purani CSS maangta hai → 404 → page bina style ke dikhta hai. Ye check karta hai ki CSS laga ya nahi
+// (globals.css ka --gutter); nahi laga toh ek baar reload (naya HTML + nayi CSS). 60 s guard = reload loop nahi.
+const STYLE_GUARD = `(function(){var K="l4-css-reload";function ok(){return getComputedStyle(document.documentElement).getPropertyValue("--gutter").trim()!==""}function fix(){if(ok())return;try{var t=+sessionStorage.getItem(K)||0;if(Date.now()-t<6e4)return;sessionStorage.setItem(K,String(Date.now()))}catch(e){return}location.reload()}addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="LINK"&&l.rel==="stylesheet")setTimeout(fix,0)},true);addEventListener("load",fix);addEventListener("pageshow",function(e){if(e.persisted)fix()})})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   // posters media.l4packs.com se aate hain: HTML aate hi wahan ka connection (DNS + TLS) shuru, pehli image ka wait kam
   if (MEDIA_URL) preconnect(MEDIA_URL);
@@ -70,6 +75,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${bricolage.variable} ${geist.variable} ${geistMono.variable} antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: STYLE_GUARD }} />
+      </head>
       <body className="min-h-dvh overflow-x-clip">
         {children}
       </body>
