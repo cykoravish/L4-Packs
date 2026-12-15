@@ -4,6 +4,7 @@ import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { latestMembers, userTotals } from "@/db/queries/admin";
 import { listAudit } from "@/db/queries/audit";
+import { packTotals } from "@/db/queries/packs";
 import { storageUsage } from "@/db/queries/uploads";
 import { requireAdmin } from "@/lib/guard";
 import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
@@ -11,18 +12,18 @@ import { WARN_AT } from "@/lib/upload-rules";
 import { formatSize } from "@/lib/utils";
 
 /**
- * Overview (client spec §8). Sirf asli numbers: jo abhi track nahi hota (uploads, downloads, views,
- * approvals) wahan "—" + kab shuru hoga. DB ke packs abhi demo hain, unki ginti yahan nahi dikhate.
+ * Overview (client spec §8). Sirf asli numbers: jo abhi track nahi hota (downloads, views) wahan "—" + kab shuru hoga. DB ke packs abhi demo hain, unki ginti yahan nahi dikhate.
  */
 export default async function AdminOverview() {
   const actor = await requireAdmin();
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
-  const [totals, members, activity, storage] = await Promise.all([
+  const [totals, members, activity, storage, packs] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
     owner ? storageUsage() : null,
+    owner ? packTotals() : null,
   ]);
 
   return (
@@ -51,10 +52,10 @@ export default async function AdminOverview() {
             value={totals.total}
             note={totals.newThisWeek > 0 ? `+${totals.newThisWeek} this week` : "No new users this week"}
           />
-          <StatCard icon={<Upload />} label="Uploads" note="Counts once uploads open" />
+          <StatCard icon={<Upload />} label="Uploads" value={packs?.total} note="Packs added from this panel" />
           <StatCard icon={<Download />} label="Downloads" note="Counts once downloads are live" />
           <StatCard icon={<Eye />} label="Views" note="Counts once real packs are live" />
-          <StatCard icon={<Hourglass />} label="Approvals" note="Starts with creator uploads" />
+          <StatCard icon={<Hourglass />} label="Approvals" value={packs?.pending} note={packs?.pending ? "Waiting for you" : "Nothing is waiting"} />
         </section>
       )}
 

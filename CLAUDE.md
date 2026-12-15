@@ -375,7 +375,7 @@
   - New admin actions use `runAction()` (`lib/admin-action.ts`). `ConfirmDialog` has its own `<form>`:
     never render it inside another form (the button silently does nothing).
   - Public pages still read mock data until Phase 4, so edits here don't show on the site yet.
-- **15 Dec: Phase 2 step 2 (big file uploads + storage limits) done (NOT committed, NOT deployed).**
+- **15 Dec: Phase 2 step 2 (big file uploads + storage limits) done (committed, NOT deployed).**
   - ⚠️ Migration `0011_uploads.sql` (`uploads`, `upload_parts`, `settings`) is only on **local** D1.
   - **`worker.ts` is now the Worker entry** (`wrangler.jsonc` `main`): it takes `/api/upload/part` itself
     (OpenNext would buffer every part in memory) and runs the daily cron cleanup; the rest goes to OpenNext.
@@ -393,8 +393,23 @@
     unused files. Warning at 80% here and on the Overview.
   - Tested on the real Worker locally, including a 5 GB file. Not yet tested on real Cloudflare (CPU limits).
   - Worker test: `npx opennextjs-cloudflare build`, then `npx wrangler dev --port 8787 --test-scheduled`.
-  - Phase 2 left: 3 pack upload form + duplicate check → 4 music / SFX / pictures … →
-    5 approval queue → 6 All content (edit, hide, trash, bulk, homepage featured).
+- **15 Dec: Phase 2 step 3 (pack upload form + duplicate check) done (NOT committed, NOT deployed).**
+  - ⚠️ Migration `0012_pack_uploads.sql` is only on **local** D1. It rebuilds `packs` + `pack_downloads` with the
+    spec fields and already has what steps 5–6 need: status pending / rejected / hidden, `reject_reason`,
+    `deleted_at` (trash). New table `pack_clips` (separate clips: number, size, crc32, length, thumbnail).
+  - `/admin/upload/pack` (access `upload.pack` = any pack category). Owner → `published`; everyone else →
+    `pending`. The old demo form is deleted, `/account/uploads/new` redirects here.
+  - Rules `lib/pack-rules.ts`, save + duplicate SQL `db/queries/packs.ts`, form `components/admin/pack-form.tsx`
+    (`form-steps`, `pick-box`). The form lives in a module variable, so it survives visiting another admin page.
+  - `lib/video-probe.ts`: the browser reads length, resolution and a frame from the file (thumbnail, clip previews).
+    Files it can't open (some MKV / HEVC) → the form asks for the length. Clip thumbs = one size, `/media/clip/<id>.webp`.
+  - Duplicate = client's rule, quality doesn't matter; `seasonKey()` makes "S1 EP2" = "s01e02". Same Mega / Drive link
+    counts too. Owner ticks "Publish it anyway" (`duplicate_ok`); a creator writes a reason (`duplicate_note`), the owner decides.
+    Packs with `uploaded_by` NULL are the seeded demo packs: ignored here and in the Overview counts. Remove them in Phase 4.
+  - A creator's new character name waits in `packs.new_character`. **Approving (step 5) must create / match the
+    character**, check the duplicate again, and set `published_at`.
+  - Phase 2 left: 4 music / SFX / pictures … (the `resources` table needs the same new columns) →
+    5 approval queue + My uploads (edit, maybe drafts) → 6 All content (edit, hide, trash, bulk, homepage featured).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

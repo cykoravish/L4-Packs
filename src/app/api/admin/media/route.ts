@@ -1,12 +1,18 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { ActionError, requirePermission } from "@/lib/guard";
+import { ActionError, requireUser } from "@/lib/guard";
 import { MEDIA_FILES } from "@/lib/media";
+import { can, canUploadAnyPack } from "@/lib/permissions";
 
 /**
- * Poster / character photo upload. Browser ne sizes pehle hi bana di hain (lib/image-tools.ts): yahan sirf check
+ * Poster / character photo / pack thumbnail upload. Browser ne sizes pehle hi bana di hain (lib/image-tools.ts): yahan sirf check
  * karke public `MEDIA` bucket mein. Jawab: { src: "/media/img/<id>" }, yahi DB mein jaata hai (lib/media.ts).
+ * `clip` files: separate clips ke chhote thumbnails, kai ek saath. Jawab: { srcs: [...] } usi order mein.
  */
 const MAX = 3 * 1024 * 1024; // ek size ki file itni badi kabhi nahi banti
+const MAX_CLIP = 200 * 1024;
+const MAX_CLIPS = 20;
+// Naam kabhi nahi badalta (nayi image = naya id), toh browser / CDN saal bhar rakh sakte hain
+const meta = (contentType: string) => ({ httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" } });
 
 /** Asli type pehle bytes se (naam / header pe bharosa nahi). Safari WebP nahi bana sakta, woh JPEG bhejta hai. */
 function imageType(b: Uint8Array) {
@@ -19,7 +25,8 @@ const bad = (message: string) => Response.json({ message }, { status: 400 });
 
 export async function POST(req: Request) {
   try {
-    await requirePermission("content.manage");
+    const actor = await requireUser();
+    if (!can(actor, "content.manage") && !canUploadAnyPack(actor)) throw new ActionError("forbidden", "You don't have permission to do this.");
   } catch (e) {
     if (e instanceof ActionError) return Response.json({ message: e.message }, { status: e.status });
     throw e;
@@ -27,6 +34,22 @@ export async function POST(req: Request) {
   if (Number(req.headers.get("content-length") ?? 0) > MAX * MEDIA_FILES.length) return bad("That image is too large.");
   const form = await req.formData().catch(() => null);
   if (!form) return bad("The upload failed. Try again.");
+
+  const { env } = await getCloudflareContext({ async: true });
+  const clips = form.getAll("clip");
+  if (clips.length) {
+    if (clips.length > MAX_CLIPS) return bad("Too many images at once.");
+    const ready: { key: string; bytes: Uint8Array<ArrayBuffer>; type: string }[] = [];
+    for (const f of clips) {
+      if (!(f instanceof File) || f.size > MAX_CLIP) return bad("A clip image couldn't be used.");
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const type = imageType(bytes);
+      if (!type) return bad("A clip image couldn't be used.");
+      ready.push({ key: `clip/${crypto.randomUUID()}.webp`, bytes, type });
+    }
+    await Promise.all(ready.map((f) => env.MEDIA.put(f.key, f.bytes, meta(f.type))));
+    return Response.json({ srcs: ready.map((f) => `/media/${f.key}`) });
+  }
 
   const files: { name: string; bytes: Uint8Array<ArrayBuffer>; type: string }[] = [];
   for (const name of MEDIA_FILES) {
@@ -38,15 +61,9 @@ export async function POST(req: Request) {
     files.push({ name, bytes, type });
   }
 
-  const { env } = await getCloudflareContext({ async: true });
   const key = `img/${crypto.randomUUID()}`;
   await Promise.all(
-    files.map((f) =>
-      env.MEDIA.put(`${key}/${f.name}`, f.bytes, {
-        // Naam kabhi nahi badalta (nayi image = naya id), toh browser / CDN saal bhar rakh sakte hain
-        httpMetadata: { contentType: f.type, cacheControl: "public, max-age=31536000, immutable" },
-      }),
-    ),
+    files.map((f) => env.MEDIA.put(`${key}/${f.name}`, f.bytes, meta(f.type))),
   );
   return Response.json({ src: `/media/${key}` });
 }

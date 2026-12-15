@@ -6,7 +6,8 @@ import { can, canUploadAnyPack, isOwner, resourcePermissions, type Access, type 
  * Naya section bane: page banao, phir yahan `ready: true`. Tab tak "Soon" dikhta hai, link nahi banta.
  */
 
-export type AdminAccess = Permission | "owner" | "panel"; // "panel" = jo bhi panel khol sakta hai
+// "panel" = jo bhi panel khol sakta hai, "upload.pack" = kam se kam ek category mein pack upload kar sakta hai
+export type AdminAccess = Permission | "owner" | "panel" | "upload.pack";
 
 type Item = { key: string; label: string; href: string; access: AdminAccess; ready?: boolean };
 
@@ -15,6 +16,7 @@ const groups = [
   {
     title: "Content",
     items: [
+      { key: "upload", label: "Upload", href: "/admin/upload/pack", access: "owner", ready: true },
       { key: "content", label: "All content", href: "/admin/content", access: "content.manage" },
       { key: "sources", label: "Sources & categories", href: "/admin/sources", access: "content.manage", ready: true },
       { key: "approvals", label: "Upload approvals", href: "/admin/approvals", access: "owner" },
@@ -58,7 +60,7 @@ export type AdminNavItem = { key: AdminKey; label: string; href: string; ready: 
 export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 
 export const hasAdminAccess = (u: Access, access: AdminAccess) =>
-  access === "panel" ? true : access === "owner" ? isOwner(u) : can(u, access);
+  access === "panel" ? true : access === "owner" ? isOwner(u) : access === "upload.pack" ? canUploadAnyPack(u) : can(u, access);
 
 /** Is bande ka sidebar. Creator ko sirf uske upload sections + My uploads (client spec §5, §19). */
 export function adminNav(u: Access): AdminNavGroup[] {
@@ -68,7 +70,7 @@ export function adminNav(u: Access): AdminNavGroup[] {
       .filter((i) => hasAdminAccess(u, i.access))
       .map((i) => ({ key: i.key as AdminKey, label: i.label, href: i.href, ready: i.ready ?? false })),
   }));
-  // Owner apna content "All content" se jodega, isliye yeh group use nahi dikhta
+  // Owner ke liye ek hi "Upload" item hai (Content group mein), isliye yeh group use nahi dikhta
   const uploads: { key: "upload.pack" | ResourcePermission; label: string }[] = [
     // Category form ke andar chunte hain, isliye packs ka ek hi item
     ...(canUploadAnyPack(u) ? [{ key: "upload.pack" as const, label: "Scenepacks & clip packs" }] : []),
@@ -82,7 +84,7 @@ export function adminNav(u: Access): AdminNavGroup[] {
           key,
           label,
           href: `/admin/upload/${key.slice("upload.".length)}`,
-          ready: false,
+          ready: key === "upload.pack",
         })),
         { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: false },
       ],

@@ -8,6 +8,7 @@ import {
   Award,
   ChartColumn,
   ClipboardCheck,
+  CloudUpload,
   Download,
   Film,
   Flag,
@@ -45,6 +46,7 @@ import { AdminLink as Link } from "./admin-link";
 
 const icons: Record<AdminKey, React.ComponentType<{ className?: string }>> = {
   overview: LayoutDashboard,
+  upload: CloudUpload,
   content: Layers,
   sources: Library,
   approvals: ClipboardCheck,

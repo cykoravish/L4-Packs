@@ -1,11 +1,11 @@
 import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
-import { mediaKey } from "@/lib/media";
 import { can } from "@/lib/permissions";
 import { isRef } from "@/lib/source-info";
 import { slugify } from "@/lib/utils";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
+import { imageUrl, invalid, isUnique, text } from "./clean";
 
 // Sources, characters, categories (admin). Likhne wali har query pehle mustManage() karti hai: kisi action
 // mein guard lagana reh jaaye tab bhi kuch na bigde.
@@ -13,22 +13,6 @@ import { auditAfterChange } from "./audit";
 function mustManage(actor: Actor) {
   if (!can(actor, "content.manage")) throw new ActionError("forbidden", "You don't have permission to manage content.");
 }
-const invalid = (message: string) => new ActionError("invalid", message);
-
-/** Browser se aayi value: string hi ho, trim, lambai check */
-function text(v: unknown, name: string, max: number, required = true) {
-  const t = typeof v === "string" ? v.trim().replace(/[ \t]+/g, " ") : "";
-  if (required && !t) throw invalid(`${name} is missing.`);
-  if (t.length > max) throw invalid(`${name} is too long (max ${max} characters).`);
-  return t;
-}
-/** Sirf hamare bucket ki ya TMDB / AniList / Steam ki image, koi bhi link nahi */
-function imageUrl(v: unknown) {
-  if (v === null || v === undefined || v === "") return null;
-  if (typeof v !== "string" || !mediaKey(v)) throw invalid("That image can't be used. Upload it again.");
-  return v;
-}
-const isUnique = (e: unknown, column: string) => String((e as Error)?.message).includes(`UNIQUE constraint failed: ${column}`);
 const isForeignKey = (e: unknown) => String((e as Error)?.message).includes("FOREIGN KEY constraint failed");
 
 /* ---------------- Padhna ---------------- */

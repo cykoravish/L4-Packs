@@ -58,7 +58,7 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
       `SELECT id, actor_id, actor_name, action, target_type, target_id, target_label, details, created_at, count(*) OVER () AS total
        FROM audit_log
        WHERE (?1 IS NULL OR (target_type = 'user' AND target_id = ?1))
-         AND (?2 IS NULL OR action = ?2 OR (?2 = 'content' AND target_type IN ('source', 'category')))
+         AND (?2 IS NULL OR action = ?2 OR (?2 = 'content' AND target_type IN ('source', 'category', 'pack')))
          AND (?3 = '' OR instr(lower(actor_name), lower(?3)) > 0 OR instr(lower(target_label), lower(?3)) > 0)
        ORDER BY id DESC LIMIT ?4 OFFSET ?5`,
     )
@@ -126,6 +126,12 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "character.add") return { text: "added characters to", note: Array.isArray(d.names) ? d.names.join(", ") : null };
   if (action === "character.update") return { text: "edited a character in", note: d.to ? `${d.name} to ${d.to}` : String(d.name) };
   if (action === "character.delete") return { text: "deleted a character from", note: String(d.name) };
+  // Packs (queries/packs.ts)
+  if (action === "pack.create")
+    return {
+      text: d.status === "published" ? "published a pack:" : "sent a pack for approval:",
+      note: [d.kind, d.duplicate && (d.status === "published" ? "Duplicate allowed" : "Duplicate, asked for an exception")].filter(Boolean).join(". "),
+    };
   if (action === "category.update") return { text: "edited the category", note: null };
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };
   if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };

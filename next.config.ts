@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/lab/c/source/:slug", destination: "/source/:slug", permanent: true },
+      // Upload ab admin panel mein hai (15 Dec)
+      { source: "/account/uploads/new", destination: "/admin/upload/pack", permanent: false },
       { source: "/lab/:path*", destination: "/", permanent: true },
     ];
   },

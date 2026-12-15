@@ -258,7 +258,7 @@ export function UploadsView() {
         text={`${uploads.length} packs · ${formatCount(downloads)} downloads on published packs`}
         action={
           canUploadPacks(user) && (
-            <Link href="/account/uploads/new" className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
+            <Link href="/admin/upload/pack" prefetch={false} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
               <Upload className="size-4" /> Upload a pack
             </Link>
           )

@@ -37,8 +37,14 @@ export function mediaKey(src: string): string | null {
   return null;
 }
 
+/** Separate clips ke chhote thumbnails: ek hi size, upload ke waqt browser banata hai (lib/video-probe.ts) */
+const CLIP_THUMB = /^\/media\/(clip\/[\w-]+\.webp)$/;
+export const isClipThumb = (src: string) => CLIP_THUMB.test(src);
+
 /** next/image loader ke liye: R2 pe sabse chhoti fit width, warna null */
 export function mediaSrc(src: string, width: number): string | null {
+  const clip = src.match(CLIP_THUMB);
+  if (clip) return `${UPLOADS_URL}/${clip[1]}`;
   const key = mediaKey(src);
   const base = key && baseFor(key);
   if (!base) return null;

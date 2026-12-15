@@ -1,22 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, CircleAlert, CloudUpload, Pause, Play, RotateCcw, X } from "lucide-react";
 import { uploadKinds, type UnfinishedUpload, type UploadKind } from "@/lib/upload-rules";
 import { addFiles, pauseUploads, removeUploads, resumeUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn, formatSize } from "@/lib/utils";
+
+/** "clip 2" pehle, "clip 10" baad mein */
+export const byName = (items: readonly UploadItem[]) => [...items].sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
 
 /**
  * Files chunna + progress, har upload form ke liye. Form `useUploads(scope)` se dekhta hai ki sab "done" hain,
  * aur save karte waqt `uploadId` bhejta hai.
  */
 export function FileUploads({ scope, kind, multiple = false, label }: { scope: string; kind: UploadKind; multiple?: boolean; label: string }) {
-  const { items, speed } = useUploads(scope);
+  const { items: added, speed } = useUploads(scope);
+  // Clips ka number naam ke order se banta hai (byName), list bhi wahi dikhaye
+  const items = useMemo(() => (kind === "clip" ? byName(added) : added), [added, kind]);
   const [over, setOver] = useState(false);
   const { types } = uploadKinds[kind];
   const add = (list: FileList | null) => {
-    // "clip 2" pehle, "clip 10" baad mein
-    const files = [...(list ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const files = [...(list ?? [])];
     if (files.length) addFiles(scope, kind, multiple ? files : files.slice(0, 1));
   };
 
@@ -66,8 +70,8 @@ export function FileUploads({ scope, kind, multiple = false, label }: { scope: s
             items.length > 6 && "max-h-96 overflow-y-auto overscroll-contain",
           )}
         >
-          {items.map((i) => (
-            <Row key={i.id} item={i} speed={items.length === 1 ? speed : 0} />
+          {items.map((i, n) => (
+            <Row key={i.id} item={i} number={kind === "clip" ? n + 1 : undefined} speed={items.length === 1 ? speed : 0} />
           ))}
         </ul>
       )}
@@ -105,13 +109,14 @@ function statusText(i: UploadItem, speed: number) {
 
 const iconButton = "grid size-9 shrink-0 place-items-center rounded-lg text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white";
 
-function Row({ item: i, speed }: { item: UploadItem; speed: number }) {
+function Row({ item: i, number, speed }: { item: UploadItem; number?: number; speed: number }) {
   const share = i.file.size ? i.sent / i.file.size : 0;
   const open = going(i) || i.state === "paused";
   const percent = Math.floor(share * 100);
   const tone = i.state === "error" ? "text-rose-200" : i.state === "retrying" ? "text-amber-200" : "text-white/50";
   return (
     <li className="flex items-center gap-1 py-2.5 pr-2 pl-3.5">
+      {number && <span className="mr-2 w-7 shrink-0 font-mono text-[12px] text-accent-300">{String(number).padStart(2, "0")}</span>}
       <div className="min-w-0 flex-1 pr-1">
         <p className="flex items-center gap-2 text-[13px] text-white/90">
           {i.state === "done" && <Check aria-label="Uploaded" className="size-4 shrink-0 text-accent-300" />}

@@ -108,8 +108,9 @@ async function finish(env: Env, t: Ticket, crc32: number | null) {
   return json(200, { ready: true });
 }
 
-/** Kisi pack / resource mein lagi file kabhi delete nahi hoti. `u` = uploads. Clips ki table bane toh yahan jodna. */
+/** Kisi pack / resource mein lagi file kabhi delete nahi hoti. `u` = uploads. Files wali nayi table bane toh yahan jodna. */
 export const UNUSED = `NOT EXISTS (SELECT 1 FROM packs p WHERE p.file_key = u.file_key)
+  AND NOT EXISTS (SELECT 1 FROM pack_clips pc WHERE pc.file_key = u.file_key)
   AND NOT EXISTS (SELECT 1 FROM resources r WHERE r.file_key = u.file_key)`;
 
 /**

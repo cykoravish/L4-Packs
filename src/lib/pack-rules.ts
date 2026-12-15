@@ -1,0 +1,124 @@
+/** Pack upload ke rules, browser aur server dono ke liye (docs/pack-system-spec.md). Asli rok: db/queries/packs.ts */
+
+export type PackKind = "scenepack" | "clippack";
+export type ScenepackType = "normal" | "parallel" | "custom";
+export type Processing = "raw" | "upscaled" | "interpolated" | "upscaled-interpolated";
+export type ClipFormat = "combined" | "separate";
+export type Quality = "1080p" | "2K" | "4K" | "REMUX";
+export type PackStatus = "draft" | "pending" | "rejected" | "published" | "hidden";
+
+export const scenepackTypes: Record<ScenepackType, string> = { normal: "Normal", parallel: "Parallel", custom: "Custom" };
+export const processings: Record<Processing, string> = {
+  raw: "Raw",
+  upscaled: "Upscaled",
+  interpolated: "Interpolated",
+  "upscaled-interpolated": "Upscaled + interpolated",
+};
+export const qualities: readonly Quality[] = ["1080p", "2K", "4K", "REMUX"];
+export const isOneOf = <T extends string>(map: Record<T, unknown>, v: unknown): v is T => typeof v === "string" && Object.hasOwn(map, v);
+
+/** 120 sirf tab jab frames badhaye gaye hon */
+export const fpsOptions = (p: Processing | null) => [24, 25, 30, 50, 60, ...(p?.includes("interpolated") ? [120] : [])];
+
+/** Ek pack mein itne separate clips */
+export const MAX_CLIPS = 500;
+
+/** "Fight scenes scenepack", "Clip pack, upscaled" */
+export function kindName(p: { type: PackKind; scenepackType: ScenepackType | null; customType: string | null; processing: Processing | null }) {
+  if (p.type === "clippack") return `Clip pack, ${processings[p.processing ?? "raw"].toLowerCase()}`;
+  return p.scenepackType === "custom" ? `${p.customType} scenepack` : `${scenepackTypes[p.scenepackType ?? "normal"]} scenepack`;
+}
+
+/** Sirf Mega aur Google Drive ke share links */
+export function linkHost(link: string): "mega" | "drive" | null {
+  if (!URL.canParse(link)) return null;
+  const u = new URL(link);
+  if (u.protocol !== "https:" || u.username || u.pathname.length < 2) return null;
+  if (/^(www\.)?mega\.(nz|io|co\.nz)$/.test(u.hostname)) return "mega";
+  return u.hostname === "drive.google.com" ? "drive" : null;
+}
+
+/**
+ * Season / episode ko ek hi shakal mein: "S1 EP2", "s01e02", "Season 1 Episode 2" → "s1e2". "Chapter 3" → "c3".
+ * Duplicate check isi se hota hai. "S1-2" ka dash rehta hai (season 1 se 2), warna "s12" ban jaata.
+ */
+export const seasonKey = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/seasons?/g, "s")
+    .replace(/episodes?|eps?(?=[\s.:#-]*\d)/g, "e")
+    .replace(/chapters?|ch(?=[\s.:#-]*\d)/g, "c")
+    .replace(/[–—]/g, "-")
+    .replace(/[^\p{L}\p{N}-]/gu, "")
+    .replace(/(?<!\d)-|-(?!\d)/g, "")
+    .replace(/(?<!\d)0+(?=\d)/g, "");
+
+/** "8:27" / "1:02:30" → seconds. Galat likha ho toh null */
+export function parseLength(s: string): number | null {
+  if (!/^\d{1,3}(:[0-5]\d){1,2}$/.test(s.trim())) return null;
+  return s.trim().split(":").reduce((n, part) => n * 60 + Number(part), 0) || null;
+}
+export function formatLength(seconds: number) {
+  const s = Math.round(seconds), two = (n: number) => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+}
+
+/* ---------------- Form aur server ke beech ---------------- */
+
+export type UploadSource = {
+  id: number;
+  title: string;
+  year: number | null;
+  poster: string | null;
+  categoryId: string;
+  category: string;
+  /** Asli log (actors, streamers…): "Character" ki jagah "Role or moment" */
+  people: boolean;
+  published: boolean;
+};
+export type UploadCharacter = { id: number; name: string; image: string | null };
+/** `blocked`: title hai, par is category ki permission nahi */
+export type SourceMatches = { items: UploadSource[]; blocked: { title: string; category: string } | null };
+
+export type PackInput = {
+  type: PackKind;
+  scenepackType: ScenepackType | null;
+  customType: string;
+  processing: Processing | null;
+  format: ClipFormat | null;
+  method: "upload" | "link";
+  sourceId: number;
+  /** Ya maujooda character, ya naya naam */
+  characterId: number | null;
+  newCharacter: string;
+  season: string;
+  audio: "sub" | "dub" | null;
+  quality: Quality;
+  fps: number;
+  clipCount: number;
+  description: string;
+  credit: string;
+  thumb: string;
+  seconds: number | null;
+  /** method "link" */
+  link: string;
+  linkGb: number;
+  /** method "upload": ek video, ya separate clips (order = clip number) */
+  uploadId: string | null;
+  clips: { uploadId: string; seconds: number | null; thumb: string | null }[];
+  /** Duplicate ho tab: owner seedha allow karta hai, creator wajah likhta hai */
+  allowDuplicate: boolean;
+  duplicateNote: string;
+};
+export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link">;
+export type DuplicatePack = {
+  id: number;
+  status: PackStatus;
+  quality: Quality;
+  fps: number | null;
+  season: string | null;
+  size: number | null;
+  thumb: string | null;
+  credit: string;
+  when: string;
+};

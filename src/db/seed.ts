@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { agoToHours, categories, characterSlug, describeSource, heroSlides, packs, requests, sources } from "../lib/mock-data";
 import { music, sfx, voiceLines } from "../lib/mock-resources";
+import { seasonKey } from "../lib/pack-rules";
 
 // Mock data (src/lib/mock-*.ts) se ek SQL file banata hai: .wrangler/seed.sql
 // Phir wrangler use D1 pe chalata hai (npm run db:seed = local, db:seed:remote = Cloudflare).
@@ -92,14 +93,18 @@ insert("characters", ["id", "source_id", "slug", "name", "image_url", "sort_orde
 // Mock ke total downloads ko pichhle 7 din mein baraabar baant do, taaki "Top this week" kaam kare
 insert(
   "packs",
-  ["id", "source_id", "character_id", "type", "quality", "season_label", "audio", "duration_seconds", "clips", "size_bytes",
-   "credit", "description", "host", "file_key", "external_url", "thumb_url", "status", "published_at"],
+  ["id", "source_id", "character_id", "type", "scenepack_type", "scenepack_custom", "processing", "format", "quality", "fps",
+   "season_label", "season_key", "audio", "duration_seconds", "clips", "size_bytes", "credit", "description", "host", "file_key", "external_url", "thumb_url", "status", "published_at"],
   packs.map((p, i) => {
     const { file_key, external_url } = storage(p.host, `packs/${p.id}.zip`);
+    const scenepack = p.type === "scenepack";
+    const separate = !scenepack && p.format === "separate" && p.host === "r2";
     return [
-      i + 1, sourceIds.get(p.sourceSlug), characterIds.get(`${p.sourceSlug}:${p.character}`) ?? null, p.type, p.quality,
-      p.season ?? null, p.audio ?? null, toSeconds(p.duration), p.clips ?? 0, Math.round(p.sizeGb * 1024 ** 3),
-      p.credit, p.description, p.host, file_key, external_url, p.thumb, "published", agoToTs(p.ago),
+      i + 1, sourceIds.get(p.sourceSlug), characterIds.get(`${p.sourceSlug}:${p.character}`) ?? null, p.type,
+      scenepack ? (p.scenepackType ?? "normal") : null, scenepack && p.scenepackType === "custom" ? (p.customType ?? "Custom") : null,
+      scenepack ? null : (p.processing ?? "raw"), scenepack ? null : separate ? "separate" : "combined", p.quality, p.fps,
+      p.season ?? null, seasonKey(p.season ?? ""), p.audio ?? null, toSeconds(p.duration), scenepack ? 0 : (p.clips ?? 0), Math.round(p.sizeGb * 1024 ** 3),
+      p.credit, p.description, p.host, separate ? null : file_key, external_url, p.thumb, "published", agoToTs(p.ago),
     ];
   }),
 );

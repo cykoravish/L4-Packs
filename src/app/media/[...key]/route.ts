@@ -6,7 +6,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
  */
 export async function GET(_: Request, { params }: RouteContext<"/media/[...key]">) {
   const key = (await params).key.join("/");
-  if (!/^img\/[\w-]+\/(\d+\.webp|og\.jpg)$/.test(key)) return new Response("Not found", { status: 404 });
+  if (!/^(img\/[\w-]+\/(\d+\.webp|og\.jpg)|clip\/[\w-]+\.webp)$/.test(key)) return new Response("Not found", { status: 404 });
   const { env } = await getCloudflareContext({ async: true });
   const file = await env.MEDIA.get(key);
   if (!file) return new Response("Not found", { status: 404 });
