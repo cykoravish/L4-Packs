@@ -1,0 +1,28 @@
+import "server-only";
+import { ActionError, requireFresh, requireUser, type Actor } from "./guard";
+
+/** Admin ke har server action ka jawab. `value`: jab page ko kuch wapas chahiye (jaise naye source ka slug) */
+export type ActionResult<T = undefined> = { ok: true; message: string; value?: T } | { ok: false; code: string; message: string };
+
+/**
+ * Har admin server action isi se chalta hai. Inhe koi bhi seedha call kar sakta hai, isliye login yahin
+ * check hota hai; kaun kya kar sakta hai woh `job` ke andar wali query check karti hai.
+ * `fresh`: sensitive kaam (roles, ban) jinke liye 30 min se purana login nahi chalta.
+ */
+export async function runAction<T = undefined>(
+  tag: string,
+  { fresh }: { fresh: boolean },
+  job: (actor: Actor) => Promise<string | { message: string; value: T }>,
+): Promise<ActionResult<T>> {
+  try {
+    const actor = await requireUser();
+    if (fresh) requireFresh(actor);
+    const done = await job(actor);
+    return typeof done === "string" ? { ok: true, message: done } : { ok: true, ...done };
+  } catch (e) {
+    if (e instanceof ActionError) return { ok: false, code: e.code, message: e.message };
+    // Andar ki galti (SQL wagairah) browser ko nahi batate, log mein jaati hai
+    console.error(`[admin/${tag}]`, e);
+    return { ok: false, code: "failed", message: "Something went wrong and nothing was saved. Try again." };
+  }
+}

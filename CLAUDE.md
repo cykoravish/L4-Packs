@@ -359,6 +359,24 @@
     ⚠️ If categories become admin-editable, this fixed list has to follow.
   - Session `cookieCache` is OFF (it showed old roles for 5 min), so the `hooks.after` fix above is gone.
     `UserMenu` refetches the session when it opens.
+- **15 Dec: Phase 2 step 1 (sources, characters, categories) done (committed, NOT deployed).**
+  - ⚠️ Migration `0010_source_ref.sql` (`sources.external_ref`, unique) is only on **local** D1: run
+    `npm run db:migrate:remote` before the live deploy (`db:migrate:staging` for staging).
+  - Pages (`content.manage`): `/admin/sources` (search title / character, category chips, Hidden), `/new`,
+    `/[slug]` (characters + form + delete), `/categories` (text + order only; ids are fixed because
+    permissions and routes use them). Slugs never change. A title with packs can only be hidden.
+  - Auto info: AniList in the browser (`lib/anilist.ts`), Steam + TMDB on the server (`lib/lookup.ts`).
+    **TMDB needs a `TMDB_TOKEN` secret from the client's own account (not set yet, so untested).** It is free
+    for non-commercial use only; Premium + sponsors may need TMDB's permission or a paid plan. Ask the
+    client in the Phase 2 reply; until then movies / series / people are filled in by hand.
+  - Images: `lib/image-tools.ts` resizes in the browser (320/640/1280 + og.jpg) → `/api/admin/media` →
+    R2 `img/<uuid>/`; the DB stores `/media/img/<uuid>`. Outside live they are served by `/media/[...key]`
+    (`NEXT_PUBLIC_UPLOADS_URL=/media`; set it from PowerShell, Git Bash rewrites `/media` to a Windows path).
+  - New admin actions use `runAction()` (`lib/admin-action.ts`). `ConfirmDialog` has its own `<form>`:
+    never render it inside another form (the button silently does nothing).
+  - Public pages still read mock data until Phase 4, so edits here don't show on the site yet.
+  - Phase 2 left: 2 big file uploads → 3 pack upload form + duplicate check → 4 music / SFX / pictures … →
+    5 approval queue → 6 All content (edit, hide, trash, bulk, homepage featured).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

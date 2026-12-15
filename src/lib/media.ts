@@ -10,6 +10,7 @@
 
 /** R2 pe har image ki yeh widths hain (posters 2x screen pe ~500 px, backdrops 1280 tak) */
 export const MEDIA_WIDTHS = [320, 640, 1280] as const;
+export const MEDIA_FILES = [...MEDIA_WIDTHS.map((w) => `${w}.webp`), "og.jpg"];
 
 /**
  * R2 bucket `l4packs-media` ka custom domain (Ravish ne 4 Dec ko dashboard se joda, TLS 1.2+).
@@ -17,8 +18,17 @@ export const MEDIA_WIDTHS = [320, 640, 1280] as const;
  */
 export const MEDIA_URL = process.env.NEXT_PUBLIC_MEDIA_URL ?? "https://media.l4packs.com";
 
+/**
+ * Admin se upload hui images DB mein "/media/img/<id>" likhi hoti hain. Live pe yeh bhi CDN se aati hain. Local aur
+ * staging ke apne buckets hain: wahan app/media route deta hai (NEXT_PUBLIC_UPLOADS_URL=/media, dev mein apne aap).
+ */
+const UPLOADS_URL = process.env.NEXT_PUBLIC_UPLOADS_URL ?? (process.env.NODE_ENV === "development" ? "/media" : "https://media.l4packs.com");
+const baseFor = (key: string) => (key.startsWith("img/") ? UPLOADS_URL : MEDIA_URL);
+
 export function mediaKey(src: string): string | null {
-  let m = src.match(/^https:\/\/image\.tmdb\.org\/t\/p\/[^/]+\/([\w-]+)\.\w+$/);
+  let m = src.match(/^\/media\/(img\/[\w-]+)$/);
+  if (m) return m[1];
+  m = src.match(/^https:\/\/image\.tmdb\.org\/t\/p\/[^/]+\/([\w-]+)\.\w+$/);
   if (m) return `tmdb/${m[1]}`;
   m = src.match(/^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/.+\/([\w-]+)\.\w+$/);
   if (m) return `anilist/${m[1]}`;
@@ -29,15 +39,16 @@ export function mediaKey(src: string): string | null {
 
 /** next/image loader ke liye: R2 pe sabse chhoti fit width, warna null */
 export function mediaSrc(src: string, width: number): string | null {
-  if (!MEDIA_URL) return null;
   const key = mediaKey(src);
-  if (!key) return null;
+  const base = key && baseFor(key);
+  if (!base) return null;
   const w = MEDIA_WIDTHS.find((x) => x >= width) ?? MEDIA_WIDTHS[MEDIA_WIDTHS.length - 1];
-  return `${MEDIA_URL}/${key}/${w}.webp`;
+  return `${base}/${key}/${w}.webp`;
 }
 
 /** Link preview (og:image) ke liye 1200×630 JPEG, L4 mark ke saath; R2 pe nahi toh null */
 export function mediaOg(src: string): string | null {
-  const key = MEDIA_URL ? mediaKey(src) : null;
-  return key ? `${MEDIA_URL}/${key}/og.jpg` : null;
+  const key = mediaKey(src);
+  const base = key && baseFor(key);
+  return base ? `${base}/${key}/og.jpg` : null;
 }

@@ -16,6 +16,10 @@ function trim(n: number) {
 export const openSearch = (query = "") =>
   window.dispatchEvent(new CustomEvent("l4:open-search", { detail: { query } }));
 
+/** "Pokémon: The Movie!" → "pokemon-the-movie". Sirf a-z 0-9: Japanese / Korean naam khaali string deta hai */
+export const slugify = (s: string) =>
+  s.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-+|-+$/g, "");
+
 /** Milliseconds → "3h ago" */
 export function formatAgo(ms: number) {
   const hours = Math.floor(ms / 3_600_000);

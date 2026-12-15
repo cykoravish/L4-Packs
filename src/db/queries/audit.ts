@@ -41,7 +41,7 @@ type AuditRow = {
 };
 
 // Filter chips → action. Browser se sirf naam aata hai (isAuditType)
-const types = { all: null, access: "user.access", status: "user.status", logout: "user.logout" } as const;
+const types = { all: null, access: "user.access", status: "user.status", logout: "user.logout", content: "content" } as const;
 export type AuditType = keyof typeof types;
 export const isAuditType = (v: unknown): v is AuditType => typeof v === "string" && Object.hasOwn(types, v);
 
@@ -58,7 +58,7 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
       `SELECT id, actor_id, actor_name, action, target_type, target_id, target_label, details, created_at, count(*) OVER () AS total
        FROM audit_log
        WHERE (?1 IS NULL OR (target_type = 'user' AND target_id = ?1))
-         AND (?2 IS NULL OR action = ?2)
+         AND (?2 IS NULL OR action = ?2 OR (?2 = 'content' AND target_type IN ('source', 'category')))
          AND (?3 = '' OR instr(lower(actor_name), lower(?3)) > 0 OR instr(lower(target_label), lower(?3)) > 0)
        ORDER BY id DESC LIMIT ?4 OFFSET ?5`,
     )
@@ -71,8 +71,7 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
       id: r.id,
       actorId: r.actor_id,
       actor: r.actor_name,
-      // Packs, requests … ke apne admin pages banenge tab unka link yahan judega
-      targetHref: r.target_type === "user" ? `/admin/users/${r.target_id}` : null,
+      targetHref: targetHref(r),
       // Khud pe kiya (apne devices logout): naam do baar nahi
       target: self ? null : r.target_label,
       at: time.toISOString(),
@@ -81,6 +80,12 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
     };
   });
   return { items, total: results[0]?.total ?? 0 };
+}
+
+function targetHref(r: AuditRow) {
+  if (r.target_type === "user") return `/admin/users/${r.target_id}`;
+  if (r.target_type === "category") return "/admin/sources/categories";
+  return r.target_type === "source" && r.action !== "source.delete" ? `/admin/sources/${r.target_id}` : null;
 }
 
 // Panel mein 'user' role ka naam "Member" hai (access-editor.tsx)
@@ -109,5 +114,18 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
     return { text, note: [until, reason].filter(Boolean).join(". ") || null };
   }
   if (action === "user.logout") return { text: self ? "logged out their other devices" : "logged out all devices of", note: null };
+  // Sources, characters, categories (queries/sources.ts)
+  const shown = d.published === true ? "Published" : d.published === false ? "Hidden" : null;
+  if (action === "source.create") return { text: "added", note: shown };
+  if (action === "source.update") {
+    const changed = Array.isArray(d.changed) && d.changed.length ? `Changed: ${d.changed.join(", ")}` : null;
+    return { text: "edited", note: [shown, changed].filter(Boolean).join(". ") || null };
+  }
+  if (action === "source.delete") return { text: "deleted", note: null };
+  if (action === "character.add") return { text: "added characters to", note: Array.isArray(d.names) ? d.names.join(", ") : null };
+  if (action === "character.update") return { text: "edited a character in", note: d.to ? `${d.name} to ${d.to}` : String(d.name) };
+  if (action === "character.delete") return { text: "deleted a character from", note: String(d.name) };
+  if (action === "category.update") return { text: "edited the category", note: null };
+  if (action === "category.order") return { text: "changed the order of", note: null };
   return { text: action, note: null };
 }

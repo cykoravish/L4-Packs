@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ActionResult } from "@/app/admin/users/actions";
+import type { ActionResult } from "@/lib/admin-action";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,6 +14,8 @@ export function ConfirmDialog({
   title,
   confirmLabel,
   danger = false,
+  wide = false,
+  refresh = true,
   action,
   onClose,
   onDone,
@@ -22,6 +24,9 @@ export function ConfirmDialog({
   title: string;
   confirmLabel: string;
   danger?: boolean;
+  wide?: boolean;
+  /** false: kaam ke baad page waise hi badalne wala hai (jaise delete ke baad list pe) */
+  refresh?: boolean;
   action: () => Promise<ActionResult>;
   onClose: () => void;
   onDone: (message: string) => void;
@@ -46,7 +51,7 @@ export function ConfirmDialog({
       if (result.ok) {
         onDone(result.message);
         onClose();
-        router.refresh();
+        if (refresh) router.refresh();
         return;
       }
       setError(result.message);
@@ -72,7 +77,10 @@ export function ConfirmDialog({
       // dev mein React effect do baar chalata hai, us waqt ka close ignore karna hai
       onClose={() => !ref.current?.open && onClose()}
       onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
-      className="cfs-modal m-auto max-h-[calc(100dvh-2rem)] w-[min(440px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/12 bg-ink-900 p-0 text-(--fg)"
+      className={cn(
+        "cfs-modal m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-white/12 bg-ink-900 p-0 text-(--fg)",
+        wide ? "w-[min(720px,calc(100vw-2rem))]" : "w-[min(440px,calc(100vw-2rem))]",
+      )}
     >
       <form
         onSubmit={(e) => {

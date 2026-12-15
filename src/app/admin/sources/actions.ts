@@ -1,0 +1,113 @@
+"use server";
+
+import {
+  addCharacters,
+  createSource,
+  deleteCharacter,
+  deleteSource,
+  orderCategories,
+  sourceByRef,
+  updateCategory,
+  updateCharacter,
+  updateSource,
+  type CategoryInput,
+  type CharacterInput,
+  type SourceInput,
+} from "@/db/queries/sources";
+import { runAction, type ActionResult } from "@/lib/admin-action";
+import { ActionError, requirePermission } from "@/lib/guard";
+import { searchSteam, searchTmdb, steamDetails, tmdbCharacters } from "@/lib/lookup";
+import { isRef, type FoundCharacter, type FoundTitle, type Lookup } from "@/lib/source-info";
+
+// Sources, characters aur categories ke server actions. Permission db/queries/sources.ts check karta hai.
+
+const soft = { fresh: false };
+
+/** slug null = naya source. `value` = uska slug. */
+export async function saveSource(slug: string | null, input: SourceInput): Promise<ActionResult<string>> {
+  return runAction<string>("sources", soft, async (actor) => {
+    if (slug === null) return { message: "Title added", value: await createSource(actor, input) };
+    await updateSource(actor, slug, input);
+    return { message: "Saved", value: slug };
+  });
+}
+
+export async function removeSource(slug: string): Promise<ActionResult> {
+  return runAction("sources", soft, async (actor) => {
+    await deleteSource(actor, slug);
+    return "Title deleted";
+  });
+}
+
+export async function saveNewCharacters(slug: string, list: CharacterInput[]): Promise<ActionResult> {
+  return runAction("characters", soft, async (actor) => {
+    const n = await addCharacters(actor, slug, list);
+    return n === 1 ? "1 added" : `${n} added`;
+  });
+}
+
+export async function saveCharacter(id: number, input: CharacterInput): Promise<ActionResult> {
+  return runAction("characters", soft, async (actor) => {
+    await updateCharacter(actor, id, input);
+    return "Saved";
+  });
+}
+
+export async function removeCharacter(id: number): Promise<ActionResult> {
+  return runAction("characters", soft, async (actor) => {
+    await deleteCharacter(actor, id);
+    return "Deleted";
+  });
+}
+
+export async function saveCategory(id: string, input: CategoryInput): Promise<ActionResult> {
+  return runAction("categories", soft, async (actor) => {
+    await updateCategory(actor, id, input);
+    return "Saved";
+  });
+}
+
+export async function saveCategoryOrder(ids: string[]): Promise<ActionResult> {
+  return runAction("categories", soft, async (actor) => {
+    await orderCategories(actor, ids);
+    return "Order saved";
+  });
+}
+
+/* ---------- Auto info (TMDB + Steam; AniList browser se, lib/anilist.ts) ---------- */
+
+async function lookup<T>(job: () => Promise<Lookup<T>>): Promise<Lookup<T>> {
+  try {
+    await requirePermission("content.manage");
+    return await job();
+  } catch (e) {
+    if (e instanceof ActionError) return { ok: false, message: e.message };
+    console.error("[admin/lookup]", e);
+    return { ok: false, message: "The search didn't work. Try again." };
+  }
+}
+
+export async function findTitles(query: string, kind: "movie" | "tv" | "person" | "game"): Promise<Lookup<FoundTitle>> {
+  return lookup<FoundTitle>(async () => {
+    const q = String(query).trim().slice(0, 100);
+    if (q && kind === "game") return searchSteam(q);
+    if (q && (kind === "movie" || kind === "tv" || kind === "person")) return searchTmdb(q, kind);
+    return { ok: true, items: [] };
+  });
+}
+
+/** Yeh title pehle se add hai? */
+export async function findExisting(ref: string): Promise<{ slug: string; title: string } | null> {
+  await requirePermission("content.manage");
+  return sourceByRef(String(ref));
+}
+
+/** Steam ke search result mein saal + description nahi hote, chunne ke baad alag se aate hain */
+export async function gameDetails(ref: string): Promise<{ year: number | null; description: string } | null> {
+  const r = await lookup(async () => ({ ok: true, items: isRef(String(ref)) && ref.startsWith("steam:") ? [await steamDetails(ref)] : [] }));
+  return r.ok ? (r.items[0] ?? null) : null;
+}
+
+export async function findCharacters(ref: string): Promise<Lookup<FoundCharacter>> {
+  return lookup<FoundCharacter>(async () => (isRef(String(ref)) && ref.startsWith("tmdb:") ? tmdbCharacters(ref) : { ok: true, items: [] }));
+}

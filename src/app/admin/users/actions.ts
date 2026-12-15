@@ -1,7 +1,8 @@
 "use server";
 
 import { logoutUser, setUserAccess, setUserStatus } from "@/db/queries/users";
-import { ActionError, requireFresh, requireUser, type Actor } from "@/lib/guard";
+import { runAction, type ActionResult } from "@/lib/admin-action";
+import { ActionError, type Actor } from "@/lib/guard";
 import type { Permission, Role } from "@/lib/permissions";
 
 /**
@@ -9,20 +10,7 @@ import type { Permission, Role } from "@/lib/permissions";
  * fresh login check karta hai, aur kaun kis pe kya kar sakta hai woh db/queries/users.ts check karta hai.
  */
 
-export type ActionResult = { ok: true; message: string } | { ok: false; code: string; message: string };
-
-async function run(job: (actor: Actor) => Promise<string>): Promise<ActionResult> {
-  try {
-    const actor = await requireUser();
-    requireFresh(actor);
-    return { ok: true, message: await job(actor) };
-  } catch (e) {
-    if (e instanceof ActionError) return { ok: false, code: e.code, message: e.message };
-    // Andar ki galti (SQL wagairah) browser ko nahi batate, log mein jaati hai
-    console.error("[admin/users]", e);
-    return { ok: false, code: "failed", message: "Something went wrong and nothing was saved. Try again." };
-  }
-}
+const run = (job: (actor: Actor) => Promise<string>): Promise<ActionResult> => runAction("users", { fresh: true }, job);
 
 export async function saveAccess(userId: string, next: { role: Role; permissions: readonly Permission[] }) {
   return run(async (actor) => {

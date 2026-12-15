@@ -18,6 +18,7 @@ const typeLabels: [AuditType, string][] = [
   ["access", "Roles and permissions"],
   ["status", "Suspensions and bans"],
   ["logout", "Log outs"],
+  ["content", "Content"],
 ];
 
 /** Kisne, kab, kya badla (client spec §18). Sirf padhne ke liye: yahan se kuch badalta ya mitta nahi. */
