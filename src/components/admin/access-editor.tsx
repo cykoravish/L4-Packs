@@ -4,7 +4,9 @@ import { useState } from "react";
 import { saveAccess } from "@/app/admin/users/actions";
 import {
   accessDiff,
-  permissionLabel,
+  packPermissions,
+  permissionLabels,
+  resourcePermissions,
   staffPermissions,
   uploadPermissions,
   type Permission,
@@ -35,9 +37,9 @@ export function AccessEditor({ userId, name, role, permissions, fresh }: Props) 
   const next = { role: draftRole, permissions: draftRole === "user" ? [] : draft };
   const diff = accessDiff({ role, permissions }, next);
   const dirty = diff.roleChanged || diff.added.length > 0 || diff.removed.length > 0;
-  const toggle = (p: Permission) => {
+  const set = (list: readonly Permission[], on: boolean) => {
     setDone(null);
-    setDraft((d) => (d.includes(p) ? d.filter((x) => x !== p) : [...d, p]));
+    setDraft((d) => [...d.filter((p) => !list.includes(p)), ...(on ? list : [])]);
   };
 
   return (
@@ -68,8 +70,11 @@ export function AccessEditor({ userId, name, role, permissions, fresh }: Props) 
         <p className="mt-4 text-[13px] text-white/55">Choose Creator or Staff to turn on permissions.</p>
       ) : (
         <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
-          <Group title="Can upload" labels={uploadPermissions} on={draft} toggle={toggle} />
-          <Group title="Can manage" labels={staffPermissions} on={draft} toggle={toggle} />
+          <Group title="Scenepacks & clip packs" labels={packPermissions} on={draft} set={set} all />
+          <div className="grid content-start gap-y-5">
+            <Group title="Creator kit" labels={resourcePermissions} on={draft} set={set} />
+            <Group title="Can manage" labels={staffPermissions} on={draft} set={set} />
+          </div>
         </div>
       )}
 
@@ -111,14 +116,14 @@ export function AccessEditor({ userId, name, role, permissions, fresh }: Props) 
                 Role: {roleLabel(role)} to <b className="font-semibold text-white">{roleLabel(draftRole)}</b>
               </li>
             )}
-            {diff.added.map((p) => (
-              <li key={p}>
-                <span className="text-accent-300">Turn on:</span> {permissionLabel(p)}
+            {permissionLabels(diff.added).map((label) => (
+              <li key={label}>
+                <span className="text-accent-300">Turn on:</span> {label}
               </li>
             ))}
-            {diff.removed.map((p) => (
-              <li key={p}>
-                <span className="text-rose-300">Turn off:</span> {permissionLabel(p)}
+            {permissionLabels(diff.removed).map((label) => (
+              <li key={label}>
+                <span className="text-rose-300">Turn off:</span> {label}
               </li>
             ))}
           </ul>
@@ -136,16 +141,27 @@ function Group({
   title,
   labels,
   on,
-  toggle,
+  set,
+  all = false,
 }: {
   title: string;
   labels: Partial<Record<Permission, string>>;
   on: readonly Permission[];
-  toggle: (p: Permission) => void;
+  set: (list: readonly Permission[], on: boolean) => void;
+  all?: boolean; // "Turn on all" button
 }) {
+  const keys = Object.keys(labels) as Permission[];
+  const allOn = keys.every((p) => on.includes(p));
   return (
     <fieldset className="min-w-0">
-      <legend className="text-[12.5px] font-medium text-white/55">{title}</legend>
+      <legend className="contents">
+        <span className="text-[12.5px] font-medium text-white/55">{title}</span>
+      </legend>
+      {all && (
+        <button type="button" onClick={() => set(keys, !allOn)} className="float-right mt-1 text-[12.5px] font-medium text-accent-300 hover:text-accent-200">
+          {allOn ? "Turn off all" : "Turn on all"}
+        </button>
+      )}
       <div className="mt-1 divide-y divide-white/[0.06]">
         {(Object.entries(labels) as [Permission, string][]).map(([p, label]) => (
           <button
@@ -153,7 +169,7 @@ function Group({
             type="button"
             role="switch"
             aria-checked={on.includes(p)}
-            onClick={() => toggle(p)}
+            onClick={() => set([p], !on.includes(p))}
             className="flex min-h-11 w-full items-center justify-between gap-4 py-2 text-left text-[13.5px] text-white/85"
           >
             {label}

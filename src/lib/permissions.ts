@@ -11,15 +11,31 @@
 export type Role = "user" | "creator" | "staff" | "owner";
 export type UserStatus = "active" | "suspended" | "banned";
 
+// Packs: har category ki alag permission (client, 15 Dec), scenepack + clip pack dono ke liye.
+// Key ka aakhri hissa = category id (categories table / mock-data)
+export const packPermissions = {
+  "upload.pack.anime": "Anime",
+  "upload.pack.movie": "Movies",
+  "upload.pack.series": "TV series",
+  "upload.pack.game": "Games",
+  "upload.pack.manga": "Manga",
+  "upload.pack.sports": "Sports",
+  "upload.pack.streamer": "Streamers",
+  "upload.pack.kpop": "K-Pop",
+  "upload.pack.actor": "Actors",
+  "upload.pack.celebrity": "Celebrities",
+} as const;
+
 // Naya resource type aaye toh bas yahan ek line jodo
-export const uploadPermissions = {
-  "upload.pack": "Scenepacks & clip packs",
+export const resourcePermissions = {
   "upload.music": "Music",
   "upload.sfx": "SFX",
   "upload.voice-line": "Voice lines",
   "upload.picture": "Pictures",
   "upload.tutorial": "Tutorials",
 } as const;
+
+export const uploadPermissions = { ...packPermissions, ...resourcePermissions } as const;
 
 export const staffPermissions = {
   "content.manage": "Manage content",
@@ -29,15 +45,35 @@ export const staffPermissions = {
   "user.manage": "Manage users",
 } as const;
 
-export type UploadPermission = keyof typeof uploadPermissions;
+export type PackPermission = keyof typeof packPermissions;
+export type ResourcePermission = keyof typeof resourcePermissions;
+export type UploadPermission = PackPermission | ResourcePermission;
 export type StaffPermission = keyof typeof staffPermissions;
 export type Permission = UploadPermission | StaffPermission;
 
 export const isPermission = (p: unknown): p is Permission =>
   typeof p === "string" && (Object.hasOwn(uploadPermissions, p) || Object.hasOwn(staffPermissions, p));
 
-export const permissionLabel = (p: Permission) =>
-  p in uploadPermissions ? `Upload ${uploadPermissions[p as UploadPermission].toLowerCase()}`.replace("sfx", "SFX") : staffPermissions[p as StaffPermission];
+const allPacks = Object.keys(packPermissions) as PackPermission[];
+
+/**
+ * DB / audit log ki list → asli permissions. 15 Dec se pehle saare packs ki ek hi permission thi
+ * ("upload.pack"): purani rows mein mile toh matlab har category.
+ */
+export const parsePermissions = (list: unknown): Permission[] =>
+  Array.isArray(list) ? [...new Set(list.flatMap((p) => (p === "upload.pack" ? allPacks : isPermission(p) ? [p] : [])))] : [];
+
+/** Dikhane wale naam. Pack categories ek hi naam mein: "Upload all packs" ya "Upload packs (Anime, Movies)". */
+export function permissionLabels(permissions: readonly Permission[]): string[] {
+  const packs = allPacks.filter((p) => permissions.includes(p));
+  const labels: string[] = [];
+  if (packs.length) labels.push(packs.length === allPacks.length ? "Upload all packs" : `Upload packs (${packs.map((p) => packPermissions[p]).join(", ")})`);
+  for (const p of permissions) {
+    if (p in resourcePermissions) labels.push(`Upload ${resourcePermissions[p as ResourcePermission].toLowerCase()}`.replace("sfx", "SFX"));
+    else if (p in staffPermissions) labels.push(staffPermissions[p as StaffPermission]);
+  }
+  return labels;
+}
 
 /** Role / permissions mein kya badla. Confirm popup aur audit log dono yahi dikhate hain. */
 export function accessDiff(
@@ -70,7 +106,7 @@ export function toAccess(u: RawAccess): Access {
   const role: Role = u.role === "owner" || u.role === "staff" || u.role === "creator" ? u.role : "user";
   return {
     role,
-    permissions: role === "user" || !Array.isArray(list) ? [] : list.filter(isPermission),
+    permissions: role === "user" ? [] : parsePermissions(list),
     status: u.status === "suspended" || u.status === "banned" ? u.status : "active",
     suspendedUntil: u.suspendedUntil ?? null,
   };
@@ -84,6 +120,11 @@ export function isActive(u: Access): boolean {
 
 export const isOwner = (u: Access) => u.role === "owner" && isActive(u);
 export const can = (u: Access, p: Permission) => isActive(u) && (u.role === "owner" || u.permissions.includes(p));
+
+/** Is category (anime, movie…) mein pack upload kar sakta hai? Anjaan category = nahi (owner ko chhod ke). */
+export const canUploadPack = (u: Access, categoryId: string) => can(u, `upload.pack.${categoryId}` as PackPermission);
+/** Kam se kam ek category mein pack upload kar sakta hai */
+export const canUploadAnyPack = (u: Access) => allPacks.some((p) => can(u, p));
 
 /** /admin khol sakta hai? Owner, ya jiske paas kam se kam ek permission ho. Andar kya dikhe: lib/admin-nav.ts */
 export const canOpenAdmin = (u: Access) => isOwner(u) || (isActive(u) && u.permissions.length > 0);

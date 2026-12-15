@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  * pages static / cached hi rahein.
  */
 export function UserMenu() {
-  const { data, isPending } = authClient.useSession();
+  const { data, isPending, refetch } = authClient.useSession();
   const [busy, setBusy] = useState(false);
 
   if (isPending) return <span className="size-9 animate-pulse rounded-full bg-white/[0.06]" aria-hidden />;
@@ -40,7 +40,7 @@ export function UserMenu() {
     );
   }
 
-  return <AccountMenu user={data.user} />;
+  return <AccountMenu user={data.user} refresh={refetch} />;
 }
 
 export type SessionUser = {
@@ -55,7 +55,7 @@ export type SessionUser = {
   suspendedUntil?: string | null;
 };
 
-function AccountMenu({ user }: { user: SessionUser }) {
+function AccountMenu({ user, refresh }: { user: SessionUser; refresh: () => void }) {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -84,7 +84,11 @@ function AccountMenu({ user }: { user: SessionUser }) {
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // Tab khula tha aur beech mein role badla: menu kholte hi taaza role
+          if (!open) refresh();
+          setOpen(!open);
+        }}
         className="grid size-9 place-items-center rounded-full ring-1 ring-white/15 transition-[box-shadow] hover:ring-accent-400/60"
         aria-label="Account menu"
         aria-haspopup="menu"

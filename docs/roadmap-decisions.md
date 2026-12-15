@@ -77,3 +77,19 @@ keep sharing progress after every phase so i can review and test everything befo
 also if you have any better ideas or technical suggestions during development feel free to discuss them with me
 
 ```
+
+---
+
+## Client feedback after testing Phase 1 (15 Dec 2026, Discord)
+
+Phase 1 approved ("you can continue with the next phase"). New points for the upcoming phases:
+
+1. **Creator overview and analytics** (replaces the earlier "no creator analytics"): individual creator overview in
+   the owner panel, total uploads + approval status, total views + downloads, daily / monthly / lifetime analytics,
+   individual pack performance. Creators can also view their own analytics.
+2. **Future creator monetization:** he may pay creators per 1000 valid downloads. No payment system now, but keep the
+   database and download tracking ready, with protection against fake and repeated downloads.
+3. **Detailed creator permissions:** separate upload permissions for anime, movies, TV series, games and the other
+   categories, instead of one combined permission for all scenepacks + clip packs.
+4. **Role updates:** slight delay in the profile dropdown after a role change. Also verify session invalidation and
+   backend permission enforcement. He tests download restrictions once there is real content.

@@ -339,14 +339,26 @@
   - Own Worker, D1 (`l4packs-staging`) and 3 R2 buckets (`l4packs-staging-*`) = `env.staging` in
     `wrangler.jsonc`. ⚠️ Bindings / vars are not inherited: add every new one in both places.
   - `npm run deploy:staging`, `db:migrate:staging`, `db:seed:staging` (the seed empties content tables).
-    Flow from now on: staging first → client tests → then live (`db:migrate:remote` + `deploy`).
+    **Flow (Ravish, 15 Dec): until launch the client tests on l4packs.com, don't send him the staging link.**
+    Staging = our own optional check (Ravish is owner there). After launch: staging first, then live.
   - "STAGING" label + noindex header come from `NEXT_PUBLIC_STAGING` (set by `scripts/deploy-staging.mjs`).
   - Owners on staging: client + Ravish (live: client only). Free plan limits are shared with live.
   - Own `BETTER_AUTH_SECRET` + `DISCORD_CLIENT_SECRET`, callback URL added in the Discord app. Real Discord
     login tested by Ravish (owner there). If the Discord secret is ever rotated, set it with `--env staging` too.
   - Fix: after a login, `auth.ts` `hooks.after` drops the 5-min cookie copy (a new owner's first login had
     role "user" in it, so "Admin Panel" was missing for 5 min).
-  - Steps 2–5 are not live yet: commit → client tests on staging → `npm run deploy` (no migration).
+  - Steps 2–5 are LIVE (15 Dec, `f381c1b`).
+- **15 Dec: client tested Phase 1 and approved it → next is Phase 2.** His 4 new points are at the end of
+  `docs/roadmap-decisions.md`. Downloads (Phase 5) must store valid vs repeated downloads per creator;
+  creator analytics now wanted (Phase 7). **No client reply until Phase 2 is done** (Ravish): then one
+  message that answers these 4 points + Phase 2.
+- **15 Dec: his points 3 + 4 done (NOT committed, NOT deployed; no migration).**
+  - Pack uploads are per category: `upload.pack.<category id>` (`packPermissions`), kit types =
+    `resourcePermissions`. Check with `canUploadPack(access, categoryId)`. Old `upload.pack` rows = every
+    category (`parsePermissions`). Show names with `permissionLabels()`. Each one covers scenepacks + clip packs.
+    ⚠️ If categories become admin-editable, this fixed list has to follow.
+  - Session `cookieCache` is OFF (it showed old roles for 5 min), so the `hooks.after` fix above is gone.
+    `UserMenu` refetches the session when it opens.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

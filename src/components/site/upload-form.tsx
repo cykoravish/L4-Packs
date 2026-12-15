@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Check, CircleAlert, CloudUpload, Film, FileVideo
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { getCategory, sources, type ClipFormat, type ClipProcessing, type PackType, type Quality, type ScenepackType } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
-import { canUploadPacks, useAccount } from "./account-shell";
+import { canUploadIn, canUploadPacks, useAccount } from "./account-shell";
 import { Field, input, primaryBtn, Segmented } from "./form-bits";
 
 /**
@@ -69,7 +69,11 @@ export function UploadForm() {
   const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
   const [sent, setSent] = useState<"review" | "draft" | null>(null);
 
-  const source = useMemo(() => sources.find((s) => s.title.toLowerCase() === sourceQuery.trim().toLowerCase()) ?? null, [sourceQuery]);
+  // Sirf un categories ke titles jinki permission hai. Likha hua title kisi band category ka ho toh hint batata hai.
+  const allowed = useMemo(() => sources.filter((s) => canUploadIn(user, s.category)), [user]);
+  const typed = sourceQuery.trim().toLowerCase();
+  const source = useMemo(() => allowed.find((s) => s.title.toLowerCase() === typed) ?? null, [allowed, typed]);
+  const locked = source ? null : sources.find((s) => s.title.toLowerCase() === typed);
   const category = source ? getCategory(source.category) : null;
   const separate = kind === "clippack" && format === "separate";
   const host = hostOf(link.trim());
@@ -255,7 +259,7 @@ export function UploadForm() {
           {kind && (
             <Step n={steps.length} title="Pack details" open={open === "details"} done={false} locked={!reached("details")} onEdit={() => setEditing("details")}>
               <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
-                <Field label="Title" hint={category ? `${category.label} · ${source?.year}` : "Movie, series, anime, game or person."}>
+                <Field label="Title" hint={category ? `${category.label} · ${source?.year}` : locked ? `You can't upload ${getCategory(locked.category).plural} packs yet. Ask the owner to turn it on.` : "Movie, series, anime, game or person."}>
                   <input
                     list="upload-sources"
                     value={sourceQuery}
@@ -267,7 +271,7 @@ export function UploadForm() {
                     className={cn(input, source && "border-accent-400/40")}
                   />
                   <datalist id="upload-sources">
-                    {sources.map((s) => (
+                    {allowed.map((s) => (
                       <option key={s.slug} value={s.title} />
                     ))}
                   </datalist>

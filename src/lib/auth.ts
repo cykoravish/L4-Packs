@@ -1,7 +1,6 @@
 import "server-only";
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { expireCookie } from "better-auth/cookies";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
@@ -56,8 +55,8 @@ function createAuth(env: CloudflareEnv) {
       },
       expiresIn: 60 * 60 * 24 * 30, // 30 din login rehta hai
       updateAge: 60 * 60 * 24, // din mein ek baar session aage badhta hai
-      // 5 min tak session cookie se hi padh lo, har page pe D1 query nahi
-      cookieCache: { enabled: true, maxAge: 5 * 60 },
+      // cookieCache jaan-boojh ke band (15 Dec): role / suspend badalne pe browser 5 min purana role dikhata tha.
+      // Kharcha: get-session pe 2 chhoti D1 queries (index se), woh request Worker tak waise bhi aati thi.
     },
     account: {
       modelName: "accounts",
@@ -109,14 +108,6 @@ function createAuth(env: CloudflareEnv) {
       },
     },
 
-    hooks: {
-      // Login ke turant baad 5 min wali cookie copy hatao: woh owner bootstrap (upar) se pehle ki hoti hai,
-      // toh owner ko pehle login pe "Admin Panel" nahi dikhta tha. Agla get-session D1 se taaza role laata hai.
-      after: createAuthMiddleware(async (ctx) => {
-        if (ctx.path.startsWith("/callback/")) expireCookie(ctx, ctx.context.authCookies.sessionData);
-      }),
-    },
-
     advanced: {
       // Cloudflare asli IP is header mein deta hai (rate limit + session ke liye)
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
@@ -138,7 +129,7 @@ export async function getAuth(): Promise<Auth> {
 }
 
 /**
- * Server pe current user, sirf dikhane ke liye (cookie cache: 5 min tak purana ho sakta hai).
+ * Server pe current user, sirf dikhane ke liye.
  * Kuch karne ki permission check karni ho toh lib/guard.ts use karo.
  */
 export const getSession = cache(async () => {

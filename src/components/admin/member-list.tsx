@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import type { Member } from "@/db/queries/users";
-import { permissionLabel, type Permission } from "@/lib/permissions";
+import { permissionLabels, type Permission } from "@/lib/permissions";
 import { formatDay } from "@/lib/utils";
 import { RoleTag } from "./admin-bits";
 
@@ -41,9 +41,9 @@ function PermissionChips({ permissions, owner }: { permissions: readonly Permiss
   if (!permissions.length) return <span className="mt-0.5 block text-[12px] text-amber-200/80">No permissions yet</span>;
   return (
     <span className="mt-1.5 flex flex-wrap gap-1">
-      {permissions.map((p) => (
-        <span key={p} className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11.5px] text-white/65">
-          {permissionLabel(p)}
+      {permissionLabels(permissions).map((label) => (
+        <span key={label} className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11.5px] text-white/65">
+          {label}
         </span>
       ))}
     </span>

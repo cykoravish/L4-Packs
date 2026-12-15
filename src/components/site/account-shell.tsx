@@ -8,7 +8,7 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar, type SessionUser } from "@/components/layout/user-menu";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
-import { can, isActive, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
+import { can, canUploadAnyPack, canUploadPack, isActive, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
 import { cn, formatDay } from "@/lib/utils";
 import { accountIcons, accountLinks } from "./site-nav";
 
@@ -22,7 +22,8 @@ const AccountContext = createContext<SessionUser | null>(null);
 export const useAccount = () => useContext(AccountContext)!;
 /** Upload UI dikhana hai ya nahi: ek bhi upload permission on ho (asli check server pe) */
 export const canUpload = (u: SessionUser) => (Object.keys(uploadPermissions) as UploadPermission[]).some((p) => can(toAccess(u), p));
-export const canUploadPacks = (u: SessionUser) => can(toAccess(u), "upload.pack");
+export const canUploadPacks = (u: SessionUser) => canUploadAnyPack(toAccess(u));
+export const canUploadIn = (u: SessionUser, categoryId: string) => canUploadPack(toAccess(u), categoryId);
 
 export function AccountShell({ children }: { children: React.ReactNode }) {
   const { data, isPending } = authClient.useSession();

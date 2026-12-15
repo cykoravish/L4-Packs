@@ -28,7 +28,7 @@ export class ActionError extends Error {
 }
 
 /**
- * Abhi ka user, seedha D1 se. getSession() 5 min purani cookie se padh sakta hai, par yahan nahi:
+ * Abhi ka user, seedha D1 se (koi cookie cache kabhi on ho jaye tab bhi):
  * permission hatate hi agla hi action ruk jaaye. Ek request mein ek hi baar chalta hai.
  */
 export const getActor = cache(async (): Promise<Actor | null> => {

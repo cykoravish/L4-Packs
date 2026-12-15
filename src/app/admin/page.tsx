@@ -5,7 +5,7 @@ import { AdminLink as Link } from "@/components/admin/admin-link";
 import { latestMembers, userTotals } from "@/db/queries/admin";
 import { listAudit } from "@/db/queries/audit";
 import { requireAdmin } from "@/lib/guard";
-import { can, isOwner, staffPermissions, uploadPermissions } from "@/lib/permissions";
+import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
 
 /**
  * Overview (client spec §8). Sirf asli numbers: jo abhi track nahi hota (uploads, downloads, views,
@@ -103,15 +103,14 @@ export default async function AdminOverview() {
 }
 
 /** Staff / creator ko saaf dikhe ki use kya-kya mila hai */
-function YourAccess({ permissions }: { permissions: readonly string[] }) {
-  const granted = Object.entries({ ...uploadPermissions, ...staffPermissions }).filter(([p]) => permissions.includes(p));
+function YourAccess({ permissions }: { permissions: readonly Permission[] }) {
   return (
     <Panel title="Your access" text="The owner decides what you can do here. Ask them if something is missing.">
       <ul className="grid gap-2 sm:grid-cols-2">
-        {granted.map(([p, label]) => (
-          <li key={p} className="flex items-center gap-2.5 rounded-xl bg-white/[0.03] px-3.5 py-3 text-[13px] text-white/85">
+        {permissionLabels(permissions).map((label) => (
+          <li key={label} className="flex items-center gap-2.5 rounded-xl bg-white/[0.03] px-3.5 py-3 text-[13px] text-white/85">
             <Check className="size-4 shrink-0 text-accent-300" />
-            {p.startsWith("upload.") ? `Upload: ${label}` : label}
+            {label}
           </li>
         ))}
       </ul>

@@ -1,4 +1,4 @@
-import { can, isOwner, uploadPermissions, type Access, type Permission, type UploadPermission } from "./permissions";
+import { can, canUploadAnyPack, isOwner, resourcePermissions, type Access, type Permission, type ResourcePermission } from "./permissions";
 
 /**
  * Admin panel ka sidebar (client spec §19). Kaun sa item kise dikhta hai `access` tay karta hai.
@@ -53,7 +53,7 @@ const groups = [
   },
 ] as const satisfies { title: string; items: readonly Item[] }[];
 
-export type AdminKey = (typeof groups)[number]["items"][number]["key"] | UploadPermission | "my-uploads";
+export type AdminKey = (typeof groups)[number]["items"][number]["key"] | "upload.pack" | ResourcePermission | "my-uploads";
 export type AdminNavItem = { key: AdminKey; label: string; href: string; ready: boolean };
 export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 
@@ -69,15 +69,19 @@ export function adminNav(u: Access): AdminNavGroup[] {
       .map((i) => ({ key: i.key as AdminKey, label: i.label, href: i.href, ready: i.ready ?? false })),
   }));
   // Owner apna content "All content" se jodega, isliye yeh group use nahi dikhta
-  const uploads = (Object.keys(uploadPermissions) as UploadPermission[]).filter((p) => can(u, p));
+  const uploads: { key: "upload.pack" | ResourcePermission; label: string }[] = [
+    // Category form ke andar chunte hain, isliye packs ka ek hi item
+    ...(canUploadAnyPack(u) ? [{ key: "upload.pack" as const, label: "Scenepacks & clip packs" }] : []),
+    ...(Object.keys(resourcePermissions) as ResourcePermission[]).filter((p) => can(u, p)).map((key) => ({ key, label: resourcePermissions[key] })),
+  ];
   if (!isOwner(u) && uploads.length) {
     nav.splice(1, 0, {
       title: "Upload",
       items: [
-        ...uploads.map((p) => ({
-          key: p,
-          label: uploadPermissions[p],
-          href: `/admin/upload/${p.slice("upload.".length)}`,
+        ...uploads.map(({ key, label }) => ({
+          key,
+          label,
+          href: `/admin/upload/${key.slice("upload.".length)}`,
           ready: false,
         })),
         { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: false },

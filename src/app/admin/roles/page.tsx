@@ -4,7 +4,7 @@ import { EmptyState, MemberList } from "@/components/admin/member-list";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { listTeam, type Member } from "@/db/queries/users";
 import { requireAdmin } from "@/lib/guard";
-import { staffPermissions, uploadPermissions, type Permission } from "@/lib/permissions";
+import { packPermissions, resourcePermissions, staffPermissions, type Permission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Roles & permissions" };
 
@@ -31,7 +31,8 @@ export default async function RolesPage() {
         </section>
         <Panel title="Who has what" text="Besides you. Final upload approval and roles are always owner only.">
           <Holders title="Staff tools" labels={staffPermissions} team={team} />
-          <Holders title="Uploads" labels={uploadPermissions} team={team} />
+          <Holders title="Pack uploads" labels={packPermissions} team={team} />
+          <Holders title="Creator kit uploads" labels={resourcePermissions} team={team} />
         </Panel>
       </div>
     </>

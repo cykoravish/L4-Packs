@@ -1,6 +1,6 @@
 import "server-only";
 import type { Actor } from "@/lib/guard";
-import { accessDiff, isPermission, permissionLabel, type Permission, type Role } from "@/lib/permissions";
+import { accessDiff, parsePermissions, permissionLabels, type Role } from "@/lib/permissions";
 import { formatAgo, formatDay } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
@@ -90,16 +90,15 @@ const roleName: Record<Role, string> = { user: "Member", creator: "Creator", sta
 function describe(action: string, d: Record<string, unknown>, self: boolean): { text: string; note: string | null } {
   if (action === "user.access") {
     const side = (v: unknown) => {
-      const { role = "user", permissions = [] } = (v ?? {}) as { role?: Role; permissions?: unknown[] };
-      return { role, permissions: permissions.filter(isPermission) };
+      const { role = "user", permissions = [] } = (v ?? {}) as { role?: Role; permissions?: unknown };
+      return { role, permissions: parsePermissions(permissions) };
     };
     const before = side(d.before), after = side(d.after);
     const { roleChanged, added, removed } = accessDiff(before, after);
-    const list = (p: Permission[]) => p.map(permissionLabel).join(", ");
     const notes = [
       roleChanged && `${roleName[before.role]} to ${roleName[after.role]}`,
-      added.length > 0 && `Added: ${list(added)}`,
-      removed.length > 0 && `Removed: ${list(removed)}`,
+      added.length > 0 && `Added: ${permissionLabels(added).join(", ")}`,
+      removed.length > 0 && `Removed: ${permissionLabels(removed).join(", ")}`,
     ].filter(Boolean);
     return { text: "changed the access of", note: notes.join(". ") || null };
   }
