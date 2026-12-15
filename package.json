@@ -16,6 +16,9 @@
     "predev": "npm run cf-typegen",
     "prebuild": "npm run cf-typegen",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "deploy:staging": "node scripts/deploy-staging.mjs",
+    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
+    "db:seed:staging": "tsx src/db/seed.ts && wrangler d1 execute DB --remote --env staging --file .wrangler/seed.sql",
     "media:sync": "tsx scripts/media-sync.ts"
   },
   "dependencies": {

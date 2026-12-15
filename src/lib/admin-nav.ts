@@ -1,0 +1,88 @@
+import { can, isOwner, uploadPermissions, type Access, type Permission, type UploadPermission } from "./permissions";
+
+/**
+ * Admin panel ka sidebar (client spec §19). Kaun sa item kise dikhta hai `access` tay karta hai.
+ * Yeh sirf dikhane ke liye hai: har page khud requireAdmin() se check karta hai.
+ * Naya section bane: page banao, phir yahan `ready: true`. Tab tak "Soon" dikhta hai, link nahi banta.
+ */
+
+export type AdminAccess = Permission | "owner" | "panel"; // "panel" = jo bhi panel khol sakta hai
+
+type Item = { key: string; label: string; href: string; access: AdminAccess; ready?: boolean };
+
+const groups = [
+  { title: "", items: [{ key: "overview", label: "Overview", href: "/admin", access: "panel", ready: true }] },
+  {
+    title: "Content",
+    items: [
+      { key: "content", label: "All content", href: "/admin/content", access: "content.manage" },
+      { key: "sources", label: "Sources & categories", href: "/admin/sources", access: "content.manage" },
+      { key: "approvals", label: "Upload approvals", href: "/admin/approvals", access: "owner" },
+      { key: "requests", label: "Requests", href: "/admin/requests", access: "request.manage" },
+      { key: "reports", label: "Reports", href: "/admin/reports", access: "report.manage" },
+    ],
+  },
+  {
+    title: "Community",
+    items: [
+      { key: "users", label: "Users", href: "/admin/users", access: "user.manage", ready: true },
+      { key: "creators", label: "Creators", href: "/admin/creators", access: "owner", ready: true },
+      { key: "applications", label: "Applications", href: "/admin/applications", access: "owner" },
+      { key: "roles", label: "Roles & permissions", href: "/admin/roles", access: "owner", ready: true },
+      { key: "tickets", label: "Support tickets", href: "/admin/tickets", access: "ticket.manage" },
+    ],
+  },
+  {
+    title: "Monetization",
+    items: [
+      { key: "downloads", label: "Downloads", href: "/admin/downloads", access: "owner" },
+      { key: "premium", label: "Premium", href: "/admin/premium", access: "owner" },
+      { key: "sponsors", label: "Sponsors & ads", href: "/admin/sponsors", access: "owner" },
+      { key: "gateway", label: "Download gateway", href: "/admin/gateway", access: "owner" },
+    ],
+  },
+  {
+    title: "System",
+    items: [
+      { key: "analytics", label: "Analytics", href: "/admin/analytics", access: "owner" },
+      { key: "storage", label: "Storage", href: "/admin/storage", access: "owner" },
+      { key: "discord", label: "Discord", href: "/admin/discord", access: "owner" },
+      { key: "audit", label: "Audit log", href: "/admin/audit", access: "owner", ready: true },
+      { key: "settings", label: "Settings", href: "/admin/settings", access: "owner" },
+    ],
+  },
+] as const satisfies { title: string; items: readonly Item[] }[];
+
+export type AdminKey = (typeof groups)[number]["items"][number]["key"] | UploadPermission | "my-uploads";
+export type AdminNavItem = { key: AdminKey; label: string; href: string; ready: boolean };
+export type AdminNavGroup = { title: string; items: AdminNavItem[] };
+
+export const hasAdminAccess = (u: Access, access: AdminAccess) =>
+  access === "panel" ? true : access === "owner" ? isOwner(u) : can(u, access);
+
+/** Is bande ka sidebar. Creator ko sirf uske upload sections + My uploads (client spec §5, §19). */
+export function adminNav(u: Access): AdminNavGroup[] {
+  const nav: AdminNavGroup[] = groups.map((g) => ({
+    title: g.title,
+    items: (g.items as readonly Item[])
+      .filter((i) => hasAdminAccess(u, i.access))
+      .map((i) => ({ key: i.key as AdminKey, label: i.label, href: i.href, ready: i.ready ?? false })),
+  }));
+  // Owner apna content "All content" se jodega, isliye yeh group use nahi dikhta
+  const uploads = (Object.keys(uploadPermissions) as UploadPermission[]).filter((p) => can(u, p));
+  if (!isOwner(u) && uploads.length) {
+    nav.splice(1, 0, {
+      title: "Upload",
+      items: [
+        ...uploads.map((p) => ({
+          key: p,
+          label: uploadPermissions[p],
+          href: `/admin/upload/${p.slice("upload.".length)}`,
+          ready: false,
+        })),
+        { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: false },
+      ],
+    });
+  }
+  return nav.filter((g) => g.items.length > 0);
+}

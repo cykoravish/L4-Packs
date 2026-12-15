@@ -80,6 +80,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-dvh overflow-x-clip">
         {children}
+        {/* Testing site (scripts/deploy-staging.mjs): koi ise live na samjhe. Live pe yeh dikhta nahi. */}
+        {process.env.NEXT_PUBLIC_STAGING && (
+          <p className="pointer-events-none fixed bottom-3 left-3 z-[70] rounded-md bg-amber-300 px-2 py-1 text-[11px] font-bold text-black">
+            STAGING: test site
+          </p>
+        )}
       </body>
     </html>
   );

@@ -36,6 +36,21 @@ export type Permission = UploadPermission | StaffPermission;
 export const isPermission = (p: unknown): p is Permission =>
   typeof p === "string" && (Object.hasOwn(uploadPermissions, p) || Object.hasOwn(staffPermissions, p));
 
+export const permissionLabel = (p: Permission) =>
+  p in uploadPermissions ? `Upload ${uploadPermissions[p as UploadPermission].toLowerCase()}`.replace("sfx", "SFX") : staffPermissions[p as StaffPermission];
+
+/** Role / permissions mein kya badla. Confirm popup aur audit log dono yahi dikhate hain. */
+export function accessDiff(
+  before: { role: Role; permissions: readonly Permission[] },
+  after: { role: Role; permissions: readonly Permission[] },
+) {
+  return {
+    roleChanged: before.role !== after.role,
+    added: after.permissions.filter((p) => !before.permissions.includes(p)),
+    removed: before.permissions.filter((p) => !after.permissions.includes(p)),
+  };
+}
+
 /** Permission check ke liye user ki itni info chahiye */
 export type Access = {
   role: Role;
@@ -69,6 +84,9 @@ export function isActive(u: Access): boolean {
 
 export const isOwner = (u: Access) => u.role === "owner" && isActive(u);
 export const can = (u: Access, p: Permission) => isActive(u) && (u.role === "owner" || u.permissions.includes(p));
+
+/** /admin khol sakta hai? Owner, ya jiske paas kam se kam ek permission ho. Andar kya dikhe: lib/admin-nav.ts */
+export const canOpenAdmin = (u: Access) => isOwner(u) || (isActive(u) && u.permissions.length > 0);
 
 /** Kya `actor` is bande ko suspend / ban kar sakta hai? Creators + staff sirf owner ke haath mein. */
 export function canModerate(actor: Access & { id: string }, target: { id: string; role: Role }): boolean {

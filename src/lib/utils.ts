@@ -15,3 +15,20 @@ function trim(n: number) {
 
 export const openSearch = (query = "") =>
   window.dispatchEvent(new CustomEvent("l4:open-search", { detail: { query } }));
+
+/** Milliseconds → "3h ago" */
+export function formatAgo(ms: number) {
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours < 1) return "just now";
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return days < 7 ? `${days}d ago` : `${Math.floor(days / 7)}w ago`;
+}
+
+/** ISO time → "4:35 pm" (India) */
+export const formatTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+
+/** ISO time → "22 Dec 2026". Timezone fixed (India), warna server aur browser alag din dikha sakte hain */
+export const formatDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });

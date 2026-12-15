@@ -285,12 +285,12 @@
     `STYLE_GUARD` inline script in `app/layout.tsx` `<head>` reloads once (60 s guard) if
     `--gutter` is missing. Live.
   - **Phase 1 starts 15 Dec (new session).** Client said "go ahead with phase 1".
-- **15 Dec: Phase 1 step 1 (permission system) done, local only (NOT committed, NOT deployed).**
+- **15 Dec: Phase 1 step 1 (permission system) done, LIVE (migration 0009 + deploy by Ravish).**
   - Migration `0009_permissions.sql`: `users` gets the `creator` role, `status`
     (active / suspended / banned), `status_reason`, `suspended_until`; new `audit_log`. It rebuilds
     users + sessions + accounts together (dropping `users` alone would cascade-delete all logins).
-  - ⚠️ **Deploy order: `npm run db:migrate:remote` first, then `npm run deploy`.** The new auth code
-    reads the new columns, so deploying first breaks login.
+  - ⚠️ **Deploy order when a migration is pending: `npm run db:migrate:remote` first, then
+    `npm run deploy`** (new code reads new columns).
   - `lib/permissions.ts` (shared rules): `upload.pack/music/sfx/voice-line/picture/tutorial`,
     `content/request/report/ticket/user.manage`; `toAccess`, `can`, `isOwner`, `canModerate`. The role is
     a label, flags decide. Owner-only things have no flag on purpose. (Replaces the flag names in §5.)
@@ -301,8 +301,52 @@
     plain users; creators + staff = owner only). `auditAfterChange()` goes right after the write in
     the same `db.batch`. Banned login → `/account?error=BANNED_USER`.
   - UI: `isTeam` replaced by `canUpload` / `canUploadPacks` (account-shell).
-  - Next: step 2 `/admin` shell + "Admin Panel" in the account menu → 3 users / staff / creators pages
-    → 4 audit log page → 5 staging. Also planned: re-login for sensitive actions, "log out all sessions".
+- **15 Dec: Phase 1 step 2 (`/admin` shell + Overview) done (NOT committed, NOT deployed; no migration).**
+  - `app/admin/` (own layout, no SiteShell): `layout`, `page` (Overview), `loading`, `error`.
+    **Every admin page calls `requireAdmin("owner" | permission | "panel")`** (`lib/guard.ts`): the layout
+    does not re-run on client navigation. Guest → `/account?from=admin` → login → back to `/admin`;
+    no access → 404.
+  - `lib/admin-nav.ts` = the sidebar (client spec §19) + who sees each item. New section: build the
+    page, then set `ready: true` (until then it shows "Soon", no link). Creators / staff with upload
+    flags get an "Upload" group; the owner doesn't.
+  - `components/admin/`: `AdminShell` (lg+ sticky sidebar, below lg a native `<dialog>` drawer,
+    `.adm-drawer` in site.css), `admin-bits` (`AdminHeading`, `Panel`, `StatCard`, `RoleTag`).
+  - Overview shows real data only (users, team, newest members, audit activity); untracked numbers = "—".
+  - "Admin Panel" sits under Profile in `UserMenu` (`canOpenAdmin`). On prod only the client sees it.
+  - QA trick: temp `qa-*` users + sessions in local D1, cookie = token + HMAC-SHA256 (BETTER_AUTH_SECRET).
+- **15 Dec: Phase 1 step 3 (users, creators, roles) done (NOT committed, NOT deployed; no migration).**
+  - `/admin/users` (search, filter chips, 25 per page; `user.manage`), `/admin/users/[id]` (role +
+    permission switches, suspend / ban, log out all devices, history), `/admin/creators` and
+    `/admin/roles` (owner only). Staff see no emails or history and can only moderate plain members.
+  - `app/admin/users/actions.ts` = server actions. Pattern for new ones: `run()` → `requireUser` +
+    **`requireFresh`** (login < 30 min old, else "Confirm with Discord" = `FreshNotice`) → query
+    function that re-checks the rules. Throw `ActionError` (was `AccessError`) for messages the user
+    may see; every other error becomes a generic line.
+  - `ConfirmDialog` for every sensitive change. In admin use **`AdminLink`**, not `IntentLink`
+    (its full prefetch is cached 5 min = stale roles). `listAudit()` + `ActivityList` show the log.
+  - Re-login in the same browser deletes that browser's old session (`auth.ts` session hook).
+    Account → Settings has "Log out other devices"; suspended users see a note on `/account`.
+  - D1 gotcha: `LIKE` patterns are capped at 50 bytes → search uses `instr(lower(..))`.
+  - A blocked child page streams the 404 UI with HTTP 200 (because of `loading.tsx`); no data is sent.
+- **15 Dec: Phase 1 step 4 (audit log) done (NOT committed, NOT deployed; no migration).**
+  - `/admin/audit` (owner only): grouped by day (IST), search by any name, type chips, `?user=<id>`,
+    50 per page. "See all" links from the Overview and each user's History.
+  - New logged action: write it with `auditAfterChange()`, then add its sentence in `describe()`
+    (`db/queries/audit.ts`), a chip in `types` and, for a new target type, `targetHref`.
+  - Shared list pieces for every admin list: `list-controls.tsx` (`FilterChips`, `Pager`,
+    `listHref`, `parsePage`, `parseQuery`) + `AdminSearch`.
+- **15 Dec: Phase 1 step 5 (staging) built + deployed: https://l4packs-staging.l4packs-admin.workers.dev**
+  - Own Worker, D1 (`l4packs-staging`) and 3 R2 buckets (`l4packs-staging-*`) = `env.staging` in
+    `wrangler.jsonc`. ⚠️ Bindings / vars are not inherited: add every new one in both places.
+  - `npm run deploy:staging`, `db:migrate:staging`, `db:seed:staging` (the seed empties content tables).
+    Flow from now on: staging first → client tests → then live (`db:migrate:remote` + `deploy`).
+  - "STAGING" label + noindex header come from `NEXT_PUBLIC_STAGING` (set by `scripts/deploy-staging.mjs`).
+  - Owners on staging: client + Ravish (live: client only). Free plan limits are shared with live.
+  - Own `BETTER_AUTH_SECRET` + `DISCORD_CLIENT_SECRET`, callback URL added in the Discord app. Real Discord
+    login tested by Ravish (owner there). If the Discord secret is ever rotated, set it with `--env staging` too.
+  - Fix: after a login, `auth.ts` `hooks.after` drops the 5-min cookie copy (a new owner's first login had
+    role "user" in it, so "Admin Panel" was missing for 5 min).
+  - Steps 2–5 are not live yet: commit → client tests on staging → `npm run deploy` (no migration).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

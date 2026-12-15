@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Gem, LogOut, ShieldCheck } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Gem, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { accountIcons, accountLinks } from "@/components/site/site-nav";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
-import { toAccess } from "@/lib/permissions";
+import { canOpenAdmin, toAccess } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 
@@ -75,7 +75,10 @@ function AccountMenu({ user }: { user: SessionUser }) {
     };
   }, [open]);
 
-  const { role } = toAccess(user);
+  const access = toAccess(user);
+  const { role } = access;
+  const item =
+    "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white";
 
   return (
     <div ref={ref} className="relative">
@@ -117,15 +120,19 @@ function AccountMenu({ user }: { user: SessionUser }) {
           {accountLinks.map((l) => {
             const Icon = accountIcons[l.key];
             return (
-              <Link
-                key={l.key}
-                href={l.href}
-                role="menuitem"
-                className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-white/80 transition-colors hover:bg-white/[0.06] hover:text-white"
-              >
-                <Icon className="size-4 text-white/50" />
-                {l.label}
-              </Link>
+              <Fragment key={l.key}>
+                <Link href={l.href} role="menuitem" className={item}>
+                  <Icon className="size-4 text-white/50" />
+                  {l.label}
+                </Link>
+                {/* Client spec §1: Admin Panel, Profile ke theek neeche */}
+                {l.key === "profile" && canOpenAdmin(access) && (
+                  <Link href="/admin" role="menuitem" className={item}>
+                    <LayoutDashboard className="size-4 text-accent-300" />
+                    Admin Panel
+                  </Link>
+                )}
+              </Fragment>
             );
           })}
         </nav>
@@ -179,7 +186,7 @@ function FreeMeter() {
   );
 }
 
-export function UserAvatar({ user, className }: { user: SessionUser; className?: string }) {
+export function UserAvatar({ user, className }: { user: Pick<SessionUser, "name" | "image">; className?: string }) {
   if (user.image) {
     // Discord CDN ki chhoti avatar, next/image ki zarurat nahi
     // eslint-disable-next-line @next/next/no-img-element

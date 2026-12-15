@@ -1,26 +1,29 @@
 import "server-only";
 import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { hasAdminAccess, type AdminAccess } from "./admin-nav";
 import { getAuth } from "./auth";
-import { can, isActive, isOwner, toAccess, type Access, type Permission } from "./permissions";
+import { can, canOpenAdmin, isActive, isOwner, toAccess, type Access, type Permission } from "./permissions";
 
 /**
  * Server ke guards. Har admin page, server action aur route ki pehli line inme se ek honi chahiye:
  * browser mein button chhupana security nahi hai.
  */
 
-export type Actor = Access & { id: string; name: string };
+export type Actor = Access & { id: string; name: string; sessionId: string; loginAt: number };
 
-export class AccessError extends Error {
+/** Iska `message` user ko dikhta hai. Baaki har Error ki jagah generic line jaati hai (admin actions). */
+export class ActionError extends Error {
   constructor(
-    readonly code: "login-required" | "suspended" | "forbidden",
+    readonly code: "login-required" | "suspended" | "forbidden" | "fresh-login" | "invalid",
     message: string,
   ) {
     super(message);
-    this.name = "AccessError";
+    this.name = "ActionError";
   }
   get status() {
-    return this.code === "login-required" ? 401 : 403;
+    return this.code === "login-required" ? 401 : this.code === "invalid" ? 400 : 403;
   }
 }
 
@@ -35,26 +38,53 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   const access = toAccess(session.user);
   // Ban ke waqt sessions delete hote hain; yeh doosri rok hai
   if (access.status === "banned") return null;
-  return { id: session.user.id, name: session.user.name, ...access };
+  return {
+    id: session.user.id,
+    name: session.user.name,
+    sessionId: session.session.id,
+    loginAt: new Date(session.session.createdAt).getTime(),
+    ...access,
+  };
 });
 
 /** Login + suspended nahi */
 export async function requireUser(): Promise<Actor> {
   const actor = await getActor();
-  if (!actor) throw new AccessError("login-required", "Please log in first.");
-  if (!isActive(actor)) throw new AccessError("suspended", "Your account is suspended.");
+  if (!actor) throw new ActionError("login-required", "Please log in first.");
+  if (!isActive(actor)) throw new ActionError("suspended", "Your account is suspended.");
   return actor;
 }
 
 export async function requirePermission(permission: Permission): Promise<Actor> {
   const actor = await requireUser();
-  if (!can(actor, permission)) throw new AccessError("forbidden", "You don't have permission to do this.");
+  if (!can(actor, permission)) throw new ActionError("forbidden", "You don't have permission to do this.");
   return actor;
 }
 
 /** Upload approval, sensitive settings, roles + permissions */
 export async function requireOwner(): Promise<Actor> {
   const actor = await requireUser();
-  if (!isOwner(actor)) throw new AccessError("forbidden", "Only the owner can do this.");
+  if (!isOwner(actor)) throw new ActionError("forbidden", "Only the owner can do this.");
+  return actor;
+}
+
+/**
+ * Sensitive badlav (permissions, suspend / ban, log out) se pehle: login 30 min se purana ho toh Discord se
+ * dobara confirm. Kisi ne 30 din purani session cookie chura li ho tab bhi woh kuch badal nahi sakta.
+ */
+const FRESH_MS = 30 * 60_000;
+export const isFresh = (actor: Actor) => Date.now() - actor.loginAt < FRESH_MS;
+export function requireFresh(actor: Actor) {
+  if (!isFresh(actor)) throw new ActionError("fresh-login", "Confirm it's you with Discord, then try again.");
+}
+
+/**
+ * Admin PAGES ke liye (actions / routes upar wale guards use karein). Guest → login card, login ke baad
+ * wapas /admin. Jise access nahi → 404, taaki pata bhi na chale ki yahan kuch hai.
+ */
+export async function requireAdmin(access: AdminAccess = "panel"): Promise<Actor> {
+  const actor = await getActor();
+  if (!actor) redirect("/account?from=admin");
+  if (!canOpenAdmin(actor) || !hasAdminAccess(actor, access)) notFound();
   return actor;
 }

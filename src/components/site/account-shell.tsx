@@ -8,8 +8,8 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar, type SessionUser } from "@/components/layout/user-menu";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
-import { can, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
-import { cn } from "@/lib/utils";
+import { can, isActive, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
+import { cn, formatDay } from "@/lib/utils";
 import { accountIcons, accountLinks } from "./site-nav";
 
 /**
@@ -44,6 +44,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
     <AccountContext.Provider value={user}>
       <div className="shell pt-8 sm:pt-10">
         <AccountHeader user={user} />
+        <SuspendedNote user={user} />
         <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
           <nav ref={navRef} aria-label="Account" className="cfs-chips no-scrollbar relative -mx-(--gutter) overflow-x-auto px-(--gutter) lg:mx-0 lg:overflow-visible lg:px-0">
             <ul className="flex w-max gap-1 lg:sticky lg:top-24 lg:w-auto lg:flex-col">
@@ -74,6 +75,21 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     </AccountContext.Provider>
+  );
+}
+
+function SuspendedNote({ user }: { user: SessionUser }) {
+  const access = toAccess(user);
+  if (isActive(access)) return null;
+  return (
+    <p role="status" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.07] px-4 py-3 text-[13px] leading-relaxed text-amber-100">
+      Your account is suspended{access.suspendedUntil && ` until ${formatDay(access.suspendedUntil)}`}. You can still browse the site. Think it&apos;s a
+      mistake?{" "}
+      <Link href="/contact" className="underline underline-offset-2">
+        Contact us
+      </Link>
+      .
+    </p>
   );
 }
 
@@ -150,7 +166,9 @@ function LoginGate() {
           disabled={busy}
           onClick={() => {
             setBusy(true);
-            signInWithDiscord().catch(() => setBusy(false));
+            // /admin ne yahan bheja (guard.ts) → login ke baad wahin. Sirf yeh ek fixed jagah, koi bhi URL nahi.
+            const fromAdmin = new URLSearchParams(window.location.search).get("from") === "admin";
+            signInWithDiscord(fromAdmin ? "/admin" : undefined).catch(() => setBusy(false));
           }}
           className="mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#5865f2] text-[14px] font-semibold text-white transition-opacity disabled:opacity-60"
         >

@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
       { source: "/lab/:path*", destination: "/", permanent: true },
     ];
   },
+  // Staging (npm run deploy:staging) Google mein na aaye
+  async headers() {
+    if (!process.env.NEXT_PUBLIC_STAGING) return [];
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
   images: {
     // Server pe resize nahi: images seedha TMDB / AniList / R2 CDN se aati hain (src/lib/image-loader.ts)
     loader: "custom",

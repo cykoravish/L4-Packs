@@ -428,20 +428,23 @@ export function SettingsView() {
         </div>
       </Panel>
 
-      <Panel title="Session">
-        <button
-          type="button"
-          disabled={signingOut}
-          onClick={async () => {
-            setSigningOut(true);
-            await authClient.signOut();
-            window.location.assign("/");
-          }}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-[13px] text-white/80 transition-colors hover:border-white/25 hover:text-white disabled:opacity-60"
-        >
-          <LogOut className="size-4" />
-          {signingOut ? "Signing out…" : "Sign out"}
-        </button>
+      <Panel title="Session" text="Logged in on a device you don't use any more? Log it out from here.">
+        <div className="flex flex-wrap gap-2">
+          <LogoutOthers />
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={async () => {
+              setSigningOut(true);
+              await authClient.signOut();
+              window.location.assign("/");
+            }}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-[13px] text-white/80 transition-colors hover:border-white/25 hover:text-white disabled:opacity-60"
+          >
+            <LogOut className="size-4" />
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
       </Panel>
 
       <section className="rounded-2xl border border-rose-400/20 bg-rose-400/[0.03] p-5 sm:p-6">
@@ -470,6 +473,27 @@ export function SettingsView() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Is device ko chhod ke baaki sab jagah se logout (Better Auth ka apna endpoint) */
+function LogoutOthers() {
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  return (
+    <button
+      type="button"
+      disabled={state === "busy" || state === "done"}
+      onClick={async () => {
+        setState("busy");
+        const { error } = await authClient.revokeOtherSessions();
+        setState(error ? "error" : "done");
+      }}
+      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-[13px] text-white/80 transition-colors hover:border-white/25 hover:text-white disabled:opacity-60"
+    >
+      <span aria-live="polite">
+        {state === "busy" ? "Logging out…" : state === "done" ? "Other devices logged out" : state === "error" ? "That didn't work, try again" : "Log out other devices"}
+      </span>
+    </button>
   );
 }
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime, type RequestRow } from "../types";
 
@@ -30,11 +31,3 @@ export const listRequests = unstable_cache(
 );
 
 export type RequestListItem = Awaited<ReturnType<typeof listRequests>>[number];
-
-function formatAgo(ms: number) {
-  const hours = Math.floor(ms / 3_600_000);
-  if (hours < 1) return "just now";
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return days < 7 ? `${days}d ago` : `${Math.floor(days / 7)}w ago`;
-}

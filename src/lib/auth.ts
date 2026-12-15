@@ -1,6 +1,7 @@
 import "server-only";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { expireCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
@@ -88,6 +89,13 @@ function createAuth(env: CloudflareEnv) {
             const user = await env.DB.prepare("SELECT status FROM users WHERE id = ?1").bind(session.userId).first<{ status: string }>();
             if (user?.status === "banned") throw new APIError("FORBIDDEN", { code: "BANNED_USER", message: "This account is banned." });
           },
+          // Isi browser mein dobara login ("Confirm it's you", guard.ts): purana session hatao, warna har
+          // confirm pe ek extra "device" judta jaata aur purani cookie 30 din tak chalti rehti
+          after: async (session, ctx) => {
+            const old = await ctx?.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+            if (!old || old === session.token) return;
+            await env.DB.prepare("DELETE FROM sessions WHERE token = ?1 AND user_id = ?2").bind(old, session.userId).run();
+          },
         },
       },
       account: {
@@ -99,6 +107,14 @@ function createAuth(env: CloudflareEnv) {
           },
         },
       },
+    },
+
+    hooks: {
+      // Login ke turant baad 5 min wali cookie copy hatao: woh owner bootstrap (upar) se pehle ki hoti hai,
+      // toh owner ko pehle login pe "Admin Panel" nahi dikhta tha. Agla get-session D1 se taaza role laata hai.
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path.startsWith("/callback/")) expireCookie(ctx, ctx.context.authCookies.sessionData);
+      }),
     },
 
     advanced: {

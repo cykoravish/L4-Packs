@@ -59,5 +59,42 @@
 		"DISCORD_CLIENT_ID": "1578311832077205594",
 		// In Discord user ids ka pehla login = role 'owner' (comma se alag). Prod pe sirf client (Vishesh).
 		"OWNER_DISCORD_IDS": "1581936504761098322"
+	},
+
+	// ---------- STAGING (15 Dec): testing wali alag copy ----------
+	// https://l4packs-staging.l4packs-admin.workers.dev, deploy: `npm run deploy:staging`
+	// Wrangler mein bindings + vars env ke andar apne aap nahi aate, isliye sab dobara likhe hain.
+	// Upar koi naya binding / var jodo toh yahan bhi jodna hai (staging wale naam ke saath).
+	"env": {
+		"staging": {
+			"name": "l4packs-staging",
+			"routes": [],
+			"workers_dev": true,
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "l4packs-staging",
+					"database_id": "e7f1023a-e6c8-4c7a-9dc4-5427b7a1b877",
+					"migrations_dir": "src/db/migrations-d1"
+				},
+				{
+					"binding": "NEXT_TAG_CACHE_D1",
+					"database_name": "l4packs-staging",
+					"database_id": "e7f1023a-e6c8-4c7a-9dc4-5427b7a1b877"
+				}
+			],
+			"r2_buckets": [
+				{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "l4packs-staging-cache" },
+				{ "binding": "FILES", "bucket_name": "l4packs-staging-files" },
+				{ "binding": "MEDIA", "bucket_name": "l4packs-staging-media" }
+			],
+			"services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "l4packs-staging" }],
+			"vars": {
+				"BETTER_AUTH_URL": "https://l4packs-staging.l4packs-admin.workers.dev",
+				"DISCORD_CLIENT_ID": "1578311832077205594",
+				// Staging pe client + Ravish dono owner (live pe sirf client)
+				"OWNER_DISCORD_IDS": "1581936504761098322,542347788248154112"
+			}
+		}
 	}
 }
