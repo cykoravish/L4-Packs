@@ -2,8 +2,10 @@
 	// Cloudflare Worker ki config. `wrangler` aur OpenNext dono isse padhte hain.
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "l4packs",
-	// OpenNext build yeh file banata hai: poori Next app ek Worker mein
-	"main": ".open-next/worker.js",
+	// Apna entry: file uploads + roz ka cleanup, baaki sab OpenNext ki banayi .open-next/worker.js ko
+	"main": "worker.ts",
+	// Roz 22:00 UTC (3:30 am IST): adhoore uploads saaf (free plan mein 5 cron tak free)
+	"triggers": { "crons": ["0 22 * * *"] },
 	// Apna domain (client ne 3 Dec ko liya). Custom domain = Cloudflare khud DNS record + SSL bana deta hai.
 	// www → l4packs.com redirect dashboard ke Redirect Rule se hota hai (Worker tak aata hi nahi).
 	"routes": [
@@ -70,6 +72,7 @@
 			"name": "l4packs-staging",
 			"routes": [],
 			"workers_dev": true,
+			"triggers": { "crons": ["0 22 * * *"] },
 			"d1_databases": [
 				{
 					"binding": "DB",

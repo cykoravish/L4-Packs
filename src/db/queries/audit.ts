@@ -85,6 +85,7 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
 function targetHref(r: AuditRow) {
   if (r.target_type === "user") return `/admin/users/${r.target_id}`;
   if (r.target_type === "category") return "/admin/sources/categories";
+  if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
   return r.target_type === "source" && r.action !== "source.delete" ? `/admin/sources/${r.target_id}` : null;
 }
 
@@ -126,6 +127,8 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "character.update") return { text: "edited a character in", note: d.to ? `${d.name} to ${d.to}` : String(d.name) };
   if (action === "character.delete") return { text: "deleted a character from", note: String(d.name) };
   if (action === "category.update") return { text: "edited the category", note: null };
+  if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };
+  if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
   if (action === "category.order") return { text: "changed the order of", note: null };
   return { text: action, note: null };
 }

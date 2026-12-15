@@ -375,7 +375,25 @@
   - New admin actions use `runAction()` (`lib/admin-action.ts`). `ConfirmDialog` has its own `<form>`:
     never render it inside another form (the button silently does nothing).
   - Public pages still read mock data until Phase 4, so edits here don't show on the site yet.
-  - Phase 2 left: 2 big file uploads → 3 pack upload form + duplicate check → 4 music / SFX / pictures … →
+- **15 Dec: Phase 2 step 2 (big file uploads + storage limits) done (NOT committed, NOT deployed).**
+  - ⚠️ Migration `0011_uploads.sql` (`uploads`, `upload_parts`, `settings`) is only on **local** D1.
+  - **`worker.ts` is now the Worker entry** (`wrangler.jsonc` `main`): it takes `/api/upload/part` itself
+    (OpenNext would buffer every part in memory) and runs the daily cron cleanup; the rest goes to OpenNext.
+    `next dev` / `next start` use `app/api/upload/part/route.ts`. Both call `lib/upload-core.ts`
+    (no next / server-only imports there).
+  - Not presigned URLs (replaces the §4 table row): 8 MB parts go browser → Worker → R2 multipart, so no R2
+    keys or CORS are needed and it works locally. Login + permission are checked on start (`/api/upload`), each
+    part carries a 1-hour signed token for that one file. A finished file can't be overwritten.
+  - Resume = choose the same file again (name + size + date). Browser engine `lib/uploader.ts` lives outside
+    React (keeps going on other admin pages). UI: `<FileUploads scope kind multiple>` + `useUploads(scope)`;
+    a form sends `uploadId`s, then calls `forgetUploads()`. **Step 3 connects it; no page uses it yet.**
+  - Clips get a `crc32` (needed for the ZIP). When clips get their own table, add it to `UNUSED` in
+    `upload-core.ts`, or their files count as unused and can be deleted.
+  - `/admin/storage` (owner): used space, limits (total default 9 GB so R2 stays free, max per type),
+    unused files. Warning at 80% here and on the Overview.
+  - Tested on the real Worker locally, including a 5 GB file. Not yet tested on real Cloudflare (CPU limits).
+  - Worker test: `npx opennextjs-cloudflare build`, then `npx wrangler dev --port 8787 --test-scheduled`.
+  - Phase 2 left: 3 pack upload form + duplicate check → 4 music / SFX / pictures … →
     5 approval queue → 6 All content (edit, hide, trash, bulk, homepage featured).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN

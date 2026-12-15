@@ -4,8 +4,11 @@ import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { latestMembers, userTotals } from "@/db/queries/admin";
 import { listAudit } from "@/db/queries/audit";
+import { storageUsage } from "@/db/queries/uploads";
 import { requireAdmin } from "@/lib/guard";
 import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
+import { WARN_AT } from "@/lib/upload-rules";
+import { formatSize } from "@/lib/utils";
 
 /**
  * Overview (client spec §8). Sirf asli numbers: jo abhi track nahi hota (uploads, downloads, views,
@@ -15,10 +18,11 @@ export default async function AdminOverview() {
   const actor = await requireAdmin();
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
-  const [totals, members, activity] = await Promise.all([
+  const [totals, members, activity, storage] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
+    owner ? storageUsage() : null,
   ]);
 
   return (
@@ -27,6 +31,16 @@ export default async function AdminOverview() {
         title={`Hi, ${actor.name}`}
         text={owner ? "Here is what is happening on L4Packs." : "This is your part of the L4 admin panel."}
       />
+
+      {storage && storage.used >= storage.total * WARN_AT && (
+        <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
+          {storage.used >= storage.total ? "Storage is full, new uploads are blocked" : "Storage is almost full"} ({formatSize(storage.used)} of{" "}
+          {formatSize(storage.total)}).{" "}
+          <Link href="/admin/storage" className="font-medium underline underline-offset-2">
+            Open Storage
+          </Link>
+        </p>
+      )}
 
       {totals && (
         <section aria-label="Totals" className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-5">

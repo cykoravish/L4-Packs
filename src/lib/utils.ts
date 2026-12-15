@@ -20,6 +20,13 @@ export const openSearch = (query = "") =>
 export const slugify = (s: string) =>
   s.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-+|-+$/g, "");
 
+/** Bytes → "3.42 GB" / "18.5 MB". 1 GB = 1000 MB, jaise Cloudflare bill karta hai. */
+export function formatSize(bytes: number) {
+  const trim = (n: number, d: number) => String(Number(n.toFixed(d)));
+  if (bytes >= 1e9) return `${trim(bytes / 1e9, 2)} GB`;
+  return bytes >= 1e6 ? `${trim(bytes / 1e6, 1)} MB` : `${Math.ceil(bytes / 1e3)} KB`;
+}
+
 /** Milliseconds → "3h ago" */
 export function formatAgo(ms: number) {
   const hours = Math.floor(ms / 3_600_000);
