@@ -7,6 +7,7 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { accountIcons, accountLinks } from "@/components/site/site-nav";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
+import { toAccess } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 
@@ -42,7 +43,17 @@ export function UserMenu() {
   return <AccountMenu user={data.user} />;
 }
 
-export type SessionUser = { name: string; email: string; image?: string | null; role?: string | null; createdAt?: Date | string };
+export type SessionUser = {
+  name: string;
+  email: string;
+  image?: string | null;
+  createdAt?: Date | string;
+  // Permissions wale fields: seedha mat padho, toAccess(user) + can() use karo (lib/permissions.ts)
+  role?: string | null;
+  permissions?: string | null;
+  status?: string | null;
+  suspendedUntil?: string | null;
+};
 
 function AccountMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false);
@@ -64,7 +75,7 @@ function AccountMenu({ user }: { user: SessionUser }) {
     };
   }, [open]);
 
-  const staff = user.role === "owner" || user.role === "staff";
+  const { role } = toAccess(user);
 
   return (
     <div ref={ref} className="relative">
@@ -93,10 +104,10 @@ function AccountMenu({ user }: { user: SessionUser }) {
             <p className="truncate font-mono text-[10.5px] text-(--subtle)">{user.email}</p>
           </div>
         </div>
-        {staff && (
+        {role !== "user" && (
           <p className="mx-2.5 mb-1 inline-flex items-center gap-1 rounded-full bg-accent-500/15 px-2 py-0.5 font-mono text-[10px] tracking-[0.12em] text-accent-200 uppercase ring-1 ring-accent-400/25">
             <ShieldCheck className="size-3" />
-            {user.role}
+            {role}
           </p>
         )}
         <FreeMeter />

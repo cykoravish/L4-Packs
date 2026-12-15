@@ -285,6 +285,24 @@
     `STYLE_GUARD` inline script in `app/layout.tsx` `<head>` reloads once (60 s guard) if
     `--gutter` is missing. Live.
   - **Phase 1 starts 15 Dec (new session).** Client said "go ahead with phase 1".
+- **15 Dec: Phase 1 step 1 (permission system) done, local only (NOT committed, NOT deployed).**
+  - Migration `0009_permissions.sql`: `users` gets the `creator` role, `status`
+    (active / suspended / banned), `status_reason`, `suspended_until`; new `audit_log`. It rebuilds
+    users + sessions + accounts together (dropping `users` alone would cascade-delete all logins).
+  - ⚠️ **Deploy order: `npm run db:migrate:remote` first, then `npm run deploy`.** The new auth code
+    reads the new columns, so deploying first breaks login.
+  - `lib/permissions.ts` (shared rules): `upload.pack/music/sfx/voice-line/picture/tutorial`,
+    `content/request/report/ticket/user.manage`; `toAccess`, `can`, `isOwner`, `canModerate`. The role is
+    a label, flags decide. Owner-only things have no flag on purpose. (Replaces the flag names in §5.)
+  - `lib/guard.ts` (server): `getActor` (fresh from D1, no cookie cache), `requireUser`,
+    `requirePermission`, `requireOwner`. **Every admin page / action / route starts with one of these.**
+    `getSession()` is for display only (up to 5 min old).
+  - `db/queries/users.ts`: `setUserAccess` (owner only), `setUserStatus` (staff with `user.manage` only on
+    plain users; creators + staff = owner only). `auditAfterChange()` goes right after the write in
+    the same `db.batch`. Banned login → `/account?error=BANNED_USER`.
+  - UI: `isTeam` replaced by `canUpload` / `canUploadPacks` (account-shell).
+  - Next: step 2 `/admin` shell + "Admin Panel" in the account menu → 3 users / staff / creators pages
+    → 4 audit log page → 5 staging. Also planned: re-login for sensitive actions, "log out all sessions".
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

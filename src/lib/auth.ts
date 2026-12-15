@@ -1,9 +1,11 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import { cache } from "react";
+import { toAccess } from "./permissions";
 
 /**
  * Login (Phase C): Better Auth + sirf Discord, data D1 mein (migration 0008_auth.sql).
@@ -22,6 +24,8 @@ function createAuth(env: CloudflareEnv) {
     secret: env.BETTER_AUTH_SECRET,
     database: env.DB,
     telemetry: { enabled: false },
+    // Login fail / cancel / banned → /account?error=… (login card wahan wajah batata hai)
+    onAPIError: { errorURL: `${env.BETTER_AUTH_URL}/account` },
 
     socialProviders: {
       discord: { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET },
@@ -35,6 +39,8 @@ function createAuth(env: CloudflareEnv) {
         // input: false = browser se koi khud ko owner nahi bana sakta
         role: { type: "string", required: false, defaultValue: "user", input: false },
         permissions: { type: "string", required: false, defaultValue: "[]", input: false },
+        status: { type: "string", required: false, defaultValue: "active", input: false },
+        suspendedUntil: { type: "string", required: false, fieldName: "suspended_until", input: false },
       },
     },
     session: {
@@ -75,6 +81,15 @@ function createAuth(env: CloudflareEnv) {
     },
 
     databaseHooks: {
+      session: {
+        create: {
+          // Banned account ka login yahin rukta hai (suspended login kar sakta hai, dekho permissions.ts)
+          before: async (session) => {
+            const user = await env.DB.prepare("SELECT status FROM users WHERE id = ?1").bind(session.userId).first<{ status: string }>();
+            if (user?.status === "banned") throw new APIError("FORBIDDEN", { code: "BANNED_USER", message: "This account is banned." });
+          },
+        },
+      },
       account: {
         create: {
           // Owner bootstrap: OWNER_DISCORD_IDS wale Discord account ka pehla login → role 'owner'
@@ -106,16 +121,13 @@ export async function getAuth(): Promise<Auth> {
   return instance;
 }
 
-export type Role = "user" | "staff" | "owner";
-
-/** Server pe current user (server component / action / route). Ek request mein ek hi baar chalta hai. */
+/**
+ * Server pe current user, sirf dikhane ke liye (cookie cache: 5 min tak purana ho sakta hai).
+ * Kuch karne ki permission check karni ho toh lib/guard.ts use karo.
+ */
 export const getSession = cache(async () => {
   const auth = await getAuth();
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
-  const { role, permissions, ...user } = session.user;
-  return {
-    user: { ...user, role: (role ?? "user") as Role, permissions: JSON.parse(permissions ?? "[]") as string[] },
-    session: session.session,
-  };
+  return { user: { ...session.user, ...toAccess(session.user) }, session: session.session };
 });

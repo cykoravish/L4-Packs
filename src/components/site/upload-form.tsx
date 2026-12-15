@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Check, CircleAlert, CloudUpload, Film, FileVideo
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { getCategory, sources, type ClipFormat, type ClipProcessing, type PackType, type Quality, type ScenepackType } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
-import { isTeam, useAccount } from "./account-shell";
+import { canUploadPacks, useAccount } from "./account-shell";
 import { Field, input, primaryBtn, Segmented } from "./form-bits";
 
 /**
@@ -128,7 +128,7 @@ export function UploadForm() {
   ].filter(Boolean) as string[];
   const ready = steps.slice(0, -1).every((s) => done[s]) && missing.length === 0;
 
-  if (!isTeam(user)) return <CreatorsOnly />;
+  if (!canUploadPacks(user)) return <CreatorsOnly />;
   if (sent) return <Sent status={sent} owner={owner} again={() => location.reload()} />;
 
   const kindTitle = kind === "scenepack" ? "Scenepack" : kind === "clippack" ? "Clip pack" : null;

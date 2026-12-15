@@ -1,13 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { createContext, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Check, Gem, ShieldCheck } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar, type SessionUser } from "@/components/layout/user-menu";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
+import { can, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { accountIcons, accountLinks } from "./site-nav";
 
@@ -19,7 +20,9 @@ import { accountIcons, accountLinks } from "./site-nav";
 
 const AccountContext = createContext<SessionUser | null>(null);
 export const useAccount = () => useContext(AccountContext)!;
-export const isTeam = (u: SessionUser) => u.role === "owner" || u.role === "staff";
+/** Upload UI dikhana hai ya nahi: ek bhi upload permission on ho (asli check server pe) */
+export const canUpload = (u: SessionUser) => (Object.keys(uploadPermissions) as UploadPermission[]).some((p) => can(toAccess(u), p));
+export const canUploadPacks = (u: SessionUser) => can(toAccess(u), "upload.pack");
 
 export function AccountShell({ children }: { children: React.ReactNode }) {
   const { data, isPending } = authClient.useSession();
@@ -76,6 +79,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
 
 function AccountHeader({ user }: { user: SessionUser }) {
   const { freeLimit, freePeriod } = downloadSettings;
+  const { role } = toAccess(user);
   const left = Math.max(0, freeLimit - mockUsedDownloads);
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : null;
 
@@ -87,10 +91,10 @@ function AccountHeader({ user }: { user: SessionUser }) {
           <h1 className="truncate font-display text-[1.6rem] leading-tight font-bold tracking-[-0.025em]">{user.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-white/45">
             <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-white/60 uppercase">Free plan</span>
-            {isTeam(user) && (
+            {role !== "user" && (
               <span className="inline-flex items-center gap-1 rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-accent-300 uppercase">
                 <ShieldCheck className="size-3" />
-                {user.role}
+                {role}
               </span>
             )}
             {since && <span>Member since {since}</span>}
@@ -138,6 +142,9 @@ function LoginGate() {
             </li>
           ))}
         </ul>
+        <Suspense>
+          <LoginError />
+        </Suspense>
         <button
           type="button"
           disabled={busy}
@@ -152,6 +159,27 @@ function LoginGate() {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Discord login se wapas error ke saath aaye (auth.ts ka errorURL) */
+function LoginError() {
+  const error = useSearchParams().get("error");
+  if (!error) return null;
+  return (
+    <p role="alert" className="mt-6 rounded-xl border border-amber-300/20 bg-amber-300/[0.07] px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-100">
+      {error === "BANNED_USER" ? (
+        <>
+          This account is banned from L4Packs. Think it&apos;s a mistake?{" "}
+          <Link href="/contact" className="underline underline-offset-2">
+            Contact us
+          </Link>
+          .
+        </>
+      ) : (
+        "The login didn't go through. Please try again."
+      )}
+    </p>
   );
 }
 
