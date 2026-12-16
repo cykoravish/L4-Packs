@@ -21,8 +21,9 @@ export default async function EditUploadPage({ params, searchParams }: PageProps
   if (!ref) notFound();
   const owner = isOwner(actor);
   const key = `${ref.table}-${ref.id}`;
-  const fromQueue = owner && (await searchParams).from === "approvals";
-  const back = fromQueue ? `/admin/approvals/${key}` : "/admin/uploads";
+  const from = owner ? (await searchParams).from : null;
+  const [back, backLabel] =
+    from === "approvals" ? [`/admin/approvals/${key}`, "Back to the review"] : from === "content" ? [`/admin/content/${key}`, "Back to the upload"] : ["/admin/uploads", "My uploads"];
   const manage = can(actor, "content.manage");
 
   const pack = ref.table === "pack" ? await getPackEdit(actor, ref.id) : null;
@@ -33,7 +34,7 @@ export default async function EditUploadPage({ params, searchParams }: PageProps
 
   return (
     <>
-      <BackLink href={back}>{fromQueue ? "Back to the review" : "My uploads"}</BackLink>
+      <BackLink href={back}>{backLabel}</BackLink>
       <AdminHeading title={pack ? `Edit ${pack.character?.name ?? "pack"}` : `Edit ${kit!.title}`} text={owner ? undefined : "Saving sends it to the owner for approval again."} />
       {u.status === "rejected" && u.reason && (
         <p className="mt-5 rounded-2xl bg-rose-400/[0.08] p-4 text-[13.5px] leading-relaxed text-rose-100 wrap-anywhere">

@@ -243,7 +243,7 @@ export async function deleteSource(actor: Actor, slug: string) {
       auditAfterChange(db, actor, { action: "source.delete", targetType: "source", targetId: s.slug, targetLabel: s.title, details: {} }),
     ]);
   } catch (e) {
-    if (isForeignKey(e)) throw invalid("This title still has packs or voice lines. Hide it instead.");
+    if (isForeignKey(e)) throw invalid("This title still has packs or voice lines (the trash counts too). Hide it instead.");
     throw e;
   }
 }
@@ -347,7 +347,7 @@ export async function deleteCharacter(actor: Actor, id: number) {
       auditAfterChange(db, actor, { action: "character.delete", targetType: "source", targetId: c.slug, targetLabel: c.title, details: { name: c.name } }),
     ]);
   } catch (e) {
-    if (isForeignKey(e)) throw invalid(`${c.name} still has packs or voice lines, so it can't be deleted.`);
+    if (isForeignKey(e)) throw invalid(`${c.name} still has packs or voice lines (the trash counts too), so it can't be deleted.`);
     throw e;
   }
 }

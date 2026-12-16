@@ -44,7 +44,7 @@ export function ReviewPanel({ pick, title, status, twins, duplicateNote }: Props
           <ul className="mt-2.5 space-y-2.5">
             {twins.slice(0, 5).map((t) => (
               <li key={t.ref}>
-                <Link href={t.status === "pending" ? `/admin/approvals/${t.ref}` : `/admin/uploads/${t.ref}`} className="group flex items-center gap-3">
+                <Link href={t.status === "pending" ? `/admin/approvals/${t.ref}` : `/admin/content/${t.ref}`} className="group flex items-center gap-3">
                   {t.image && (
                     <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded-md bg-white/[0.06]">
                       <Image src={t.image} alt="" fill sizes="64px" className="object-cover" />

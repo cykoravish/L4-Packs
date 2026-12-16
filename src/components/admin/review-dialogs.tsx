@@ -7,14 +7,14 @@ import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "./confirm-dialog";
 import { field } from "./form-steps";
 
-type Props = { picks: Pick[]; name: string; refresh?: boolean; onClose: () => void; onDone: (message: string) => void };
-const many = (picks: Pick[], name: string) => (picks.length === 1 ? name : `${picks.length} uploads`);
+type Props = { picks: readonly Pick[]; name: string; refresh?: boolean; onClose: () => void; onDone: (message: string) => void };
+const many = (picks: readonly Pick[], name: string) => (picks.length === 1 ? name : `${picks.length} uploads`);
 
 /** Reason creator ko "My uploads" mein dikhta hai, isliye zaroori */
 export function RejectDialog({ picks, name, refresh, onClose, onDone }: Props) {
   const [reason, setReason] = useState("");
   return (
-    <ConfirmDialog title={`Reject ${many(picks, name)}?`} confirmLabel="Reject" danger refresh={refresh} action={() => reject(picks, reason)} onClose={onClose} onDone={onDone}>
+    <ConfirmDialog title={`Reject ${many(picks, name)}?`} confirmLabel="Reject" danger refresh={refresh} action={() => reject([...picks], reason)} onClose={onClose} onDone={onDone}>
       <p>The uploader sees your reason, can fix the upload and send it again.</p>
       <div className="flex flex-wrap gap-1.5">
         {quickReasons.map((r) => (
@@ -40,7 +40,7 @@ export function RejectDialog({ picks, name, refresh, onClose, onDone }: Props) {
 /** Kai ek saath: ek baar poochh lo. Akela ho toh seedha approve ho jaata hai. */
 export function ApproveDialog({ picks, name, refresh, onClose, onDone }: Props) {
   return (
-    <ConfirmDialog title={`Approve ${many(picks, name)}?`} confirmLabel="Approve all" refresh={refresh} action={() => approve(picks)} onClose={onClose} onDone={onDone}>
+    <ConfirmDialog title={`Approve ${many(picks, name)}?`} confirmLabel="Approve all" refresh={refresh} action={() => approve([...picks])} onClose={onClose} onDone={onDone}>
       <p>They get published right away. Anything that looks like a duplicate is left in the list, so you can compare it first.</p>
     </ConfirmDialog>
   );

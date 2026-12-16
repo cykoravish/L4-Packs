@@ -41,11 +41,21 @@ async function open<T>(file: File, job: (v: HTMLVideoElement) => Promise<T>): Pr
   }
 }
 
+// Kabhi-kabhi browser seek mein hamesha ke liye atak jaata hai (video khulti hai, "seeked" kabhi nahi aata). Ek baar
+// atka toh agli videos pe kam rukna, warna 100 clips mein kai minute lagte
+let stuck = false;
+
 /** `at` (0–1) wala frame. `dark`: screen lagbhag kaali hai (fade / title card) */
 async function frameAt(v: HTMLVideoElement, at: number, width: number): Promise<{ blob: Blob | null; dark: boolean } | null> {
-  const seeked = event(v, "seeked", 10_000);
+  const seeked = event(v, "seeked", stuck ? 1_000 : 5_000);
   v.currentTime = (Number.isFinite(v.duration) ? v.duration : 0) * at;
-  if (!(await seeked) || !v.videoWidth) return null;
+  stuck = !(await seeked);
+  if (stuck || !v.videoWidth) return null;
+  return grab(v, width);
+}
+
+/** Jo frame abhi saamne hai uski chhoti image */
+async function grab(v: HTMLVideoElement, width: number): Promise<{ blob: Blob | null; dark: boolean }> {
   const c = document.createElement("canvas");
   c.width = Math.min(width, v.videoWidth);
   c.height = Math.max(1, Math.round((v.videoHeight * c.width) / v.videoWidth));
@@ -68,7 +78,8 @@ async function frameAt(v: HTMLVideoElement, at: number, width: number): Promise<
 
 async function read(file: File, width: number): Promise<Probe> {
   const probe = await open(file, async (v) => {
-    let frame: Blob | null = null;
+    // Pehla frame turant rakh lo: seek atak jaaye toh yahi thumbnail banta hai
+    let frame: Blob | null = v.videoWidth ? (await grab(v, width)).blob : null;
     for (const at of [0.15, 0.35, 0.6]) {
       const f = await frameAt(v, at, width);
       if (!f) break;

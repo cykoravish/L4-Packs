@@ -433,10 +433,23 @@
   - Every review / edit sends the row's `updated_at`: if it changed in the meantime, the action is refused.
   - Replacing pack files deletes the old ones. Kit files can't be replaced (delete + upload again).
   - Private files are previewed through `/api/upload/file?t=…` (signed, 6 hours, Range). Live it runs in `worker.ts`.
-  - Delete = trash (`deleted_at`, files stay). **Step 6 needs: see / restore / empty the trash, delete published uploads.**
+  - Delete = trash (`deleted_at`, files stay).
   - Constants exported from a `"use client"` file are not strings in a server page: `primaryBtn` lives in
     `site/button-styles.ts`.
-  - Phase 2 left: 6 All content (edit, hide, trash, bulk, homepage featured), then one client reply.
+- **16 Dec: Phase 2 step 6 (All content + homepage) done (committed, NOT deployed).**
+  - D1 gotcha: max 5 `UNION` terms in one query. A new image column must be added to `IMAGE_COLUMNS` in `content.ts`.
+  - ⚠️ Migration `0014_featured.sql` (table `featured`) is only on **local** D1.
+  - `/admin/content` (`content.manage`): On the site / Hidden / Trash, search, category, sort, type chips, bulk actions;
+    `/admin/content/<ref>` = one upload. Waiting / rejected ones stay in Approvals. Queries `db/queries/content.ts`.
+  - Staff with `content.manage` can only hide / show and edit the homepage. Edit, delete, trash, restore = owner only
+    (client spec §4). Deleting for good also needs a login < 30 min old.
+  - Show / restore check duplicates: show asks the owner first, restore brings the copy back as hidden.
+  - Delete for good removes rows, clips, R2 files (`uploads` → `deleting` in the same batch) and unused thumbnails.
+  - `/admin/content/homepage`: spotlight (up to 8 characters) + library (up to 24 titles first in their category).
+    `listFeatured()` is ready for Phase 4; an empty list must fall back to the most downloaded. The old
+    `sources.featured` flag is unused.
+  - Shared: `row-selection.tsx` (checkbox list + bottom bar), `upload-view.tsx` (detail page), `filter-selects.tsx`.
+  - Phase 2 is then complete: one client reply (his 4 points + Phase 2 + the TMDB question).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

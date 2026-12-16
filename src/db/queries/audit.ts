@@ -58,7 +58,7 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
       `SELECT id, actor_id, actor_name, action, target_type, target_id, target_label, details, created_at, count(*) OVER () AS total
        FROM audit_log
        WHERE (?1 IS NULL OR (target_type = 'user' AND target_id = ?1))
-         AND (?2 IS NULL OR action = ?2 OR (?2 = 'content' AND target_type IN ('source', 'category', 'pack', 'resource')))
+         AND (?2 IS NULL OR action = ?2 OR (?2 = 'content' AND (target_type IN ('source', 'category', 'pack', 'resource') OR target_id = 'homepage')))
          AND (?3 = '' OR instr(lower(actor_name), lower(?3)) > 0 OR instr(lower(target_label), lower(?3)) > 0)
        ORDER BY id DESC LIMIT ?4 OFFSET ?5`,
     )
@@ -85,6 +85,9 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
 function targetHref(r: AuditRow) {
   if (r.target_type === "user") return `/admin/users/${r.target_id}`;
   if (r.target_type === "category") return "/admin/sources/categories";
+  if (r.target_id === "homepage") return "/admin/content/homepage";
+  // Ek hi upload ka record: uska page (trash mein ho tab bhi). Hamesha ke liye delete hua toh link nahi
+  if ((r.target_type === "pack" || r.target_type === "resource") && r.action !== "content.purge" && /^\d+$/.test(r.target_id)) return `/admin/content/${r.target_type === "pack" ? "pack" : "kit"}-${r.target_id}`;
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
   return r.target_type === "source" && r.action !== "source.delete" ? `/admin/sources/${r.target_id}` : null;
 }
@@ -143,6 +146,12 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "upload.reject") return { text: `rejected ${d.what}:`, note: String(d.reason) };
   if (action === "upload.delete") return { text: `moved ${d.what} to the trash:`, note: null };
   if (action === "upload.edit") return { text: d.again ? "fixed and sent again:" : "edited", note: d.files ? "New files" : null };
+  // All content + homepage (queries/content.ts, featured.ts)
+  if (action === "content.hide") return { text: `hid ${d.what}:`, note: null };
+  if (action === "content.show") return { text: `put ${d.what} back on the site:`, note: d.duplicate ? "Duplicate allowed" : null };
+  if (action === "content.restore") return { text: `restored ${d.what} from the trash:`, note: null };
+  if (action === "content.purge") return { text: `deleted ${d.what} for good:`, note: typeof d.size === "string" ? `${d.size} freed` : null };
+  if (action === "featured.update") return { text: `changed the ${d.slot} on the`, note: String(d.change) };
   if (action === "kit.group") return { text: `added the ${d.what}`, note: null };
   if (action === "category.update") return { text: "edited the category", note: null };
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };

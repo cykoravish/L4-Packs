@@ -52,33 +52,39 @@ type Facts = {
   height?: number | null;
   character?: string | null;
 };
-type Row = Omit<UploadRow, "ref" | "facts" | "audio" | "by" | "when" | "twins"> & {
+export type Row = Omit<UploadRow, "ref" | "facts" | "audio" | "by" | "when" | "twins"> & {
   id: number;
   size: number | null;
   seconds: number | null;
   fileKey: string | null;
   by: string | null;
   createdAt: string;
+  category: string | null;
+  deletedAt: string | null;
   facts: string;
   total: number;
 };
 
 // Dono ke columns isi kram mein (UNION). uploaded_by NULL = demo rows, woh kabhi nahi dikhte
-const PACKS = `SELECT 'pack' AS type, p.id, coalesce(c.name, p.new_character, '') AS title, s.title AS place, p.thumb_url AS image, p.size_bytes AS size,
+const packsFrom = (trash: boolean) => `SELECT 'pack' AS type, p.id, coalesce(c.name, p.new_character, '') AS title, s.title AS place, p.thumb_url AS image, p.size_bytes AS size,
     p.duration_seconds AS seconds, p.file_key AS fileKey, p.status, p.reject_reason AS reason, p.duplicate_note AS duplicateNote, p.new_character AS newName,
-    p.uploaded_by AS byId, p.created_at AS createdAt, p.updated_at AS version,
+    p.uploaded_by AS byId, p.created_at AS createdAt, p.updated_at AS version, s.category_id AS category, p.deleted_at AS deletedAt,
     json_object('kind', p.type, 'spType', p.scenepack_type, 'custom', p.scenepack_custom, 'processing', p.processing, 'format', p.format, 'quality', p.quality,
       'fps', p.fps, 'season', p.season_label, 'audio', p.audio, 'clips', p.clips, 'host', p.host) AS facts
   FROM packs p JOIN sources s ON s.id = p.source_id LEFT JOIN characters c ON c.id = p.character_id
-  WHERE p.uploaded_by IS NOT NULL AND p.deleted_at IS NULL`;
-const KIT = `SELECT r.kind AS type, r.id, r.title, coalesce(s.title, g.label, '') AS place, r.image_url AS image, r.size_bytes AS size,
+  WHERE p.uploaded_by IS NOT NULL AND p.deleted_at IS ${trash ? "NOT NULL" : "NULL"}`;
+const kitFrom = (trash: boolean) => `SELECT r.kind AS type, r.id, r.title, coalesce(s.title, g.label, '') AS place, r.image_url AS image, r.size_bytes AS size,
     r.duration_seconds AS seconds, r.file_key AS fileKey, r.status, r.reject_reason AS reason, r.duplicate_note AS duplicateNote, r.new_character AS newName,
-    r.uploaded_by AS byId, r.created_at AS createdAt, r.updated_at AS version,
+    r.uploaded_by AS byId, r.created_at AS createdAt, r.updated_at AS version, s.category_id AS category, r.deleted_at AS deletedAt,
     json_object('artist', r.artist, 'group', g.label, 'level', r.level, 'pictureType', r.picture_type, 'width', r.width, 'height', r.height,
       'character', coalesce(c.name, r.new_character), 'host', r.host) AS facts
   FROM resources r LEFT JOIN sources s ON s.id = r.source_id LEFT JOIN characters c ON c.id = r.character_id
     LEFT JOIN kit_groups g ON g.kind = r.kind AND g.id = r.group_id
-  WHERE r.uploaded_by IS NOT NULL AND r.deleted_at IS NULL`;
+  WHERE r.uploaded_by IS NOT NULL AND r.deleted_at IS ${trash ? "NOT NULL" : "NULL"}`;
+/** `trash`: sirf trash wale, warna sirf baaki (queries/content.ts bhi yahi use karta hai) */
+export const uploadRows = { pack: packsFrom, kit: kitFrom };
+const PACKS = packsFrom(false);
+const KIT = kitFrom(false);
 
 /** "Fight scenes scenepack, 4K, 60 fps, S1 EP2, 3.8 GB, 8:27" */
 function factLine(r: Row) {
@@ -104,10 +110,10 @@ function factLine(r: Row) {
 }
 
 const isAudio = (t: UploadType) => t === "music" || t === "sfx" || t === "voice-line";
-const tableOf = (t: UploadType): UploadRef["table"] => (t === "pack" ? "pack" : "kit");
+export const tableOf = (t: UploadType): UploadRef["table"] => (t === "pack" ? "pack" : "kit");
 const fileUrl = async (t: { key: string } | { pack: number }) => `${FILE_PATH}?t=${await signFile((await getCloudflareContext({ async: true })).env, t)}`;
 
-async function toRow(r: Row, twins: number): Promise<UploadRow> {
+export async function toRow(r: Row, twins: number): Promise<UploadRow> {
   return {
     ref: `${tableOf(r.type)}-${r.id}`,
     type: r.type,
@@ -172,7 +178,7 @@ const LIVE_STATUS = "('pending', 'published', 'hidden')";
 type TwinRow = { mine: number; id: number; title: string; text: string; status: PackStatus; image: string | null; sameFile: number; createdAt: string; credit: string };
 
 /** Wahi rules jo upload karte waqt lagte hain (packs.ts, kit.ts), par DB mein pade uploads ke liye */
-async function findTwins(db: D1Database, refs: UploadRef[]): Promise<Map<string, Twin[]>> {
+export async function findTwins(db: D1Database, refs: UploadRef[]): Promise<Map<string, Twin[]>> {
   const ids = (t: UploadRef["table"]) => JSON.stringify(refs.filter((r) => r.table === t).map((r) => r.id));
   const [packs, kit] = await db.batch<TwinRow>([
     db
@@ -224,13 +230,13 @@ async function findTwins(db: D1Database, refs: UploadRef[]): Promise<Map<string,
 export type UploadDetail = NonNullable<Awaited<ReturnType<typeof getUpload>>>;
 
 /** Approval ka detail page: file, saari details, duplicates */
-export async function getUpload(ref: string) {
+export async function getUpload(ref: string, trash = false) {
   const r = parseRef(ref);
   if (!r) return null;
   const db = await getDb();
   const pack = r.table === "pack";
   const row = await db
-    .prepare(`SELECT u.*, us.name AS by, us.image AS byImage, us.role AS byRole, 0 AS total FROM (${pack ? PACKS : KIT} AND ${pack ? "p" : "r"}.id = ?1) AS u LEFT JOIN users us ON us.id = u.byId`)
+    .prepare(`SELECT u.*, us.name AS by, us.image AS byImage, us.role AS byRole, 0 AS total FROM (${pack ? packsFrom(trash) : kitFrom(trash)} AND ${pack ? "p" : "r"}.id = ?1) AS u LEFT JOIN users us ON us.id = u.byId`)
     .bind(r.id)
     .first<Row & { byImage: string | null; byRole: string | null }>();
   if (!row) return null;
@@ -285,6 +291,7 @@ export async function getUpload(ref: string) {
   );
   return {
     ...base,
+    deletedAgo: row.deletedAt && formatAgo(Date.now() - parseDbTime(row.deletedAt).getTime()),
     uploader: { id: row.byId!, name: base.by, image: row.byImage, role: row.byRole },
     details: details.filter((d): d is [string, string] => !!d[1]),
     twinList: list,
@@ -305,10 +312,10 @@ function mustOwner(actor: Actor) {
 }
 
 type Table = UploadRef["table"];
-const sqlTable: Record<Table, string> = { pack: "packs", kit: "resources" };
+export const sqlTable: Record<Table, string> = { pack: "packs", kit: "resources" };
 type Candidate = { id: number; version: string; type: UploadType; title: string; sourceId: number | null; newName: string | null; duplicateOk: number };
 
-function cleanRefs(raw: unknown): UploadRef[] {
+export function cleanRefs(raw: unknown): UploadRef[] {
   if (!Array.isArray(raw) || !raw.length || raw.length > REVIEW_PAGE) throw invalid("Nothing is selected.");
   return raw.map((r) => {
     const ref = parseRef(r);
@@ -348,7 +355,7 @@ function what(rows: { type: UploadType }[]) {
   if (type === "pack") return rows.length === 1 ? "a pack" : `${rows.length} packs`;
   return rows.every((r) => r.type === type) ? kitCount(type as KitKind, rows.length) : `${rows.length} kit files`;
 }
-const audit = (db: D1Database, actor: Actor, action: string, table: Table, rows: { id: number; type: UploadType; title: string }[], details: Record<string, unknown> = {}) =>
+export const auditUploads = (db: D1Database, actor: Actor, action: string, table: Table, rows: { id: number; type: UploadType; title: string }[], details: Record<string, unknown> = {}) =>
   auditAfterChange(db, actor, {
     action,
     targetType: table === "pack" ? "pack" : "resource",
@@ -357,7 +364,7 @@ const audit = (db: D1Database, actor: Actor, action: string, table: Table, rows:
     details: { what: what(rows), ...details },
   });
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /**
  * Approve = publish. Creator ka likha naya character yahin asli characters mein judta hai. Duplicate ho toh ruk jaata
@@ -419,7 +426,7 @@ export async function approveUploads(actor: Actor, raw: Pick[], allow: boolean):
         .bind(list, stamp),
     );
     updates.push(statements.length - 1);
-    statements.push(audit(db, actor, "upload.approve", table, rows, { duplicate: rows.some((r) => r.twin) }));
+    statements.push(auditUploads(db, actor, "upload.approve", table, rows, { duplicate: rows.some((r) => r.twin) }));
   }
   if (statements.length) {
     try {
@@ -459,7 +466,7 @@ export async function rejectUploads(actor: Actor, raw: Pick[], rawReason: unknow
              AND EXISTS (SELECT 1 FROM json_each(?1) AS j WHERE json_extract(j.value, '$.id') = ${sqlTable[table]}.id AND json_extract(j.value, '$.version') = ${sqlTable[table]}.updated_at)`,
         )
         .bind(JSON.stringify(found[table].map(({ id, version }) => ({ id, version }))), reason, stamp),
-      audit(db, actor, "upload.reject", table, found[table], { reason }),
+      auditUploads(db, actor, "upload.reject", table, found[table], { reason }),
     ]),
   );
   const done = results.reduce((n, r, i) => n + (i % 2 === 0 ? (r.meta.changes ?? 0) : 0), 0);
@@ -467,11 +474,18 @@ export async function rejectUploads(actor: Actor, raw: Pick[], rawReason: unknow
   return `${count(done, "upload")} rejected${done < found.asked ? `, ${found.asked - done} changed in the meantime` : ""}`;
 }
 
-/** Trash mein (files rehti hain). Owner: jo abhi publish nahi hue; uploader: sirf apne. */
+/** Row ka naam audit aur messages ke liye: "Satoru Gojo, Jujutsu Kaisen" */
+export const nameSql = {
+  pack: "coalesce((SELECT name FROM characters c WHERE c.id = character_id), new_character, '') || ', ' || (SELECT title FROM sources s WHERE s.id = source_id)",
+  kit: "title",
+};
+
+/** Trash mein (files rehti hain). Owner: kuch bhi; uploader: sirf apne, aur sirf approve hone se pehle. */
 export async function deleteUploads(actor: Actor, rawRefs: string[]): Promise<string> {
   const refs = cleanRefs(rawRefs);
   const db = await getDb();
   const mine = isOwner(actor) ? null : actor.id;
+  const allowed = `deleted_at IS NULL${mine ? " AND status IN ('pending', 'rejected')" : ""}`;
   let done = 0;
   for (const table of ["pack", "kit"] as const) {
     const ids = refs.filter((r) => r.table === table).map((r) => r.id);
@@ -479,22 +493,22 @@ export async function deleteUploads(actor: Actor, rawRefs: string[]): Promise<st
     const pack = table === "pack";
     const { results: rows } = await db
       .prepare(
-        `SELECT id, ${pack ? "'pack'" : "kind"} AS type, ${pack ? "coalesce((SELECT name FROM characters c WHERE c.id = character_id), new_character, '') || ', ' || (SELECT title FROM sources s WHERE s.id = source_id)" : "title"} AS title
-         FROM ${sqlTable[table]} WHERE id IN (SELECT value FROM json_each(?1)) AND uploaded_by IS NOT NULL AND (?2 IS NULL OR uploaded_by = ?2) AND deleted_at IS NULL AND status IN ('pending', 'rejected')`,
+        `SELECT id, ${pack ? "'pack'" : "kind"} AS type, ${nameSql[table]} AS title
+         FROM ${sqlTable[table]} WHERE id IN (SELECT value FROM json_each(?1)) AND uploaded_by IS NOT NULL AND (?2 IS NULL OR uploaded_by = ?2) AND ${allowed}`,
       )
       .bind(JSON.stringify(ids), mine)
       .all<{ id: number; type: UploadType; title: string }>();
     if (!rows.length) continue;
     const [r] = await db.batch([
       db
-        .prepare(`UPDATE ${sqlTable[table]} SET deleted_at = CURRENT_TIMESTAMP, updated_at = ?2 WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at IS NULL AND status IN ('pending', 'rejected')`)
+        .prepare(`UPDATE ${sqlTable[table]} SET deleted_at = CURRENT_TIMESTAMP, updated_at = ?2 WHERE id IN (SELECT value FROM json_each(?1)) AND ${allowed}`)
         .bind(JSON.stringify(rows.map((x) => x.id)), changeStamp()),
-      audit(db, actor, "upload.delete", table, rows),
+      auditUploads(db, actor, "upload.delete", table, rows),
     ]);
     done += r.meta.changes ?? 0;
   }
   if (!done) throw changed();
-  return `${count(done, "upload")} deleted`;
+  return `${count(done, "upload")} ${mine ? "deleted" : "moved to the trash"}`;
 }
 
 /* ---------------- Edit form ki values ---------------- */

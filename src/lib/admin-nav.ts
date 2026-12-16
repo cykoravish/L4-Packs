@@ -18,7 +18,7 @@ const groups = [
     title: "Content",
     items: [
       { key: "upload", label: "Upload", href: "/admin/upload/pack", access: "owner", ready: true },
-      { key: "content", label: "All content", href: "/admin/content", access: "content.manage" },
+      { key: "content", label: "All content", href: "/admin/content", access: "content.manage", ready: true },
       { key: "sources", label: "Sources & categories", href: "/admin/sources", access: "content.manage", ready: true },
       { key: "approvals", label: "Upload approvals", href: "/admin/approvals", access: "owner", ready: true },
       { key: "requests", label: "Requests", href: "/admin/requests", access: "request.manage" },

@@ -8,6 +8,7 @@ import type { Pick, UploadRow } from "@/lib/review-rules";
 import { cn } from "@/lib/utils";
 import { AdminLink as Link } from "./admin-link";
 import { ApproveDialog, DeleteDialog, RejectDialog } from "./review-dialogs";
+import { SelectAll, SelectionBar, SelectRow, useSelection } from "./row-selection";
 import { rowFacts, UploadLead } from "./upload-row";
 import { DoneNote } from "./user-controls";
 
@@ -17,25 +18,17 @@ import { DoneNote } from "./user-controls";
  */
 export function ApprovalQueue({ rows, rejected }: { rows: UploadRow[]; rejected: boolean }) {
   const router = useRouter();
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const { picked, all, has, toggle, toggleAll, clear } = useSelection(rows);
   const [dialog, setDialog] = useState<{ kind: "approve" | "reject" | "delete"; picks: Pick[]; name: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean; ref?: string } | null>(null);
   const [refreshing, startRefresh] = useTransition();
 
-  // Approve hue rows list se jaate hi chunaav se bhi jaayein
-  const picked = rows.filter((r) => chosen.has(r.ref));
-  const all = picked.length === rows.length;
   const toPick = (r: UploadRow): Pick => ({ ref: r.ref, version: r.version });
-  const toggle = (ref: string) =>
-    setChosen((c) => {
-      const next = new Set(c);
-      if (!next.delete(ref)) next.add(ref);
-      return next;
-    });
+  const ask = (kind: "approve" | "reject" | "delete") => setDialog({ kind, picks: picked.map(toPick), name: picked[0].title });
   const finished = (text: string) => {
     setNote({ text });
-    setChosen(new Set());
+    clear();
   };
 
   async function approveOne(r: UploadRow) {
@@ -52,10 +45,7 @@ export function ApprovalQueue({ rows, rejected }: { rows: UploadRow[]; rejected:
   return (
     <div className="mt-4">
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <label className="flex h-10 cursor-pointer items-center gap-3 pl-4 text-[13px] text-white/65">
-          <input type="checkbox" checked={all} onChange={() => setChosen(all ? new Set() : new Set(rows.map((r) => r.ref)))} className="size-4.5 accent-accent-400" />
-          {all ? "Clear" : "Select all on this page"}
-        </label>
+        <SelectAll all={all} onToggle={toggleAll} />
         {note?.error ? (
           <p role="alert" className="text-[13px] text-rose-200">
             {note.text}{" "}
@@ -72,10 +62,8 @@ export function ApprovalQueue({ rows, rejected }: { rows: UploadRow[]; rejected:
 
       <ul className={cn("mt-2 divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02] transition-opacity", refreshing && "opacity-60")}>
         {rows.map((r) => (
-          <li key={r.ref} className={cn("flex items-center gap-3 px-4 py-3 transition-colors", chosen.has(r.ref) ? "bg-accent-400/[0.05]" : "hover:bg-white/[0.02]")}>
-            <label className="-my-3 -ml-4 grid shrink-0 cursor-pointer place-items-center self-stretch pl-4">
-              <input type="checkbox" aria-label={`Select ${r.title}`} checked={chosen.has(r.ref)} onChange={() => toggle(r.ref)} className="size-4.5 accent-accent-400" />
-            </label>
+          <li key={r.ref} className={cn("flex items-center gap-3 px-4 py-3 transition-colors", has(r.ref) ? "bg-accent-400/[0.05]" : "hover:bg-white/[0.02]")}>
+            <SelectRow title={r.title} checked={has(r.ref)} onToggle={() => toggle(r.ref)} />
             <UploadLead row={r} />
             <Link href={`/admin/approvals/${r.ref}`} className="group min-w-0 flex-1 py-0.5">
               <span className="flex items-center gap-1 text-[14px] font-medium text-white">
@@ -105,24 +93,14 @@ export function ApprovalQueue({ rows, rejected }: { rows: UploadRow[]; rejected:
         ))}
       </ul>
 
-      {picked.length > 0 && (
-        <div role="region" aria-label="Selected uploads" className="glass-strong sticky bottom-3 z-30 mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-white/12 px-4 py-3 shadow-2xl shadow-black/60">
-          <p className="text-[13.5px] font-medium tabular-nums">{picked.length} selected</p>
-          <div className="flex gap-2">
-            {(
-              [
-                ["delete", "Delete", "text-white/70 hover:text-white"],
-                ...(rejected ? [] : [["reject", "Reject", "border border-white/12 text-white/85 hover:border-white/30"]]),
-                ["approve", "Approve", "bg-accent-400 font-semibold text-on-accent hover:bg-accent-300"],
-              ] as ["approve" | "reject" | "delete", string, string][]
-            ).map(([kind, label, style]) => (
-              <button key={kind} type="button" onClick={() => setDialog({ kind, picks: picked.map(toPick), name: picked[0].title })} className={cn("h-10 rounded-xl px-3.5 text-[13.5px] transition-colors", style)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <SelectionBar
+        count={picked.length}
+        actions={[
+          { label: "Delete", tone: "quiet", onClick: () => ask("delete") },
+          ...(rejected ? [] : [{ label: "Reject", tone: "line" as const, onClick: () => ask("reject") }]),
+          { label: "Approve", tone: "main", onClick: () => ask("approve") },
+        ]}
+      />
 
       {dialog?.kind === "approve" && <ApproveDialog {...dialog} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === "reject" && <RejectDialog {...dialog} onClose={() => setDialog(null)} onDone={finished} />}
