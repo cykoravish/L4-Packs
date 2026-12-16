@@ -1,8 +1,9 @@
 import "server-only";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
-import type { SourceMatches, UploadCharacter, UploadFor, UploadSource } from "@/lib/pack-rules";
-import { can, canUploadAnyPack, canUploadPack, packPermissions, resourcePermissions } from "@/lib/permissions";
-import { UNUSED } from "@/lib/upload-core";
+import type { PackStatus, SourceMatches, UploadCharacter, UploadFor, UploadSource } from "@/lib/pack-rules";
+import { can, canUploadAnyPack, canUploadPack, isOwner, packPermissions, resourcePermissions } from "@/lib/permissions";
+import { purgeUploads, UNUSED } from "@/lib/upload-core";
 import type { UploadKind } from "@/lib/upload-rules";
 import { slugify } from "@/lib/utils";
 import { getDb } from "../d1";
@@ -129,6 +130,26 @@ export async function readyFiles(db: D1Database, actor: Actor, kind: UploadKind,
       throw invalid("A file is missing on the server or was already used. Remove it from the list and add it again.");
     return f;
   });
+}
+
+/* ---------------- Edit ---------------- */
+
+/** Owner koi bhi upload badal sakta hai; uploader sirf apna, approve hone se pehle */
+export const canEdit = (actor: Actor, u: { byId: string | null; status: PackStatus }) =>
+  isOwner(actor) || (u.byId === actor.id && (u.status === "pending" || u.status === "rejected"));
+export const changed = () => invalid("This upload was changed or reviewed in the meantime. Reload the page to see it.");
+
+export function mustEdit<T extends { byId: string | null; status: PackStatus; version: string }>(actor: Actor, u: T | null, version: unknown): asserts u is T {
+  if (!u || !u.byId || !canEdit(actor, u)) throw invalid("This upload can't be edited any more.");
+  if (u.version !== version) throw changed();
+}
+/** updated_at millisecond tak: ek hi second ke do badlav bhi alag dikhein */
+export const changeStamp = () => new Date().toISOString().replace("T", " ").slice(0, 23);
+
+/** Hati hui files R2 se. Fail ho toh roz ka cleanup kar dega, save tab bhi ho chuka hai */
+export async function purge() {
+  const { env } = await getCloudflareContext({ async: true });
+  await purgeUploads(env).catch((e) => console.error("[upload] purge", e));
 }
 
 export const whole = (v: unknown, name: string, min: number, max: number) => {

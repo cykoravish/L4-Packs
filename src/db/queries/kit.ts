@@ -15,6 +15,7 @@ import {
   type GroupedKit,
   type KitDuplicate,
   type KitDuplicateQuery,
+  type KitEditInput,
   type KitGroup,
   type KitInput,
   type KitItem,
@@ -23,14 +24,15 @@ import {
   type TutorialInfo,
   type TutorialInput,
 } from "@/lib/kit-rules";
-import { isOneOf } from "@/lib/pack-rules";
+import { isOneOf, type PackStatus } from "@/lib/pack-rules";
+import { ActionError } from "@/lib/guard";
 import { can, isOwner, resourcePermissions } from "@/lib/permissions";
 import { formatAgo, slugify } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
-import { addCharacter, chosenCharacter, forbidden, readyFiles, seconds, uploadSource, whole } from "./upload-common";
+import { addCharacter, changed, changeStamp, chosenCharacter, forbidden, mustEdit, readyFiles, seconds, uploadSource, whole } from "./upload-common";
 
 // Creator kit ke uploads: music, SFX, voice lines, pictures (files) aur tutorials (YouTube link)
 
@@ -222,6 +224,80 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
     throw e;
   }
   return { count: items.length, status };
+}
+
+/* ---------------- Edit ---------------- */
+
+/** Naam, genre, title, character… badlo. File nahi badalti: galat file ho toh delete karke nayi upload. */
+export async function updateKitItem(actor: Actor, raw: KitEditInput): Promise<{ status: PackStatus }> {
+  const db = await getDb();
+  const id = Number(raw?.id) || 0;
+  const cur = await db
+    .prepare("SELECT kind, status, uploaded_by AS byId, updated_at AS version, image_url AS image, duration_seconds AS seconds FROM resources WHERE id = ?1 AND deleted_at IS NULL")
+    .bind(id)
+    .first<{ kind: KitKind; status: PackStatus; byId: string | null; version: string; image: string | null; seconds: number | null }>();
+  mustEdit(actor, cur, raw.version);
+  const { kind } = cur;
+  mustUpload(actor, kind);
+  const owner = isOwner(actor);
+  const status = owner ? cur.status : "pending";
+  const live = status === "published" || status === "hidden";
+  const tutorial = kind === "tutorial";
+
+  const title = text(raw.title, "The name", 120);
+  const artist = kind === "music" ? text(raw.artist, "The artist", 80) : null;
+  const groupId = isGroupedKit(kind) ? await mustGroup(db, kind, raw.groupId) : null;
+  const level = tutorial ? raw.level : null;
+  if (tutorial && !isOneOf(tutorialLevels, level)) throw invalid("Choose the level.");
+  const pictureType = kind === "picture" ? raw.pictureType : null;
+  if (kind === "picture" && !isOneOf(pictureTypes, pictureType)) throw invalid("Choose still or wallpaper.");
+  const image = tutorial ? imageUrl(raw.image) : cur.image;
+  if (tutorial && !image) throw invalid("Add a thumbnail.");
+  const length = tutorial ? (raw.seconds === null ? null : seconds(raw.seconds, "length")) : cur.seconds;
+  // Tutorial ka credit hamesha YouTube channel
+  const credit = owner && !tutorial ? text(raw.credit, "The credit", 40) : null;
+
+  const source = kind === "voice-line" || kind === "picture" ? await uploadSource(db, actor, kind, raw.sourceId) : null;
+  const named = raw.characterId !== null || String(raw.newCharacter ?? "").trim() !== "";
+  const character = source && (kind === "voice-line" || named) ? await chosenCharacter(db, source.id, raw.characterId, raw.newCharacter) : null;
+
+  const twin = await db
+    .prepare(
+      `SELECT r.title FROM resources r WHERE r.id <> ?1 AND r.kind = ?2 AND r.title = ?3 COLLATE NOCASE AND ${LIVE} AND CASE ?2
+         WHEN 'music' THEN lower(coalesce(r.artist, '')) = lower(?4)
+         WHEN 'sfx' THEN r.group_id = ?5
+         WHEN 'voice-line' THEN r.source_id = ?6 AND (r.character_id = ?7 OR lower(r.new_character) = lower(?8))
+         ELSE 0 END LIMIT 1`,
+    )
+    .bind(id, kind, title, artist, groupId, source?.id ?? null, character?.id ?? null, character?.name ?? null)
+    .first<{ title: string }>();
+  const note = text(raw.duplicateNote, "The reason", 300, false);
+  if (twin && !(owner ? raw.allowDuplicate === true : note)) throw new ActionError("duplicate", `“${twin.title}” is already on L4.`);
+
+  try {
+    const results = await db.batch([
+      ...(source && character ? [addCharacter(db, source.id, character, live)] : []),
+      db
+        .prepare(
+          `UPDATE resources SET title = ?2, artist = coalesce(?3, artist), group_id = ?4, level = ?5, picture_type = ?6, image_url = ?7, duration_seconds = ?8,
+             credit = coalesce(?9, credit), source_id = ?10,
+             character_id = coalesce(?11, CASE WHEN ?13 = 1 THEN (SELECT id FROM characters WHERE source_id = ?10 AND slug = ?14) END),
+             new_character = CASE WHEN ?11 IS NULL AND ?13 = 0 THEN ?12 END,
+             status = ?15, duplicate_ok = max(duplicate_ok, ?16), duplicate_note = coalesce(nullif(?17, ''), duplicate_note), updated_at = ?18
+           WHERE id = ?1 AND updated_at = ?19 AND status = ?20 AND deleted_at IS NULL`,
+        )
+        .bind(
+          id, title, artist, groupId, level, pictureType, image, length, credit, source?.id ?? null, character?.id ?? null, character?.name ?? null, live ? 1 : 0,
+          character?.slug ?? "", status, owner && twin ? 1 : 0, owner ? "" : note, changeStamp(), cur.version, cur.status,
+        ),
+      auditAfterChange(db, actor, { action: "upload.edit", targetType: "resource", targetId: String(id), targetLabel: title, details: { again: cur.status === "rejected" && !owner } }),
+    ]);
+    if (!results.at(-2)!.meta.changes) throw changed();
+  } catch (e) {
+    if (isUnique(e, "resources.external_url")) throw invalid("This video is already on L4.");
+    throw e;
+  }
+  return { status };
 }
 
 /* ---------------- Tutorials ---------------- */

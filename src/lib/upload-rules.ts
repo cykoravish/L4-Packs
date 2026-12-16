@@ -35,6 +35,8 @@ export const partLength = (size: number, n: number) => (n < partCount(size) ? PA
 
 /** Tukde yahan jaate hain. Live pe worker.ts ise Next se pehle hi pakad leta hai. */
 export const PART_PATH = "/api/upload/part";
+/** Private file ka preview (signed link), yeh bhi worker.ts seedha deta hai */
+export const FILE_PATH = "/api/upload/file";
 /** Ek start call mein itni files */
 export const MAX_START = 50;
 

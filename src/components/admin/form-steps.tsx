@@ -73,7 +73,7 @@ export function LengthField({ value, onChange, hint = "Like 8:27" }: { value: st
 }
 
 /** "Still to do" ki list + save button. Sab bhar jaaye tabhi button chalta hai. `label`: owner ka button */
-export function SaveBox({ owner, todo, busy, error, label, onSave }: { owner: boolean; todo: string[]; busy: string | null; error: string | null; label: string; onSave: () => void }) {
+export function SaveBox({ owner, todo, busy, error, label, ready, onSave }: { owner: boolean; todo: string[]; busy: string | null; error: string | null; label: string; ready?: string; onSave: () => void }) {
   return (
     <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
       {todo.length > 0 ? (
@@ -90,7 +90,7 @@ export function SaveBox({ owner, todo, busy, error, label, onSave }: { owner: bo
         </>
       ) : (
         <p className="flex items-center gap-2 text-[13px] font-medium text-accent-300">
-          <Check className="size-4" /> {owner ? "Ready to publish" : "Ready to send"}
+          <Check className="size-4" /> {ready ?? (owner ? "Ready to publish" : "Ready to send")}
         </p>
       )}
       {error && (

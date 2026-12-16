@@ -55,7 +55,7 @@ export default async function AdminOverview() {
           <StatCard icon={<Upload />} label="Uploads" value={uploads?.total} note="Packs and kit files added here" />
           <StatCard icon={<Download />} label="Downloads" note="Counts once downloads are live" />
           <StatCard icon={<Eye />} label="Views" note="Counts once real packs are live" />
-          <StatCard icon={<Hourglass />} label="Approvals" value={uploads?.pending} note={uploads?.pending ? "Waiting for you" : "Nothing is waiting"} />
+          <StatCard href="/admin/approvals" icon={<Hourglass />} label="Approvals" value={uploads?.pending} note={uploads?.pending ? "Waiting for you" : "Nothing is waiting"} />
         </section>
       )}
 

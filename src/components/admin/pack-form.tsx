@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, CloudUpload, Film, FileVideo, Image as ImageIcon, Layers, Link2, Scissors } from "lucide-react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { editPack } from "@/app/admin/uploads/actions";
 import { checkDuplicates, savePack } from "@/app/admin/upload/actions";
 import { Field, primaryBtn, Segmented } from "@/components/site/form-bits";
-import { ImageError, storeImage, type PickedImage } from "@/lib/image-tools";
+import { ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
 import {
   formatLength,
   fpsOptions,
@@ -19,12 +21,15 @@ import {
   seasonKey,
   type ClipFormat,
   type DuplicatePack,
+  type PackEdit,
+  type PackInput,
   type PackKind,
   type Processing,
   type Quality,
   type ScenepackType,
   type UploadSource,
 } from "@/lib/pack-rules";
+import { statusName } from "@/lib/review-rules";
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn, formatSize } from "@/lib/utils";
 import { probeVideo, qualityOf, randomFrame } from "@/lib/video-probe";
@@ -86,22 +91,50 @@ const start = {
 };
 type Draft = typeof start;
 
+const fromPack = (p: PackEdit): Draft => ({
+  ...start,
+  kind: p.type,
+  spType: p.scenepackType,
+  customType: p.customType,
+  processing: p.processing,
+  format: p.format,
+  method: p.method,
+  source: p.source,
+  character: p.character,
+  season: p.season,
+  audio: p.audio ?? "",
+  quality: p.quality,
+  fps: p.fps,
+  clipCount: p.clipCount ? String(p.clipCount) : "",
+  description: p.description,
+  credit: p.credit,
+  link: p.link,
+  linkGb: p.linkGb ? String(Number(p.linkGb.toFixed(3))) : "",
+  length: p.seconds ? formatLength(p.seconds) : "",
+  thumb: savedImage(p.thumb),
+  allow: p.allowDuplicate,
+  note: p.duplicateNote,
+});
+
 // Doosre admin page pe jaao toh upload chalta rehta hai, form bhi wahin ka wahin mile. Tab band / reload pe saaf.
 let kept: Draft | null = null;
 
 type Seen = { file: File; seconds: number | null };
 type Saved = { status: "published" | "pending"; name: string; kind: string; source: UploadSource };
 
-export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles: boolean }) {
-  const [draft, setDraft] = useState<Draft>(() => kept ?? start);
+/** `edit`: maujooda pack badalna (My uploads, approvals). Files tab tak wahi jab tak "Replace" na dabao. */
+export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }: { owner: boolean; canAddTitles: boolean; edit?: PackEdit; back?: string }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<Draft>(() => (edit ? fromPack(edit) : (kept ?? start)));
+  const [replace, setReplace] = useState(false);
   const [editing, setEditing] = useState<StepId | null>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   useEffect(() => {
-    kept = draft;
-  }, [draft]);
+    if (!edit) kept = draft;
+  }, [draft, edit]);
   const set = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setError(null);
@@ -109,9 +142,13 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
 
   const { kind, source, character } = draft;
   const separate = kind === "clippack" && draft.format === "separate";
-  const scope = separate ? CLIPS : VIDEO;
+  // Edit ki files alag scope mein: naye pack ke form ki files se na milein
+  const scope = `${separate ? CLIPS : VIDEO}${edit ? `-${edit.ref}` : ""}`;
   const uploads = useUploads(scope).items;
-  const files = draft.method === "upload" ? uploads : [];
+  // Combined ↔ separate badla toh purani files kaam ki nahi, nayi chahiye
+  const canKeep = edit?.method === "upload" && draft.method === "upload" && separate === (edit.format === "separate");
+  const keep = canKeep && !replace;
+  const files = draft.method === "upload" && !keep ? uploads : [];
   const video = separate ? null : (files[0]?.file ?? null);
   const host = linkHost(draft.link.trim());
 
@@ -155,7 +192,7 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
   }, [sample, separate]);
   const readLength = video && seen?.file === video ? seen.seconds : null;
   const askLength = draft.method === "link" || (video !== null && seen?.file === video && seen.seconds === null);
-  const seconds = separate ? null : askLength ? parseLength(draft.length) : readLength;
+  const seconds = keep ? edit.seconds : separate ? null : askLength ? parseLength(draft.length) : readLength;
 
   // ---------- Duplicate check
   const query =
@@ -169,7 +206,7 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
     let live = true;
     const [sourceId, characterId, newCharacter, type, scenepackType, customType, season, link] = JSON.parse(query);
     const timer = setTimeout(async () => {
-      const r = await checkDuplicates({ sourceId, characterId, newCharacter, type, scenepackType, customType, season, link }).catch(() => null);
+      const r = await checkDuplicates({ packId: edit?.id, sourceId, characterId, newCharacter, type, scenepackType, customType, season, link }).catch(() => null);
       // Fail ho toh chup: save karte waqt server phir bhi check karta hai
       if (live && r?.ok) setChecked({ query, list: r.value ?? [] });
     }, 400);
@@ -177,7 +214,7 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
       live = false;
       clearTimeout(timer);
     };
-  }, [query, checkAgain]);
+  }, [query, checkAgain, edit?.id]);
   const twins = checked && checked.query === query ? checked.list : [];
   const twinsOk = !twins.length || (owner ? draft.allow : draft.note.trim().length > 4);
 
@@ -192,12 +229,13 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
     !draft.quality && "Choose the resolution",
     !draft.fps && "Choose the fps",
     kind === "clippack" && draft.format === "combined" && !(Number(draft.clipCount) > 0) && "Type the clip count",
-    draft.method === "upload" && !files.length && (separate ? "Add the clip files" : "Add the video file"),
+    draft.method === "upload" && !keep && !files.length && (separate ? "Add the clip files" : "Add the video file"),
     separate && files.length > MAX_CLIPS && `Remove clips, the limit is ${MAX_CLIPS}`,
     unsent.some((f) => f.state === "error") && "Fix or remove the failed files",
     unsent.length > 0 && !unsent.some((f) => f.state === "error") && `Wait for the upload (${Math.floor((sent / total) * 100)}%)`,
     draft.method === "link" && !host && "Paste a Mega or Google Drive link",
     draft.method === "link" && !(Number(draft.linkGb) > 0) && "Type the size",
+    video !== null && seen?.file !== video && "Reading the video",
     askLength && !seconds && "Type the length",
     !draft.thumb && "Add a thumbnail",
     owner && !draft.credit.trim() && "Type the credit",
@@ -215,7 +253,7 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
       const list = byName(files);
       const clips = separate ? await clipDetails(list, setBusy) : [];
       setBusy("Saving");
-      const result = await savePack({
+      const input: PackInput = {
         type: kind,
         scenepackType: draft.spType,
         customType: draft.customType,
@@ -240,7 +278,18 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
         clips,
         allowDuplicate: draft.allow,
         duplicateNote: draft.note,
-      });
+      };
+      if (edit) {
+        const r = await editPack({ ...input, edit: { id: edit.id, version: edit.version, keepFiles: keep } });
+        if (r.ok) {
+          forgetUploads(files.map((f) => f.id));
+          return router.push(back);
+        }
+        setError(r.message);
+        setCheckAgain((n) => n + 1);
+        return setBusy(null);
+      }
+      const result = await savePack(input);
       if (result.ok) {
         forgetUploads(files.map((f) => f.id));
         setSaved({ status: result.value!.status, name: character.name, kind: styleName, source });
@@ -384,10 +433,29 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
                 </div>
               ) : (
                 <>
-                  <p className="mb-1.5 text-[12.5px] font-medium text-white/75">{separate ? "Clip files" : "Video file"}</p>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[12.5px]">
+                    <p className="font-medium text-white/75">{separate ? "Clip files" : "Video file"}</p>
+                    {canKeep && replace && (
+                      <button type="button" onClick={() => setReplace(false)} className="text-white/60 underline underline-offset-2 hover:text-white">
+                        Keep the current {separate ? "clips" : "file"}
+                      </button>
+                    )}
+                  </div>
+                  {keep && (
+                    <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] py-2.5 pr-2.5 pl-3.5">
+                      {separate ? <Layers className="size-4 shrink-0 text-accent-300" /> : <FileVideo className="size-4 shrink-0 text-accent-300" />}
+                      <p className="min-w-0 flex-1 text-[13px] text-white/90">
+                        {separate ? `${edit.clipCount} clips` : "Current video"}
+                        <span className="text-white/55">, {[formatSize(edit.size), edit.seconds && formatLength(edit.seconds)].filter(Boolean).join(", ")}</span>
+                      </p>
+                      <button type="button" onClick={() => setReplace(true)} className="h-9 shrink-0 rounded-lg border border-white/12 px-3 text-[12.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white">
+                        Replace
+                      </button>
+                    </div>
+                  )}
                   {/* key: combined ↔ separate badle toh purane adhoore uploads ki list bhi badle */}
-                  <FileUploads key={scope} scope={scope} kind={separate ? "clip" : "pack-video"} multiple={separate} label={separate ? "Choose or drop all the clips" : "Choose or drop the video"} />
-                  {separate && <p className="mt-2 text-[11.5px] text-white/45">Clips are numbered by file name.</p>}
+                  {!keep && <FileUploads key={scope} scope={scope} kind={separate ? "clip" : "pack-video"} multiple={separate} label={separate ? "Choose or drop all the clips" : "Choose or drop the video"} />}
+                  {!keep && separate && <p className="mt-2 text-[11.5px] text-white/45">{canKeep ? "The new clips take the place of all the old ones. " : ""}Clips are numbered by file name.</p>}
                   {askLength && (
                     <div className="mt-4 max-w-[220px]">
                       <LengthField value={draft.length} onChange={(length) => set({ length })} hint="Your browser can't read this video, so type it." />
@@ -445,8 +513,8 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
                 styleName,
                 draft.quality,
                 draft.fps && `${draft.fps} fps`,
-                separate ? files.length > 0 && `${files.length} separate clips` : Number(draft.clipCount) > 0 && kind === "clippack" && `${draft.clipCount} clips`,
-                draft.method === "link" ? Number(draft.linkGb) > 0 && `${draft.linkGb} GB` : total > 0 && formatSize(total),
+                separate ? (keep ? edit.clipCount : files.length) > 0 && `${keep ? edit.clipCount : files.length} separate clips` : Number(draft.clipCount) > 0 && kind === "clippack" && `${draft.clipCount} clips`,
+                draft.method === "link" ? Number(draft.linkGb) > 0 && `${draft.linkGb} GB` : (keep ? edit.size : total) > 0 && formatSize(keep ? edit.size : total),
                 seconds && formatLength(seconds),
               ]
                 .filter(Boolean)
@@ -455,7 +523,7 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
           </div>
         </div>
 
-        <SaveBox owner={owner} todo={todo} busy={busy} error={error} label="Publish pack" onSave={save} />
+        <SaveBox owner={owner} todo={todo} busy={busy} error={error} label={edit ? "Save changes" : "Publish pack"} ready={edit && owner ? "Ready to save" : undefined} onSave={save} />
       </aside>
     </fieldset>
   );
@@ -515,8 +583,6 @@ function FrameButton({ file, onFrame }: { file: File; onFrame: (i: PickedImage) 
     </button>
   );
 }
-
-const statusName = { draft: "Draft", pending: "Waiting for approval", rejected: "Rejected", published: "Published", hidden: "Hidden" };
 
 /** Yahi pack pehle se hai. Owner khud allow karta hai; creator wajah likhta hai, faisla owner ka. */
 function Twins({ list, owner, allow, note, onAllow, onNote }: { list: DuplicatePack[]; owner: boolean; allow: boolean; note: string; onAllow: (v: boolean) => void; onNote: (v: string) => void }) {

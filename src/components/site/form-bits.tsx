@@ -6,8 +6,7 @@ import { cn } from "@/lib/utils";
 
 export const input =
   "h-11 w-full rounded-xl border border-white/10 bg-[#0f1011] px-3.5 text-[14px] text-white outline-none transition-colors placeholder:text-white/30 focus:border-accent-400/60 disabled:opacity-40";
-export const primaryBtn =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300 disabled:cursor-not-allowed disabled:bg-white/[0.07] disabled:text-white/35";
+export { primaryBtn } from "./button-styles";
 
 export function Field({ label, hint, className, children }: { label: string; hint?: string; className?: string; children: React.ReactNode }) {
   return (

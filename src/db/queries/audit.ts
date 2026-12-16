@@ -138,6 +138,11 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
       text: d.status === "published" ? `published ${d.what}:` : `sent ${d.what} for approval:`,
       note: Number(d.duplicates) > 0 ? `${d.duplicates} ${d.status === "published" ? "allowed as duplicate" : "marked as duplicate"}` : null,
     };
+  // Approval aur My uploads (queries/review.ts). `what`: ek saath kai ho toh "12 sounds"
+  if (action === "upload.approve") return { text: `approved ${d.what}:`, note: d.duplicate ? "Duplicate allowed" : null };
+  if (action === "upload.reject") return { text: `rejected ${d.what}:`, note: String(d.reason) };
+  if (action === "upload.delete") return { text: `moved ${d.what} to the trash:`, note: null };
+  if (action === "upload.edit") return { text: d.again ? "fixed and sent again:" : "edited", note: d.files ? "New files" : null };
   if (action === "kit.group") return { text: `added the ${d.what}`, note: null };
   if (action === "category.update") return { text: "edited the category", note: null };
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };

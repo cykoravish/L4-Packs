@@ -422,7 +422,21 @@
   - Duplicate: same name in the same place, or the exact same file (size + crc32, now sent for every kit file). Same
     owner tick / creator reason as packs. A YouTube video can only be added once.
   - Approving (step 5) must handle `new_character` for `resources` too. `uploadTotals()` counts packs + kit.
-  - Phase 2 left: 5 approval queue + My uploads (edit, maybe drafts) → 6 All content (edit, hide, trash, bulk, homepage featured).
+- **16 Dec: Phase 2 step 5 (approval queue + My uploads) done (committed, NOT deployed; no migration).**
+  - `/admin/approvals` (owner only): waiting / rejected, type chips, search, play audio in the list, approve / reject /
+    delete one or many. `/admin/approvals/pack-12` or `/kit-9` = preview (video, clips, audio, picture, YouTube), details,
+    duplicates. Rules `lib/review-rules.ts`, queries `db/queries/review.ts`.
+  - Approve adds the creator's new character (matches an existing one, any letter case), checks duplicates again and sets
+    `published_at`. Bulk approve leaves duplicates behind; the owner opens them and ticks "Publish it anyway".
+  - `/admin/uploads` = My uploads (anyone who can upload), `/admin/uploads/<ref>` = edit. A creator edits only their own
+    waiting / rejected uploads, saving sends them back for approval. The owner can edit any upload, its status stays.
+  - Every review / edit sends the row's `updated_at`: if it changed in the meantime, the action is refused.
+  - Replacing pack files deletes the old ones. Kit files can't be replaced (delete + upload again).
+  - Private files are previewed through `/api/upload/file?t=…` (signed, 6 hours, Range). Live it runs in `worker.ts`.
+  - Delete = trash (`deleted_at`, files stay). **Step 6 needs: see / restore / empty the trash, delete published uploads.**
+  - Constants exported from a `"use client"` file are not strings in a server page: `primaryBtn` lives in
+    `site/button-styles.ts`.
+  - Phase 2 left: 6 All content (edit, hide, trash, bulk, homepage featured), then one client reply.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

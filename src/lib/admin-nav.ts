@@ -1,4 +1,4 @@
-import { can, canUploadAnyPack, isOwner, resourcePermissions, type Access, type Permission, type ResourcePermission } from "./permissions";
+import { can, canUploadAnyPack, isOwner, resourcePermissions, uploadPermissions, type Access, type Permission, type ResourcePermission, type UploadPermission } from "./permissions";
 
 /**
  * Admin panel ka sidebar (client spec §19). Kaun sa item kise dikhta hai `access` tay karta hai.
@@ -6,8 +6,9 @@ import { can, canUploadAnyPack, isOwner, resourcePermissions, type Access, type 
  * Naya section bane: page banao, phir yahan `ready: true`. Tab tak "Soon" dikhta hai, link nahi banta.
  */
 
-// "panel" = jo bhi panel khol sakta hai, "upload.pack" = kam se kam ek category mein pack upload kar sakta hai
-export type AdminAccess = Permission | "owner" | "panel" | "upload.pack";
+// "panel" = jo bhi panel khol sakta hai, "upload.pack" = kam se kam ek category mein pack upload kar sakta hai,
+// "upload.any" = kuch bhi upload kar sakta hai (My uploads)
+export type AdminAccess = Permission | "owner" | "panel" | "upload.pack" | "upload.any";
 
 type Item = { key: string; label: string; href: string; access: AdminAccess; ready?: boolean };
 
@@ -19,7 +20,7 @@ const groups = [
       { key: "upload", label: "Upload", href: "/admin/upload/pack", access: "owner", ready: true },
       { key: "content", label: "All content", href: "/admin/content", access: "content.manage" },
       { key: "sources", label: "Sources & categories", href: "/admin/sources", access: "content.manage", ready: true },
-      { key: "approvals", label: "Upload approvals", href: "/admin/approvals", access: "owner" },
+      { key: "approvals", label: "Upload approvals", href: "/admin/approvals", access: "owner", ready: true },
       { key: "requests", label: "Requests", href: "/admin/requests", access: "request.manage" },
       { key: "reports", label: "Reports", href: "/admin/reports", access: "report.manage" },
     ],
@@ -59,8 +60,9 @@ export type AdminKey = (typeof groups)[number]["items"][number]["key"] | "upload
 export type AdminNavItem = { key: AdminKey; label: string; href: string; ready: boolean };
 export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 
+const canUploadAny = (u: Access) => (Object.keys(uploadPermissions) as UploadPermission[]).some((p) => can(u, p));
 export const hasAdminAccess = (u: Access, access: AdminAccess) =>
-  access === "panel" ? true : access === "owner" ? isOwner(u) : access === "upload.pack" ? canUploadAnyPack(u) : can(u, access);
+  access === "panel" ? true : access === "owner" ? isOwner(u) : access === "upload.pack" ? canUploadAnyPack(u) : access === "upload.any" ? canUploadAny(u) : can(u, access);
 
 export type UploadSection = { key: "upload.pack" | ResourcePermission; label: string; href: string };
 /** Yeh banda kya-kya upload kar sakta hai. Pack ki category form ke andar chunte hain, isliye packs ka ek hi. */
@@ -87,7 +89,7 @@ export function adminNav(u: Access): AdminNavGroup[] {
       title: "Upload",
       items: [
         ...uploads.map((s) => ({ ...s, ready: true })),
-        { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: false },
+        { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: true },
       ],
     });
   }

@@ -101,5 +101,23 @@ export type KitDuplicateQuery = Pick<KitInput, "kind" | "groupId" | "sourceId" |
 export type KitDuplicate = { item: number; sameFile: boolean; title: string; status: PackStatus; credit: string; when: string };
 
 export type TutorialInput = { link: string; title: string; groupId: string; level: TutorialLevel; seconds: number | null; image: string };
+/** Ek maujooda item badalna. Jo field is kind pe nahi lagta woh server ignore karta hai */
+export type KitEditInput = {
+  id: number;
+  version: string;
+  title: string;
+  artist: string;
+  groupId: string | null;
+  level: TutorialLevel | null;
+  pictureType: PictureType | null;
+  seconds: number | null;
+  image: string | null;
+  credit: string;
+  sourceId: number | null;
+  characterId: number | null;
+  newCharacter: string;
+  allowDuplicate: boolean;
+  duplicateNote: string;
+};
 export type TutorialInfo = { id: string; title: string; channel: string };
 export type KitSaved = { count: number; status: "published" | "pending" };

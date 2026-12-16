@@ -1,6 +1,6 @@
 /**
  * Account pages ka mock data (12 Dec, client point 12). Phase E mein yeh D1 se aayega:
- * `downloads` (user + pack + kya liya + kab), `saved_packs`, uploads = packs.uploaded_by, settings.
+ * `downloads` (user + pack + kya liya + kab), `saved_packs`, settings.
  * Har user ko abhi same demo data dikhta hai.
  */
 import { packs, type Pack } from "./mock-data";
@@ -63,19 +63,6 @@ export function downloadHistory(): DownloadEntry[] {
 
 /** Pack page ka "Save" (dil) yahan aata hai */
 export const savedPacks = () => packs.filter((_, i) => i % 41 === 5).slice(0, 8);
-
-export type UploadStatus = "published" | "review" | "draft";
-export type UploadEntry = { pack: Pack; status: UploadStatus; daysAgo: number };
-
-/** "My uploads": sirf creators / staff / owner ke liye (mock: L4 Team ke packs) */
-export function myUploads(): UploadEntry[] {
-  const mine = packs.filter((p) => p.credit === "L4 Team").slice(0, 14);
-  return mine.map((pack, i) => ({
-    pack,
-    status: i === 0 ? "draft" : i < 3 ? "review" : "published",
-    daysAgo: i * 2 + (i % 3),
-  }));
-}
 
 export const ageLabel = (hours: number) =>
   hours < 1 ? "just now" : hours < 24 ? `${hours}h ago` : hours < 48 ? "yesterday" : `${Math.floor(hours / 24)}d ago`;

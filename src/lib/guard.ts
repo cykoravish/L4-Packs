@@ -16,14 +16,14 @@ export type Actor = Access & { id: string; name: string; sessionId: string; logi
 /** Iska `message` user ko dikhta hai. Baaki har Error ki jagah generic line jaati hai (admin actions). */
 export class ActionError extends Error {
   constructor(
-    readonly code: "login-required" | "suspended" | "forbidden" | "fresh-login" | "invalid",
+    readonly code: "login-required" | "suspended" | "forbidden" | "fresh-login" | "invalid" | "duplicate",
     message: string,
   ) {
     super(message);
     this.name = "ActionError";
   }
   get status() {
-    return this.code === "login-required" ? 401 : this.code === "invalid" ? 400 : 403;
+    return this.code === "login-required" ? 401 : this.code === "invalid" || this.code === "duplicate" ? 400 : 403;
   }
 }
 

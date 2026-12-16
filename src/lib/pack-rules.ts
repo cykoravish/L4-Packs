@@ -111,8 +111,21 @@ export type PackInput = {
   /** Duplicate ho tab: owner seedha allow karta hai, creator wajah likhta hai */
   allowDuplicate: boolean;
   duplicateNote: string;
+  /** Maujooda pack badalna. keepFiles: wahi files, warna poori nayi */
+  edit?: { id: number; version: string; keepFiles: boolean };
 };
-export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link">;
+export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link"> & { packId?: number };
+/** Edit form ko bharne ke liye pack ki saari values */
+export type PackEdit = Omit<PackInput, "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "fps"> & {
+  ref: string;
+  id: number;
+  version: string;
+  status: PackStatus;
+  fps: number | null;
+  source: UploadSource;
+  character: { id: number | null; name: string; image: string | null } | null;
+  size: number;
+};
 export type DuplicatePack = {
   id: number;
   status: PackStatus;

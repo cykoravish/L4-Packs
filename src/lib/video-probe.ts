@@ -96,12 +96,17 @@ async function turn<T>(job: () => Promise<T>): Promise<T> {
 }
 
 const cache = new WeakMap<File, Promise<Probe>>();
-/** Ek file ek hi baar padhi jaati hai */
+const noFrame = (p: Probe) => p.width > 0 && !p.frame;
+/** Ek file ek hi baar padhi jaati hai. Video khula par frame nahi mila (computer busy tha): ek aur koshish, aur yaad mat rakho */
 export function probeVideo(file: File, width: number): Promise<Probe> {
   const old = cache.get(file);
   if (old) return old;
-  const job = turn(() => read(file, width));
+  const job = turn(async () => {
+    const first = await read(file, width);
+    return noFrame(first) ? read(file, width) : first;
+  });
   cache.set(file, job);
+  job.then((p) => noFrame(p) && cache.delete(file));
   return job;
 }
 

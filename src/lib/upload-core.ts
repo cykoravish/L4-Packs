@@ -15,21 +15,23 @@ const bytes = (s: string) => new TextEncoder().encode(s);
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 const unb64 = (s: string) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 
-// "upload:" — yahi secret login cookies bhi sign karta hai, ek ka signature doosri jagah na chale
-const signed = (body: string) => bytes(`upload:${body}`);
+// "upload:" / "file:" — yahi secret login cookies bhi sign karta hai, ek ka signature doosri jagah na chale
+type Use = "upload" | "file";
+const signed = (use: Use, body: string) => bytes(`${use}:${body}`);
 const hmacKey = (env: Env, use: "sign" | "verify") =>
   crypto.subtle.importKey("raw", bytes(env.BETTER_AUTH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, [use]);
 
 const TOKEN_MS = 60 * 60_000;
-export async function signTicket(env: Env, t: Omit<Ticket, "exp">) {
-  const body = b64(bytes(JSON.stringify({ ...t, exp: Date.now() + TOKEN_MS } satisfies Ticket)));
-  return `${body}.${b64(new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(env, "sign"), signed(body))))}`;
+async function sign(env: Env, use: Use, ticket: object) {
+  const body = b64(bytes(JSON.stringify(ticket)));
+  return `${body}.${b64(new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(env, "sign"), signed(use, body))))}`;
 }
-async function readTicket(env: Env, token: string | null): Promise<Ticket | null> {
+export const signTicket = (env: Env, t: Omit<Ticket, "exp">) => sign(env, "upload", { ...t, exp: Date.now() + TOKEN_MS } satisfies Ticket);
+async function readTicket<T extends { exp: number } = Ticket>(env: Env, token: string | null, use: Use = "upload"): Promise<T | null> {
   try {
     const [body, sig] = token!.split(".");
-    if (!(await crypto.subtle.verify("HMAC", await hmacKey(env, "verify"), unb64(sig), signed(body)))) return null;
-    const t = JSON.parse(new TextDecoder().decode(unb64(body))) as Ticket;
+    if (!(await crypto.subtle.verify("HMAC", await hmacKey(env, "verify"), unb64(sig), signed(use, body)))) return null;
+    const t = JSON.parse(new TextDecoder().decode(unb64(body))) as T;
     return t.exp > Date.now() ? t : null;
   } catch {
     return null;
@@ -133,16 +135,100 @@ export async function removeUpload(env: Env, id: string) {
   return true;
 }
 
+/**
+ * "deleting" files ko R2 aur DB dono se hatao. Kai files ek saath: free plan pe ek request mein 50 DB queries hi
+ * milti hain, isliye har file pe alag query nahi.
+ */
+export async function purgeUploads(env: Env) {
+  const { results } = await env.DB.prepare("SELECT id, file_key AS key, r2_upload_id AS up, ready_at AS readyAt FROM uploads WHERE status = 'deleting' ORDER BY created_at LIMIT 500").all<{
+    id: string;
+    key: string;
+    up: string;
+    readyAt: string | null;
+  }>();
+  if (!results.length) return 0;
+  for (const u of results) if (!u.readyAt) await env.FILES.resumeMultipartUpload(u.key, u.up).abort().catch(() => {});
+  await env.FILES.delete(results.map((u) => u.key));
+  await env.DB.prepare("DELETE FROM uploads WHERE status = 'deleting' AND id IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(results.map((u) => u.id))).run();
+  return results.length;
+}
+
 /** Roz (worker.ts ka cron): 3 din purane adhoore uploads, jinme ek din se kuch nahi aaya. Poori files ko haath nahi. */
 export async function cleanupUploads(env: Env) {
-  const { results } = await env.DB.prepare(
-    `SELECT id FROM uploads AS u
-     WHERE status = 'deleting'
-        OR (status = 'uploading' AND created_at < datetime('now', '-3 days')
-            AND NOT EXISTS (SELECT 1 FROM upload_parts p WHERE p.upload_id = u.id AND p.created_at > datetime('now', '-1 day')))
-     ORDER BY created_at LIMIT 100`,
-  ).all<{ id: string }>();
-  for (const { id } of results) await removeUpload(env, id).catch((e) => console.error("[upload] cleanup", id, e));
-  return results.length;
+  await env.DB.prepare(
+    `UPDATE uploads AS u SET status = 'deleting'
+     WHERE status = 'uploading' AND created_at < datetime('now', '-3 days')
+       AND NOT EXISTS (SELECT 1 FROM upload_parts p WHERE p.upload_id = u.id AND p.created_at > datetime('now', '-1 day')) AND ${UNUSED}`,
+  ).run();
+  return purgeUploads(env);
+}
+
+/* ---------------- File dekhna / sunna (approval, My uploads) ---------------- */
+
+/** Ek file, ya ek separate-clips pack (tab link ke saath ?n=clip number) */
+type FileTicket = { key: string } | { pack: number };
+const FILE_MS = 6 * 60 * 60_000;
+export const signFile = (env: Env, t: FileTicket) => sign(env, "file", { ...t, exp: Date.now() + FILE_MS });
+
+// Type hum tay karte hain, uploader nahi: browser kabhi bhi ise page (HTML) samajh ke na chalaye
+const contentTypes: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/mp4",
+  mkv: "video/x-matroska",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  flac: "audio/flac",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+/**
+ * Private file browser tak. Link sirf unhe milta hai jo page khol sakte hain, aur kuch ghante mein khatam.
+ * Range: video beech se chal sake, 5 GB poora na utre.
+ */
+export async function handleFile(req: Request, env: Env): Promise<Response> {
+  const params = new URL(req.url).searchParams;
+  const t = await readTicket<FileTicket & { exp: number }>(env, params.get("t"), "file");
+  if (!t) return new Response("This link has expired. Reload the page.", { status: 403 });
+  const key =
+    "key" in t
+      ? t.key
+      : (await env.DB.prepare("SELECT file_key AS key FROM pack_clips WHERE pack_id = ?1 AND number = ?2").bind(t.pack, Number(params.get("n")) || 0).first<{ key: string }>())?.key;
+  const head = key ? await env.FILES.head(key) : null;
+  if (!key || !head) return new Response("File not found.", { status: 404 });
+
+  const ext = key.split(".").pop()!;
+  const headers = new Headers({
+    "content-type": contentTypes[ext] ?? "application/octet-stream",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    "cache-control": "private, max-age=3600",
+    "accept-ranges": "bytes",
+    etag: head.httpEtag,
+  });
+  if (params.has("dl")) headers.set("content-disposition", `attachment; filename="l4-${"pack" in t ? `${t.pack}-${Number(params.get("n"))}` : "file"}.${ext}"`);
+
+  const size = head.size;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
+  if (!m || (!m[1] && !m[2])) {
+    const file = await env.FILES.get(key);
+    if (!file) return new Response("File not found.", { status: 404 });
+    headers.set("content-length", String(size));
+    return new Response(file.body, { headers });
+  }
+  // "bytes=-500" = aakhri 500
+  const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (from >= size || from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  const file = await env.FILES.get(key, { range: { offset: from, length: to - from + 1 } });
+  if (!file) return new Response("File not found.", { status: 404 });
+  headers.set("content-length", String(to - from + 1));
+  headers.set("content-range", `bytes ${from}-${to}/${size}`);
+  return new Response(file.body, { status: 206, headers });
 }
 

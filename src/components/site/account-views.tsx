@@ -2,15 +2,15 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Bell, Check, Download, Gem, LogOut, Pencil, Receipt, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Bell, Check, Download, Gem, LogOut, Receipt, Trash2, Upload } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { authClient } from "@/lib/auth-client";
-import { ageLabel, downloadHistory, myUploads, savedPacks, type DownloadEntry, type UploadStatus } from "@/lib/mock-account";
+import { ageLabel, downloadHistory, savedPacks, type DownloadEntry } from "@/lib/mock-account";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
 import { getSource, type PackType } from "@/lib/mock-data";
-import { cn, formatCount } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { canUpload, firstUpload, useAccount } from "./account-shell";
 import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
@@ -211,15 +211,8 @@ export function DownloadsView() {
 
 /* ---------------- My uploads ---------------- */
 
-const statusStyle: Record<UploadStatus, [string, string]> = {
-  published: ["Published", "bg-accent-400/12 text-accent-300"],
-  review: ["In review", "bg-amber-300/12 text-amber-200"],
-  draft: ["Draft", "bg-white/[0.07] text-white/60"],
-};
-
 export function UploadsView() {
   const user = useAccount();
-  const [filter, setFilter] = useState<"all" | UploadStatus>("all");
 
   if (!canUpload(user)) {
     return (
@@ -247,65 +240,23 @@ export function UploadsView() {
   }
 
   const upload = firstUpload(user);
-  const uploads = myUploads();
-  const count = (s: UploadStatus) => uploads.filter((u) => u.status === s).length;
-  const list = uploads.filter((u) => filter === "all" || u.status === filter);
-  const downloads = uploads.reduce((n, u) => n + (u.status === "published" ? u.pack.downloads : 0), 0);
-
   return (
     <div>
-      <PageTitle
-        title="My uploads"
-        text={`${uploads.length} packs · ${formatCount(downloads)} downloads on published packs`}
-        action={
-          upload && (
-            <Link href={upload} prefetch={false} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
+      <PageTitle title="My uploads" text="Packs and resources you shared on L4." />
+      <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
+        <h3 className="text-[16px] font-semibold">Your uploads live in the L4 panel</h3>
+        <p className="mt-1 max-w-lg text-[13.5px] leading-relaxed text-white/55">See what is waiting, approved or rejected, fix an upload, or add a new one.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link href="/admin/uploads" prefetch={false} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
+            Open my uploads <ArrowRight className="size-4" />
+          </Link>
+          {upload && (
+            <Link href={upload} prefetch={false} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-[13.5px] text-white/80 transition-colors hover:border-white/25 hover:text-white">
               <Upload className="size-4" /> Upload
             </Link>
-          )
-        }
-      />
-      <div className="cfs-chips no-scrollbar flex items-center gap-1 overflow-x-auto">
-        <KitChip on={filter === "all"} onClick={() => setFilter("all")} label="All" count={uploads.length} />
-        <KitChip on={filter === "published"} onClick={() => setFilter("published")} label="Published" count={count("published")} />
-        <KitChip on={filter === "review"} onClick={() => setFilter("review")} label="In review" count={count("review")} />
-        <KitChip on={filter === "draft"} onClick={() => setFilter("draft")} label="Drafts" count={count("draft")} />
+          )}
+        </div>
       </div>
-      <ul key={filter} className="cfs-swap mt-4 divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4">
-        {list.map((u) => {
-          const [label, style] = statusStyle[u.status];
-          return (
-            <li key={u.pack.id} className="flex items-center gap-3.5 py-3">
-              <span className="img-skeleton relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-ink-800 sm:w-28" suppressHydrationWarning>
-                <Image src={u.pack.thumb} alt="" fill sizes="160px" className="object-cover" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-medium text-white">
-                  {u.pack.character} · {rowTitle(u.pack)}
-                </p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10.5px] text-white/45">
-                  <span className={cn("rounded px-1.5 py-0.5", style)}>{label}</span>
-                  <span>{u.pack.quality}</span>
-                  <span>{u.pack.sizeGb} GB</span>
-                  {u.status === "published" && <span>↓ {formatCount(u.pack.downloads)}</span>}
-                  <span>{u.daysAgo === 0 ? "today" : `${u.daysAgo}d ago`}</span>
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-1.5">
-                {u.status === "published" && (
-                  <Link href={`/pack/${u.pack.id}`} prefetch={false} className="hidden h-9 items-center rounded-xl border border-white/10 px-3 text-[12.5px] text-white/70 hover:border-white/25 hover:text-white sm:inline-flex">
-                    View
-                  </Link>
-                )}
-                <span title="Editing opens with the admin panel" className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-xl border border-white/[0.07] px-3 text-[12.5px] text-white/35">
-                  <Pencil className="size-3.5" />
-                  <span className="hidden sm:inline">Edit</span>
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }

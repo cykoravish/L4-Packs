@@ -1,5 +1,6 @@
 import type { Role, UserStatus } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { AdminLink as Link } from "./admin-link";
 
 /** Admin pages ke chhote blocks. Site ka hi look, par shaant: koi bada animation ya glow nahi. */
 
@@ -32,12 +33,13 @@ export function Panel({ title, text, action, children }: PanelProps) {
   );
 }
 
-type StatCardProps = { icon: React.ReactNode; label: string; value?: number; note: string; className?: string };
+type StatCardProps = { icon: React.ReactNode; label: string; value?: number; note: string; href?: string; className?: string };
 
 /** `value` na ho toh "—": abhi track nahi hota (0 likhna galat hota) */
-export function StatCard({ icon, label, value, note, className }: StatCardProps) {
-  return (
-    <div className={cn("flex min-w-0 flex-col rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4", className)}>
+export function StatCard({ icon, label, value, note, href, className }: StatCardProps) {
+  const style = cn("flex min-w-0 flex-col rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4", href && "transition-colors hover:border-white/20", className);
+  const body = (
+    <>
       <p className="flex items-center gap-2 text-[12.5px] text-white/65 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-white/40">
         {icon}
         {label}
@@ -51,7 +53,13 @@ export function StatCard({ icon, label, value, note, className }: StatCardProps)
         {value === undefined ? "—" : value.toLocaleString("en-US")}
       </p>
       <p className="mt-auto pt-2.5 text-[12px] leading-snug text-white/50">{note}</p>
-    </div>
+    </>
+  );
+  if (!href) return <div className={style}>{body}</div>;
+  return (
+    <Link href={href} className={style}>
+      {body}
+    </Link>
   );
 }
 
