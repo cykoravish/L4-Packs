@@ -50,8 +50,9 @@ export function TutorialForm({ owner, groups, canAddGroups }: { owner: boolean; 
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ title: string; text: string } | null>(null);
   useEffect(() => {
-    kept = draft;
-  }, [draft]);
+    // Save ho gaya aur "Another…" dabaye bina chale gaye: wapas aao toh form khaali mile
+    kept = saved ? null : draft;
+  }, [draft, saved]);
   const set = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setError(null);

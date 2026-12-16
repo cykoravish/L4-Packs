@@ -82,8 +82,9 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
   const [saved, setSaved] = useState<{ title: string; text: string } | null>(null);
   const player = usePlayer();
   useEffect(() => {
-    kept[kind] = draft;
-  }, [kind, draft]);
+    // Save ho gaya aur "Another…" dabaye bina chale gaye: wapas aao toh form khaali mile
+    kept[kind] = saved ? undefined : draft;
+  }, [kind, draft, saved]);
   const set = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setError(null);

@@ -112,6 +112,8 @@ export function UploadMedia({ type, title, image, file, clipsUrl, clips, video, 
 /** Kuch files (MKV, HEVC) browser nahi chala paata: tab utaar ke dekho */
 function Video({ src, poster, title, autoPlay }: { src: string; poster: string | null; title: string; autoPlay?: boolean }) {
   const [failed, setFailed] = useState(false);
+  // Chrome AC3 / DTS awaaz (aksar MKV mein) nahi chalata aur chup rehta hai: 2 s chalne ke baad bhi awaaz ka ek byte nahi padha
+  const [silent, setSilent] = useState(false);
   return (
     <div>
       <div className={frame}>
@@ -120,10 +122,28 @@ function Video({ src, poster, title, autoPlay }: { src: string; poster: string |
             <p className="max-w-xs text-[13.5px] leading-relaxed text-white/75">Your browser can&apos;t play this video. Download it to check.</p>
           </div>
         ) : (
-          <video controls playsInline preload="metadata" autoPlay={autoPlay} src={src} aria-label={title} onError={() => setFailed(true)} className="absolute inset-0 size-full" />
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            autoPlay={autoPlay}
+            src={src}
+            aria-label={title}
+            onError={() => setFailed(true)}
+            onTimeUpdate={({ currentTarget: v }) => {
+              const played = v.played.length ? v.played.end(v.played.length - 1) - v.played.start(v.played.length - 1) : 0;
+              if (played > 2) setSilent((v as HTMLVideoElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount === 0);
+            }}
+            className="absolute inset-0 size-full"
+          />
         )}
         {!failed && !autoPlay && <PosterCover poster={poster} />}
       </div>
+      {silent && !failed && (
+        <p role="status" className="mt-3 text-[13px] leading-relaxed text-white/60">
+          No sound in this preview. Browsers can&apos;t play every audio format, which is common with MKV files. Download the file to check its sound.
+        </p>
+      )}
       <a href={`${src}&dl=1`} className={cn(button, "mt-3")}>
         <Download className="size-4" /> Download
       </a>

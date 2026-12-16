@@ -133,8 +133,9 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   useEffect(() => {
-    if (!edit) kept = draft;
-  }, [draft, edit]);
+    // Save ho gaya aur "Another…" dabaye bina chale gaye: wapas aao toh form khaali mile
+    if (!edit) kept = saved ? null : draft;
+  }, [draft, edit, saved]);
   const set = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setError(null);
@@ -293,8 +294,8 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
       if (result.ok) {
         forgetUploads(files.map((f) => f.id));
         setSaved({ status: result.value!.status, name: character.name, kind: styleName, source });
-        // Agla pack aksar usi title ka hota hai: choices rehne do, sirf is pack ki cheezein saaf
-        setDraft((d) => ({ ...d, character: null, season: "", clipCount: "", description: "", link: "", linkGb: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "" }));
+        // Agla pack aksar usi title ka hota hai: choices rehne do, sirf is pack ki cheezein saaf (fps bhi: purana reh jaaye toh galat publish ho sakta hai)
+        setDraft((d) => ({ ...d, character: null, season: "", fps: null, clipCount: "", description: "", link: "", linkGb: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "" }));
         setSeen(null);
         window.scrollTo({ top: 0 });
       } else {

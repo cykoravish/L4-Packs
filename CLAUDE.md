@@ -436,6 +436,9 @@
   - Delete = trash (`deleted_at`, files stay).
   - Constants exported from a `"use client"` file are not strings in a server page: `primaryBtn` lives in
     `site/button-styles.ts`.
+- **16 Dec: Phase 2 steps 1-6 are LIVE (`78f4e0f`, migrations 0010-0014 applied on live; staging still needs them).** Ignore "NOT deployed" / "only on local D1" in the step notes above and below. Tested by Ravish on live (16 Dec): 126 MB + 1.18 GB uploads, resume after refresh, playback with seeking, trash, delete for good (R2 file + thumbnails gone). Upload parts use 1-4 ms CPU, admin pages ~15-50 ms, no 1102 errors.
+  - 16 Dec: Ravish is also `owner` on live (set in D1 with an audit log entry, his decision, until launch). Tell the client in the Phase 2 reply; set him back to `user` at launch. All testing happens on live, staging is not used anymore.
+  - 16 Dec fixes after that test: the upload forms reopen empty after "saved" unless "Another…" is pressed (fps always resets); `upload-media.tsx` shows a "No sound in this preview" note (Chrome cannot play AC3 / DTS, common in MKV).
 - **16 Dec: Phase 2 step 6 (All content + homepage) done (committed, NOT deployed).**
   - D1 gotcha: max 5 `UNION` terms in one query. A new image column must be added to `IMAGE_COLUMNS` in `content.ts`.
   - ⚠️ Migration `0014_featured.sql` (table `featured`) is only on **local** D1.
