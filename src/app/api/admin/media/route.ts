@@ -4,7 +4,7 @@ import { MEDIA_FILES } from "@/lib/media";
 import { can, canUploadAnyPack } from "@/lib/permissions";
 
 /**
- * Poster / character photo / pack thumbnail upload. Browser ne sizes pehle hi bana di hain (lib/image-tools.ts): yahan sirf check
+ * Poster / character photo / thumbnail / picture preview upload. Browser ne sizes pehle hi bana di hain (lib/image-tools.ts): yahan sirf check
  * karke public `MEDIA` bucket mein. Jawab: { src: "/media/img/<id>" }, yahi DB mein jaata hai (lib/media.ts).
  * `clip` files: separate clips ke chhote thumbnails, kai ek saath. Jawab: { srcs: [...] } usi order mein.
  */
@@ -26,7 +26,8 @@ const bad = (message: string) => Response.json({ message }, { status: 400 });
 export async function POST(req: Request) {
   try {
     const actor = await requireUser();
-    if (!can(actor, "content.manage") && !canUploadAnyPack(actor)) throw new ActionError("forbidden", "You don't have permission to do this.");
+    const ok = can(actor, "content.manage") || canUploadAnyPack(actor) || can(actor, "upload.picture") || can(actor, "upload.tutorial");
+    if (!ok) throw new ActionError("forbidden", "You don't have permission to do this.");
   } catch (e) {
     if (e instanceof ActionError) return Response.json({ message: e.message }, { status: e.status });
     throw e;

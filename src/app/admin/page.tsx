@@ -4,7 +4,7 @@ import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { latestMembers, userTotals } from "@/db/queries/admin";
 import { listAudit } from "@/db/queries/audit";
-import { packTotals } from "@/db/queries/packs";
+import { uploadTotals } from "@/db/queries/packs";
 import { storageUsage } from "@/db/queries/uploads";
 import { requireAdmin } from "@/lib/guard";
 import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
@@ -18,12 +18,12 @@ export default async function AdminOverview() {
   const actor = await requireAdmin();
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
-  const [totals, members, activity, storage, packs] = await Promise.all([
+  const [totals, members, activity, storage, uploads] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
     owner ? storageUsage() : null,
-    owner ? packTotals() : null,
+    owner ? uploadTotals() : null,
   ]);
 
   return (
@@ -52,10 +52,10 @@ export default async function AdminOverview() {
             value={totals.total}
             note={totals.newThisWeek > 0 ? `+${totals.newThisWeek} this week` : "No new users this week"}
           />
-          <StatCard icon={<Upload />} label="Uploads" value={packs?.total} note="Packs added from this panel" />
+          <StatCard icon={<Upload />} label="Uploads" value={uploads?.total} note="Packs and kit files added here" />
           <StatCard icon={<Download />} label="Downloads" note="Counts once downloads are live" />
           <StatCard icon={<Eye />} label="Views" note="Counts once real packs are live" />
-          <StatCard icon={<Hourglass />} label="Approvals" value={packs?.pending} note={packs?.pending ? "Waiting for you" : "Nothing is waiting"} />
+          <StatCard icon={<Hourglass />} label="Approvals" value={uploads?.pending} note={uploads?.pending ? "Waiting for you" : "Nothing is waiting"} />
         </section>
       )}
 

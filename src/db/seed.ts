@@ -123,11 +123,11 @@ insert(
 
 // ---------- resources + resource_downloads ----------
 type ResourceRow = {
-  kind: "music" | "sfx" | "voice-line" | "picture";
+  kind: "music" | "sfx" | "voice-line";
   title: string;
   artist?: string;
-  music_kind?: string;
-  folder?: string;
+  /** Music: genre, SFX: folder (kit_groups, migration 0013) */
+  group?: string;
   source_slug?: string;
   character?: string;
   seconds?: number;
@@ -139,16 +139,16 @@ type ResourceRow = {
   key: string;
 };
 const all: ResourceRow[] = [
-  ...music.map((m) => ({ kind: "music" as const, title: m.title, artist: m.subtitle, music_kind: m.kind, seconds: m.seconds, size: m.size, credit: m.credit, ago: m.ago, downloads: m.downloads, key: `resources/${m.id}.mp3` })),
-  ...sfx.map((s) => ({ kind: "sfx" as const, title: s.title, folder: s.folder, seconds: s.seconds, size: s.size, credit: s.credit, ago: s.ago, downloads: s.downloads, key: `resources/${s.id}.wav` })),
+  ...music.map((m) => ({ kind: "music" as const, title: m.title, artist: m.subtitle, group: m.kind, seconds: m.seconds, size: m.size, credit: m.credit, ago: m.ago, downloads: m.downloads, key: `resources/${m.id}.mp3` })),
+  ...sfx.map((s) => ({ kind: "sfx" as const, title: s.title, group: s.folder, seconds: s.seconds, size: s.size, credit: s.credit, ago: s.ago, downloads: s.downloads, key: `resources/${s.id}.wav` })),
   ...voiceLines.map((v) => ({ kind: "voice-line" as const, title: v.title, source_slug: v.sourceSlug, character: v.character, seconds: v.seconds, size: v.size, credit: v.credit, image: v.image, ago: v.ago, downloads: v.downloads, key: `resources/${v.id}.mp3` })),
 ];
 insert(
   "resources",
-  ["id", "kind", "title", "artist", "music_kind", "folder", "source_id", "character_id", "duration_seconds", "size_bytes",
+  ["id", "kind", "title", "artist", "group_id", "source_id", "character_id", "duration_seconds", "size_bytes",
    "credit", "image_url", "host", "file_key", "status", "published_at"],
   all.map((r, i) => [
-    i + 1, r.kind, r.title, r.artist, r.music_kind, r.folder,
+    i + 1, r.kind, r.title, r.artist, r.group,
     r.source_slug ? sourceIds.get(r.source_slug) : null,
     r.source_slug && r.character ? (characterIds.get(`${r.source_slug}:${r.character}`) ?? null) : null,
     r.seconds, r.size ? toBytes(r.size) : null, r.credit ?? "", r.image, "r2", r.key, "published", agoToTs(r.ago ?? "today"),

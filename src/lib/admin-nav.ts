@@ -62,6 +62,16 @@ export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 export const hasAdminAccess = (u: Access, access: AdminAccess) =>
   access === "panel" ? true : access === "owner" ? isOwner(u) : access === "upload.pack" ? canUploadAnyPack(u) : can(u, access);
 
+export type UploadSection = { key: "upload.pack" | ResourcePermission; label: string; href: string };
+/** Yeh banda kya-kya upload kar sakta hai. Pack ki category form ke andar chunte hain, isliye packs ka ek hi. */
+export function uploadSections(u: Access): UploadSection[] {
+  const kit = (Object.keys(resourcePermissions) as ResourcePermission[]).filter((p) => can(u, p));
+  return [
+    ...(canUploadAnyPack(u) ? [{ key: "upload.pack" as const, label: "Scenepacks & clip packs", href: "/admin/upload/pack" }] : []),
+    ...kit.map((key) => ({ key, label: resourcePermissions[key], href: `/admin/upload/${key.slice("upload.".length)}` })),
+  ];
+}
+
 /** Is bande ka sidebar. Creator ko sirf uske upload sections + My uploads (client spec §5, §19). */
 export function adminNav(u: Access): AdminNavGroup[] {
   const nav: AdminNavGroup[] = groups.map((g) => ({
@@ -70,22 +80,13 @@ export function adminNav(u: Access): AdminNavGroup[] {
       .filter((i) => hasAdminAccess(u, i.access))
       .map((i) => ({ key: i.key as AdminKey, label: i.label, href: i.href, ready: i.ready ?? false })),
   }));
+  const uploads = uploadSections(u);
   // Owner ke liye ek hi "Upload" item hai (Content group mein), isliye yeh group use nahi dikhta
-  const uploads: { key: "upload.pack" | ResourcePermission; label: string }[] = [
-    // Category form ke andar chunte hain, isliye packs ka ek hi item
-    ...(canUploadAnyPack(u) ? [{ key: "upload.pack" as const, label: "Scenepacks & clip packs" }] : []),
-    ...(Object.keys(resourcePermissions) as ResourcePermission[]).filter((p) => can(u, p)).map((key) => ({ key, label: resourcePermissions[key] })),
-  ];
   if (!isOwner(u) && uploads.length) {
     nav.splice(1, 0, {
       title: "Upload",
       items: [
-        ...uploads.map(({ key, label }) => ({
-          key,
-          label,
-          href: `/admin/upload/${key.slice("upload.".length)}`,
-          ready: key === "upload.pack",
-        })),
+        ...uploads.map((s) => ({ ...s, ready: true })),
         { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: false },
       ],
     });

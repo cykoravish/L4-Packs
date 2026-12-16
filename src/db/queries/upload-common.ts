@@ -1,0 +1,144 @@
+import "server-only";
+import { ActionError, type Actor } from "@/lib/guard";
+import type { SourceMatches, UploadCharacter, UploadFor, UploadSource } from "@/lib/pack-rules";
+import { can, canUploadAnyPack, canUploadPack, packPermissions, resourcePermissions } from "@/lib/permissions";
+import { UNUSED } from "@/lib/upload-core";
+import type { UploadKind } from "@/lib/upload-rules";
+import { slugify } from "@/lib/utils";
+import { getDb } from "../d1";
+import { invalid, text } from "./clean";
+
+// Pack aur kit, dono upload forms ka common hissa: title / character dhoondhna, files aur numbers ki jaanch
+
+export const forbidden = (message: string) => new ActionError("forbidden", message);
+/** Hidden titles sirf unhe jo titles sambhalte hain */
+const seesHidden = (actor: Actor) => (can(actor, "content.manage") ? 1 : 0);
+
+/** Packs ki permission har category ki alag hai, voice lines / pictures ki ek hi (har category) */
+function canUse(actor: Actor, use: UploadFor, categoryId: string) {
+  return use === "pack" ? canUploadPack(actor, categoryId) : can(actor, `upload.${use}`);
+}
+function mustUse(actor: Actor, use: unknown): UploadFor {
+  if (use !== "pack" && use !== "voice-line" && use !== "picture") throw invalid("Invalid request.");
+  const ok = use === "pack" ? canUploadAnyPack(actor) : can(actor, `upload.${use}`);
+  if (!ok) throw forbidden(`You don't have permission to upload ${use === "pack" ? "packs" : resourcePermissions[`upload.${use}`].toLowerCase()}.`);
+  return use;
+}
+
+const sourceColumns = `s.id, s.title, s.year, s.poster_url AS poster, s.category_id AS categoryId, c.plural AS category, c.people, s.published`;
+type SourceRow = Omit<UploadSource, "people" | "published"> & { people: number; published: number };
+
+/** Title ya uske character ke naam se. Naam title ki shuruaat mein ho toh pehle. */
+export async function searchUploadSources(actor: Actor, rawUse: unknown, rawQ: unknown): Promise<SourceMatches> {
+  const use = mustUse(actor, rawUse);
+  const q = String(rawQ ?? "").trim().slice(0, 80);
+  const db = await getDb();
+  // NULL = har category
+  const allowed =
+    use === "pack"
+      ? JSON.stringify(
+          Object.keys(packPermissions)
+            .map((p) => p.slice("upload.pack.".length))
+            .filter((c) => canUploadPack(actor, c)),
+        )
+      : null;
+  const match = `(?1 = '' OR instr(lower(s.title), lower(?1)) > 0
+    OR EXISTS (SELECT 1 FROM characters ch WHERE ch.source_id = s.id AND instr(lower(ch.name), lower(?1)) > 0))`;
+  const { results } = await db
+    .prepare(
+      `SELECT ${sourceColumns} FROM sources s JOIN categories c ON c.id = s.category_id
+       WHERE (?2 IS NULL OR s.category_id IN (SELECT value FROM json_each(?2))) AND (s.published = 1 OR ?3 = 1) AND ${match}
+       ORDER BY CASE WHEN ?1 = '' THEN 0 ELSE coalesce(nullif(instr(lower(s.title), lower(?1)), 0), 999) END, s.created_at DESC, s.title COLLATE NOCASE
+       LIMIT 8`,
+    )
+    .bind(q, allowed, seesHidden(actor))
+    .all<SourceRow>();
+  const items = results.map((s) => ({ ...s, people: s.people === 1, published: s.published === 1 }));
+  if (items.length || !q || !allowed) return { items, blocked: null };
+  const blocked = await db
+    .prepare(
+      `SELECT s.title, c.plural AS category FROM sources s JOIN categories c ON c.id = s.category_id
+       WHERE s.published = 1 AND instr(lower(s.title), lower(?1)) > 0 LIMIT 1`,
+    )
+    .bind(q)
+    .first<{ title: string; category: string }>();
+  return { items, blocked };
+}
+
+/** Title jismein yeh banda upload kar sakta hai, warna error */
+export async function uploadSource(db: D1Database, actor: Actor, use: UploadFor, id: unknown) {
+  const s = await db
+    .prepare(`SELECT ${sourceColumns}, s.slug FROM sources s JOIN categories c ON c.id = s.category_id WHERE s.id = ?1 AND (s.published = 1 OR ?2 = 1)`)
+    .bind(Number(id) || 0, seesHidden(actor))
+    .first<SourceRow & { slug: string }>();
+  if (!s) throw invalid("This title was removed. Pick another one.");
+  if (!canUse(actor, use, s.categoryId)) throw forbidden(`You don't have permission to upload in ${s.category}.`);
+  return s;
+}
+
+export async function uploadCharacters(actor: Actor, rawUse: unknown, sourceId: unknown): Promise<UploadCharacter[]> {
+  const use = mustUse(actor, rawUse);
+  const db = await getDb();
+  const s = await uploadSource(db, actor, use, sourceId);
+  const { results } = await db
+    .prepare("SELECT id, name, image_url AS image FROM characters WHERE source_id = ?1 ORDER BY sort_order, id")
+    .bind(s.id)
+    .all<UploadCharacter>();
+  return results;
+}
+
+export type CharacterChoice = { id: number | null; name: string; slug: string };
+
+/** List se chuna character, ya naya naam. Naya naam asal mein pehle se ho toh wahi lagta hai. */
+export async function chosenCharacter(db: D1Database, sourceId: number, rawId: unknown, rawName: unknown): Promise<CharacterChoice> {
+  const name = rawId === null ? text(rawName, "The character", 80) : "";
+  const slug = slugify(name) || `c-${crypto.randomUUID().slice(0, 8)}`;
+  const found = await db
+    .prepare("SELECT id, name FROM characters WHERE source_id = ?1 AND (id = ?2 OR (?3 <> '' AND (slug = ?4 OR lower(name) = lower(?3))))")
+    .bind(sourceId, Number(rawId) || 0, name, slug)
+    .first<{ id: number; name: string }>();
+  if (!found && !name) throw invalid("This character was removed. Pick another one.");
+  return { id: found?.id ?? null, name: found?.name ?? name, slug };
+}
+
+/** Owner ka naya naam turant characters mein (creator ka approve hone pe). Pehle se ho toh kuch nahi hota. */
+export const addCharacter = (db: D1Database, sourceId: number, c: CharacterChoice, now: boolean) =>
+  db
+    .prepare(
+      `INSERT INTO characters (source_id, slug, name, sort_order)
+       SELECT ?1, ?2, ?3, (SELECT coalesce(max(sort_order), -1) + 1 FROM characters WHERE source_id = ?1) WHERE ?4 = 1
+       ON CONFLICT (source_id, slug) DO NOTHING`,
+    )
+    .bind(sourceId, c.slug, c.name, now && c.id === null ? 1 : 0);
+
+type ReadyFile = { id: string; key: string; size: number; crc32: number | null };
+
+/** Apni, poori upload hui, aur abhi tak kahin na lagi files. Order wahi jo maanga. */
+export async function readyFiles(db: D1Database, actor: Actor, kind: UploadKind, ids: string[]): Promise<ReadyFile[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, file_key AS key, size_bytes AS size, crc32 FROM uploads AS u
+       WHERE user_id = ?1 AND kind = ?2 AND status = 'ready' AND id IN (SELECT value FROM json_each(?3)) AND ${UNUSED}`,
+    )
+    .bind(actor.id, kind, JSON.stringify(ids))
+    .all<ReadyFile>();
+  const found = new Map(results.map((f) => [f.id, f]));
+  return ids.map((id) => {
+    const f = found.get(id);
+    if (!f || (kind === "clip" && f.crc32 === null))
+      throw invalid("A file is missing on the server or was already used. Remove it from the list and add it again.");
+    return f;
+  });
+}
+
+export const whole = (v: unknown, name: string, min: number, max: number) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min || n > max) throw invalid(`Check the ${name}.`);
+  return n;
+};
+const DAY = 86_400;
+export const seconds = (v: unknown, name: string) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0 || n > DAY) throw invalid(`Check the ${name}.`);
+  return n;
+};

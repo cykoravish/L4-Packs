@@ -1,20 +1,25 @@
 "use server";
 
-import { createPack, findDuplicates, searchUploadSources, uploadCharacters } from "@/db/queries/packs";
+import { addKitGroup, createKitItems, createTutorial, findKitDuplicates, readTutorial } from "@/db/queries/kit";
+import { createPack, findDuplicates } from "@/db/queries/packs";
+import { searchUploadSources, uploadCharacters } from "@/db/queries/upload-common";
 import { runAction, type ActionResult } from "@/lib/admin-action";
-import type { DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCharacter } from "@/lib/pack-rules";
+import type { GroupedKit, KitDuplicate, KitDuplicateQuery, KitGroup, KitInput, KitSaved, TutorialInfo, TutorialInput } from "@/lib/kit-rules";
+import type { DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCharacter, UploadFor } from "@/lib/pack-rules";
 
-// Pack upload form ke server actions. Permission (category ke hisaab se) db/queries/packs.ts check karta hai.
+// Upload forms ke server actions. Kaun kya kar sakta hai: db/queries/{packs,kit,upload-common}.ts check karte hain.
 
 const soft = { fresh: false };
 
-export async function findUploadSources(q: string): Promise<ActionResult<SourceMatches>> {
-  return runAction<SourceMatches>("upload/sources", soft, async (actor) => ({ message: "", value: await searchUploadSources(actor, q) }));
+export async function findUploadSources(use: UploadFor, q: string): Promise<ActionResult<SourceMatches>> {
+  return runAction<SourceMatches>("upload/sources", soft, async (actor) => ({ message: "", value: await searchUploadSources(actor, use, q) }));
 }
 
-export async function findUploadCharacters(sourceId: number): Promise<ActionResult<UploadCharacter[]>> {
-  return runAction<UploadCharacter[]>("upload/characters", soft, async (actor) => ({ message: "", value: await uploadCharacters(actor, sourceId) }));
+export async function findUploadCharacters(use: UploadFor, sourceId: number): Promise<ActionResult<UploadCharacter[]>> {
+  return runAction<UploadCharacter[]>("upload/characters", soft, async (actor) => ({ message: "", value: await uploadCharacters(actor, use, sourceId) }));
 }
+
+/* ---------------- Packs ---------------- */
 
 export async function checkDuplicates(query: DuplicateQuery): Promise<ActionResult<DuplicatePack[]>> {
   return runAction<DuplicatePack[]>("upload/duplicates", soft, async (actor) => ({ message: "", value: await findDuplicates(actor, query) }));
@@ -22,4 +27,26 @@ export async function checkDuplicates(query: DuplicateQuery): Promise<ActionResu
 
 export async function savePack(input: PackInput): Promise<ActionResult<{ id: number; status: "published" | "pending" }>> {
   return runAction<{ id: number; status: "published" | "pending" }>("upload/pack", soft, async (actor) => ({ message: "Saved", value: await createPack(actor, input) }));
+}
+
+/* ---------------- Creator kit ---------------- */
+
+export async function checkKitDuplicates(query: KitDuplicateQuery): Promise<ActionResult<KitDuplicate[]>> {
+  return runAction<KitDuplicate[]>("upload/kit-duplicates", soft, async (actor) => ({ message: "", value: await findKitDuplicates(actor, query) }));
+}
+
+export async function saveKit(input: KitInput): Promise<ActionResult<KitSaved>> {
+  return runAction<KitSaved>("upload/kit", soft, async (actor) => ({ message: "Saved", value: await createKitItems(actor, input) }));
+}
+
+export async function newKitGroup(kind: GroupedKit, label: string): Promise<ActionResult<KitGroup>> {
+  return runAction<KitGroup>("upload/group", soft, async (actor) => ({ message: "Added", value: await addKitGroup(actor, kind, label) }));
+}
+
+export async function lookUpTutorial(link: string): Promise<ActionResult<TutorialInfo>> {
+  return runAction<TutorialInfo>("upload/tutorial-info", soft, async (actor) => ({ message: "", value: await readTutorial(actor, link) }));
+}
+
+export async function saveTutorial(input: TutorialInput): Promise<ActionResult<KitSaved>> {
+  return runAction<KitSaved>("upload/tutorial", soft, async (actor) => ({ message: "Saved", value: await createTutorial(actor, input) }));
 }

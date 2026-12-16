@@ -11,7 +11,7 @@ import { ageLabel, downloadHistory, myUploads, savedPacks, type DownloadEntry, t
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
 import { getSource, type PackType } from "@/lib/mock-data";
 import { cn, formatCount } from "@/lib/utils";
-import { canUpload, canUploadPacks, useAccount } from "./account-shell";
+import { canUpload, firstUpload, useAccount } from "./account-shell";
 import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
 import { rowTitle } from "./pack-bits";
@@ -246,6 +246,7 @@ export function UploadsView() {
     );
   }
 
+  const upload = firstUpload(user);
   const uploads = myUploads();
   const count = (s: UploadStatus) => uploads.filter((u) => u.status === s).length;
   const list = uploads.filter((u) => filter === "all" || u.status === filter);
@@ -257,9 +258,9 @@ export function UploadsView() {
         title="My uploads"
         text={`${uploads.length} packs · ${formatCount(downloads)} downloads on published packs`}
         action={
-          canUploadPacks(user) && (
-            <Link href="/admin/upload/pack" prefetch={false} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
-              <Upload className="size-4" /> Upload a pack
+          upload && (
+            <Link href={upload} prefetch={false} className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
+              <Upload className="size-4" /> Upload
             </Link>
           )
         }

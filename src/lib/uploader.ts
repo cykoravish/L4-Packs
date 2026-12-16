@@ -203,13 +203,13 @@ function send(j: Job, n: number) {
     xhr.send(j.file.slice((n - 1) * PART_SIZE, (n - 1) * PART_SIZE + size));
   };
   // Ek tukde ki file PUT ke saath hi poori ho jaati hai, toh crc bhi saath jaaye
-  if (j.kind === "clip" && single) checksum(j).then(begin, () => end(0));
+  if (needsCrc(j) && single) checksum(j).then(begin, () => end(0));
   else begin();
 }
 
 async function finish(j: Job) {
   j.finishing = true;
-  const crc = j.kind === "clip" ? await checksum(j).catch(() => null) : null;
+  const crc = needsCrc(j) ? await checksum(j).catch(() => null) : null;
   const token = j.server?.token;
   const res = token
     ? await fetch(PART_PATH, { method: "POST", headers: { "x-upload-token": token, ...(crc !== null && { "x-crc32": String(crc) }) } }).catch(() => null)
@@ -274,7 +274,10 @@ if (typeof window !== "undefined")
     pump();
   });
 
-/* ---------------- CRC32 (ZIP ke liye, sirf clips) ---------------- */
+/* ---------------- CRC32 ---------------- */
+
+/** Clips: ZIP banane ke liye. Kit files: wahi file dobara aaye toh pakadne ke liye. Pack video bahut badi, uska nahi. */
+const needsCrc = (j: Job) => j.kind !== "pack-video";
 
 let table: Uint32Array | null = null;
 function checksum(j: Job): Promise<number> {

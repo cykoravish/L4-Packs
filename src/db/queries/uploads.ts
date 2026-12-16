@@ -209,7 +209,7 @@ export async function deleteLooseFile(actor: Actor, id: string) {
   const env = await getEnv();
   const file = await env.DB.prepare("SELECT name, size_bytes AS size FROM uploads WHERE id = ?1").bind(String(id)).first<{ name: string; size: number }>();
   if (!file) return; // pehle hi hat chuki
-  if (!(await removeUpload(env, String(id)))) throw invalid("This file is used by a pack, so it can't be deleted.");
+  if (!(await removeUpload(env, String(id)))) throw invalid("This file is in use, so it can't be deleted.");
   // R2 wala kaam batch mein nahi aa sakta, isliye record alag se
   await env.DB.prepare(
     "INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, 'file.delete', 'file', ?3, ?4, ?5)",

@@ -7,8 +7,9 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar, type SessionUser } from "@/components/layout/user-menu";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
+import { uploadSections } from "@/lib/admin-nav";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
-import { can, canUploadAnyPack, isActive, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
+import { can, isActive, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
 import { cn, formatDay } from "@/lib/utils";
 import { accountIcons, accountLinks } from "./site-nav";
 
@@ -22,7 +23,8 @@ const AccountContext = createContext<SessionUser | null>(null);
 export const useAccount = () => useContext(AccountContext)!;
 /** Upload UI dikhana hai ya nahi: ek bhi upload permission on ho (asli check server pe) */
 export const canUpload = (u: SessionUser) => (Object.keys(uploadPermissions) as UploadPermission[]).some((p) => can(toAccess(u), p));
-export const canUploadPacks = (u: SessionUser) => canUploadAnyPack(toAccess(u));
+/** Upload button kahan le jaaye: pehla form jiski ijazat hai */
+export const firstUpload = (u: SessionUser) => uploadSections(toAccess(u))[0]?.href;
 
 export function AccountShell({ children }: { children: React.ReactNode }) {
   const { data, isPending } = authClient.useSession();

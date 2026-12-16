@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, CircleAlert, CloudUpload, Film, FileVideo, Image as ImageIcon, Layers, Link2, LoaderCircle, Scissors } from "lucide-react";
+import { ArrowRight, CloudUpload, Film, FileVideo, Image as ImageIcon, Layers, Link2, Scissors } from "lucide-react";
 import Image from "next/image";
-import { checkDuplicates, findUploadCharacters, findUploadSources, savePack } from "@/app/admin/upload/actions";
-import { Field, input, primaryBtn, Segmented } from "@/components/site/form-bits";
+import { checkDuplicates, savePack } from "@/app/admin/upload/actions";
+import { Field, primaryBtn, Segmented } from "@/components/site/form-bits";
 import { ImageError, storeImage, type PickedImage } from "@/lib/image-tools";
 import {
   formatLength,
@@ -23,18 +23,15 @@ import {
   type Processing,
   type Quality,
   type ScenepackType,
-  type SourceMatches,
-  type UploadCharacter,
   type UploadSource,
 } from "@/lib/pack-rules";
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn, formatSize } from "@/lib/utils";
 import { probeVideo, qualityOf, randomFrame } from "@/lib/video-probe";
-import { AdminLink as Link } from "./admin-link";
 import { byName, FileUploads } from "./file-uploads";
-import { Choice, Step } from "./form-steps";
+import { APPROVAL_NOTE, Choice, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox, Step } from "./form-steps";
 import { ImageField, PickedPreview } from "./image-field";
-import { PickBox, Picked, type PickItem } from "./pick-box";
+import { CharacterPick, SourcePick, type PickedCharacter } from "./title-pick";
 
 /**
  * Pack upload form (client spec §5, docs/pack-system-spec.md): sirf wahi steps aur fields jo is pack pe lagte hain.
@@ -60,7 +57,6 @@ const procText: Record<Processing, string> = {
 // "pack" = ek video, "pack-clips" = separate clips. Alag scope: format badalne pe files na milein
 const VIDEO = "pack", CLIPS = "pack-clips";
 const THUMB_W = 1280, CLIP_W = 480;
-const field = cn(input, "text-[16px] sm:text-[14px]");
 
 const start = {
   kind: null as PackKind | null,
@@ -70,7 +66,7 @@ const start = {
   format: null as ClipFormat | null,
   method: null as Method | null,
   source: null as UploadSource | null,
-  character: null as { id: number | null; name: string; image: string | null } | null,
+  character: null as PickedCharacter | null,
   season: "",
   audio: "" as "sub" | "dub" | "",
   quality: null as Quality | null,
@@ -266,12 +262,19 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
 
   if (saved)
     return (
-      <SavedCard
-        saved={saved}
-        onNext={(same) => {
-          if (!same) setDraft(start);
-          setSaved(null);
-        }}
+      <DoneCard
+        title={saved.status === "published" ? "Pack saved as published" : "Sent for approval"}
+        text={`${saved.name}, ${saved.source.title}. ${saved.kind}. ${saved.status === "published" ? DEMO_NOTE : APPROVAL_NOTE}`}
+        actions={[
+          [`Another pack for ${saved.source.title}`, () => setSaved(null)],
+          [
+            "Different title",
+            () => {
+              setDraft(start);
+              setSaved(null);
+            },
+          ],
+        ]}
       />
     );
 
@@ -354,8 +357,8 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
         {reached("details") && (
           <Step {...step("details")} title="Pack details">
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <SourcePick value={source} canAddTitles={canAddTitles} onPick={(s) => set({ source: s, character: null, audio: "", allow: false, note: "" })} />
-              {source && <CharacterPick key={source.id} source={source} owner={owner} value={character} onPick={(c) => set({ character: c, allow: false, note: "" })} />}
+              <SourcePick use="pack" value={source} canAddTitles={canAddTitles} onPick={(s) => set({ source: s, character: null, audio: "", allow: false, note: "" })} />
+              {source && <CharacterPick key={source.id} use="pack" source={source} owner={owner} value={character} onPick={(c) => set({ character: c, allow: false, note: "" })} />}
               <Field label="Season / episode" hint="Like S1 EP2, S2 or Chapter 3. Leave it empty for films." className="sm:col-start-1">
                 <input value={draft.season} onChange={(e) => set({ season: e.target.value, allow: false, note: "" })} maxLength={24} placeholder="Optional" className={field} />
               </Field>
@@ -452,42 +455,7 @@ export function PackForm({ owner, canAddTitles }: { owner: boolean; canAddTitles
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
-          {todo.length > 0 ? (
-            <>
-              <p className="text-[13px] font-medium text-white/85">Still to do</p>
-              <ul className="mt-2 space-y-1.5 text-[12.5px] text-white/60">
-                {todo.map((m) => (
-                  <li key={m} className="flex gap-2">
-                    <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-white/35" />
-                    {m}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="flex items-center gap-2 text-[13px] font-medium text-accent-300">
-              <Check className="size-4" /> {owner ? "Ready to publish" : "Ready to send"}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="mt-3 rounded-xl bg-rose-400/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-rose-200">
-              {error}
-            </p>
-          )}
-          <button type="button" disabled={busy !== null || todo.length > 0} onClick={save} className={cn(primaryBtn, "mt-4 h-11 w-full")}>
-            {busy ? (
-              <>
-                <LoaderCircle className="size-4 animate-spin" /> <span aria-live="polite">{busy}</span>
-              </>
-            ) : owner ? (
-              "Publish pack"
-            ) : (
-              "Send for approval"
-            )}
-          </button>
-          {!owner && <p className="mt-2 text-center text-[12px] text-white/50">It goes live when the owner approves it.</p>}
-        </div>
+        <SaveBox owner={owner} todo={todo} busy={busy} error={error} label="Publish pack" onSave={save} />
       </aside>
     </fieldset>
   );
@@ -528,24 +496,6 @@ async function clipDetails(list: UploadItem[], progress: (text: string) => void)
   return list.map((i, n) => ({ uploadId: i.uploadId!, seconds: probes[n].seconds, thumb: sentThumbs.get(i.file) ?? null }));
 }
 
-/** Segmented ke liye: buttons ka group <label> ke andar nahi hona chahiye */
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="mb-1.5 text-[12.5px] font-medium text-white/75">{label}</p>
-      {children}
-    </div>
-  );
-}
-
-function LengthField({ value, onChange, hint = "Like 8:27" }: { value: string; onChange: (v: string) => void; hint?: string }) {
-  return (
-    <Field label="Length" hint={hint}>
-      <input value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d:]/g, "").slice(0, 8))} placeholder="8:27" className={cn(field, value && !parseLength(value) && "border-rose-400/50")} />
-    </Field>
-  );
-}
-
 function FrameButton({ file, onFrame }: { file: File; onFrame: (i: PickedImage) => void }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   if (state === "failed") return <p className="mt-2 text-[12px] text-white/50">This video can&apos;t be read here. Choose an image.</p>;
@@ -563,119 +513,6 @@ function FrameButton({ file, onFrame }: { file: File; onFrame: (i: PickedImage) 
     >
       {state === "busy" ? "Taking a frame…" : "Use another frame"}
     </button>
-  );
-}
-
-const sourceItem = (s: UploadSource): PickItem => ({
-  key: String(s.id),
-  title: s.title,
-  sub: [s.category, !s.people && s.year, !s.published && "hidden"].filter(Boolean).join(", "),
-  image: s.poster,
-});
-
-function SourcePick({ value, canAddTitles, onPick }: { value: UploadSource | null; canAddTitles: boolean; onPick: (s: UploadSource | null) => void }) {
-  const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ query: string; matches: SourceMatches; failed?: boolean } | null>(null);
-  const [changing, setChanging] = useState(false);
-  useEffect(() => {
-    if (value) return;
-    let live = true;
-    const timer = setTimeout(async () => {
-      const r = await findUploadSources(query).catch(() => null);
-      if (live) setFound({ query, matches: (r?.ok && r.value) || { items: [], blocked: null }, failed: !r?.ok });
-    }, query ? 250 : 0);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [query, value]);
-
-  if (value)
-    return (
-      <Picked
-        label="Title"
-        item={sourceItem(value)}
-        onChange={() => {
-          setChanging(true);
-          onPick(null);
-        }}
-      />
-    );
-  const matches = found?.matches;
-  return (
-    <PickBox
-      label="Title"
-      placeholder="Search a movie, series, anime, game…"
-      query={query}
-      onQuery={setQuery}
-      autoFocus={changing}
-      loading={found?.query !== query}
-      items={(matches?.items ?? []).map(sourceItem)}
-      empty={
-        found?.failed ? (
-          "The search didn't work. Type again."
-        ) : matches?.blocked ? (
-          `${matches.blocked.title} is in ${matches.blocked.category}. You don't have permission to upload there.`
-        ) : canAddTitles ? (
-          <>
-            Not added yet.{" "}
-            <Link href="/admin/sources/new" className="text-white underline underline-offset-2">
-              Add the title
-            </Link>{" "}
-            first, this form stays as it is.
-          </>
-        ) : (
-          "Not on L4 yet. Ask the owner to add the title."
-        )
-      }
-      onPick={(key) => onPick(matches?.items.find((s) => String(s.id) === key) ?? null)}
-    />
-  );
-}
-
-function CharacterPick({ source, owner, value, onPick }: { source: UploadSource; owner: boolean; value: Draft["character"]; onPick: (c: Draft["character"]) => void }) {
-  const [query, setQuery] = useState("");
-  const [all, setAll] = useState<UploadCharacter[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  // Title abhi chuna hai (ya Change dabaya): seedha likhna shuru. Page pe wapas aane pe character pehle se hota hai
-  useEffect(() => {
-    let live = true;
-    findUploadCharacters(source.id)
-      .catch(() => null)
-      .then((r) => {
-        if (!live) return;
-        if (r?.ok) setAll(r.value ?? []);
-        else setFailed(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [source.id]);
-
-  const label = source.people ? "Role or moment" : "Character";
-  if (value)
-    return <Picked label={label} item={{ key: "", title: value.name, image: value.image, sub: value.id === null ? (owner ? "New, added when you publish" : "New, added when it's approved") : undefined }} onChange={() => onPick(null)} />;
-
-  const typed = query.trim().replace(/\s+/g, " ");
-  const q = typed.toLowerCase();
-  const matches = (all ?? []).filter((c) => c.name.toLowerCase().includes(q));
-  const items: PickItem[] = matches.map((c) => ({ key: String(c.id), title: c.name, image: c.image }));
-  if (typed.length > 1 && all && !all.some((c) => c.name.toLowerCase() === q)) items.push({ key: "new", title: `Add “${typed}”`, sub: "Not in the list yet", add: true });
-  return (
-    <PickBox
-      label={label}
-      placeholder={source.people ? "Search or type a new one" : "Search or type a new name"}
-      query={query}
-      onQuery={setQuery}
-      autoFocus
-      loading={!all && !failed}
-      items={items}
-      empty={failed ? "The list didn't load. Pick the title again." : "Type a name to add it."}
-      onPick={(key) => {
-        const c = all?.find((x) => String(x.id) === key);
-        onPick(c ?? { id: null, name: typed, image: null });
-      }}
-    />
   );
 }
 
@@ -710,29 +547,5 @@ function Twins({ list, owner, allow, note, onAllow, onNote }: { list: DuplicateP
         </Field>
       )}
     </div>
-  );
-}
-
-function SavedCard({ saved, onNext }: { saved: Saved; onNext: (sameTitle: boolean) => void }) {
-  const live = saved.status === "published";
-  return (
-    <section className="flex flex-col items-center rounded-2xl border border-white/[0.07] bg-white/[0.02] px-5 py-12 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-accent-400 text-on-accent">
-        <Check className="size-6" strokeWidth={3} />
-      </span>
-      <h2 className="mt-4 font-display text-[1.4rem] font-bold tracking-[-0.02em]">{live ? "Pack saved as published" : "Sent for approval"}</h2>
-      <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-white/60">
-        {saved.name}, {saved.source.title}. {saved.kind}.{" "}
-        {live ? "The public pages still show demo packs, they switch to real ones in a later update." : "It goes live when the owner approves it."}
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <button type="button" autoFocus onClick={() => onNext(true)} className={cn(primaryBtn, "min-h-10 py-2")}>
-          Another pack for {saved.source.title}
-        </button>
-        <button type="button" onClick={() => onNext(false)} className="h-10 rounded-xl border border-white/12 px-4 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white">
-          Different title
-        </button>
-      </div>
-    </section>
   );
 }

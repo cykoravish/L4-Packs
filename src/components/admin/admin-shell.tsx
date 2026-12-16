@@ -77,6 +77,8 @@ const icons: Record<AdminKey, React.ComponentType<{ className?: string }>> = {
 
 const isOn = (href: string, pathname: string) =>
   pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
+/** Owner ka ek hi "Upload" item hai: saare upload forms pe on rahe */
+const isCurrent = (i: { key: AdminKey; href: string }, pathname: string) => isOn(i.key === "upload" ? "/admin/upload" : i.href, pathname);
 
 /**
  * Admin panel ka frame: lg+ pe left sidebar (tika hua), usse chhoti screen pe top bar + drawer.
@@ -85,7 +87,7 @@ const isOn = (href: string, pathname: string) =>
 export function AdminShell({ nav, role, children }: { nav: AdminNavGroup[]; role: Role; children: React.ReactNode }) {
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
-  const current = nav.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title }))).find((i) => isOn(i.href, pathname));
+  const current = nav.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title }))).find((i) => isCurrent(i, pathname));
 
   // Page badla (link, browser back) → drawer band
   useEffect(() => {
@@ -191,7 +193,7 @@ function NavList({ nav, pathname }: { nav: AdminNavGroup[]; pathname: string }) 
           <ul className="space-y-0.5">
             {g.items.map((i) => {
               const Icon = icons[i.key];
-              const on = isOn(i.href, pathname);
+              const on = isCurrent(i, pathname);
               // Phone pe 44px ki row (ungli ke liye), desktop pe 36px
               const row = "flex h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] lg:h-9";
               return (

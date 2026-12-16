@@ -393,7 +393,7 @@
     unused files. Warning at 80% here and on the Overview.
   - Tested on the real Worker locally, including a 5 GB file. Not yet tested on real Cloudflare (CPU limits).
   - Worker test: `npx opennextjs-cloudflare build`, then `npx wrangler dev --port 8787 --test-scheduled`.
-- **15 Dec: Phase 2 step 3 (pack upload form + duplicate check) done (NOT committed, NOT deployed).**
+- **15 Dec: Phase 2 step 3 (pack upload form + duplicate check) done (committed, NOT deployed).**
   - ⚠️ Migration `0012_pack_uploads.sql` is only on **local** D1. It rebuilds `packs` + `pack_downloads` with the
     spec fields and already has what steps 5–6 need: status pending / rejected / hidden, `reject_reason`,
     `deleted_at` (trash). New table `pack_clips` (separate clips: number, size, crc32, length, thumbnail).
@@ -408,8 +408,21 @@
     Packs with `uploaded_by` NULL are the seeded demo packs: ignored here and in the Overview counts. Remove them in Phase 4.
   - A creator's new character name waits in `packs.new_character`. **Approving (step 5) must create / match the
     character**, check the duplicate again, and set `published_at`.
-  - Phase 2 left: 4 music / SFX / pictures … (the `resources` table needs the same new columns) →
-    5 approval queue + My uploads (edit, maybe drafts) → 6 All content (edit, hide, trash, bulk, homepage featured).
+- **15 Dec: Phase 2 step 4 (creator kit uploads) done (committed, NOT deployed).**
+  - ⚠️ Migration `0013_kit_uploads.sql` is only on **local** D1. It rebuilds `resources` with the same status / approval /
+    trash columns as `packs`, adds kind `tutorial` (host `youtube`) and `kit_groups` (genres, SFX folders, tutorial apps;
+    `content.manage` can add one inside the form, rename / delete not built yet). `music_kind` + `folder` are now `group_id`.
+  - `/admin/upload/{music,sfx,voice-line,picture,tutorial}`: `kit-form.tsx` (4 file kits, up to 50 files per save) and
+    `tutorial-form.tsx` (one YouTube link). Rules `lib/kit-rules.ts`, queries `db/queries/kit.ts`. Parts shared with the
+    pack form: `db/queries/upload-common.ts`, `title-pick.tsx`, `form-steps.tsx` (`SaveBox`, `DoneCard`). `UploadTabs` switches.
+  - The browser reads length + real waveform (`peaks`, 56 numbers 0-100, `lib/audio-probe.ts`) and picture size.
+    Titles come from file names ("Artist - Title" for music), pictures are named after the title / character.
+  - Files only go to R2 (no Mega / Drive field in the kit form; the table allows it). Audio files are private: the public
+    player (Phase 4) needs its own route.
+  - Duplicate: same name in the same place, or the exact same file (size + crc32, now sent for every kit file). Same
+    owner tick / creator reason as packs. A YouTube video can only be added once.
+  - Approving (step 5) must handle `new_character` for `resources` too. `uploadTotals()` counts packs + kit.
+  - Phase 2 left: 5 approval queue + My uploads (edit, maybe drafts) → 6 All content (edit, hide, trash, bulk, homepage featured).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

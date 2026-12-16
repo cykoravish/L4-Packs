@@ -13,7 +13,16 @@ export const byName = (items: readonly UploadItem[]) => [...items].sort((a, b) =
  * Files chunna + progress, har upload form ke liye. Form `useUploads(scope)` se dekhta hai ki sab "done" hain,
  * aur save karte waqt `uploadId` bhejta hai.
  */
-export function FileUploads({ scope, kind, multiple = false, label }: { scope: string; kind: UploadKind; multiple?: boolean; label: string }) {
+type FileUploadsProps = {
+  scope: string;
+  kind: UploadKind;
+  multiple?: boolean;
+  label: string;
+  /** Har file ke saath form ki apni cheezein: `lead` baayin taraf (play button, preview), `body` neeche (naam…) */
+  row?: (item: UploadItem) => { lead?: React.ReactNode; body: React.ReactNode };
+};
+
+export function FileUploads({ scope, kind, multiple = false, label, row }: FileUploadsProps) {
   const { items: added, speed } = useUploads(scope);
   // Clips ka number naam ke order se banta hai (byName), list bhi wahi dikhaye
   const items = useMemo(() => (kind === "clip" ? byName(added) : added), [added, kind]);
@@ -67,11 +76,11 @@ export function FileUploads({ scope, kind, multiple = false, label }: { scope: s
           className={cn(
             "divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-white/[0.02]",
             (multiple || items.length > 1) && "mt-3",
-            items.length > 6 && "max-h-96 overflow-y-auto overscroll-contain",
+            items.length > 6 && !row && "max-h-96 overflow-y-auto overscroll-contain",
           )}
         >
           {items.map((i, n) => (
-            <Row key={i.id} item={i} number={kind === "clip" ? n + 1 : undefined} speed={items.length === 1 ? speed : 0} />
+            <Row key={i.id} item={i} number={kind === "clip" ? n + 1 : undefined} speed={items.length === 1 ? speed : 0} extra={row?.(i)} />
           ))}
         </ul>
       )}
@@ -109,15 +118,18 @@ function statusText(i: UploadItem, speed: number) {
 
 const iconButton = "grid size-9 shrink-0 place-items-center rounded-lg text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white";
 
-function Row({ item: i, number, speed }: { item: UploadItem; number?: number; speed: number }) {
+type RowProps = { item: UploadItem; number?: number; speed: number; extra?: { lead?: React.ReactNode; body: React.ReactNode } };
+function Row({ item: i, number, speed, extra }: RowProps) {
   const share = i.file.size ? i.sent / i.file.size : 0;
   const open = going(i) || i.state === "paused";
   const percent = Math.floor(share * 100);
   const tone = i.state === "error" ? "text-rose-200" : i.state === "retrying" ? "text-amber-200" : "text-white/50";
   return (
-    <li className="flex items-center gap-1 py-2.5 pr-2 pl-3.5">
-      {number && <span className="mr-2 w-7 shrink-0 font-mono text-[12px] text-accent-300">{String(number).padStart(2, "0")}</span>}
-      <div className="min-w-0 flex-1 pr-1">
+    // body: phone pe poori chaudai mein neeche, sm+ pe file ke naam ke neeche
+    <li className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-1 pr-2 pl-3.5", extra ? "py-3.5" : "items-center py-2.5")}>
+      {extra?.lead && <span className="mr-2.5 sm:row-span-2">{extra.lead}</span>}
+      {number && <span className="mr-2 w-7 font-mono text-[12px] text-accent-300">{String(number).padStart(2, "0")}</span>}
+      <div className="col-start-2 min-w-0 pr-1">
         <p className="flex items-center gap-2 text-[13px] text-white/90">
           {i.state === "done" && <Check aria-label="Uploaded" className="size-4 shrink-0 text-accent-300" />}
           {i.state === "error" && <CircleAlert className="size-4 shrink-0 text-rose-300" />}
@@ -133,24 +145,27 @@ function Row({ item: i, number, speed }: { item: UploadItem; number?: number; sp
           {statusText(i, speed)}
         </p>
       </div>
-      {going(i) && (
-        <button type="button" aria-label={`Pause ${i.file.name}`} onClick={() => pauseUploads([i.id])} className={iconButton}>
-          <Pause className="size-4" />
+      <div className="col-start-3 flex">
+        {going(i) && (
+          <button type="button" aria-label={`Pause ${i.file.name}`} onClick={() => pauseUploads([i.id])} className={iconButton}>
+            <Pause className="size-4" />
+          </button>
+        )}
+        {i.state === "paused" && (
+          <button type="button" aria-label={`Resume ${i.file.name}`} onClick={() => resumeUploads([i.id])} className={iconButton}>
+            <Play className="size-4" />
+          </button>
+        )}
+        {i.state === "error" && (
+          <button type="button" aria-label={`Retry ${i.file.name}`} onClick={() => resumeUploads([i.id])} className={iconButton}>
+            <RotateCcw className="size-4" />
+          </button>
+        )}
+        <button type="button" aria-label={`Remove ${i.file.name}`} onClick={() => removeUploads([i.id])} className={iconButton}>
+          <X className="size-4" />
         </button>
-      )}
-      {i.state === "paused" && (
-        <button type="button" aria-label={`Resume ${i.file.name}`} onClick={() => resumeUploads([i.id])} className={iconButton}>
-          <Play className="size-4" />
-        </button>
-      )}
-      {i.state === "error" && (
-        <button type="button" aria-label={`Retry ${i.file.name}`} onClick={() => resumeUploads([i.id])} className={iconButton}>
-          <RotateCcw className="size-4" />
-        </button>
-      )}
-      <button type="button" aria-label={`Remove ${i.file.name}`} onClick={() => removeUploads([i.id])} className={iconButton}>
-        <X className="size-4" />
-      </button>
+      </div>
+      {extra && <div className="mt-2.5 min-w-0 max-sm:col-span-full max-sm:pr-1.5 sm:col-start-2 sm:pr-1">{extra.body}</div>}
     </li>
   );
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { ActionError, type Actor } from "@/lib/guard";
+import type { Actor } from "@/lib/guard";
 import { isClipThumb } from "@/lib/media";
 import {
   fpsOptions,
@@ -14,84 +14,16 @@ import {
   type DuplicatePack,
   type DuplicateQuery,
   type PackInput,
-  type SourceMatches,
-  type UploadCharacter,
-  type UploadSource,
 } from "@/lib/pack-rules";
-import { can, canUploadAnyPack, canUploadPack, isOwner, packPermissions } from "@/lib/permissions";
-import { UNUSED } from "@/lib/upload-core";
-import { formatAgo, slugify } from "@/lib/utils";
+import { isOwner } from "@/lib/permissions";
+import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
+import { addCharacter, chosenCharacter, readyFiles, seconds, uploadSource, whole } from "./upload-common";
 
-// Pack upload form: title / character dhoondhna, duplicate check, save.
-
-const forbidden = (message: string) => new ActionError("forbidden", message);
-const allowedCategories = (actor: Actor) =>
-  JSON.stringify(
-    Object.keys(packPermissions)
-      .map((p) => p.slice("upload.pack.".length))
-      .filter((c) => canUploadPack(actor, c)),
-  );
-/** Hidden titles sirf unhe jo titles sambhalte hain */
-const seesHidden = (actor: Actor) => (can(actor, "content.manage") ? 1 : 0);
-
-/* ---------------- Form ke pickers ---------------- */
-
-const sourceColumns = `s.id, s.title, s.year, s.poster_url AS poster, s.category_id AS categoryId, c.plural AS category, c.people, s.published`;
-type SourceRow = Omit<UploadSource, "people" | "published"> & { people: number; published: number };
-
-/** Title ya uske character ke naam se. Naam title ki shuruaat mein ho toh pehle. */
-export async function searchUploadSources(actor: Actor, rawQ: unknown): Promise<SourceMatches> {
-  if (!canUploadAnyPack(actor)) throw forbidden("You don't have permission to upload packs.");
-  const q = String(rawQ ?? "").trim().slice(0, 80);
-  const db = await getDb();
-  const allowed = allowedCategories(actor);
-  const match = `(?1 = '' OR instr(lower(s.title), lower(?1)) > 0
-    OR EXISTS (SELECT 1 FROM characters ch WHERE ch.source_id = s.id AND instr(lower(ch.name), lower(?1)) > 0))`;
-  const { results } = await db
-    .prepare(
-      `SELECT ${sourceColumns} FROM sources s JOIN categories c ON c.id = s.category_id
-       WHERE s.category_id IN (SELECT value FROM json_each(?2)) AND (s.published = 1 OR ?3 = 1) AND ${match}
-       ORDER BY CASE WHEN ?1 = '' THEN 0 ELSE coalesce(nullif(instr(lower(s.title), lower(?1)), 0), 999) END, s.created_at DESC, s.title COLLATE NOCASE
-       LIMIT 8`,
-    )
-    .bind(q, allowed, seesHidden(actor))
-    .all<SourceRow>();
-  const items = results.map((s) => ({ ...s, people: s.people === 1, published: s.published === 1 }));
-  if (items.length || !q) return { items, blocked: null };
-  const blocked = await db
-    .prepare(
-      `SELECT s.title, c.plural AS category FROM sources s JOIN categories c ON c.id = s.category_id
-       WHERE s.published = 1 AND instr(lower(s.title), lower(?1)) > 0 LIMIT 1`,
-    )
-    .bind(q)
-    .first<{ title: string; category: string }>();
-  return { items, blocked };
-}
-
-/** Title jismein yeh banda pack daal sakta hai, warna error */
-async function uploadSource(db: D1Database, actor: Actor, id: unknown) {
-  const s = await db
-    .prepare(`SELECT ${sourceColumns}, s.slug FROM sources s JOIN categories c ON c.id = s.category_id WHERE s.id = ?1 AND (s.published = 1 OR ?2 = 1)`)
-    .bind(Number(id) || 0, seesHidden(actor))
-    .first<SourceRow & { slug: string }>();
-  if (!s) throw invalid("This title was removed. Pick another one.");
-  if (!canUploadPack(actor, s.categoryId)) throw forbidden(`You don't have permission to upload packs in ${s.category}.`);
-  return s;
-}
-
-export async function uploadCharacters(actor: Actor, sourceId: unknown): Promise<UploadCharacter[]> {
-  const db = await getDb();
-  const s = await uploadSource(db, actor, sourceId);
-  const { results } = await db
-    .prepare("SELECT id, name, image_url AS image FROM characters WHERE source_id = ?1 ORDER BY sort_order, id")
-    .bind(s.id)
-    .all<UploadCharacter>();
-  return results;
-}
+// Pack upload form: duplicate check aur save. Title / character / files wala hissa: upload-common.ts
 
 /* ---------------- Duplicate check ---------------- */
 
@@ -122,7 +54,7 @@ async function duplicates(db: D1Database, m: Match): Promise<DuplicatePack[]> {
 /** Form bharte waqt hi batane ke liye, badi file upload karne se pehle */
 export async function findDuplicates(actor: Actor, raw: DuplicateQuery): Promise<DuplicatePack[]> {
   const db = await getDb();
-  const s = await uploadSource(db, actor, raw?.sourceId);
+  const s = await uploadSource(db, actor, "pack", raw?.sourceId);
   const scenepack = raw.type === "scenepack";
   return duplicates(db, {
     sourceId: s.id,
@@ -137,38 +69,6 @@ export async function findDuplicates(actor: Actor, raw: DuplicateQuery): Promise
 
 /* ---------------- Save ---------------- */
 
-type ReadyFile = { id: string; key: string; size: number; crc32: number | null };
-
-/** Apni, poori upload hui, aur abhi tak kahin na lagi files. Order wahi jo maanga. */
-async function readyFiles(db: D1Database, actor: Actor, kind: "pack-video" | "clip", ids: string[]): Promise<ReadyFile[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT id, file_key AS key, size_bytes AS size, crc32 FROM uploads AS u
-       WHERE user_id = ?1 AND kind = ?2 AND status = 'ready' AND id IN (SELECT value FROM json_each(?3)) AND ${UNUSED}`,
-    )
-    .bind(actor.id, kind, JSON.stringify(ids))
-    .all<ReadyFile>();
-  const found = new Map(results.map((f) => [f.id, f]));
-  return ids.map((id) => {
-    const f = found.get(id);
-    if (!f || (kind === "clip" && f.crc32 === null))
-      throw invalid("A file is missing on the server or is already in another pack. Remove it from the list and add it again.");
-    return f;
-  });
-}
-
-const whole = (v: unknown, name: string, min: number, max: number) => {
-  const n = Number(v);
-  if (!Number.isInteger(n) || n < min || n > max) throw invalid(`Check the ${name}.`);
-  return n;
-};
-const DAY = 86_400;
-const seconds = (v: unknown, name: string) => {
-  const n = Number(v);
-  if (!Number.isFinite(n) || n <= 0 || n > DAY) throw invalid(`Check the ${name}.`);
-  return n;
-};
-
 /**
  * Naya pack. Owner ka seedha publish hota hai, baaki sabka "pending" (final approval sirf owner, client 14 Dec).
  * Size aur crc32 hamesha server ke record se, browser ki baat pe nahi.
@@ -176,7 +76,7 @@ const seconds = (v: unknown, name: string) => {
 export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: number; status: "published" | "pending" }> {
   const db = await getDb();
   const owner = isOwner(actor);
-  const s = await uploadSource(db, actor, raw?.sourceId);
+  const s = await uploadSource(db, actor, "pack", raw?.sourceId);
 
   // ---- Kaunsa pack
   const scenepack = raw.type === "scenepack";
@@ -201,14 +101,7 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
   const thumb = imageUrl(raw.thumb);
   if (!thumb) throw invalid("Add a thumbnail.");
 
-  // ---- Character: list se, ya naya naam. Naya naam asal mein pehle se ho toh wahi lagao
-  const name = raw.characterId === null ? text(raw.newCharacter, "The character", 80) : "";
-  const slug = slugify(name) || `c-${crypto.randomUUID().slice(0, 8)}`;
-  const character = await db
-    .prepare("SELECT id, name FROM characters WHERE source_id = ?1 AND (id = ?2 OR (?3 <> '' AND (slug = ?4 OR lower(name) = lower(?3))))")
-    .bind(s.id, Number(raw.characterId) || 0, name, slug)
-    .first<{ id: number; name: string }>();
-  if (!character && !name) throw invalid("This character was removed. Pick another one.");
+  const character = await chosenCharacter(db, s.id, raw.characterId, raw.newCharacter);
 
   // ---- Files ya link
   let host: "r2" | "mega" | "drive" = "r2";
@@ -249,8 +142,8 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
   // ---- Duplicate
   const match: Match = {
     sourceId: s.id,
-    characterId: character?.id ?? null,
-    name: character?.name ?? name,
+    characterId: character.id,
+    name: character.name,
     scenepackType,
     customType: customType ?? "",
     seasonKey: seasonKey(season),
@@ -263,19 +156,12 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
   if (isDuplicate && !exception) throw already();
 
   const status = owner ? "published" : "pending";
-  const label = `${character?.name ?? name}, ${s.title}`;
+  const label = `${character.name}, ${s.title}`;
   const insert = async () => {
     const last = await db.prepare("SELECT coalesce(max(id), 0) AS id FROM packs").first<{ id: number }>();
     const id = (last?.id ?? 0) + 1;
     const results = await db.batch([
-      // Owner ka naya naam turant characters mein. Creator ka approve hone pe
-      db
-        .prepare(
-          `INSERT INTO characters (source_id, slug, name, sort_order)
-           SELECT ?1, ?2, ?3, (SELECT coalesce(max(sort_order), -1) + 1 FROM characters WHERE source_id = ?1) WHERE ?4 = 1
-           ON CONFLICT (source_id, slug) DO NOTHING`,
-        )
-        .bind(s.id, slug, name, owner && !character ? 1 : 0),
+      addCharacter(db, s.id, character, owner),
       // Duplicate + file ki aakhri jaanch usi INSERT ke andar: do log ek saath save karein tab bhi ek hi jaaye
       db
         .prepare(
@@ -291,7 +177,7 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
         )
         .bind(
           ...matchParams(match),
-          id, status, slug, raw.type, processing, format, raw.quality, raw.fps, season, audio,
+          id, status, character.slug, raw.type, processing, format, raw.quality, raw.fps, season, audio,
           length === null ? null : Math.max(1, Math.round(length)), clips, size, credit, description, host, fileKey, thumb,
           owner && isDuplicate ? 1 : 0, !owner && isDuplicate ? note : null, actor.id, isDuplicate ? 1 : 0,
         ),
@@ -335,11 +221,13 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
   }
 }
 
-/** Overview: asli uploads (demo packs nahi) aur kitne approval ka wait kar rahe hain */
-export async function packTotals() {
+/** Overview: asli uploads (demo nahi), packs + kit, aur kitne approval ka wait kar rahe hain */
+export async function uploadTotals() {
   const db = await getDb();
   const r = await db
-    .prepare("SELECT count(*) AS total, count(CASE WHEN status = 'pending' THEN 1 END) AS pending FROM packs WHERE uploaded_by IS NOT NULL AND deleted_at IS NULL")
+    .prepare(`SELECT count(*) AS total, count(CASE WHEN status = 'pending' THEN 1 END) AS pending FROM (
+         SELECT status FROM packs WHERE uploaded_by IS NOT NULL AND deleted_at IS NULL
+         UNION ALL SELECT status FROM resources WHERE uploaded_by IS NOT NULL AND deleted_at IS NULL)`)
     .first<{ total: number; pending: number }>();
   return r ?? { total: 0, pending: 0 };
 }

@@ -29,7 +29,7 @@ export function Segmented({ value, options, onChange }: { value: string; options
           role="radio"
           aria-checked={value === v}
           onClick={() => onChange(v)}
-          className={cn("min-w-0 flex-1 rounded-lg px-2 text-[13px] whitespace-nowrap transition-colors", value === v ? "bg-accent-400 font-semibold text-on-accent" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}
+          className={cn("min-w-0 flex-1 rounded-lg px-2 text-[13px] whitespace-nowrap transition-colors max-[360px]:px-0.5 max-[360px]:text-[12px]", value === v ? "bg-accent-400 font-semibold text-on-accent" : "text-white/60 hover:bg-white/[0.05] hover:text-white")}
         >
           {l}
         </button>

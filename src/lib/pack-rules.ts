@@ -65,6 +65,8 @@ export function formatLength(seconds: number) {
 
 /* ---------------- Form aur server ke beech ---------------- */
 
+/** Title kis upload ke liye chun rahe ho: permission isi se check hoti hai */
+export type UploadFor = "pack" | "voice-line" | "picture";
 export type UploadSource = {
   id: number;
   title: string;

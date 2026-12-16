@@ -1,16 +1,18 @@
-import { ActionError, requirePermission } from "@/lib/guard";
+import { ActionError, requireUser } from "@/lib/guard";
+import { can } from "@/lib/permissions";
 
 /**
  * Bahar ki poster image browser tak: wahan uski chhoti sizes banti hain (lib/image-tools.ts). Seedha browser se
  * nahi, kyunki dusri site ki image canvas pe padhna allowed nahi hota. Sirf inhi hosts ki image, warna koi
  * humare server se kisi bhi site ko request karwa leta.
  */
-const HOSTS = ["image.tmdb.org", "s4.anilist.co", "shared.akamai.steamstatic.com"];
+const HOSTS = ["image.tmdb.org", "s4.anilist.co", "shared.akamai.steamstatic.com", "i.ytimg.com"];
 const MAX = 15 * 1024 * 1024;
 
 export async function GET(req: Request) {
   try {
-    await requirePermission("content.manage");
+    const actor = await requireUser();
+    if (!can(actor, "content.manage") && !can(actor, "upload.tutorial")) throw new ActionError("forbidden", "You don't have permission to do this.");
   } catch (e) {
     if (e instanceof ActionError) return Response.json({ message: e.message }, { status: e.status });
     throw e;
