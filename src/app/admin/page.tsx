@@ -3,6 +3,7 @@ import { ActivityList, AdminHeading, Panel, RoleTag, StatCard } from "@/componen
 import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { latestMembers, userTotals } from "@/db/queries/admin";
+import { waitingApplications } from "@/db/queries/applications";
 import { listAudit } from "@/db/queries/audit";
 import { uploadTotals } from "@/db/queries/packs";
 import { waitingTitles } from "@/db/queries/sources";
@@ -19,13 +20,14 @@ export default async function AdminOverview() {
   const actor = await requireAdmin();
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
-  const [totals, members, activity, storage, uploads, titles] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles, applications] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
     owner ? storageUsage() : null,
     owner ? uploadTotals() : null,
     owner ? waitingTitles() : 0,
+    owner ? waitingApplications() : 0,
   ]);
 
   return (
@@ -41,6 +43,15 @@ export default async function AdminOverview() {
           {formatSize(storage.total)}).{" "}
           <Link href="/admin/storage" className="font-medium underline underline-offset-2">
             Open Storage
+          </Link>
+        </p>
+      )}
+
+      {applications > 0 && (
+        <p className="mt-6 rounded-xl bg-accent-400/[0.08] px-4 py-3 text-[13.5px] leading-relaxed text-white/85">
+          {applications === 1 ? "1 creator application is" : `${applications} creator applications are`} waiting for you.{" "}
+          <Link href="/admin/applications" className="font-medium text-accent-200 underline underline-offset-2">
+            Open Applications
           </Link>
         </p>
       )}

@@ -6,7 +6,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Apply as a creator",
-  description: "Cut scenepacks or clip packs? Apply to upload on L4PACKS and get credit on every pack.",
+  description: "Cut scenepacks, clip packs or make editing audio? Apply to upload on L4PACKS and get credit on every upload.",
   path: "/creators/apply",
 });
 
@@ -17,7 +17,7 @@ const perks = [
   { icon: <ChartNoAxesColumn />, title: "Real download stats", text: "See what editors grab the most and cut more of it." },
   { icon: <BadgeCheck />, title: "The verified badge", text: "Given by L4 to creators with a steady record of clean packs." },
 ];
-const steps = ["You apply with your Discord and a sample pack.", "The L4 team checks the quality, cuts and naming.", "Approved? You get upload access for your categories."];
+const steps = ["You apply with your Discord and a sample of your work.", "The L4 team checks the quality, cuts and naming.", "Approved? You get upload access in the admin panel. Every upload is checked before it goes live."];
 
 export default function ApplyPage() {
   return (
@@ -31,7 +31,7 @@ export default function ApplyPage() {
             Cut packs <span className="text-accent-300">for L4</span>
           </>
         }
-        text="Creators upload their own scenepacks and clip packs, get credit on every one and a profile with their downloads. Tell us about your work."
+        text="Creators upload their own scenepacks, clip packs and creator kit files, get credit on every one and a profile with their downloads. Tell us about your work."
       />
 
       <div className="shell mt-10 grid items-start gap-8 pb-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-12">

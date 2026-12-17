@@ -18,6 +18,7 @@ const typeLabels: [AuditType, string][] = [
   ["access", "Roles and permissions"],
   ["status", "Suspensions and bans"],
   ["logout", "Log outs"],
+  ["application", "Applications"],
   ["content", "Content"],
 ];
 

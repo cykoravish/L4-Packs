@@ -463,9 +463,8 @@
     field against bots) → `/admin/messages` (owner) + email through the `EMAIL` binding (`send_email`, only to the client's
     verified Gmail, free).
   - The client's phone and home address must never be public.
-- **17 Dec: client's 3 Phase 2 fixes done (NOT committed, NOT deployed).**
-  - ⚠️ Migration `0016_creator_titles.sql` is only on **local** D1: `npm run db:migrate:remote` before the deploy. It rebuilds
-    `packs` + `pack_downloads` + `pack_clips` (rows are copied).
+- **17 Dec: client's 3 Phase 2 fixes, LIVE (`2b6944c`, migration 0016 applied on live; Ravish tested an owner upload with a new character photo).**
+  - Migration `0016_creator_titles.sql` rebuilt `packs` + `pack_downloads` + `pack_clips` (rows are copied).
   - **Photos:** "Add a title" has a Characters panel (by hand or from AniList, up to 30, saved with the title in one batch). A new
     character typed in an upload form can have a photo (`new_character_image` on packs + resources), which moves to the character on approval.
   - **Creators add titles** in their categories (`canAddTitle`; voice line / picture uploaders = every category): `sources.pending` = 1 +
@@ -474,6 +473,18 @@
     "Waits for approval" is **our default**, the client didn't say it.
   - **Separate clips by Mega / Drive link:** clip count + size typed, length optional, no `pack_clips` rows, so no clip library or ZIP.
   - Local Worker test: stop the old `wrangler dev` tree first (TaskStop leaves it running); several on :8787 make it hang.
+- **17 Dec: Phase 3 (creator applications) done (NOT committed, NOT deployed).**
+  - ⚠️ Migration `0017_creator_applications.sql` is only on **local** D1: `npm run db:migrate:remote` before the deploy.
+  - `/creators/apply` is real: one main type per application (client spec §3: packs + categories, or one kit type), links,
+    sample, pace, about. Login required, one waiting application per user (unique index), 7 days wait after a reject.
+    The page stays static; `getMyApplication()` gives waiting / rejected (with reason) / owner. Creators can apply for more.
+  - `/admin/applications` (owner): Waiting / Approved / Rejected + search; `/admin/applications/<id>` = their work, account,
+    earlier applications, `ApplicationDecision` (switches start with what they asked for). Approve **adds** permissions
+    (Member → Creator, staff keeps its role) and needs a fresh login. Reject needs a reason. Audit `application.approve` /
+    `application.reject` (chip "Applications"). Email to the client on a new application; the Overview shows a notice.
+  - `from_discord` is ready for the bot (D4). Removing a permission keeps published content (already true).
+  - Rules `lib/application-rules.ts`, queries `db/queries/applications.ts`. `PermissionGroup` is exported from `access-editor.tsx`.
+  - QA: `next dev -p 3100` + temp `qa-*` users works for server actions (faster than the Worker build).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

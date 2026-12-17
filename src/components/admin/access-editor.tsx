@@ -70,10 +70,10 @@ export function AccessEditor({ userId, name, role, permissions, fresh }: Props) 
         <p className="mt-4 text-[13px] text-white/55">Choose Creator or Staff to turn on permissions.</p>
       ) : (
         <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
-          <Group title="Scenepacks & clip packs" labels={packPermissions} on={draft} set={set} all />
+          <PermissionGroup title="Scenepacks & clip packs" labels={packPermissions} on={draft} set={set} all />
           <div className="grid content-start gap-y-5">
-            <Group title="Creator kit" labels={resourcePermissions} on={draft} set={set} />
-            <Group title="Can manage" labels={staffPermissions} on={draft} set={set} />
+            <PermissionGroup title="Creator kit" labels={resourcePermissions} on={draft} set={set} />
+            <PermissionGroup title="Can manage" labels={staffPermissions} on={draft} set={set} />
           </div>
         </div>
       )}
@@ -137,7 +137,7 @@ export function AccessEditor({ userId, name, role, permissions, fresh }: Props) 
   );
 }
 
-function Group({
+export function PermissionGroup({
   title,
   labels,
   on,
