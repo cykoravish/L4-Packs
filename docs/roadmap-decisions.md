@@ -93,3 +93,43 @@ Phase 1 approved ("you can continue with the next phase"). New points for the up
    categories, instead of one combined permission for all scenepacks + clip packs.
 4. **Role updates:** slight delay in the profile dropdown after a role change. Also verify session invalidation and
    backend permission enforcement. He tests download restrictions once there is real content.
+
+---
+
+## Client feedback after testing Phase 2 (16 Dec 2026, Discord)
+
+Phase 2 approved: uploads, permissions, approvals, storage and the role update fix all work. "You can proceed with phase 3".
+
+1. Add an option to upload and replace character images when creating or editing characters in sources.
+2. Creators can also add new sources and characters, within their permitted categories.
+3. Separate clips: creators can also use Mega / Google Drive links instead of uploading to L4
+   (replaces the "separate clips only on R2" rule in `pack-system-spec.md`).
+4. TMDB: check commercial licensing + pricing. Movies and series are added by hand for now.
+5. Check the commercial terms of the other metadata providers too.
+6. Ravish's temporary owner access is fine during development, but must be removed before launch.
+7. Public pages + real content get checked in Phase 4.
+
+**Razorpay (same day, promised for 17 Dec):** his account has its first setup done, international payments need website
+verification. Pages to have ready: privacy policy, terms and conditions, refund and cancellation policy, digital delivery
+policy, contact and support, DMCA policy, premium membership and pricing. "Just update the pages that need changes and add
+any missing ones." The gateway itself is integrated later, once the site is ready and Razorpay approves.
+
+### What we checked (16 Dec)
+
+- **Razorpay docs (India)** ask for: About us, Contact us, Pricing details, Terms and conditions, Privacy policy, Refunds
+  policy, a sample invoice, and test login details if paying needs a login. International cards need a registered business;
+  individuals have to use PayPal. Their prohibited-business list was not found, so it is unknown how they treat movie /
+  anime footage.
+- **TMDB:** commercial use needs an agreement (sales@themoviedb.org). No official price is published; $149 a month is only
+  a third-party figure.
+- **AniList:** free in commercial services under $150 revenue a month, above that a licence (contact@anilist.co).
+- **Steam:** no clear permission found for using store artwork commercially.
+
+### Client's details for the Razorpay pages (16 Dec, Discord)
+
+- Name: "L4Packs (operated by Abhishek Kumar as an individual). Don't present it as a registered company."
+- Don't show his phone number or home address. Use support@l4packs.com, contact@l4packs.com and a contact form.
+- Premium: only one plan for now, India ₹399, worldwide $5. (He did not say per month; the pages say "a month".)
+- Refunds: none after a successful purchase of Premium or digital products. Duplicate payments, failed transactions and paid
+  access that isn't delivered are resolved or refunded. Include applicable legal exceptions.
+- All policies must be specific to L4Packs.

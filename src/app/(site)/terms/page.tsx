@@ -1,51 +1,52 @@
 import type { Metadata } from "next";
-import { IntentLink as Link } from "@/components/ui/intent-link";
 import { LegalPage } from "@/components/site/info";
-import { emails } from "@/components/site/site-nav";
+import { Email, operatorLine, PolicyLink } from "@/components/site/policy-bits";
+import { operator, premiumPlan } from "@/lib/business";
 import { downloadSettings } from "@/lib/mock-download";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Terms of Service",
-  description: "The rules for using L4PACKS: accounts, downloads, Premium, uploads and acceptable use.",
+  title: "Terms and Conditions",
+  description: "The rules for using L4Packs: accounts, downloads, Premium, uploads and acceptable use.",
   path: "/terms",
 });
 
-// /terms (12 Dec, client point 10): sirf layout + structure. Asli text client launch se pehle dega.
+// Price aur free limit seedhe settings se, taaki yahan purana number na reh jaaye
 export default function TermsPage() {
   const { freeLimit } = downloadSettings;
+  const { inr, usd, period } = premiumPlan;
   return (
     <LegalPage
-      title="Terms of Service"
-      updated="12 Dec 2026"
-      related={[
-        { label: "Privacy Policy", href: "/privacy" },
-        { label: "DMCA and copyright", href: "/dmca" },
-        { label: "Contact", href: "/contact" },
-      ]}
+      title="Terms and Conditions"
+      path="/terms"
       intro={
         <p>
-          These terms explain how you can use L4PACKS. By browsing the site, logging in or downloading, you agree to them. If
-          something here is unclear, <Link href="/contact" className="text-accent-300 hover:underline">ask us</Link>.
+          These terms apply when you use l4packs.com. {operatorLine} By using the site, logging in, downloading or paying, you agree to
+          these terms. If you don&apos;t agree, please don&apos;t use the site. If something is unclear,{" "}
+          <PolicyLink href="/contact">ask us</PolicyLink>.
         </p>
       }
       sections={[
         {
-          id: "using",
-          title: "Using L4",
-          body: <p>L4 gives video editors access to scenepacks, clip packs and creator resources for editing. You can browse, search and watch previews without an account.</p>,
+          id: "service",
+          title: "What L4Packs is",
+          body: (
+            <p>
+              L4Packs is an online library for video editors. It has scenepacks, clip packs, music, sound effects, voice lines, pictures
+              and tutorials. Anyone can browse, search and watch previews. Downloading and uploading need an account.
+            </p>
+          ),
         },
         {
           id: "accounts",
-          title: "Accounts",
+          title: "Your account",
           body: (
-            <>
-              <p>Downloading and uploading need an account. Accounts are created by logging in with Discord.</p>
-              <ul>
-                <li>Keep your Discord account secure; activity on your L4 account is your responsibility.</li>
-                <li>One person, one account. Accounts made to get around limits may be closed.</li>
-              </ul>
-            </>
+            <ul>
+              <li>You create an account by logging in with Discord.</li>
+              <li>You must be at least 13, or older if Discord requires that in your country. If you are under 18, ask a parent or guardian before you pay for anything.</li>
+              <li>Keep your Discord account safe. You are responsible for what happens on your L4Packs account.</li>
+              <li>One person, one account. Don&apos;t make extra accounts to get around limits, and don&apos;t share or sell your account.</li>
+            </ul>
           ),
         },
         {
@@ -53,60 +54,139 @@ export default function TermsPage() {
           title: "Downloads and limits",
           body: (
             <ul>
-              <li>Free accounts get {freeLimit} downloads a day. The limit and reset period may change.</li>
-              <li>One download request counts as one download, including full and selected-clip ZIPs.</li>
-              <li>Free downloads may go through a short sponsor page first.</li>
-              <li>Download links are personal and expire. Sharing or automating them is not allowed.</li>
+              <li>Free accounts get {freeLimit} downloads a day. We may change the limit or when it resets.</li>
+              <li>One request counts as one download, whether it is a video, a single clip or a ZIP.</li>
+              <li>Free downloads may show a short sponsor page first.</li>
+              <li>Download links are for you only. Don&apos;t share them.</li>
             </ul>
           ),
         },
         {
           id: "premium",
-          title: "L4 Premium",
-          body: <p>Premium removes the download limit and the sponsor page. Plans, prices, billing and cancellation terms will be added here when Premium launches.</p>,
+          title: "L4 Premium and payments",
+          body: (
+            <>
+              <p>
+                Premium costs {inr} a {period} in India and {usd} a {period} everywhere else. It removes the daily download limit and the
+                sponsor page. The <PolicyLink href="/premium">Premium page</PolicyLink> shows what is included.
+              </p>
+              <ul>
+                <li>You see the full price before you pay. Your bank may add its own fees or convert the currency.</li>
+                <li>Payments are handled by our payment provider, Razorpay. Its own terms apply to the payment too.</li>
+                <li>Premium pays for how you use the service: no daily limit and no waiting. It doesn&apos;t sell you the footage or give you any rights to it.</li>
+                <li>Premium is for one person and can&apos;t be moved to another account.</li>
+                <li>We may change the price. A change never affects a period you already paid for.</li>
+                <li>
+                  Refunds and cancelling are covered by our <PolicyLink href="/refunds">refund policy</PolicyLink>, and how you get
+                  access by our <PolicyLink href="/delivery">delivery policy</PolicyLink>.
+                </li>
+              </ul>
+            </>
+          ),
         },
         {
           id: "content",
           title: "Content and copyright",
           body: (
-            <p>
-              Footage on L4 belongs to its rights holders and is shared for editing and fan works. Rights holders can request removal
-              through our <Link href="/dmca" className="text-accent-300 hover:underline">DMCA page</Link>.
-            </p>
+            <>
+              <p>
+                Films, shows, games, music, characters and their names belong to their owners. L4Packs doesn&apos;t own them and isn&apos;t
+                connected to or approved by the studios, publishers or artists.
+              </p>
+              <p>
+                We don&apos;t give you a licence to this material. You are responsible for how you use it in your edits, including the
+                copyright law in your country and the rules of the platform where you post.
+              </p>
+              <p>
+                If you own something and want it removed, use our <PolicyLink href="/dmca">DMCA page</PolicyLink>. The L4Packs name, logo
+                and website design are ours.
+              </p>
+            </>
           ),
         },
         {
           id: "uploads",
           title: "Creators and uploads",
-          body: <p>Approved creators can upload packs and resources. You confirm you have the right to share what you upload, and we may edit, move or remove uploads that break these terms.</p>,
-        },
-        {
-          id: "acceptable-use",
-          title: "Acceptable use",
           body: (
             <ul>
-              <li>No scraping, bulk downloading or bots.</li>
-              <li>No reselling packs or presenting them as your own paid product.</li>
-              <li>No attempts to bypass limits, the sponsor page or our security.</li>
+              <li>Only people we approve can upload, and we check uploads before they go live.</li>
+              <li>Only upload what you are allowed to share. You are responsible for your uploads.</li>
+              <li>You let us store, show and share your uploads on L4Packs, and edit their details.</li>
+              <li>We can refuse or remove any upload, or take away upload access.</li>
             </ul>
           ),
         },
         {
+          id: "acceptable-use",
+          title: "What you can't do",
+          body: (
+            <ul>
+              <li>Copy the library with bots, scripts or bulk downloads.</li>
+              <li>Sell packs, re-upload them as your own or put them behind a paywall.</li>
+              <li>Get around download limits, the sponsor page or our security.</li>
+              <li>Upload malware, private information about someone, sexual content or anything illegal.</li>
+              <li>Harass other people, or pretend to be someone else.</li>
+            </ul>
+          ),
+        },
+        {
+          id: "closing",
+          title: "Suspending and closing accounts",
+          body: (
+            <p>
+              We can suspend or close an account that breaks these terms. You can stop using L4Packs at any time and ask us to delete your
+              account. If you think we got it wrong, write to <Email to="support" /> and we will look again.
+            </p>
+          ),
+        },
+        {
           id: "sponsors",
-          title: "Sponsors and outside links",
-          body: <p>Some pages show sponsors and link to other sites. We are not responsible for their content, products or policies.</p>,
+          title: "Sponsors and other websites",
+          body: (
+            <p>
+              Some pages show sponsors or link to other sites, such as Mega, Google Drive, YouTube and Discord. We don&apos;t control them
+              and aren&apos;t responsible for what they offer.
+            </p>
+          ),
+        },
+        {
+          id: "liability",
+          title: "What we can promise",
+          body: (
+            <>
+              <p>
+                We work to keep the site running and the files clean, but we can&apos;t promise that it is always online, free of errors or
+                has every pack you need. Packs can change or be removed. Keep your own copies and backups of your projects.
+              </p>
+              <p>
+                As far as the law allows, we aren&apos;t responsible for indirect losses, such as lost work or income. If we do owe you
+                something, it is at most what you paid us in the 12 months before the problem. Nothing here limits rights or liability that
+                the law doesn&apos;t allow us to limit.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: "law",
+          title: "Law and disputes",
+          body: (
+            <p>
+              These terms follow the laws of {operator.country}, and courts in {operator.country} handle disputes. If you are a consumer
+              elsewhere, you keep the protection your local law gives you. Please write to us first, most things can be solved by email.
+            </p>
+          ),
         },
         {
           id: "changes",
-          title: "Changes and closing accounts",
-          body: <p>We may update these terms and will change the date above when we do. We may suspend accounts that break them.</p>,
+          title: "Changes to these terms",
+          body: <p>We may update these terms and change the date at the top when we do. For big changes, we post a notice on the site.</p>,
         },
         {
           id: "contact",
           title: "Contact",
           body: (
             <p>
-              Questions about these terms: <a href={`mailto:${emails.support}`} className="font-mono text-white hover:text-accent-200">{emails.support}</a>
+              Questions about these terms: <Email to="support" /> or the <PolicyLink href="/contact#message">contact form</PolicyLink>.
             </p>
           ),
         },

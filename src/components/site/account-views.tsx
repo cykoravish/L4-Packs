@@ -10,6 +10,7 @@ import { authClient } from "@/lib/auth-client";
 import { ageLabel, downloadHistory, savedPacks, type DownloadEntry } from "@/lib/mock-account";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
 import { getSource, type PackType } from "@/lib/mock-data";
+import { premiumPlan } from "@/lib/business";
 import { cn } from "@/lib/utils";
 import { canUpload, firstUpload, useAccount } from "./account-shell";
 import { PackTicket } from "./cf";
@@ -297,6 +298,9 @@ export function SubscriptionView() {
             <Gem className="size-3.5" /> L4 Premium · launching soon
           </p>
           <h2 className="mt-2 text-[18px] font-semibold">Unlimited, no wait</h2>
+          <p className="mt-1 text-[13px] text-white/60">
+            {premiumPlan.inr} a {premiumPlan.period} in India, {premiumPlan.usd} everywhere else
+          </p>
           <ul className="mt-4 space-y-2">
             {["Unlimited downloads", "No sponsor page, no countdown", "Direct downloads"].map((t) => (
               <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/85">

@@ -453,6 +453,16 @@
     `sources.featured` flag is unused.
   - Shared: `row-selection.tsx` (checkbox list + bottom bar), `upload-view.tsx` (detail page), `filter-selects.tsx`.
   - Phase 2 is then complete: one client reply (his 4 points + Phase 2 + the TMDB question).
+- **17 Dec: Razorpay pages done, LIVE (form tested on live by Ravish).** Client feedback on Phase 2 + his business details are at the
+  end of `docs/roadmap-decisions.md`. After this: his Phase 2 fixes (character photos on "Add title" + upload form, creators add
+  titles / characters in their categories, separate clips with Mega / Drive = migration), then Phase 3.
+  - Migration `0015_messages.sql` is applied on live.
+  - Final text: `/terms`, `/privacy`, `/dmca`, new `/refunds` + `/delivery`. Name, price and date come from `lib/business.ts`.
+    Billing period "month" is **our assumption**, the client only said ₹399 / $5.
+  - Contact + Advertise forms are real: `sendMessage` (`contact/actions.ts`) → D1 `messages` (5 per hour per IP hash, hidden
+    field against bots) → `/admin/messages` (owner) + email through the `EMAIL` binding (`send_email`, only to the client's
+    verified Gmail, free).
+  - The client's phone and home address must never be public.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

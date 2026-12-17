@@ -1,6 +1,8 @@
-import { ChevronDown, ChevronRight, FileText } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
+import { policiesUpdated } from "@/lib/business";
 import { cn } from "@/lib/utils";
+import { legalLinks } from "./site-nav";
 
 /**
  * Info pages (Premium, Support, Advertise, About, Contact, Legal: 12 Dec) ke chhote building blocks.
@@ -54,23 +56,21 @@ export function Faq({ items }: { items: { q: string; a: React.ReactNode }[] }) {
 export type LegalSection = { id: string; title: string; body: React.ReactNode };
 
 /**
- * Terms / Privacy / DMCA ka layout: left mein sticky "On this page" (lg+), right mein article.
- * Upar "Draft" patti: client launch se pehle asli text dega (12 Dec), tab tak structure + saaf
- * placeholder text.
+ * Terms / Privacy / Refunds / Delivery / DMCA ka layout: left mein sticky "On this page" (lg+), right mein
+ * article, uske neeche baaki policies ke links.
  */
 export function LegalPage({
   title,
-  updated,
+  path,
   intro,
   sections,
-  related,
 }: {
   title: string;
-  updated: string;
+  path: string;
   intro: React.ReactNode;
   sections: LegalSection[];
-  related: { label: string; href: string }[];
 }) {
+  const related = [...legalLinks.filter((l) => l.href !== path), { label: "Contact", href: "/contact" }];
   return (
     <div className="pt-14 [--shell-max:1180px]">
       <header className="shell cfh-in pt-8 sm:pt-12">
@@ -84,11 +84,7 @@ export function LegalPage({
         <h1 className="mt-5 font-display text-[clamp(2rem,4.4vw,3.2rem)] leading-[0.95] font-extrabold tracking-[-0.045em]">
           {title}
         </h1>
-        <p className="mt-4 font-mono text-[11.5px] text-white/45">Last updated · {updated}</p>
-        <p className="mt-5 flex max-w-2xl items-start gap-2.5 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-[12.5px] leading-relaxed text-amber-100/80">
-          <FileText className="mt-0.5 size-4 shrink-0 text-amber-200" />
-          Draft layout. The final wording is being reviewed and will be published before launch.
-        </p>
+        <p className="mt-4 font-mono text-[11.5px] text-white/45">Last updated {policiesUpdated}</p>
       </header>
 
       <div className="shell mt-12 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
@@ -132,6 +128,14 @@ export function LegalPage({
               <div className="legal-body mt-4 space-y-3 text-[14px] leading-relaxed text-white/60">{s.body}</div>
             </section>
           ))}
+          {/* lg se neeche left column nahi dikhta */}
+          <nav aria-label="Also read" className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/[0.07] pt-6 text-[13px] lg:hidden">
+            {related.map((r) => (
+              <Link key={r.href} href={r.href} className="text-white/60 hover:text-white">
+                {r.label}
+              </Link>
+            ))}
+          </nav>
         </article>
       </div>
     </div>

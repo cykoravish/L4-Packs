@@ -4,20 +4,22 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { PageHeader } from "@/components/site/page-header";
 import { Faq, InfoSection } from "@/components/site/info";
+import { PolicyLink } from "@/components/site/policy-bits";
 import { CompareTable, DownloadPaths, type PlanRow } from "@/components/site/premium-bits";
 import { discordExternal, discordHref } from "@/components/site/site-nav";
+import { premiumPlan } from "@/lib/business";
 import { downloadSettings } from "@/lib/mock-download";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "L4 Premium",
-  description: "Unlimited downloads, no sponsor wait and direct files. See what Free and Premium include on L4PACKS.",
+  description: `Unlimited downloads, no sponsor wait and direct files for ${premiumPlan.inr} a ${premiumPlan.period} in India or ${premiumPlan.usd} worldwide.`,
   path: "/premium",
 });
 
 /**
- * /premium (12 Dec, client point 6): Free vs Premium. Prices abhi nahi, plans + prices baad mein
- * admin se (Phase D). Free limit / countdown mock-download se, taaki admin badle toh yahan bhi badle.
+ * /premium (12 Dec, client point 6): Free vs Premium. Price 17 Dec se lib/business.ts mein, baad mein
+ * admin se (Phase 8). Free limit / countdown mock-download se, taaki admin badle toh yahan bhi badle.
  */
 export default function PremiumPage() {
   const { freeLimit, countdownSeconds } = downloadSettings;
@@ -85,12 +87,14 @@ export default function PremiumPage() {
         <DownloadPaths countdown={countdownSeconds} />
       </div>
 
-      <InfoSection id="plans" eyebrow="Plans" title="Free or Premium" text="Pricing is announced at launch. Here is exactly what each plan gets you.">
+      <InfoSection id="plans" eyebrow="Plans" title="Free or Premium" text="One plan, one price. Here is exactly what you get.">
         <div className="grid gap-4 md:grid-cols-2">
           <article className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
             <p className="eyebrow text-[10.5px] text-white/45">Free</p>
             <h3 className="mt-2 font-display text-[1.6rem] font-bold tracking-[-0.02em]">For everyone</h3>
             <p className="mt-1 text-[13px] text-white/50">Log in with Discord and start downloading.</p>
+            <p className="mt-5 font-display text-[2.2rem] leading-none font-extrabold tracking-[-0.04em]">₹0</p>
+            <p className="mt-2 text-[13px] text-white/50">No card needed</p>
             <ul className="mt-6 space-y-2.5">
               {free.map((f) => (
                 <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-white/75">
@@ -100,7 +104,7 @@ export default function PremiumPage() {
               ))}
             </ul>
             <p className="mt-7 rounded-xl border border-white/[0.07] bg-black/20 px-4 py-3 text-[12.5px] text-white/50">
-              Free forever. No card needed.
+              Free forever.
             </p>
           </article>
 
@@ -111,6 +115,13 @@ export default function PremiumPage() {
             </p>
             <h3 className="mt-2 font-display text-[1.6rem] font-bold tracking-[-0.02em]">For daily editors</h3>
             <p className="mt-1 text-[13px] text-white/55">No limits, no waiting, nothing between you and the file.</p>
+            <p className="mt-5 flex items-baseline gap-2">
+              <span className="font-display text-[2.2rem] leading-none font-extrabold tracking-[-0.04em] text-accent-300">{premiumPlan.inr}</span>
+              <span className="text-[13.5px] text-white/60">a {premiumPlan.period} in India</span>
+            </p>
+            <p className="mt-2 text-[13px] text-white/60">
+              <b className="font-semibold text-white">{premiumPlan.usd}</b> a {premiumPlan.period} everywhere else
+            </p>
             <ul className="mt-6 space-y-2.5">
               {premium.map((f) => (
                 <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-white/85">
@@ -120,7 +131,7 @@ export default function PremiumPage() {
               ))}
             </ul>
             <p className="mt-7 flex items-center justify-between gap-3 rounded-xl bg-accent-400/10 px-4 py-3 text-[12.5px] text-accent-100 ring-1 ring-accent-400/25">
-              Price announced at launch
+              Payments open at launch
               <span className="font-mono text-[10.5px] tracking-wide text-accent-300 uppercase">Soon</span>
             </p>
           </article>
@@ -135,6 +146,28 @@ export default function PremiumPage() {
         <div className="max-w-3xl">
           <Faq
             items={[
+              {
+                q: "How do I get Premium after I pay?",
+                a: (
+                  <>
+                    It is added to the account you are logged in with, normally within a few minutes. See our{" "}
+                    <PolicyLink href="/delivery">delivery policy</PolicyLink>.
+                  </>
+                ),
+              },
+              {
+                q: "Can I get a refund?",
+                a: (
+                  <>
+                    Not after a successful purchase. If you were charged twice, a payment failed or you didn&apos;t get access, we fix it or
+                    refund you. See our <PolicyLink href="/refunds">refund policy</PolicyLink>.
+                  </>
+                ),
+              },
+              {
+                q: "Can I cancel?",
+                a: "Yes, at any time. You keep Premium until the end of the period you paid for.",
+              },
               {
                 q: "Will the free plan stay free?",
                 a: `Yes. Browsing, previews and ${freeLimit} downloads ${per} stay free. Premium only removes the limit and the wait.`,

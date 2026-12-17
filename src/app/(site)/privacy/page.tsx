@@ -1,36 +1,39 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/site/info";
-import { emails } from "@/components/site/site-nav";
+import { Email, operatorLine, PolicyLink } from "@/components/site/policy-bits";
+import { operator } from "@/lib/business";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Privacy Policy",
-  description: "What L4PACKS collects when you log in with Discord and download, why, and the choices you have.",
+  description: "What L4Packs collects when you log in, download, pay or write to us, why, and the choices you have.",
   path: "/privacy",
 });
 
-// /privacy (12 Dec, client point 10): structure abhi; analytics tools final hone pe list update karni hai.
+// Naya tool ya data jode (analytics, Razorpay, Discord bot) toh yeh list bhi update karo
 export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="12 Dec 2026"
-      related={[
-        { label: "Terms of Service", href: "/terms" },
-        { label: "DMCA and copyright", href: "/dmca" },
-        { label: "Contact", href: "/contact" },
-      ]}
-      intro={<p>We keep data collection small: enough to run accounts, count downloads fairly and keep the site fast. This page explains what that means.</p>}
+      path="/privacy"
+      intro={
+        <p>
+          This policy explains what personal data l4packs.com collects and what we do with it. {operatorLine} We collect only what we
+          need to run the site, and we don&apos;t sell it.
+        </p>
+      }
       sections={[
         {
           id: "collect",
           title: "What we collect",
           body: (
             <ul>
-              <li><strong>From Discord login:</strong> your Discord id, username, avatar and email.</li>
-              <li><strong>Downloads:</strong> which packs you downloaded and when, for your history and the free limit.</li>
-              <li><strong>Requests and uploads:</strong> what you request, vote on or upload.</li>
-              <li><strong>Basic visit data:</strong> pages viewed and rough location, counted in aggregate.</li>
+              <li><strong>When you log in with Discord:</strong> your Discord ID, name, profile picture and email address. We never see your Discord password.</li>
+              <li><strong>While you are logged in:</strong> the IP address and browser of each login, so your account stays secure.</li>
+              <li><strong>When you download:</strong> what you downloaded and when, for your history and the free limit.</li>
+              <li><strong>When you take part:</strong> your requests, votes, reports, applications and uploads.</li>
+              <li><strong>When you write to us:</strong> your name, email address and message. We also keep a scrambled version of your IP address for a short time to stop spam.</li>
+              <li><strong>When you pay:</strong> what you bought, the amount, the date and the payment ID. Razorpay collects your card, UPI or bank details. We never receive your full card number.</li>
             </ul>
           ),
         },
@@ -40,42 +43,101 @@ export default function PrivacyPage() {
           body: (
             <ul>
               <li>To log you in and show your account, history and remaining downloads.</li>
-              <li>To prevent abuse, such as bots or getting around limits.</li>
-              <li>To understand which packs and pages are popular.</li>
+              <li>To activate Premium and help with payments.</li>
+              <li>To answer your messages.</li>
+              <li>To stop abuse, such as bots, spam and attempts to get around limits.</li>
+              <li>To see which packs and pages are popular, using totals.</li>
+              <li>To follow the law, for example keeping payment records.</li>
             </ul>
           ),
         },
         {
           id: "cookies",
-          title: "Cookies",
-          body: <p>We use a login cookie to keep you signed in. The analytics tools we use will be listed here before launch.</p>,
+          title: "Cookies and browser storage",
+          body: (
+            <p>
+              We use a cookie to keep you logged in, and a few small settings saved in your browser. The site needs these to work. We
+              don&apos;t use advertising cookies. If we add analytics later, we list it here first.
+            </p>
+          ),
         },
         {
-          id: "sponsors",
-          title: "Sponsors",
-          body: <p>Sponsors see totals like impressions and clicks. We do not sell your personal data or share it with sponsors.</p>,
+          id: "sharing",
+          title: "Who else handles your data",
+          body: (
+            <>
+              <p>We share data only with the services that help us run the site, and only what they need:</p>
+              <ul>
+                <li><strong>Cloudflare</strong> hosts the site, its database, files and email forwarding.</li>
+                <li><strong>Discord</strong> handles the login.</li>
+                <li><strong>Razorpay</strong> handles payments.</li>
+                <li><strong>Google</strong> hosts the inbox where your messages to us arrive.</li>
+              </ul>
+              <p>
+                If you open a Mega, Google Drive, YouTube or sponsor link, that site has its own privacy policy. Sponsors only get totals
+                from us, such as views and clicks. We may also share data when the law requires it.
+              </p>
+            </>
+          ),
         },
         {
-          id: "storage",
-          title: "Where data is stored",
-          body: <p>The site and its data run on Cloudflare. Login runs through Discord, under Discord&apos;s own privacy policy.</p>,
+          id: "where",
+          title: "Where it is stored and for how long",
+          body: (
+            <>
+              <p>These services can store data in countries other than yours. We keep:</p>
+              <ul>
+                <li>your account and history until you ask us to delete your account,</li>
+                <li>messages for as long as we need them to help you,</li>
+                <li>payment records for as long as tax and accounting law requires,</li>
+                <li>a record of bans and serious abuse, so they can&apos;t be avoided by deleting an account.</li>
+              </ul>
+            </>
+          ),
         },
         {
           id: "choices",
           title: "Your choices",
-          body: <p>You can log out at any time, and you can ask us to delete your account and its data. Account settings will include this option.</p>,
+          body: (
+            <>
+              <p>
+                You can ask us for a copy of your data, to correct it or to delete your account. Write to <Email to="support" /> from the
+                email address on your account. We reply within 30 days and may check that the account is yours.
+              </p>
+              <p>
+                You can also remove L4Packs under Authorized Apps in your Discord settings. Depending on where you live, you may have more
+                rights, including complaining to your data protection authority.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: "security",
+          title: "Security",
+          body: (
+            <p>
+              The site uses encrypted connections, and only people who need access to personal data have it. No website is completely safe. If
+              something happens that puts your data at risk, we tell you as the law requires.
+            </p>
+          ),
+        },
+        {
+          id: "children",
+          title: "Children",
+          body: <p>L4Packs is not for children under 13. If you think a child gave us personal data, write to us and we delete it.</p>,
         },
         {
           id: "changes",
           title: "Changes",
-          body: <p>If this policy changes, we update the date above.</p>,
+          body: <p>If this policy changes, we update the date at the top. For big changes, we post a notice on the site.</p>,
         },
         {
           id: "contact",
-          title: "Contact",
+          title: "Contact and complaints",
           body: (
             <p>
-              Privacy questions: <a href={`mailto:${emails.support}`} className="font-mono text-white hover:text-accent-200">{emails.support}</a>
+              Privacy questions and complaints go to {operator.name} at <Email to="support" />, or through the{" "}
+              <PolicyLink href="/contact#message">contact form</PolicyLink>.
             </p>
           ),
         },

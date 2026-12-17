@@ -55,7 +55,7 @@ export function SiteFooter() {
       <div className="shell">
         <div className="flex flex-col gap-3 border-t border-white/[0.06] pt-5 text-[12px] text-white/35 md:flex-row md:items-center md:gap-6">
           <p>© 2026 L4PACKS</p>
-          <nav aria-label="Legal" className="flex gap-5">
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
             {legalLinks.map((l) => (
               <Link key={l.href} href={l.href} className="transition-colors hover:text-white">
                 {l.label}

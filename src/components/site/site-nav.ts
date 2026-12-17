@@ -35,6 +35,8 @@ export const companyLinks: NavLink[] = [
 export const legalLinks: NavLink[] = [
   { label: "Terms", href: "/terms" },
   { label: "Privacy", href: "/privacy" },
+  { label: "Refunds", href: "/refunds" },
+  { label: "Digital delivery", href: "/delivery" },
   { label: "DMCA", href: "/dmca" },
 ];
 

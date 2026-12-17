@@ -2,7 +2,7 @@ import { Check, Download, Gem, Minus, MousePointerClick, Megaphone } from "lucid
 import { cn } from "@/lib/utils";
 
 /**
- * Premium page ke pieces (12 Dec). Prices abhi nahi (client): sirf Free vs Premium ka farq.
+ * Premium page ke pieces (12 Dec): Free vs Premium ka farq.
  * `DownloadPaths` = editing timeline jaisa visual: Free mein sponsor clip beech mein, Premium mein seedha file.
  */
 export function DownloadPaths({ countdown }: { countdown: number }) {

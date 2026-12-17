@@ -48,6 +48,8 @@
 		// Posters, previews (public) — Phase D/E
 		{ "binding": "MEDIA", "bucket_name": "l4packs-media" }
 	],
+	// Contact form ka email: sirf isi (Email Routing mein verified) address pe ja sakta hai, isliye free plan mein free
+	"send_email": [{ "name": "EMAIL", "destination_address": "l4packs.admin@gmail.com" }],
 	// Worker khud ko call kar sake (ISR ka background refresh)
 	"services": [
 		{ "binding": "WORKER_SELF_REFERENCE", "service": "l4packs" }
@@ -91,6 +93,7 @@
 				{ "binding": "FILES", "bucket_name": "l4packs-staging-files" },
 				{ "binding": "MEDIA", "bucket_name": "l4packs-staging-media" }
 			],
+			"send_email": [{ "name": "EMAIL", "destination_address": "l4packs.admin@gmail.com" }],
 			"services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "l4packs-staging" }],
 			"vars": {
 				"BETTER_AUTH_URL": "https://l4packs-staging.l4packs-admin.workers.dev",

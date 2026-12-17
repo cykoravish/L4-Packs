@@ -3,7 +3,9 @@ import { ArrowRight, Briefcase, Film, Handshake, LifeBuoy, Mail, ShieldAlert } f
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { PageHeader } from "@/components/site/page-header";
+import { ContactForm } from "@/components/site/contact-form";
 import { InfoSection } from "@/components/site/info";
+import { operatorLine } from "@/components/site/policy-bits";
 import { CopyEmail } from "@/components/site/copy-email";
 import { discordExternal, discordHref, emails } from "@/components/site/site-nav";
 import { pageMeta } from "@/lib/seo";
@@ -16,7 +18,8 @@ export const metadata: Metadata = pageMeta({
 
 /**
  * /contact (12 Dec, client point 9): support, business, partnerships + official emails + Discord.
- * Anchors (#support, #business, #partnerships, #creators) doosre pages se link hote hain.
+ * Anchors (#message, #support, #business, #partnerships, #creators) doosre pages se link hote hain.
+ * 17 Dec: asli contact form + kaun chalata hai (client: phone aur ghar ka address public nahi).
  */
 export default function ContactPage() {
   return (
@@ -29,10 +32,40 @@ export default function ContactPage() {
             Get in <span className="text-accent-300">touch</span>
           </>
         }
-        text="Pick the topic closest to yours so your message reaches the right inbox. For quick questions, the Discord is usually fastest."
+        text="Send us a message with the form, or email the address that fits your topic. We aim to reply within 3 working days."
       />
 
-      <section className="shell mt-12">
+      <section id="message" className="shell mt-12 grid scroll-mt-24 gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-14">
+        <div className="min-w-0">
+          <h2 className="mb-5 font-display text-[1.5rem] leading-tight font-bold tracking-[-0.025em]">Send a message</h2>
+          <ContactForm />
+        </div>
+        <div className="min-w-0 lg:pt-12">
+          <h2 className="text-[16px] font-semibold">Email us</h2>
+          <dl className="mt-4 space-y-4 text-[13.5px]">
+            <div>
+              <dt className="text-white/55">Support and payments</dt>
+              <dd className="mt-0.5">
+                <CopyEmail email={emails.support} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-white/55">Everything else</dt>
+              <dd className="mt-0.5">
+                <CopyEmail email={emails.contact} />
+              </dd>
+            </div>
+          </dl>
+          <h2 className="mt-9 text-[16px] font-semibold">Who runs L4Packs</h2>
+          <p className="mt-2 max-w-sm text-[13.5px] leading-relaxed text-white/60">{operatorLine}</p>
+          <div className="mt-4 space-y-1">
+            <InlineLink href="/refunds">Refund and cancellation policy</InlineLink>
+            <InlineLink href="/delivery">Digital delivery policy</InlineLink>
+          </div>
+        </div>
+      </section>
+
+      <InfoSection title="Find the right place" text="Know your topic already? Write to the right address directly.">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Topic id="support" icon={<LifeBuoy />} title="Support" text="Download problems, your account, a broken file or a wrong pack." email={emails.support} />
           <Topic id="business" icon={<Briefcase />} title="Business and advertising" text="Sponsorships and placements on L4." email={emails.contact}>
@@ -63,7 +96,7 @@ export default function ContactPage() {
             </Link>
           </article>
         </div>
-      </section>
+      </InfoSection>
 
       <InfoSection eyebrow="Before you write" title="Quick answers">
         <ul className="grid gap-3 md:grid-cols-3">

@@ -1,59 +1,35 @@
 import type { Metadata } from "next";
-import { IntentLink as Link } from "@/components/ui/intent-link";
-import { LegalPage } from "@/components/site/info";
 import { CopyEmail } from "@/components/site/copy-email";
+import { LegalPage } from "@/components/site/info";
+import { operatorLine, PolicyLink } from "@/components/site/policy-bits";
 import { emails } from "@/components/site/site-nav";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "DMCA and copyright",
-  description: "How rights holders can ask L4PACKS to remove content, what to include in a notice, and what happens next.",
+  title: "DMCA and Copyright Policy",
+  description: "How rights holders can ask L4Packs to remove content, what to include in a notice, and what happens next.",
   path: "/dmca",
 });
 
-/**
- * /dmca (12 Dec, client point 10): removal request kaise bhejein + contact.
- * Notice dmca@ pe aata hai (Email Routing rule 13 Dec se, client ke Gmail pe forward).
- */
+/** Notice dmca@ pe aata hai (Email Routing, client ke Gmail pe forward) */
 export default function DmcaPage() {
   return (
     <LegalPage
-      title="DMCA and copyright"
-      updated="12 Dec 2026"
-      related={[
-        { label: "Terms of Service", href: "/terms" },
-        { label: "Privacy Policy", href: "/privacy" },
-        { label: "Contact", href: "/contact" },
-      ]}
+      title="DMCA and Copyright Policy"
+      path="/dmca"
       intro={
         <p>
-          We respect the rights of creators and studios. If you own the rights to something on L4 and want it removed, send us a
-          notice and we will act on it.
+          We respect copyright. If you own something on l4packs.com, or act for the owner, you can ask us to remove it. You don&apos;t
+          need an account. {operatorLine}
         </p>
       }
       sections={[
         {
-          id: "notice",
-          title: "What to include",
-          body: (
-            <>
-              <p>So we can find and review the content quickly, your notice should include:</p>
-              <ol>
-                <li>Your name, company (if any) and contact email.</li>
-                <li>The work you own, and proof or a description of your rights.</li>
-                <li>The exact L4 links: the pack page, source page or resource.</li>
-                <li>A statement that you believe in good faith the use is not authorised.</li>
-                <li>A statement that the information is accurate, and your signature (typed is fine).</li>
-              </ol>
-            </>
-          ),
-        },
-        {
           id: "send",
-          title: "How to send it",
+          title: "Where to send a notice",
           body: (
             <>
-              <p>Email your notice with the subject “Copyright removal” to:</p>
+              <p>Email us with the subject “Copyright removal”:</p>
               <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
                 <CopyEmail email={emails.dmca} />
               </div>
@@ -61,27 +37,63 @@ export default function DmcaPage() {
           ),
         },
         {
+          id: "notice",
+          title: "What to include",
+          body: (
+            <ol>
+              <li>Your name, your company if you have one, and your email address.</li>
+              <li>The work you own, for example the title of the film, series, game or song.</li>
+              <li>The exact l4packs.com links you want removed.</li>
+              <li>A statement that you believe in good faith that the owner, its agent or the law hasn&apos;t allowed this use.</li>
+              <li>A statement, under penalty of perjury, that your notice is accurate and that you are the owner or allowed to act for the owner.</li>
+              <li>Your signature. Typing your full name is enough.</li>
+            </ol>
+          ),
+        },
+        {
           id: "next",
           title: "What happens next",
           body: (
             <ul>
-              <li>We confirm we received your notice.</li>
-              <li>We review it and remove or disable the content if the notice is complete and valid.</li>
-              <li>We let the uploader know, and remove repeat offenders&apos; upload access.</li>
+              <li>We review your notice and ask you if something is missing.</li>
+              <li>If it is complete, we remove the content or block access to it as soon as we can.</li>
+              <li>We tell the person who uploaded it, and can share your notice with them.</li>
             </ul>
           ),
         },
         {
           id: "counter",
-          title: "Counter-notice",
-          body: <p>If your upload was removed by mistake, you can send a counter-notice to the same address explaining why. We will review it and reply.</p>,
+          title: "If your upload was removed by mistake",
+          body: (
+            <>
+              <p>You can send a counter-notice to the same address. Include:</p>
+              <ol>
+                <li>Your name, address and email.</li>
+                <li>What was removed and the link where it was.</li>
+                <li>A statement, under penalty of perjury, that you believe in good faith it was removed by mistake.</li>
+                <li>A statement that you accept the courts that are responsible for your address, and documents from the person who sent the notice.</li>
+                <li>Your signature. Typing your full name is enough.</li>
+              </ol>
+              <p>We send it to the person who complained. If they don&apos;t start legal action within 14 working days, we may put the content back.</p>
+            </>
+          ),
+        },
+        {
+          id: "repeat",
+          title: "Repeat infringers",
+          body: <p>People who upload infringing content again and again lose their upload access, and we can close their account.</p>,
+        },
+        {
+          id: "false",
+          title: "False notices",
+          body: <p>Please only send a notice if you are sure. Someone who knowingly sends a false notice can be liable for the damage it causes.</p>,
         },
         {
           id: "other",
           title: "Other questions",
           body: (
             <p>
-              For anything that is not a removal request, use the <Link href="/contact" className="text-accent-300 hover:underline">contact page</Link>.
+              For anything that isn&apos;t a copyright notice, use the <PolicyLink href="/contact">contact page</PolicyLink>.
             </p>
           ),
         },

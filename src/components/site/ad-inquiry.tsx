@@ -2,16 +2,35 @@
 
 import { useState } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
+import { Trap } from "./contact-form";
+import { sendMessage } from "@/app/(site)/contact/actions";
 
 const budgets = ["Not sure yet", "Under $100", "$100 – $500", "$500 – $2,000", "$2,000+"];
 
 /**
- * Advertise inquiry form (client point 8). Abhi demo: submit pe sirf "received" card.
- * Functionality phase: server action → `ad_inquiries` table (admin panel) + contact@ pe email,
- * Turnstile + rate limit ke saath.
+ * Advertise inquiry form (client point 8). 17 Dec se asli: contact form wale hi raaste se jaata hai
+ * (admin panel → Messages + client ke inbox mein email).
  */
 export function AdInquiry({ email }: { email: string }) {
   const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send(form: FormData) {
+    const get = (k: string) => String(form.get(k) ?? "").trim();
+    setBusy(true);
+    setError(null);
+    const result = await sendMessage({
+      topic: "business",
+      name: get("name"),
+      email: get("email"),
+      message: `Brand: ${get("brand")}\nWebsite: ${get("website")}\nMonthly budget: ${get("budget")}\n\n${get("message")}`,
+      company: get("company"),
+    }).catch(() => ({ ok: false, message: "Couldn't reach the server. Check your connection and try again." }) as const);
+    if (result.ok) setSent(get("name").split(" ")[0] || "there");
+    else setError(result.message);
+    setBusy(false);
+  }
 
   if (sent) {
     return (
@@ -33,11 +52,11 @@ export function AdInquiry({ email }: { email: string }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const name = new FormData(e.currentTarget).get("name");
-        setSent(String(name || "").split(" ")[0] || "there");
+        if (!busy) send(new FormData(e.currentTarget));
       }}
       className="grid gap-4 rounded-2xl border border-white/[0.08] bg-[#0c0d0e]/80 p-5 backdrop-blur-xl sm:grid-cols-2 sm:p-6"
     >
+      <Trap />
       <Field label="Brand or product" name="brand" placeholder="e.g. Lumen Presets" required />
       <Field label="Website" name="website" type="url" placeholder="https://" required />
       <Field label="Your name" name="name" placeholder="Who should we reply to?" required />
@@ -64,15 +83,20 @@ export function AdInquiry({ email }: { email: string }) {
         <textarea
           name="message"
           required
+          maxLength={3000}
           rows={4}
           placeholder="Your product, the audience you want, dates, and any placement you have in mind."
           className="w-full resize-y rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3 text-[13.5px] text-white outline-none placeholder:text-white/30 focus:border-accent-400/60"
         />
       </label>
       <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
-        <p className="text-[12px] text-white/40">We only use this to reply to your inquiry.</p>
-        <button type="submit" className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent-400 px-5 text-[13.5px] font-semibold text-on-accent">
-          Send inquiry <ArrowRight className="size-4" />
+        {error ? (
+          <p role="alert" className="min-w-0 flex-1 text-[13px] text-rose-200">{error}</p>
+        ) : (
+          <p className="text-[12px] text-white/40">We only use this to reply to your inquiry.</p>
+        )}
+        <button type="submit" disabled={busy} className="disabled:opacity-60 inline-flex h-11 items-center gap-2 rounded-xl bg-accent-400 px-5 text-[13.5px] font-semibold text-on-accent">
+          {busy ? "Sending…" : "Send inquiry"} <ArrowRight className="size-4" />
         </button>
       </div>
     </form>
