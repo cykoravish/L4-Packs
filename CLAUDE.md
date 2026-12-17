@@ -473,7 +473,7 @@
     "Waits for approval" is **our default**, the client didn't say it.
   - **Separate clips by Mega / Drive link:** clip count + size typed, length optional, no `pack_clips` rows, so no clip library or ZIP.
   - Local Worker test: stop the old `wrangler dev` tree first (TaskStop leaves it running); several on :8787 make it hang.
-- **17 Dec: Phase 3 (creator applications) done (NOT committed, NOT deployed).**
+- **17 Dec: Phase 3 (creator applications) LIVE (`182980f`, migration 0017 applied on live). Ignore "only on local" below.**
   - ⚠️ Migration `0017_creator_applications.sql` is only on **local** D1: `npm run db:migrate:remote` before the deploy.
   - `/creators/apply` is real: one main type per application (client spec §3: packs + categories, or one kit type), links,
     sample, pace, about. Login required, one waiting application per user (unique index), 7 days wait after a reject.
