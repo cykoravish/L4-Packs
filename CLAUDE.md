@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 11 Dec 2026): concept C APPROVED → redesign the remaining pages
+## ▶ RESUME HERE (status 17 Dec 2026): Phases 1–3 LIVE → next is Phase 4 (see "▶ NEXT" at the end of this list)
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -473,8 +473,7 @@
     "Waits for approval" is **our default**, the client didn't say it.
   - **Separate clips by Mega / Drive link:** clip count + size typed, length optional, no `pack_clips` rows, so no clip library or ZIP.
   - Local Worker test: stop the old `wrangler dev` tree first (TaskStop leaves it running); several on :8787 make it hang.
-- **17 Dec: Phase 3 (creator applications) LIVE (`182980f`, migration 0017 applied on live). Ignore "only on local" below.**
-  - ⚠️ Migration `0017_creator_applications.sql` is only on **local** D1: `npm run db:migrate:remote` before the deploy.
+- **17 Dec: Phase 3 (creator applications) LIVE (`182980f`, migration 0017 applied on live).**
   - `/creators/apply` is real: one main type per application (client spec §3: packs + categories, or one kit type), links,
     sample, pace, about. Login required, one waiting application per user (unique index), 7 days wait after a reject.
     The page stays static; `getMyApplication()` gives waiting / rejected (with reason) / owner. Creators can apply for more.
@@ -485,6 +484,16 @@
   - `from_discord` is ready for the bot (D4). Removing a permission keeps published content (already true).
   - Rules `lib/application-rules.ts`, queries `db/queries/applications.ts`. `PermissionGroup` is exported from `access-editor.tsx`.
   - QA: `next dev -p 3100` + temp `qa-*` users works for server actions (faster than the Worker build).
+- **17 Dec: client update drafted** (Phase 2 fixes + Phase 3 + how to test, under 2000 chars for Discord). Ravish sends it.
+  The "new creator titles wait for approval" rule is still our default; change it only if the client says so.
+- **▶ NEXT (new session): Phase 4 = website on real data** (`docs/roadmap.md`): every public page reads D1 instead of
+  `mock-data` / `mock-resources` / `mock-creators` (packs, sources, characters, counts, search), fast caching
+  (`unstable_cache` + tags, `revalidateTag` on admin writes), SEO (titles, link previews, sitemap).
+  - Already waiting for it: `listFeatured()` (empty list → fall back to most downloaded), seeded demo packs
+    (`uploaded_by` NULL) must be removed, audio files are private (the public player needs its own route),
+    `NEXT_PUBLIC_UPLOADS_URL` / `/media` serving, old `sources.featured` flag unused.
+  - Open with the client: TMDB token (`TMDB_TOKEN`, non-commercial terms), ₹399 / $5 billing period (we assumed month).
+  - Ravish is `owner` on live until launch (set back to `user` then).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
