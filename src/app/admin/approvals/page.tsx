@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { AdminHeading } from "@/components/admin/admin-bits";
+import { AdminLink as Link } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { ApprovalQueue } from "@/components/admin/approval-queue";
 import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { countUploads, listUploads } from "@/db/queries/review";
+import { waitingTitles } from "@/db/queries/sources";
 import { requireAdmin } from "@/lib/guard";
 import { isUploadType, REVIEW_PAGE, uploadTypes, type UploadType } from "@/lib/review-rules";
 
@@ -20,7 +22,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
   const q = parseQuery(params.q);
   const page = parsePage(params.page);
   const status = rejected ? "rejected" : "pending";
-  const [{ items, total }, count] = await Promise.all([listUploads({ status, type, q, page, oldestFirst: !rejected, twins: true }), countUploads()]);
+  const [{ items, total }, count, titles] = await Promise.all([listUploads({ status, type, q, page, oldestFirst: !rejected, twins: true }), countUploads(), waitingTitles()]);
 
   const keep = { status: rejected ? "rejected" : null, type };
   const types = (Object.keys(uploadTypes) as UploadType[]).filter((t) => count(status, t) > 0 || t === type);
@@ -28,6 +30,14 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
   return (
     <>
       <AdminHeading title="Upload approvals" text="Nothing from your creators goes live until you approve it here." />
+      {titles > 0 && (
+        <p className="mt-6 rounded-2xl bg-amber-300/[0.08] px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
+          {titles === 1 ? "1 new title is" : `${titles} new titles are`} waiting for approval too.{" "}
+          <Link href="/admin/sources?view=waiting" className="font-medium underline underline-offset-2">
+            {titles === 1 ? "Open it" : "Open them"}
+          </Link>
+        </p>
+      )}
       <div className="mt-6 space-y-3">
         <FilterChips
           label="Filter by status"

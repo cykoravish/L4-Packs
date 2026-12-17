@@ -1,5 +1,5 @@
 import { ActionError, requireUser } from "@/lib/guard";
-import { can } from "@/lib/permissions";
+import { can, canAddTitles } from "@/lib/permissions";
 
 /**
  * Bahar ki poster image browser tak: wahan uski chhoti sizes banti hain (lib/image-tools.ts). Seedha browser se
@@ -12,7 +12,7 @@ const MAX = 15 * 1024 * 1024;
 export async function GET(req: Request) {
   try {
     const actor = await requireUser();
-    if (!can(actor, "content.manage") && !can(actor, "upload.tutorial")) throw new ActionError("forbidden", "You don't have permission to do this.");
+    if (!canAddTitles(actor) && !can(actor, "upload.tutorial")) throw new ActionError("forbidden", "You don't have permission to do this.");
   } catch (e) {
     if (e instanceof ActionError) return Response.json({ message: e.message }, { status: e.status });
     throw e;

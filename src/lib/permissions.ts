@@ -126,6 +126,14 @@ export const canUploadPack = (u: Access, categoryId: string) => can(u, `upload.p
 /** Kam se kam ek category mein pack upload kar sakta hai */
 export const canUploadAnyPack = (u: Access) => allPacks.some((p) => can(u, p));
 
+/**
+ * Is category mein naya title jod sakta hai? (client, 17 Dec: creators apni categories mein.) Voice lines aur pictures
+ * ki permission har category ke liye hai. Site pe owner ke approve karne ke baad (db/queries/sources.ts).
+ */
+export const canAddTitle = (u: Access, categoryId: string) =>
+  can(u, "content.manage") || can(u, "upload.voice-line") || can(u, "upload.picture") || canUploadPack(u, categoryId);
+export const canAddTitles = (u: Access) => canUploadAnyPack(u) || canAddTitle(u, "");
+
 /** /admin khol sakta hai? Owner, ya jiske paas kam se kam ek permission ho. Andar kya dikhe: lib/admin-nav.ts */
 export const canOpenAdmin = (u: Access) => isOwner(u) || (isActive(u) && u.permissions.length > 0);
 

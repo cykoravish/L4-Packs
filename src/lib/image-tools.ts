@@ -99,11 +99,18 @@ async function upload(file: Blob): Promise<string> {
   return body.src;
 }
 
+// Save fail hoke dobara dabaya: wahi file phir upload na ho
+const sent = new WeakMap<File, string>();
+
 /** Chuni hui image → DB mein likhne wali value. Nayi ho toh yahin upload hoti hai. */
 export async function storeImage(image: PickedImage): Promise<string | null> {
   if (!image) return null;
   if (image.kind === "saved") return image.src;
-  if (image.kind === "file") return upload(image.file);
+  if (image.kind === "file") {
+    const src = sent.get(image.file) ?? (await upload(image.file));
+    sent.set(image.file, src);
+    return src;
+  }
   const res = await fetch(`/api/admin/image?url=${encodeURIComponent(image.url)}`).catch(() => null);
   if (!res?.ok) throw new ImageError("The image couldn't be copied from the other site. Upload one yourself.");
   return upload(await res.blob());

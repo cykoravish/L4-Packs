@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { field, Group, LengthField, SaveBox } from "./form-steps";
 import { GroupPick } from "./group-pick";
 import { ImageField } from "./image-field";
-import { CharacterPick, SourcePick } from "./title-pick";
+import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
 type Props = { item: KitEdit; owner: boolean; groups: KitGroup[]; canManage: boolean; back: string; children?: React.ReactNode };
 
@@ -27,7 +27,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
     level: item.level,
     pictureType: item.pictureType,
     source: item.source,
-    character: item.character,
+    character: item.character as PickedCharacter | null,
     credit: item.credit,
     length: kind === "tutorial" && item.seconds ? formatLength(item.seconds) : "",
     thumb: savedImage(item.image),
@@ -64,6 +64,8 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
     try {
       const image = tutorial ? await storeImage(draft.thumb) : null;
       if (image) setDraft((d) => ({ ...d, thumb: { kind: "saved", src: image } }));
+      const photo = await storeNewPhoto(draft.character);
+      if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
       const r = await editKit({
         id: item.id,
         version: item.version,
@@ -78,6 +80,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
         sourceId: draft.source?.id ?? null,
         characterId: draft.character?.id ?? null,
         newCharacter: draft.character?.name ?? "",
+        newCharacterImage: photo,
         allowDuplicate: draft.allow,
         duplicateNote: draft.note,
       });
@@ -108,7 +111,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
           {isGroupedKit(kind) && <GroupPick kind={kind} groups={groups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId })} />}
           {titled && (
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <SourcePick use={titled} value={draft.source} canAddTitles={canManage} onPick={(source) => set({ source, character: null })} />
+              <SourcePick use={titled} value={draft.source} onPick={(source) => set({ source, character: null })} />
               {draft.source && (
                 <CharacterPick key={draft.source.id} use={titled} source={draft.source} owner={owner && item.status === "published"} optional={kind === "picture"} value={draft.character} onPick={(character) => set({ character })} />
               )}

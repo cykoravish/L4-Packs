@@ -52,6 +52,8 @@ export type UploadRow = {
   reason: string | null;
   duplicateNote: string | null;
   newName: string | null;
+  /** Title bhi naya hai, owner ne abhi approve nahi kiya */
+  newTitle: boolean;
   by: string;
   byId: string | null;
   when: string;

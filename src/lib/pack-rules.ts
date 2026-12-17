@@ -77,6 +77,8 @@ export type UploadSource = {
   /** Asli log (actors, streamers…): "Character" ki jagah "Role or moment" */
   people: boolean;
   published: boolean;
+  /** Creator ka naya title, owner ne abhi approve nahi kiya */
+  pending: boolean;
 };
 export type UploadCharacter = { id: number; name: string; image: string | null };
 /** `blocked`: title hai, par is category ki permission nahi */
@@ -93,6 +95,8 @@ export type PackInput = {
   /** Ya maujooda character, ya naya naam */
   characterId: number | null;
   newCharacter: string;
+  /** Naye naam ki photo (optional) */
+  newCharacterImage: string | null;
   season: string;
   audio: "sub" | "dub" | null;
   quality: Quality;
@@ -102,7 +106,7 @@ export type PackInput = {
   credit: string;
   thumb: string;
   seconds: number | null;
-  /** method "link" */
+  /** method "link": separate clips ka folder bhi ho sakta hai */
   link: string;
   linkGb: number;
   /** method "upload": ek video, ya separate clips (order = clip number) */
@@ -116,7 +120,7 @@ export type PackInput = {
 };
 export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link"> & { packId?: number };
 /** Edit form ko bharne ke liye pack ki saari values */
-export type PackEdit = Omit<PackInput, "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "fps"> & {
+export type PackEdit = Omit<PackInput, "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
   ref: string;
   id: number;
   version: string;

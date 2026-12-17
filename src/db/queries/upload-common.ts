@@ -7,7 +7,7 @@ import { purgeUploads, UNUSED } from "@/lib/upload-core";
 import type { UploadKind } from "@/lib/upload-rules";
 import { slugify } from "@/lib/utils";
 import { getDb } from "../d1";
-import { invalid, text } from "./clean";
+import { imageUrl, invalid, text } from "./clean";
 
 // Pack aur kit, dono upload forms ka common hissa: title / character dhoondhna, files aur numbers ki jaanch
 
@@ -26,8 +26,10 @@ function mustUse(actor: Actor, use: unknown): UploadFor {
   return use;
 }
 
-const sourceColumns = `s.id, s.title, s.year, s.poster_url AS poster, s.category_id AS categoryId, c.plural AS category, c.people, s.published`;
-type SourceRow = Omit<UploadSource, "people" | "published"> & { people: number; published: number };
+const sourceColumns = `s.id, s.title, s.year, s.poster_url AS poster, s.category_id AS categoryId, c.plural AS category, c.people, s.published, s.pending`;
+type SourceRow = Omit<UploadSource, "people" | "published" | "pending"> & { people: number; published: number; pending: number };
+/** Creator ka naya title sab uploaders chun sakte hain, warna do log wahi title jodne lagte. Upload waise bhi approval se jaata hai. */
+const OPEN = "(s.published = 1 OR s.pending = 1)";
 
 /** Title ya uske character ke naam se. Naam title ki shuruaat mein ho toh pehle. */
 export async function searchUploadSources(actor: Actor, rawUse: unknown, rawQ: unknown): Promise<SourceMatches> {
@@ -48,13 +50,13 @@ export async function searchUploadSources(actor: Actor, rawUse: unknown, rawQ: u
   const { results } = await db
     .prepare(
       `SELECT ${sourceColumns} FROM sources s JOIN categories c ON c.id = s.category_id
-       WHERE (?2 IS NULL OR s.category_id IN (SELECT value FROM json_each(?2))) AND (s.published = 1 OR ?3 = 1) AND ${match}
+       WHERE (?2 IS NULL OR s.category_id IN (SELECT value FROM json_each(?2))) AND (${OPEN} OR ?3 = 1) AND ${match}
        ORDER BY CASE WHEN ?1 = '' THEN 0 ELSE coalesce(nullif(instr(lower(s.title), lower(?1)), 0), 999) END, s.created_at DESC, s.title COLLATE NOCASE
        LIMIT 8`,
     )
     .bind(q, allowed, seesHidden(actor))
     .all<SourceRow>();
-  const items = results.map((s) => ({ ...s, people: s.people === 1, published: s.published === 1 }));
+  const items = results.map((s) => ({ ...s, people: s.people === 1, published: s.published === 1, pending: s.pending === 1 }));
   if (items.length || !q || !allowed) return { items, blocked: null };
   const blocked = await db
     .prepare(
@@ -69,7 +71,7 @@ export async function searchUploadSources(actor: Actor, rawUse: unknown, rawQ: u
 /** Title jismein yeh banda upload kar sakta hai, warna error */
 export async function uploadSource(db: D1Database, actor: Actor, use: UploadFor, id: unknown) {
   const s = await db
-    .prepare(`SELECT ${sourceColumns}, s.slug FROM sources s JOIN categories c ON c.id = s.category_id WHERE s.id = ?1 AND (s.published = 1 OR ?2 = 1)`)
+    .prepare(`SELECT ${sourceColumns}, s.slug FROM sources s JOIN categories c ON c.id = s.category_id WHERE s.id = ?1 AND (${OPEN} OR ?2 = 1)`)
     .bind(Number(id) || 0, seesHidden(actor))
     .first<SourceRow & { slug: string }>();
   if (!s) throw invalid("This title was removed. Pick another one.");
@@ -88,10 +90,10 @@ export async function uploadCharacters(actor: Actor, rawUse: unknown, sourceId: 
   return results;
 }
 
-export type CharacterChoice = { id: number | null; name: string; slug: string };
+export type CharacterChoice = { id: number | null; name: string; slug: string; /** Sirf naye naam ki */ image: string | null };
 
 /** List se chuna character, ya naya naam. Naya naam asal mein pehle se ho toh wahi lagta hai. */
-export async function chosenCharacter(db: D1Database, sourceId: number, rawId: unknown, rawName: unknown): Promise<CharacterChoice> {
+export async function chosenCharacter(db: D1Database, sourceId: number, rawId: unknown, rawName: unknown, rawImage: unknown): Promise<CharacterChoice> {
   const name = rawId === null ? text(rawName, "The character", 80) : "";
   const slug = slugify(name) || `c-${crypto.randomUUID().slice(0, 8)}`;
   const found = await db
@@ -99,18 +101,18 @@ export async function chosenCharacter(db: D1Database, sourceId: number, rawId: u
     .bind(sourceId, Number(rawId) || 0, name, slug)
     .first<{ id: number; name: string }>();
   if (!found && !name) throw invalid("This character was removed. Pick another one.");
-  return { id: found?.id ?? null, name: found?.name ?? name, slug };
+  return { id: found?.id ?? null, name: found?.name ?? name, slug, image: found ? null : imageUrl(rawImage) };
 }
 
 /** Owner ka naya naam turant characters mein (creator ka approve hone pe). Pehle se ho toh kuch nahi hota. */
 export const addCharacter = (db: D1Database, sourceId: number, c: CharacterChoice, now: boolean) =>
   db
     .prepare(
-      `INSERT INTO characters (source_id, slug, name, sort_order)
-       SELECT ?1, ?2, ?3, (SELECT coalesce(max(sort_order), -1) + 1 FROM characters WHERE source_id = ?1) WHERE ?4 = 1
+      `INSERT INTO characters (source_id, slug, name, image_url, sort_order)
+       SELECT ?1, ?2, ?3, ?5, (SELECT coalesce(max(sort_order), -1) + 1 FROM characters WHERE source_id = ?1) WHERE ?4 = 1
        ON CONFLICT (source_id, slug) DO NOTHING`,
     )
-    .bind(sourceId, c.slug, c.name, now && c.id === null ? 1 : 0);
+    .bind(sourceId, c.slug, c.name, now && c.id === null ? 1 : 0, c.image);
 
 type ReadyFile = { id: string; key: string; size: number; crc32: number | null };
 

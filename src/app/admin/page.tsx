@@ -5,6 +5,7 @@ import { AdminLink as Link } from "@/components/admin/admin-link";
 import { latestMembers, userTotals } from "@/db/queries/admin";
 import { listAudit } from "@/db/queries/audit";
 import { uploadTotals } from "@/db/queries/packs";
+import { waitingTitles } from "@/db/queries/sources";
 import { storageUsage } from "@/db/queries/uploads";
 import { requireAdmin } from "@/lib/guard";
 import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
@@ -18,12 +19,13 @@ export default async function AdminOverview() {
   const actor = await requireAdmin();
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
-  const [totals, members, activity, storage, uploads] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
     owner ? storageUsage() : null,
     owner ? uploadTotals() : null,
+    owner ? waitingTitles() : 0,
   ]);
 
   return (
@@ -55,7 +57,7 @@ export default async function AdminOverview() {
           <StatCard icon={<Upload />} label="Uploads" value={uploads?.total} note="Packs and kit files added here" />
           <StatCard icon={<Download />} label="Downloads" note="Counts once downloads are live" />
           <StatCard icon={<Eye />} label="Views" note="Counts once real packs are live" />
-          <StatCard href="/admin/approvals" icon={<Hourglass />} label="Approvals" value={uploads?.pending} note={uploads?.pending ? "Waiting for you" : "Nothing is waiting"} />
+          <StatCard href="/admin/approvals" icon={<Hourglass />} label="Approvals" value={(uploads?.pending ?? 0) + titles} note={uploads?.pending || titles ? "Uploads and titles waiting for you" : "Nothing is waiting"} />
         </section>
       )}
 

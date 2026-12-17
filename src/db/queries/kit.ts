@@ -172,7 +172,7 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
   // Voice line: title + character zaroori. Picture: title zaroori (gallery usi se filter hoti hai), character optional
   const source = kind === "voice-line" || kind === "picture" ? await uploadSource(db, actor, kind, raw.sourceId) : null;
   const named = raw.characterId !== null || String(raw.newCharacter ?? "").trim() !== "";
-  const character = source && (kind === "voice-line" || named) ? await chosenCharacter(db, source.id, raw.characterId, raw.newCharacter) : null;
+  const character = source && (kind === "voice-line" || named) ? await chosenCharacter(db, source.id, raw.characterId, raw.newCharacter, raw.newCharacterImage) : null;
   await readyFiles(db, actor, kind, ids);
 
   const match: Match = {
@@ -194,11 +194,11 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
       // Size server ke record se. Ek bhi file is beech hat gayi ho toh ginti nahi milti aur kuch nahi judta
       db
         .prepare(
-          `INSERT INTO resources (kind, title, artist, group_id, picture_type, width, height, source_id, character_id, new_character, duration_seconds, peaks,
+          `INSERT INTO resources (kind, title, artist, group_id, picture_type, width, height, source_id, character_id, new_character, new_character_image, duration_seconds, peaks,
                                   size_bytes, credit, image_url, host, file_key, status, duplicate_ok, duplicate_note, uploaded_by, published_at)
            SELECT ?2, json_extract(j.value, '$.title'), json_extract(j.value, '$.artist'), ?3, json_extract(j.value, '$.type'), json_extract(j.value, '$.width'),
                   json_extract(j.value, '$.height'), ?4, coalesce(?5, CASE WHEN ?7 = 'published' THEN (SELECT id FROM characters WHERE source_id = ?4 AND slug = ?8) END),
-                  CASE WHEN ?5 IS NULL AND ?7 <> 'published' THEN ?6 END, json_extract(j.value, '$.seconds'), json_extract(j.value, '$.peaks'),
+                  CASE WHEN ?5 IS NULL AND ?7 <> 'published' THEN ?6 END, CASE WHEN ?5 IS NULL AND ?7 <> 'published' THEN ?13 END, json_extract(j.value, '$.seconds'), json_extract(j.value, '$.peaks'),
                   u.size_bytes, ?9, json_extract(j.value, '$.image'), 'r2', u.file_key, ?7,
                   CASE WHEN ?10 = 1 THEN json_extract(j.value, '$.twin') ELSE 0 END, CASE WHEN ?10 = 0 AND json_extract(j.value, '$.twin') = 1 THEN ?11 END,
                   ?12, CASE WHEN ?7 = 'published' THEN CURRENT_TIMESTAMP END
@@ -208,7 +208,7 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
         )
         .bind(
           JSON.stringify(items.map((i, n) => ({ ...i, twin: twins.has(n) ? 1 : 0 }))),
-          kind, groupId, source?.id ?? null, character?.id ?? null, character?.name ?? null, status, character?.slug ?? "", credit, owner ? 1 : 0, note, actor.id,
+          kind, groupId, source?.id ?? null, character?.id ?? null, character?.name ?? null, status, character?.slug ?? "", credit, owner ? 1 : 0, note, actor.id, character?.image ?? null,
         ),
       auditAfterChange(db, actor, {
         action: "kit.create",
@@ -259,7 +259,7 @@ export async function updateKitItem(actor: Actor, raw: KitEditInput): Promise<{ 
 
   const source = kind === "voice-line" || kind === "picture" ? await uploadSource(db, actor, kind, raw.sourceId) : null;
   const named = raw.characterId !== null || String(raw.newCharacter ?? "").trim() !== "";
-  const character = source && (kind === "voice-line" || named) ? await chosenCharacter(db, source.id, raw.characterId, raw.newCharacter) : null;
+  const character = source && (kind === "voice-line" || named) ? await chosenCharacter(db, source.id, raw.characterId, raw.newCharacter, raw.newCharacterImage) : null;
 
   const twin = await db
     .prepare(
@@ -282,13 +282,13 @@ export async function updateKitItem(actor: Actor, raw: KitEditInput): Promise<{ 
           `UPDATE resources SET title = ?2, artist = coalesce(?3, artist), group_id = ?4, level = ?5, picture_type = ?6, image_url = ?7, duration_seconds = ?8,
              credit = coalesce(?9, credit), source_id = ?10,
              character_id = coalesce(?11, CASE WHEN ?13 = 1 THEN (SELECT id FROM characters WHERE source_id = ?10 AND slug = ?14) END),
-             new_character = CASE WHEN ?11 IS NULL AND ?13 = 0 THEN ?12 END,
+             new_character = CASE WHEN ?11 IS NULL AND ?13 = 0 THEN ?12 END, new_character_image = CASE WHEN ?11 IS NULL AND ?13 = 0 THEN ?21 END,
              status = ?15, duplicate_ok = max(duplicate_ok, ?16), duplicate_note = coalesce(nullif(?17, ''), duplicate_note), updated_at = ?18
            WHERE id = ?1 AND updated_at = ?19 AND status = ?20 AND deleted_at IS NULL`,
         )
         .bind(
           id, title, artist, groupId, level, pictureType, image, length, credit, source?.id ?? null, character?.id ?? null, character?.name ?? null, live ? 1 : 0,
-          character?.slug ?? "", status, owner && twin ? 1 : 0, owner ? "" : note, changeStamp(), cur.version, cur.status,
+          character?.slug ?? "", status, owner && twin ? 1 : 0, owner ? "" : note, changeStamp(), cur.version, cur.status, character?.image ?? null,
         ),
       auditAfterChange(db, actor, { action: "upload.edit", targetType: "resource", targetId: String(id), targetLabel: title, details: { again: cur.status === "rejected" && !owner } }),
     ]);

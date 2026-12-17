@@ -8,29 +8,33 @@ import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/component
 import { EmptyState } from "@/components/admin/member-list";
 import { listCategories, listSources, SOURCES_PER_PAGE, type SourceListItem } from "@/db/queries/sources";
 import { requireAdmin } from "@/lib/guard";
+import { can } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Sources & categories" };
+export const metadata: Metadata = { title: "Sources" };
 
 const PATH = "/admin/sources";
 const tagLabel = { new: "New", working: "In progress", remaking: "Remaking" };
 
 export default async function SourcesPage({ searchParams }: PageProps<"/admin/sources">) {
-  await requireAdmin("content.manage");
+  const actor = await requireAdmin("title.add");
   const params = await searchParams;
   const q = parseQuery(params.q);
   const page = parsePage(params.page);
+  if (!can(actor, "content.manage")) return <MyTitles userId={actor.id} q={q} page={page} />;
   const categories = await listCategories();
-  const view = params.view === "hidden" || categories.some((c) => c.id === params.view) ? String(params.view) : "all";
+  const view = params.view === "hidden" || params.view === "waiting" || categories.some((c) => c.id === params.view) ? String(params.view) : "all";
   const { sources, total } = await listSources({ view, q, page });
 
   const viewParam = (v: string) => (v === "all" ? null : v);
-  const sum = (k: "sources" | "hidden") => categories.reduce((n, c) => n + c[k], 0);
+  const sum = (k: "sources" | "hidden" | "waiting") => categories.reduce((n, c) => n + c[k], 0);
   const views = [
     { id: "all", label: "All", count: sum("sources") },
+    ...(sum("waiting") || view === "waiting" ? [{ id: "waiting", label: "Waiting for approval", count: sum("waiting") }] : []),
     ...categories.map((c) => ({ id: c.id, label: c.plural, count: c.sources })),
     { id: "hidden", label: "Hidden", count: sum("hidden") },
   ];
-  const addHref = listHref(`${PATH}/new`, { category: view === "hidden" ? null : viewParam(view) });
+  const addHref = listHref(`${PATH}/new`, { category: view === "hidden" || view === "waiting" ? null : viewParam(view) });
 
   return (
     <>
@@ -67,7 +71,7 @@ export default async function SourcesPage({ searchParams }: PageProps<"/admin/so
         ) : q ? (
           <EmptyState title={`Nothing matches “${q}”`} text="Check the spelling, or look under All." />
         ) : (
-          <EmptyState title="Nothing here" text={view === "hidden" ? "Every title is visible on the site." : "Add the first title to this list."} />
+          <EmptyState title="Nothing here" text={view === "waiting" ? "Titles your creators add wait here for you." : view === "hidden" ? "No title is hidden." : "Add the first title to this list."} />
         )}
       </div>
 
@@ -76,30 +80,88 @@ export default async function SourcesPage({ searchParams }: PageProps<"/admin/so
   );
 }
 
-function SourceRow({ source: s }: { source: SourceListItem }) {
-  const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+/** Creator ke apne jode titles aur unka haal. Waiting wala khol ke badal sakta hai, approve hone ke baad nahi. */
+async function MyTitles({ userId, q, page }: { userId: string; q: string; page: number }) {
+  const { sources, total } = await listSources({ view: "all", q, page, userId });
+  const add = (
+    <Link href={`${PATH}/new`} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
+      <Plus className="size-4" /> Add title
+    </Link>
+  );
   return (
-    <li>
-      <Link href={`${PATH}/${s.slug}`} className="relative flex items-center gap-3.5 px-3.5 py-2.5 transition-colors hover:bg-white/[0.03]">
+    <>
+      <AdminHeading title="My titles" text="Titles you added because L4 didn't have them yet. The owner approves each one." action={(sources.length > 0 || q) && add} />
+      {(sources.length > 0 || q) && (
+        <div className="mt-6">
+          <AdminSearch q={q} path={PATH} keep={{}} label="Search my titles" placeholder="Title or character" />
+        </div>
+      )}
+      <div className={q || sources.length ? "mt-4" : "mt-6"}>
+        {sources.length ? (
+          <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02]">
+            {sources.map((s) => (
+              <SourceRow key={s.slug} source={s} mine />
+            ))}
+          </ul>
+        ) : q ? (
+          <EmptyState title={`Nothing matches “${q}”`} text="Check the spelling." />
+        ) : (
+          <EmptyState title="No titles yet" text="If a movie, show or game is missing in the upload form, add it here.">
+            {add}
+          </EmptyState>
+        )}
+      </div>
+      <Pager page={page} pages={Math.ceil(total / SOURCES_PER_PAGE)} href={(p) => listHref(PATH, { q, page: p > 1 ? p : null })} />
+    </>
+  );
+}
+
+/** `mine`: creator ki list, jahan approve ho chuka title khulta nahi */
+function SourceRow({ source: s, mine = false }: { source: SourceListItem; mine?: boolean }) {
+  const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+  const open = !mine || s.pending;
+  const look = "relative flex items-center gap-3.5 px-3.5 py-2.5";
+  const inner = (
+    <>
         <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded-md bg-white/[0.05]">
           {s.poster && <Image src={s.poster} alt="" fill sizes="40px" className="object-cover" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate text-[13.5px] font-medium text-white/90">{s.title}</span>
-            {!s.published && <Tag className="bg-amber-300/12 text-amber-200">Hidden</Tag>}
+            {s.pending ? (
+              <Tag className="bg-amber-300/12 text-amber-200">Waiting for approval</Tag>
+            ) : !s.published ? (
+              <Tag className="bg-white/[0.08] text-white/70">Hidden</Tag>
+            ) : (
+              mine && <Tag className="bg-accent-400/12 text-accent-300">Approved</Tag>
+            )}
             {s.tag && <Tag className="bg-white/[0.08] text-white/70">{tagLabel[s.tag]}</Tag>}
           </span>
           <span className="mt-0.5 block truncate text-[12px] text-white/50">
-            {[s.category, s.year].filter(Boolean).join(", ")}
+            {[s.category, s.year, s.pending && !mine && s.by && `added by ${s.by}`].filter(Boolean).join(", ")}
             <span className="sm:hidden">. {count(s.packs, "pack")}</span>
           </span>
         </span>
         <span className="w-28 shrink-0 text-right text-[12.5px] text-white/50 tabular-nums max-md:hidden">{count(s.characters, "character")}</span>
         <span className="w-20 shrink-0 text-right text-[12.5px] text-white/50 tabular-nums max-sm:hidden">{count(s.packs, "pack")}</span>
-        <ChevronRight className="size-4 shrink-0 text-white/30" />
-        <LinkPending />
-      </Link>
+        {open && (
+          <>
+            <ChevronRight className="size-4 shrink-0 text-white/30" />
+            <LinkPending />
+          </>
+        )}
+    </>
+  );
+  return (
+    <li>
+      {open ? (
+        <Link href={`${PATH}/${s.slug}`} className={cn(look, "transition-colors hover:bg-white/[0.03]")}>
+          {inner}
+        </Link>
+      ) : (
+        <div className={look}>{inner}</div>
+      )}
     </li>
   );
 }

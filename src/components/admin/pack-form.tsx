@@ -36,7 +36,7 @@ import { probeVideo, qualityOf, randomFrame } from "@/lib/video-probe";
 import { byName, FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, Choice, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox, Step } from "./form-steps";
 import { ImageField, PickedPreview } from "./image-field";
-import { CharacterPick, SourcePick, type PickedCharacter } from "./title-pick";
+import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
 /**
  * Pack upload form (client spec §5, docs/pack-system-spec.md): sirf wahi steps aur fields jo is pack pe lagte hain.
@@ -123,7 +123,7 @@ type Seen = { file: File; seconds: number | null };
 type Saved = { status: "published" | "pending"; name: string; kind: string; source: UploadSource };
 
 /** `edit`: maujooda pack badalna (My uploads, approvals). Files tab tak wahi jab tak "Replace" na dabao. */
-export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }: { owner: boolean; canAddTitles: boolean; edit?: PackEdit; back?: string }) {
+export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: boolean; edit?: PackEdit; back?: string }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(() => (edit ? fromPack(edit) : (kept ?? start)));
   const [replace, setReplace] = useState(false);
@@ -143,6 +143,8 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
 
   const { kind, source, character } = draft;
   const separate = kind === "clippack" && draft.format === "separate";
+  // Separate clips link se: files unke folder mein hain, isliye ginti aur size likhne padte hain
+  const folder = separate && draft.method === "link";
   // Edit ki files alag scope mein: naye pack ke form ki files se na milein
   const scope = `${separate ? CLIPS : VIDEO}${edit ? `-${edit.ref}` : ""}`;
   const uploads = useUploads(scope).items;
@@ -193,7 +195,7 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
   }, [sample, separate]);
   const readLength = video && seen?.file === video ? seen.seconds : null;
   const askLength = draft.method === "link" || (video !== null && seen?.file === video && seen.seconds === null);
-  const seconds = keep ? edit.seconds : separate ? null : askLength ? parseLength(draft.length) : readLength;
+  const seconds = keep ? edit.seconds : separate && !folder ? null : askLength ? parseLength(draft.length) : readLength;
 
   // ---------- Duplicate check
   const query =
@@ -229,7 +231,7 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
     !twinsOk && (owner ? "Confirm the duplicate" : "Say why the duplicate should be added"),
     !draft.quality && "Choose the resolution",
     !draft.fps && "Choose the fps",
-    kind === "clippack" && draft.format === "combined" && !(Number(draft.clipCount) > 0) && "Type the clip count",
+    kind === "clippack" && (folder || !separate) && !(Number(draft.clipCount) > 0) && "Type the clip count",
     draft.method === "upload" && !keep && !files.length && (separate ? "Add the clip files" : "Add the video file"),
     separate && files.length > MAX_CLIPS && `Remove clips, the limit is ${MAX_CLIPS}`,
     unsent.some((f) => f.state === "error") && "Fix or remove the failed files",
@@ -237,7 +239,7 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
     draft.method === "link" && !host && "Paste a Mega or Google Drive link",
     draft.method === "link" && !(Number(draft.linkGb) > 0) && "Type the size",
     video !== null && seen?.file !== video && "Reading the video",
-    askLength && !seconds && "Type the length",
+    askLength && !seconds && (!folder || draft.length !== "") && (folder ? "Fix the length" : "Type the length"),
     !draft.thumb && "Add a thumbnail",
     owner && !draft.credit.trim() && "Type the credit",
   ].filter(Boolean) as string[];
@@ -251,8 +253,10 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
     try {
       const thumb = await storeImage(draft.thumb);
       if (thumb) setDraft((d) => ({ ...d, thumb: { kind: "saved", src: thumb } })); // dobara save pe phir upload na ho
+      const photo = await storeNewPhoto(character);
+      if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
       const list = byName(files);
-      const clips = separate ? await clipDetails(list, setBusy) : [];
+      const clips = separate && !folder ? await clipDetails(list, setBusy) : [];
       setBusy("Saving");
       const input: PackInput = {
         type: kind,
@@ -264,6 +268,7 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
         sourceId: source.id,
         characterId: character.id,
         newCharacter: character.name,
+        newCharacterImage: photo,
         season: draft.season,
         audio: draft.audio || null,
         quality: draft.quality,
@@ -382,7 +387,7 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
           <Step {...step("format")} title="How are the clips delivered?" summary={separate ? "Separate clips" : "One combined video"}>
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Choice on={draft.format === "combined"} icon={<FileVideo />} title="One combined video" text="All clips in one file. Editors download the whole video." onClick={() => choose({ format: "combined" })} />
-              <Choice on={separate} icon={<Layers />} title="Separate clips" text="Each clip is its own file. Editors pick clips, grab one, or get a ZIP." onClick={() => choose({ format: "separate", method: "upload" })} />
+              <Choice on={separate} icon={<Layers />} title="Separate clips" text="Each clip is its own file, on L4 or in a Mega / Drive folder." onClick={() => choose({ format: "separate" })} />
             </div>
           </Step>
         )}
@@ -390,14 +395,12 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
         {reached("method") && (
           <Step {...step("method")} title="Where are the files?" summary={draft.method === "link" ? "Mega or Google Drive link" : "Upload to L4"}>
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <Choice on={draft.method === "upload"} icon={<CloudUpload />} title="Upload to L4" text="Files go to our storage, in original quality." onClick={() => choose({ method: "upload" })} />
+              <Choice on={draft.method === "upload"} icon={<CloudUpload />} title="Upload to L4" text={separate ? "Editors pick clips on L4, grab one, or get a ZIP." : "Files go to our storage, in original quality."} onClick={() => choose({ method: "upload" })} />
               <Choice
                 on={draft.method === "link"}
                 icon={<Link2 />}
                 title="Mega or Google Drive link"
-                text="The files stay where they are. Editors still go through our download page."
-                disabled={separate}
-                note={separate ? "Separate clips have to be on L4, so editors can pick them." : undefined}
+                text={separate ? "Editors get your folder link on our download page. No clip picker or ZIP on L4." : "The files stay where they are. Editors still go through our download page."}
                 onClick={() => choose({ method: "link" })}
               />
             </div>
@@ -407,8 +410,8 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
         {reached("details") && (
           <Step {...step("details")} title="Pack details">
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <SourcePick use="pack" value={source} canAddTitles={canAddTitles} onPick={(s) => set({ source: s, character: null, audio: "", allow: false, note: "" })} />
-              {source && <CharacterPick key={source.id} use="pack" source={source} owner={owner} value={character} onPick={(c) => set({ character: c, allow: false, note: "" })} />}
+              <SourcePick use="pack" value={source} onPick={(s) => set({ source: s, character: null, audio: "", allow: false, note: "" })} />
+              {source && <CharacterPick key={source.id} use="pack" source={source} owner={owner} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />}
               <Field label="Season / episode" hint="Like S1 EP2, S2 or Chapter 3. Leave it empty for films." className="sm:col-start-1">
                 <input value={draft.season} onChange={(e) => set({ season: e.target.value, allow: false, note: "" })} maxLength={24} placeholder="Optional" className={field} />
               </Field>
@@ -424,13 +427,13 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
             <div className="mt-5 border-t border-white/[0.06] pt-5">
               {draft.method === "link" ? (
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_120px]">
-                  <Field label="Link" hint={draft.link && !host ? "Only Mega or Google Drive links work." : "Make sure anyone with the link can open it."}>
+                  <Field label={folder ? "Folder link" : "Link"} hint={draft.link && !host ? "Only Mega or Google Drive links work." : "Make sure anyone with the link can open it."}>
                     <input inputMode="url" value={draft.link} onChange={(e) => set({ link: e.target.value })} maxLength={500} placeholder="https://mega.nz/folder/…" className={cn(field, draft.link && !host && "border-rose-400/50")} />
                   </Field>
                   <Field label="Size (GB)">
                     <input inputMode="decimal" value={draft.linkGb} onChange={(e) => set({ linkGb: e.target.value.replace(",", ".").replace(/[^\d.]/g, "").slice(0, 7) })} placeholder="3.8" className={field} />
                   </Field>
-                  <LengthField value={draft.length} onChange={(length) => set({ length })} />
+                  <LengthField value={draft.length} onChange={(length) => set({ length })} hint={folder ? "All clips, optional" : undefined} />
                 </div>
               ) : (
                 <>
@@ -473,7 +476,7 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
               <Group label={draft.processing?.includes("interpolated") ? "Fps after interpolation" : "Fps"}>
                 <Segmented value={String(draft.fps ?? "")} options={fpsOptions(draft.processing).map((f) => [String(f), String(f)])} onChange={(v) => set({ fps: Number(v) })} />
               </Group>
-              {kind === "clippack" && !separate && (
+              {kind === "clippack" && (folder || !separate) && (
                 <Field label="Clip count">
                   <input inputMode="numeric" value={draft.clipCount} onChange={(e) => set({ clipCount: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="40" className={field} />
                 </Field>
@@ -514,7 +517,9 @@ export function PackForm({ owner, canAddTitles, edit, back = "/admin/uploads" }:
                 styleName,
                 draft.quality,
                 draft.fps && `${draft.fps} fps`,
-                separate ? (keep ? edit.clipCount : files.length) > 0 && `${keep ? edit.clipCount : files.length} separate clips` : Number(draft.clipCount) > 0 && kind === "clippack" && `${draft.clipCount} clips`,
+                separate && !folder
+                  ? (keep ? edit.clipCount : files.length) > 0 && `${keep ? edit.clipCount : files.length} separate clips`
+                  : Number(draft.clipCount) > 0 && kind === "clippack" && `${draft.clipCount} ${folder ? "separate clips" : "clips"}`,
                 draft.method === "link" ? Number(draft.linkGb) > 0 && `${draft.linkGb} GB` : (keep ? edit.size : total) > 0 && formatSize(keep ? edit.size : total),
                 seconds && formatLength(seconds),
               ]

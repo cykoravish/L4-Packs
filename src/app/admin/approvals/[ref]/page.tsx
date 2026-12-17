@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { AdminLink as Link } from "@/components/admin/admin-link";
 import { BackLink } from "@/components/admin/back-link";
 import { ReviewPanel } from "@/components/admin/review-panel";
 import { SideNote, UploadView } from "@/components/admin/upload-view";
@@ -22,6 +23,14 @@ export default async function ReviewPage({ params }: PageProps<"/admin/approvals
         {u.reason && (
           <SideNote tone="bad">
             <b className="font-medium">{u.status === "rejected" ? "You rejected this:" : "Sent again. You rejected it before:"}</b> {u.reason}
+          </SideNote>
+        )}
+        {u.newTitle && (
+          <SideNote>
+            {u.place} is a new title too. Approving this upload also puts the title on the site.{" "}
+            <Link href={`/admin/sources/${u.titleSlug}`} className="text-white underline underline-offset-2">
+              Check the title
+            </Link>
           </SideNote>
         )}
         {u.titleHidden && <SideNote>{u.place} is hidden, so this stays off the site until you show the title in Sources.</SideNote>}

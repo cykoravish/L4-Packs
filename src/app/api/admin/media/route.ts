@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, requireUser } from "@/lib/guard";
 import { MEDIA_FILES } from "@/lib/media";
-import { can, canUploadAnyPack } from "@/lib/permissions";
+import { can, canAddTitles } from "@/lib/permissions";
 
 /**
  * Poster / character photo / thumbnail / picture preview upload. Browser ne sizes pehle hi bana di hain (lib/image-tools.ts): yahan sirf check
@@ -26,7 +26,7 @@ const bad = (message: string) => Response.json({ message }, { status: 400 });
 export async function POST(req: Request) {
   try {
     const actor = await requireUser();
-    const ok = can(actor, "content.manage") || canUploadAnyPack(actor) || can(actor, "upload.picture") || can(actor, "upload.tutorial");
+    const ok = canAddTitles(actor) || can(actor, "upload.tutorial");
     if (!ok) throw new ActionError("forbidden", "You don't have permission to do this.");
   } catch (e) {
     if (e instanceof ActionError) return Response.json({ message: e.message }, { status: e.status });

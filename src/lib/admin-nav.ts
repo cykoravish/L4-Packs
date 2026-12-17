@@ -1,4 +1,4 @@
-import { can, canUploadAnyPack, isOwner, resourcePermissions, uploadPermissions, type Access, type Permission, type ResourcePermission, type UploadPermission } from "./permissions";
+import { can, canAddTitles, canUploadAnyPack, isOwner, resourcePermissions, uploadPermissions, type Access, type Permission, type ResourcePermission, type UploadPermission } from "./permissions";
 
 /**
  * Admin panel ka sidebar (client spec §19). Kaun sa item kise dikhta hai `access` tay karta hai.
@@ -7,8 +7,8 @@ import { can, canUploadAnyPack, isOwner, resourcePermissions, uploadPermissions,
  */
 
 // "panel" = jo bhi panel khol sakta hai, "upload.pack" = kam se kam ek category mein pack upload kar sakta hai,
-// "upload.any" = kuch bhi upload kar sakta hai (My uploads)
-export type AdminAccess = Permission | "owner" | "panel" | "upload.pack" | "upload.any";
+// "upload.any" = kuch bhi upload kar sakta hai (My uploads), "title.add" = naya title jod sakta hai
+export type AdminAccess = Permission | "owner" | "panel" | "upload.pack" | "upload.any" | "title.add";
 
 type Item = { key: string; label: string; href: string; access: AdminAccess; ready?: boolean };
 
@@ -63,7 +63,7 @@ export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 
 const canUploadAny = (u: Access) => (Object.keys(uploadPermissions) as UploadPermission[]).some((p) => can(u, p));
 export const hasAdminAccess = (u: Access, access: AdminAccess) =>
-  access === "panel" ? true : access === "owner" ? isOwner(u) : access === "upload.pack" ? canUploadAnyPack(u) : access === "upload.any" ? canUploadAny(u) : can(u, access);
+  access === "panel" ? true : access === "owner" ? isOwner(u) : access === "upload.pack" ? canUploadAnyPack(u) : access === "upload.any" ? canUploadAny(u) : access === "title.add" ? canAddTitles(u) : can(u, access);
 
 export type UploadSection = { key: "upload.pack" | ResourcePermission; label: string; href: string };
 /** Yeh banda kya-kya upload kar sakta hai. Pack ki category form ke andar chunte hain, isliye packs ka ek hi. */
@@ -91,6 +91,8 @@ export function adminNav(u: Access): AdminNavGroup[] {
       items: [
         ...uploads.map((s) => ({ ...s, ready: true })),
         { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: true },
+        // Content manager ke paas "Sources & categories" pehle se hai, wahi page
+        ...(canAddTitles(u) && !can(u, "content.manage") ? [{ key: "sources" as const, label: "My titles", href: "/admin/sources", ready: true }] : []),
       ],
     });
   }

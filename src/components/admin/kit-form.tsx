@@ -5,7 +5,7 @@ import { Image as ImageIcon, Pause, Play } from "lucide-react";
 import { checkKitDuplicates, saveKit } from "@/app/admin/upload/actions";
 import { Field, Segmented } from "@/components/site/form-bits";
 import { probeAudio, type AudioProbe } from "@/lib/audio-probe";
-import { ImageError, storeImage } from "@/lib/image-tools";
+import { ImageError, savedImage, storeImage } from "@/lib/image-tools";
 import {
   groupName,
   kitCount,
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import { FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, DEMO_NOTE, DoneCard, field, SaveBox } from "./form-steps";
 import { GroupPick } from "./group-pick";
-import { CharacterPick, SourcePick, type PickedCharacter } from "./title-pick";
+import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
 /**
  * Music, SFX, voice lines aur pictures ka upload. Common cheez (genre / folder / character) ek baar, phir kai files
@@ -205,12 +205,15 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
         });
       }
       setBusy("Saving");
+      const photo = await storeNewPhoto(character);
+      if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
       const result = await saveKit({
         kind,
         groupId: draft.groupId,
         sourceId: source?.id ?? null,
         characterId: character?.id ?? null,
         newCharacter: character?.name ?? "",
+        newCharacterImage: photo,
         credit: draft.credit,
         items,
         allowDuplicate: draft.allow,
@@ -259,9 +262,9 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
         {grouped && <GroupPick kind={grouped} groups={groups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId, allow: false, note: "" })} />}
         {titled && (
           <div className="grid items-start gap-4 sm:grid-cols-2">
-            <SourcePick use={titled} value={source} canAddTitles={canManage} onPick={(s) => set({ source: s, character: null, allow: false, note: "" })} />
+            <SourcePick use={titled} value={source} onPick={(s) => set({ source: s, character: null, allow: false, note: "" })} />
             {source && (
-              <CharacterPick key={source.id} use={titled} source={source} owner={owner} optional={picture} value={character} onPick={(c) => set({ character: c, allow: false, note: "" })} />
+              <CharacterPick key={source.id} use={titled} source={source} owner={owner} optional={picture} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />
             )}
           </div>
         )}

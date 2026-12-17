@@ -73,6 +73,7 @@ export function ApprovalQueue({ rows, rejected }: { rows: UploadRow[]; rejected:
               <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-white/55">{rowFacts(r)}</span>
               <span className="mt-1 block text-[12px] text-white/45">
                 {r.by}, {r.when}
+                {r.newTitle && <span className="text-white/75">, new title</span>}
                 {r.newName && <span className="text-white/75">, new character</span>}
                 {r.twins > 0 && <span className="text-amber-200">, looks like a duplicate</span>}
                 {!rejected && r.reason && <span className="text-white/75">, sent again after a rejection</span>}

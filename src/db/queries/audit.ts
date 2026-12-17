@@ -120,7 +120,9 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "user.logout") return { text: self ? "logged out their other devices" : "logged out all devices of", note: null };
   // Sources, characters, categories (queries/sources.ts)
   const shown = d.published === true ? "Published" : d.published === false ? "Hidden" : null;
-  if (action === "source.create") return { text: "added", note: shown };
+  if (action === "source.create") return { text: "added", note: d.waiting ? "Waiting for approval" : shown };
+  if (action === "source.approve") return { text: "approved the title", note: d.upload ? "Together with its first upload" : null };
+  if (action === "source.decline") return { text: "kept the title hidden:", note: null };
   if (action === "source.update") {
     const changed = Array.isArray(d.changed) && d.changed.length ? `Changed: ${d.changed.join(", ")}` : null;
     return { text: "edited", note: [shown, changed].filter(Boolean).join(". ") || null };

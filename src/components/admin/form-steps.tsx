@@ -29,15 +29,14 @@ export function Step({ n, title, summary, open, done, onEdit, children }: { n: n
   );
 }
 
-export function Choice({ on, icon, title, text, note, disabled, onClick }: { on: boolean; icon?: React.ReactNode; title: string; text: string; note?: string; disabled?: boolean; onClick: () => void }) {
+export function Choice({ on, icon, title, text, onClick }: { on: boolean; icon?: React.ReactNode; title: string; text: string; onClick: () => void }) {
   return (
     <button
       type="button"
       aria-pressed={on}
-      disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex h-full gap-3 rounded-xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+        "flex h-full gap-3 rounded-xl border p-3.5 text-left transition-colors",
         on ? "border-accent-400/60 bg-accent-400/[0.07]" : "border-white/[0.08] bg-white/[0.02] enabled:hover:border-white/20",
       )}
     >
@@ -48,7 +47,6 @@ export function Choice({ on, icon, title, text, note, disabled, onClick }: { on:
           {on && <Check className="size-3.5 text-accent-300" />}
         </span>
         <span className="mt-0.5 block text-[12.5px] leading-snug text-white/55">{text}</span>
-        {note && <span className="mt-1.5 block text-[11.5px] leading-snug text-amber-200/80">{note}</span>}
       </span>
     </button>
   );

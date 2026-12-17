@@ -16,7 +16,7 @@ export function TitleFinder({ categoryId, start = "", onPick }: { categoryId: st
   const [busy, setBusy] = useState<"search" | string | null>(null); // ya chune hue title ka ref
   const [items, setItems] = useState<FoundTitle[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [exists, setExists] = useState<{ slug: string; title: string } | null>(null);
+  const [exists, setExists] = useState<Awaited<ReturnType<typeof findExisting>>>(null);
   const provider = providerFor(categoryId);
 
   async function search() {
@@ -90,10 +90,16 @@ export function TitleFinder({ categoryId, start = "", onPick }: { categoryId: st
         {exists && (
           <p className="mt-3 text-[13px] text-amber-200">
             Already added as{" "}
-            <Link href={`/admin/sources/${exists.slug}`} className="font-medium underline underline-offset-2">
-              {exists.title}
-            </Link>
-            .
+            {exists.slug ? (
+              <>
+                <Link href={`/admin/sources/${exists.slug}`} className="font-medium underline underline-offset-2">
+                  {exists.title}
+                </Link>
+                .
+              </>
+            ) : (
+              `${exists.title}. ${exists.hidden ? "It's hidden, so ask the owner to show it." : "Search for it in the upload form."}`
+            )}
           </p>
         )}
         {items?.length === 0 && <p className="mt-3 text-[13px] text-white/55">Nothing found. Try another spelling, or fill it in by hand.</p>}

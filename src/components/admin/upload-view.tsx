@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { UserAvatar } from "@/components/layout/user-menu";
 import type { UploadDetail } from "@/db/queries/review";
 import { toAccess } from "@/lib/permissions";
@@ -19,7 +20,7 @@ export function UploadView({ u, linkUser, children }: { u: UploadDetail; linkUse
     </>
   );
   const card = "flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4";
-  const details = <Details rows={u.details} isNew={u.newName !== null} />;
+  const details = <Details rows={u.details} isNew={u.newName !== null} photo={u.newImage} />;
   return (
     <>
       <AdminHeading title={u.title} text={[u.place, u.facts].filter(Boolean).join(", ")} action={<StatusTag status={u.status} />} />
@@ -49,13 +50,22 @@ export function SideNote({ children, tone = "plain" }: { children: React.ReactNo
   return <p className={`rounded-2xl p-4 text-[13px] leading-relaxed wrap-anywhere ${tone === "bad" ? "bg-rose-400/[0.08] text-rose-100" : "bg-white/[0.04] text-white/70"}`}>{children}</p>;
 }
 
-function Details({ rows, isNew }: { rows: [string, string][]; isNew: boolean }) {
+function Details({ rows, isNew, photo }: { rows: [string, string][]; isNew: boolean; photo: string | null }) {
   return rows.map(([label, value]) => (
     <div key={label} className="flex gap-4 py-2.5 text-[13.5px]">
       <dt className="w-32 shrink-0 text-white/50">{label}</dt>
       <dd className="min-w-0 text-white/90 wrap-anywhere">
         {value}
-        {label === "Character" && isNew && <span className="text-white/50">, new, added when you approve</span>}
+        {label === "Character" && isNew && (
+          <>
+            <span className="text-white/50">, new, added when you approve{photo ? "" : ". No photo yet"}</span>
+            {photo && (
+              <span className="relative mt-2 block aspect-[3/4] w-20 overflow-hidden rounded-lg bg-white/[0.06]">
+                <Image src={photo} alt={`Photo of ${value}`} fill sizes="80px" className="object-cover" />
+              </span>
+            )}
+          </>
+        )}
       </dd>
     </div>
   ));

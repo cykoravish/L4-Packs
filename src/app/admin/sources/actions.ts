@@ -5,7 +5,9 @@ import {
   createSource,
   deleteCharacter,
   deleteSource,
+  canEditSource,
   orderCategories,
+  reviewSource,
   sourceByRef,
   updateCategory,
   updateCharacter,
@@ -15,20 +17,29 @@ import {
   type SourceInput,
 } from "@/db/queries/sources";
 import { runAction, type ActionResult } from "@/lib/admin-action";
-import { ActionError, requirePermission } from "@/lib/guard";
+import { ActionError, requireUser } from "@/lib/guard";
 import { searchSteam, searchTmdb, steamDetails, tmdbCharacters } from "@/lib/lookup";
+import { canAddTitles } from "@/lib/permissions";
 import { isRef, type FoundCharacter, type FoundTitle, type Lookup } from "@/lib/source-info";
 
 // Sources, characters aur categories ke server actions. Permission db/queries/sources.ts check karta hai.
 
 const soft = { fresh: false };
 
-/** slug null = naya source. `value` = uska slug. */
-export async function saveSource(slug: string | null, input: SourceInput): Promise<ActionResult<string>> {
+/** slug null = naya source (`characters` sirf tab). `value` = uska slug. */
+export async function saveSource(slug: string | null, input: SourceInput, characters: CharacterInput[] = []): Promise<ActionResult<string>> {
   return runAction<string>("sources", soft, async (actor) => {
-    if (slug === null) return { message: "Title added", value: await createSource(actor, input) };
+    if (slug === null) return { message: "Title added", value: await createSource(actor, input, characters) };
     await updateSource(actor, slug, input);
     return { message: "Saved", value: slug };
+  });
+}
+
+/** Creator ka naya title: site pe daalo ya chhupa rehne do */
+export async function decideSource(slug: string, approve: boolean): Promise<ActionResult> {
+  return runAction("sources", soft, async (actor) => {
+    await reviewSource(actor, slug, approve);
+    return approve ? "Approved, it's on the site" : "Kept hidden";
   });
 }
 
@@ -76,9 +87,16 @@ export async function saveCategoryOrder(ids: string[]): Promise<ActionResult> {
 
 /* ---------- Auto info (TMDB + Steam; AniList browser se, lib/anilist.ts) ---------- */
 
+/** Jo title jod sakta hai (content manager, ya apni category wala creator) */
+async function requireTitles() {
+  const actor = await requireUser();
+  if (!canAddTitles(actor)) throw new ActionError("forbidden", "You don't have permission to do this.");
+  return actor;
+}
+
 async function lookup<T>(job: () => Promise<Lookup<T>>): Promise<Lookup<T>> {
   try {
-    await requirePermission("content.manage");
+    await requireTitles();
     return await job();
   } catch (e) {
     if (e instanceof ActionError) return { ok: false, message: e.message };
@@ -96,10 +114,11 @@ export async function findTitles(query: string, kind: "movie" | "tv" | "person" 
   });
 }
 
-/** Yeh title pehle se add hai? */
-export async function findExisting(ref: string): Promise<{ slug: string; title: string } | null> {
-  await requirePermission("content.manage");
-  return sourceByRef(String(ref));
+/** Yeh title pehle se add hai? `slug`: khol sakte ho tabhi. `hidden`: upload form mein bhi nahi milega */
+export async function findExisting(ref: string): Promise<{ slug: string | null; title: string; hidden: boolean } | null> {
+  const actor = await requireTitles();
+  const s = await sourceByRef(String(ref));
+  return s && { slug: canEditSource(actor, s) ? s.slug : null, title: s.title, hidden: !s.published && !s.pending };
 }
 
 /** Steam ke search result mein saal + description nahi hote, chunne ke baad alag se aate hain */

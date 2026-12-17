@@ -237,7 +237,9 @@ export async function purgeContent(actor: Actor, raw: string[] | null): Promise<
     .prepare(
       `SELECT thumb_url AS src, 0 AS size FROM pack_clips WHERE pack_id IN (SELECT p.id FROM packs p WHERE p.deleted_at IS NOT NULL AND p.id IN (SELECT value FROM json_each(?1)))
        UNION ALL SELECT thumb_url, CASE host WHEN 'r2' THEN size_bytes ELSE 0 END FROM packs WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?1))
-       UNION ALL SELECT image_url, CASE host WHEN 'r2' THEN size_bytes ELSE 0 END FROM resources WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?2))`,
+       UNION ALL SELECT image_url, CASE host WHEN 'r2' THEN size_bytes ELSE 0 END FROM resources WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?2))
+       UNION ALL SELECT new_character_image, 0 FROM packs WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?1))
+       UNION ALL SELECT new_character_image, 0 FROM resources WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?2))`,
     )
     .bind(idsOf(found.pack), idsOf(found.kit))
     .all<{ src: string | null; size: number }>();
@@ -268,8 +270,10 @@ export async function purgeContent(actor: Actor, raw: string[] | null): Promise<
 /** Jahan-jahan image lagi ho sakti hai. Image wala naya column bane toh yahan jodna, warna lagi hui image delete ho jaayegi. */
 const IMAGE_COLUMNS = [
   ["packs", "thumb_url"],
+  ["packs", "new_character_image"],
   ["pack_clips", "thumb_url"],
   ["resources", "image_url"],
+  ["resources", "new_character_image"],
   ["characters", "image_url"],
   ["sources", "poster_url"],
   ["sources", "backdrop_url"],

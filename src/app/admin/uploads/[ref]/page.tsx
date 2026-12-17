@@ -43,7 +43,7 @@ export default async function EditUploadPage({ params, searchParams }: PageProps
       )}
       <div className="mt-5">
         {pack ? (
-          <PackForm key={pack.version} owner={owner} canAddTitles={manage} edit={pack} back={back} />
+          <PackForm key={pack.version} owner={owner} edit={pack} back={back} />
         ) : (
           <KitEditForm key={kit!.version} item={kit!} owner={owner} groups={groups} canManage={manage} back={back}>
             {detail && <UploadMedia type={detail.type} title={detail.title} image={detail.image} file={detail.file} clipsUrl={null} clips={[]} video={null} link={null} />}

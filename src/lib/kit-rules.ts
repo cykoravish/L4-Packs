@@ -89,6 +89,7 @@ export type KitInput = {
   sourceId: number | null;
   characterId: number | null;
   newCharacter: string;
+  newCharacterImage: string | null;
   credit: string;
   items: KitItem[];
   allowDuplicate: boolean;
@@ -116,6 +117,7 @@ export type KitEditInput = {
   sourceId: number | null;
   characterId: number | null;
   newCharacter: string;
+  newCharacterImage: string | null;
   allowDuplicate: boolean;
   duplicateNote: string;
 };

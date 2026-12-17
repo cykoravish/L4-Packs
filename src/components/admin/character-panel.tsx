@@ -15,7 +15,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { ImageField, PickedPreview } from "./image-field";
 import { DoneNote } from "./user-controls";
 
-const button = "flex h-9 items-center gap-1.5 rounded-lg border border-white/12 px-3 text-[13px] text-white/85 transition-colors hover:border-white/30 hover:text-white";
+export const smallButton = "flex h-9 items-center gap-1.5 rounded-lg border border-white/12 px-3 text-[13px] text-white/85 transition-colors hover:border-white/30 hover:text-white";
 
 type Props = { slug: string; sourceRef: string | null; groupLabel: string; characters: SourceCharacter[] };
 type Open = { kind: "import" } | { kind: "add" } | { kind: "edit" | "delete"; character: SourceCharacter } | null;
@@ -24,9 +24,7 @@ type Open = { kind: "import" } | { kind: "add" } | { kind: "edit" | "delete"; ch
 export function CharacterPanel({ slug, sourceRef, groupLabel, characters }: Props) {
   const [open, setOpen] = useState<Open>(null);
   const [done, setDone] = useState<string | null>(null);
-  const provider = refProvider(sourceRef);
-  // Steam aur TMDB ke "person" ke paas character list nahi hoti
-  const canImport = sourceRef !== null && (provider === "anilist" || (provider === "tmdb" && !sourceRef.startsWith("tmdb:person")));
+  const list = characterList(sourceRef);
   const show = (o: Open) => {
     setDone(null);
     setOpen(o);
@@ -38,12 +36,12 @@ export function CharacterPanel({ slug, sourceRef, groupLabel, characters }: Prop
       title={`${groupLabel} (${characters.length})`}
       action={
         <span className="flex flex-wrap justify-end gap-2">
-          {canImport && (
-            <button type="button" onClick={() => show({ kind: "import" })} className={button}>
-              Add from {providerName[provider!]}
+          {list && (
+            <button type="button" onClick={() => show({ kind: "import" })} className={smallButton}>
+              Add from {list}
             </button>
           )}
-          <button type="button" onClick={() => show({ kind: "add" })} className={button}>
+          <button type="button" onClick={() => show({ kind: "add" })} className={smallButton}>
             <Plus className="size-4" /> Add
           </button>
         </span>
@@ -51,32 +49,38 @@ export function CharacterPanel({ slug, sourceRef, groupLabel, characters }: Prop
     >
       <DoneNote text={done} />
       {characters.length ? (
-        <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-3">
-          {characters.map((c) => (
-            <li key={c.id} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => show({ kind: "edit", character: c })}
-                aria-label={`Edit ${c.name}`}
-                className="group block w-full text-left"
-              >
-                <Portrait image={savedImage(c.image)} name={c.name} className="ring-1 ring-white/[0.07] transition-shadow group-hover:ring-white/30" />
-                <span className="mt-1.5 line-clamp-2 block text-[13px] leading-snug font-medium text-white/85 group-hover:text-white">{c.name}</span>
-                <span className="block text-[11.5px] text-white/50">{c.packs === 1 ? "1 pack" : `${c.packs} packs`}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <CharacterCards
+          items={characters.map((c) => ({ key: String(c.id), name: c.name, image: savedImage(c.image), sub: c.packs === 1 ? "1 pack" : `${c.packs} packs` }))}
+          onOpen={(i) => show({ kind: "edit", character: characters[i] })}
+        />
       ) : (
         <p className="mt-3 text-[13px] leading-relaxed text-white/55">
           Nothing here yet. Packs are grouped under these names on the title&apos;s page.
         </p>
       )}
 
-      {open?.kind === "import" && <ImportDialog slug={slug} sourceRef={sourceRef!} existing={characters} onClose={close} onDone={setDone} />}
-      {open?.kind === "add" && <CharacterDialog slug={slug} character={null} onClose={close} onDone={setDone} />}
+      {open?.kind === "import" && (
+        <ImportDialog
+          sourceRef={sourceRef!}
+          existing={characters}
+          onSave={async (found, progress) => {
+            const { ready, noPhoto } = await storeCharacters(found, progress);
+            const result = await saveNewCharacters(slug, ready);
+            return result.ok && noPhoto ? { ...result, message: `${result.message}, ${noPhoto} without a photo` } : result;
+          }}
+          onClose={close}
+          onDone={setDone}
+        />
+      )}
+      {open?.kind === "add" && <CharacterDialog character={null} onSave={async (name, image) => saveNewCharacters(slug, [{ name, image: await storeImage(image) }])} onClose={close} onDone={setDone} />}
       {open?.kind === "edit" && (
-        <CharacterDialog slug={slug} character={open.character} onClose={close} onDone={setDone} onDelete={() => show({ kind: "delete", character: open.character })} />
+        <CharacterDialog
+          character={{ ...open.character, image: savedImage(open.character.image) }}
+          onSave={async (name, image) => saveCharacter(open.character.id, { name, image: await storeImage(image) })}
+          onClose={close}
+          onDone={setDone}
+          onDelete={() => show({ kind: "delete", character: open.character })}
+        />
       )}
       {open?.kind === "delete" && (
         <ConfirmDialog title={`Delete ${open.character.name}?`} confirmLabel="Delete" danger action={() => removeCharacter(open.character.id)} onClose={close} onDone={setDone}>
@@ -87,6 +91,52 @@ export function CharacterPanel({ slug, sourceRef, groupLabel, characters }: Prop
   );
 }
 
+/** AniList / TMDB ka naam agar wahan is title ke characters ki list hai. Steam aur TMDB ke "person" mein nahi hoti. */
+export function characterList(ref: string | null): string | null {
+  const provider = refProvider(ref);
+  return provider === "anilist" || (provider === "tmdb" && !ref!.startsWith("tmdb:person")) ? providerName[provider] : null;
+}
+
+/** Photo + naam ke cards, click = edit */
+export function CharacterCards({ items, onOpen }: { items: { key: string; name: string; image: PickedImage; sub?: string }[]; onOpen: (i: number) => void }) {
+  return (
+    <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-3">
+      {items.map((c, i) => (
+        <li key={c.key} className="min-w-0">
+          <button type="button" onClick={() => onOpen(i)} aria-label={`Edit ${c.name}`} className="group block w-full text-left">
+            <Portrait image={c.image} name={c.name} className="ring-1 ring-white/[0.07] transition-shadow group-hover:ring-white/30" />
+            <span className="mt-1.5 line-clamp-2 block text-[13px] leading-snug font-medium text-white/85 group-hover:text-white">{c.name}</span>
+            {c.sub && <span className="block text-[11.5px] text-white/50">{c.sub}</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Kai photos upload, 3 ek saath. Doosri site ki photo na aaye toh bina photo ke, baaki kaam na ruke. */
+export async function storeCharacters(list: { name: string; image: PickedImage }[], progress: (text: string) => void) {
+  const ready: { name: string; image: string | null }[] = new Array(list.length);
+  let next = 0, finished = 0, noPhoto = 0;
+  progress(`Copying photos: 0 of ${list.length}`);
+  await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      while (next < list.length) {
+        const i = next++;
+        const { name, image } = list[i];
+        const src = await storeImage(image).catch((e) => {
+          if (image?.kind === "file") throw e; // khud chuni hui photo chup-chaap gum nahi honi chahiye
+          noPhoto++;
+          return null;
+        });
+        ready[i] = { name, image: src };
+        progress(`Copying photos: ${++finished} of ${list.length}`);
+      }
+    }),
+  );
+  return { ready, noPhoto };
+}
+
 function Portrait({ image, name, className }: { image: PickedImage; name: string; className?: string }) {
   return (
     <span className={cn("relative grid aspect-[3/4] w-full place-items-center overflow-hidden rounded-xl bg-white/[0.05]", className)}>
@@ -95,18 +145,26 @@ function Portrait({ image, name, className }: { image: PickedImage; name: string
   );
 }
 
-type DialogProps = { slug: string; onClose: () => void; onDone: (m: string) => void };
+type DialogProps = { onClose: () => void; onDone: (m: string) => void };
 
-function CharacterDialog({ slug, character, onDelete, ...dialog }: DialogProps & { character: SourceCharacter | null; onDelete?: () => void }) {
+/** Naam + photo. Photo kab upload ho aur kahan save ho, yeh `onSave` tay karta hai. */
+export function CharacterDialog({
+  character,
+  onSave,
+  onDelete,
+  ...dialog
+}: DialogProps & {
+  character: { name: string; image: PickedImage; packs: number } | null;
+  onSave: (name: string, image: PickedImage) => Promise<ActionResult>;
+  onDelete?: () => void;
+}) {
   const [name, setName] = useState(character?.name ?? "");
-  const [image, setImage] = useState<PickedImage>(savedImage(character?.image ?? null));
+  const [image, setImage] = useState<PickedImage>(character?.image ?? null);
 
   async function save(): Promise<ActionResult> {
     if (!name.trim()) return { ok: false, code: "invalid", message: "The name is missing." };
     try {
-      const src = await storeImage(image);
-      setImage(savedImage(src)); // fail hoke dobara dabaye toh wahi image phir upload na ho
-      return await (character ? saveCharacter(character.id, { name, image: src }) : saveNewCharacters(slug, [{ name, image: src }]));
+      return await onSave(name.trim(), image);
     } catch (e) {
       if (e instanceof ImageError) return { ok: false, code: "invalid", message: e.message };
       throw e;
@@ -135,7 +193,16 @@ function CharacterDialog({ slug, character, onDelete, ...dialog }: DialogProps &
   );
 }
 
-function ImportDialog({ slug, sourceRef, existing, onDone, ...dialog }: DialogProps & { sourceRef: string; existing: SourceCharacter[] }) {
+export function ImportDialog({
+  sourceRef,
+  existing,
+  onSave,
+  ...dialog
+}: DialogProps & {
+  sourceRef: string;
+  existing: { name: string }[];
+  onSave: (list: { name: string; image: PickedImage }[], progress: (text: string) => void) => Promise<ActionResult>;
+}) {
   const [items, setItems] = useState<FoundCharacter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -160,31 +227,14 @@ function ImportDialog({ slug, sourceRef, existing, onDone, ...dialog }: DialogPr
   async function save(): Promise<ActionResult> {
     const list = (items ?? []).filter((c) => picked.has(c.name));
     if (!list.length) return { ok: false, code: "invalid", message: "Pick at least one." };
-    // 3 ek saath. Kisi ki photo na aaye toh bina photo ke, baaki kaam na ruke
-    const ready: { name: string; image: string | null }[] = new Array(list.length);
-    let next = 0, finished = 0, noPhoto = 0;
-    setProgress(`Copying photos: 0 of ${list.length}`);
-    await Promise.all(
-      Array.from({ length: 3 }, async () => {
-        while (next < list.length) {
-          const i = next++;
-          const { name, image } = list[i];
-          const src = await storeImage(image ? { kind: "remote", url: image } : null).catch(() => {
-            noPhoto++;
-            return null;
-          });
-          ready[i] = { name, image: src };
-          setProgress(`Copying photos: ${++finished} of ${list.length}`);
-        }
-      }),
-    );
-    const result = await saveNewCharacters(slug, ready).finally(() => setProgress(null));
-    if (result.ok && noPhoto) return { ...result, message: `${result.message}, ${noPhoto} without a photo` };
-    return result;
+    return onSave(
+      list.map(({ name, image }) => ({ name, image: image ? { kind: "remote", url: image } : null })),
+      setProgress,
+    ).finally(() => setProgress(null));
   }
 
   return (
-    <ConfirmDialog wide title="Who do you want to add?" confirmLabel={picked.size ? `Add ${picked.size}` : "Add"} action={save} onDone={onDone} {...dialog}>
+    <ConfirmDialog wide title="Who do you want to add?" confirmLabel={picked.size ? `Add ${picked.size}` : "Add"} action={save} {...dialog}>
       {error ? (
         <p className="text-amber-200">{error}</p>
       ) : !items ? (

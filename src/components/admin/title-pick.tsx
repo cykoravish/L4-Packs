@@ -3,22 +3,28 @@
 import { useEffect, useState } from "react";
 import { findUploadCharacters, findUploadSources } from "@/app/admin/upload/actions";
 import type { SourceMatches, UploadCharacter, UploadFor, UploadSource } from "@/lib/pack-rules";
+import { savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
 import { AdminLink as Link } from "./admin-link";
+import { ImageField } from "./image-field";
 import { PickBox, Picked, type PickItem } from "./pick-box";
 
 // Title aur character chunna, pack aur kit dono upload forms ke liye
 
-/** id null = list mein nahi tha, naya naam likha */
-export type PickedCharacter = { id: number | null; name: string; image: string | null };
+/** id null = list mein nahi tha, naya naam likha. `photo`: sirf naye ki, abhi chuni hui (save pe upload hoti hai) */
+export type PickedCharacter = { id: number | null; name: string; image: string | null; photo?: PickedImage };
+
+const photoOf = (c: PickedCharacter): PickedImage => (c.photo === undefined ? savedImage(c.image) : c.photo);
+/** Naye character ki photo upload karke uska link. Maujooda character ki photo yahan se nahi badalti. */
+export const storeNewPhoto = (c: PickedCharacter | null) => (c && c.id === null ? storeImage(photoOf(c)) : Promise.resolve(null));
 
 const sourceItem = (s: UploadSource): PickItem => ({
   key: String(s.id),
   title: s.title,
-  sub: [s.category, !s.people && s.year, !s.published && "hidden"].filter(Boolean).join(", "),
+  sub: [s.category, !s.people && s.year, s.pending ? "waiting for approval" : !s.published && "hidden"].filter(Boolean).join(", "),
   image: s.poster,
 });
 
-export function SourcePick({ use, value, canAddTitles, onPick }: { use: UploadFor; value: UploadSource | null; canAddTitles: boolean; onPick: (s: UploadSource | null) => void }) {
+export function SourcePick({ use, value, onPick }: { use: UploadFor; value: UploadSource | null; onPick: (s: UploadSource | null) => void }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; matches: SourceMatches; failed?: boolean } | null>(null);
   const [changing, setChanging] = useState(false);
@@ -61,7 +67,7 @@ export function SourcePick({ use, value, canAddTitles, onPick }: { use: UploadFo
           "The search didn't work. Type again."
         ) : matches?.blocked ? (
           `${matches.blocked.title} is in ${matches.blocked.category}. You don't have permission to upload there.`
-        ) : canAddTitles ? (
+        ) : (
           <>
             Not added yet.{" "}
             <Link href="/admin/sources/new" className="text-white underline underline-offset-2">
@@ -69,8 +75,6 @@ export function SourcePick({ use, value, canAddTitles, onPick }: { use: UploadFo
             </Link>{" "}
             first, this form stays as it is.
           </>
-        ) : (
-          "Not on L4 yet. Ask the owner to add the title."
         )
       }
       onPick={(key) => onPick(matches?.items.find((s) => String(s.id) === key) ?? null)}
@@ -100,7 +104,20 @@ export function CharacterPick({ use, source, owner, value, optional, onPick }: {
 
   const label = source.people ? "Role or moment" : "Character";
   if (value)
-    return <Picked label={label} item={{ key: "", title: value.name, image: value.image, sub: value.id === null ? (owner ? "New, added when you publish" : "New, added when it's approved") : undefined }} onChange={() => onPick(null)} />;
+    return (
+      <div className="min-w-0">
+        <Picked
+          label={label}
+          item={{ key: "", title: value.name, image: value.id === null ? null : value.image, sub: value.id === null ? (owner ? "New, added when you publish" : "New, added when it's approved") : undefined }}
+          onChange={() => onPick(null)}
+        />
+        {value.id === null && (
+          <div className="mt-3 w-[124px]">
+            <ImageField label="Photo" hint="Optional" value={photoOf(value)} onChange={(photo) => onPick({ ...value, photo })} frame="aspect-[3/4] w-full" sizes="124px" />
+          </div>
+        )}
+      </div>
+    );
 
   const typed = query.trim().replace(/\s+/g, " ");
   const q = typed.toLowerCase();

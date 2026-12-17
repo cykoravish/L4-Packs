@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Link2 } from "lucide-react";
+import { Link2, Plus } from "lucide-react";
 import { removeSource, saveSource } from "@/app/admin/sources/actions";
 import { Field, input, primaryBtn, Segmented } from "@/components/site/form-bits";
 import type { AdminCategory, SourceDetail, SourceTag } from "@/db/queries/sources";
@@ -10,6 +10,7 @@ import { ImageError, savedImage, storeImage, type PickedImage } from "@/lib/imag
 import { providerFor, providerName, refProvider, type FoundTitle } from "@/lib/source-info";
 import { cn } from "@/lib/utils";
 import { Panel } from "./admin-bits";
+import { CharacterCards, CharacterDialog, characterList, ImportDialog, smallButton, storeCharacters } from "./character-panel";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ImageField } from "./image-field";
 import { TitleFinder } from "./title-finder";
@@ -18,10 +19,13 @@ import { DoneNote } from "./user-controls";
 // 16px phone pe: isse chhota ho toh iPhone input pe zoom kar deta hai
 const field = cn(input, "text-[16px] sm:text-[14px]");
 
-type Props = { categories: AdminCategory[]; source: SourceDetail | null; startCategory?: string };
+/** `manage`: false = creator, jiska title pehle approve hota hai (publish aur tag uske haath mein nahi) */
+type Props = { manage: boolean; categories: AdminCategory[]; source: SourceDetail | null; startCategory?: string };
+type NewCharacter = { id: string; name: string; image: PickedImage };
+const MAX_NEW = 30;
 
-/** Naya title aur edit, dono ka ek hi form. Images save dabane pe upload hoti hain. */
-export function SourceForm({ categories, source, startCategory }: Props) {
+/** Naya title aur edit, dono ka ek hi form. Images save dabane pe upload hoti hain. Characters yahan sirf naye title ke; baad mein CharacterPanel. */
+export function SourceForm({ manage, categories, source, startCategory }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => ({
     categoryId: source?.categoryId ?? startCategory ?? categories[0].id,
@@ -29,15 +33,17 @@ export function SourceForm({ categories, source, startCategory }: Props) {
     year: source?.year ? String(source.year) : "",
     description: source?.description ?? "",
     tag: source?.tag ?? ("" as SourceTag | ""),
-    published: source?.published ?? true,
+    published: source?.published ?? manage,
     ref: source?.ref ?? null,
     poster: savedImage(source?.poster ?? null) as PickedImage,
     backdrop: savedImage(source?.backdrop ?? null) as PickedImage,
   }));
   const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [cast, setCast] = useState<NewCharacter[]>([]);
+  const [dialog, setDialog] = useState<"add" | "import" | NewCharacter | null>(null);
 
   const set = (next: Partial<typeof draft>) => {
     setDraft((d) => ({ ...d, ...next }));
@@ -67,25 +73,33 @@ export function SourceForm({ categories, source, startCategory }: Props) {
   async function save() {
     if (busy) return;
     if (!draft.title.trim()) return setError("The title is missing.");
+    if (!manage && !draft.poster) return setError("Add a poster.");
     if (draft.published && !draft.poster) return setError("Add a poster, or save it as hidden for now.");
-    setBusy(true);
+    setBusy("Saving…");
     setError(null);
     setDone(null);
     try {
       const [poster, backdrop] = await Promise.all([storeImage(draft.poster), storeImage(draft.backdrop)]);
       // Save fail ho toh dobara dabane pe wahi image phir upload na ho
       setDraft((d) => ({ ...d, poster: savedImage(poster), backdrop: savedImage(backdrop) }));
-      const result = await saveSource(source?.slug ?? null, {
-        title: draft.title,
-        categoryId: draft.categoryId,
-        year: draft.year ? Number(draft.year) : null,
-        description: draft.description,
-        tag: draft.tag || null,
-        published: draft.published,
-        ref: draft.ref,
-        poster,
-        backdrop,
-      });
+      const { ready } = cast.length ? await storeCharacters(cast, setBusy) : { ready: [] };
+      if (ready.length) setCast((l) => l.map((c, i) => ({ ...c, image: savedImage(ready[i].image) })));
+      setBusy("Saving…");
+      const result = await saveSource(
+        source?.slug ?? null,
+        {
+          title: draft.title,
+          categoryId: draft.categoryId,
+          year: draft.year ? Number(draft.year) : null,
+          description: draft.description,
+          tag: draft.tag || null,
+          published: draft.published,
+          ref: draft.ref,
+          poster,
+          backdrop,
+        },
+        ready,
+      );
       if (!result.ok) setError(result.message);
       else if (!source) return router.push(`/admin/sources/${result.value}`); // busy rehne do: page badal raha hai
       else {
@@ -96,10 +110,14 @@ export function SourceForm({ categories, source, startCategory }: Props) {
     } catch (e) {
       setError(e instanceof ImageError ? e.message : "Couldn't reach the server. Check your connection and try again.");
     }
-    setBusy(false);
+    setBusy(null);
   }
 
-  return (
+  // Naye title ke characters sirf form mein: "Add title" dabane pe title ke saath hi save hote hain
+  const has = (name: string, except: string) => cast.some((c) => c.id !== except && c.name.toLowerCase() === name.toLowerCase());
+  const refuse = (message: string) => ({ ok: false, code: "invalid", message }) as const;
+  const list = characterList(draft.ref);
+  const form = (
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -107,7 +125,7 @@ export function SourceForm({ categories, source, startCategory }: Props) {
       }}
     >
       {/* Save chalte waqt sab band, warna beech mein likha hua "saved" samajh liya jaata */}
-      <fieldset disabled={busy} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <fieldset disabled={busy !== null} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid min-w-0 gap-4">
           {!source && (
             <Panel title="Find it" text={`Fills in the details and images from ${providerName[providerFor(draft.categoryId)]}. You can change everything after.`}>
@@ -143,23 +161,27 @@ export function SourceForm({ categories, source, startCategory }: Props) {
                   className={cn(field, "h-auto min-h-28 resize-y py-2.5 leading-relaxed")}
                 />
               </Field>
-              <div className="min-w-0">
-                <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Show on the site</p>
-                <Segmented
-                  value={draft.published ? "yes" : "no"}
-                  options={[["yes", "Published"], ["no", "Hidden"]]}
-                  onChange={(v) => set({ published: v === "yes" })}
-                />
-              </div>
-              <div className="min-w-0">
-                <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Tag on the poster</p>
-                <select aria-label="Tag on the poster" value={draft.tag} onChange={(e) => set({ tag: e.target.value as SourceTag | "" })} className={field}>
-                  <option value="">None</option>
-                  <option value="new">New</option>
-                  <option value="working">In progress</option>
-                  <option value="remaking">Remaking</option>
-                </select>
-              </div>
+              {manage && (
+                <>
+                  <div className="min-w-0">
+                    <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Show on the site</p>
+                    <Segmented
+                      value={draft.published ? "yes" : "no"}
+                      options={[["yes", "Published"], ["no", "Hidden"]]}
+                      onChange={(v) => set({ published: v === "yes" })}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Tag on the poster</p>
+                    <select aria-label="Tag on the poster" value={draft.tag} onChange={(e) => set({ tag: e.target.value as SourceTag | "" })} className={field}>
+                      <option value="">None</option>
+                      <option value="new">New</option>
+                      <option value="working">In progress</option>
+                      <option value="remaking">Remaking</option>
+                    </select>
+                  </div>
+                </>
+              )}
             </div>
 
             {source && (
@@ -184,6 +206,30 @@ export function SourceForm({ categories, source, startCategory }: Props) {
               </div>
             )}
           </Panel>
+
+          {!source && (
+            <Panel
+              title={`${category.groupLabel} (${cast.length})`}
+              action={
+                <span className="flex flex-wrap justify-end gap-2">
+                  {list && (
+                    <button type="button" onClick={() => setDialog("import")} className={smallButton}>
+                      Add from {list}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setDialog("add")} className={smallButton}>
+                    <Plus className="size-4" /> Add
+                  </button>
+                </span>
+              }
+            >
+              {cast.length ? (
+                <CharacterCards items={cast.map((c) => ({ ...c, key: c.id }))} onOpen={(i) => setDialog(cast[i])} />
+              ) : (
+                <p className="text-[13px] leading-relaxed text-white/55">Optional. Add names with photos now, or after saving.</p>
+              )}
+            </Panel>
+          )}
         </div>
 
         <div className="min-w-0">
@@ -202,8 +248,8 @@ export function SourceForm({ categories, source, startCategory }: Props) {
             (dirty || error || done) && "sticky bottom-3 z-10",
           )}
         >
-          <button type="submit" disabled={busy || !dirty} className={cn(primaryBtn, "h-10")}>
-            {busy ? "Saving…" : source ? "Save changes" : "Add title"}
+          <button type="submit" disabled={busy !== null || !dirty} className={cn(primaryBtn, "h-10")}>
+            {busy ?? (source ? "Save changes" : "Add title")}
           </button>
           {error ? (
             <p role="alert" className="min-w-0 flex-1 text-[13px] text-rose-200">
@@ -215,6 +261,43 @@ export function SourceForm({ categories, source, startCategory }: Props) {
         </div>
       </fieldset>
     </form>
+  );
+  // Popups form ke bahar: unka apna <form> hai
+  return (
+    <>
+      {form}
+      {dialog === "import" && (
+        <ImportDialog
+          sourceRef={draft.ref!}
+          existing={cast}
+          onSave={async (found) => {
+            if (cast.length + found.length > MAX_NEW) return refuse(`Up to ${MAX_NEW} now. You can add more after saving the title.`);
+            setCast((l) => [...l, ...found.map((c) => ({ ...c, id: crypto.randomUUID() }))]);
+            return { ok: true, message: "" };
+          }}
+          onClose={() => setDialog(null)}
+          onDone={() => {}}
+        />
+      )}
+      {dialog !== null && dialog !== "import" && (
+        <CharacterDialog
+          character={dialog === "add" ? null : { ...dialog, packs: 0 }}
+          onSave={async (name, image) => {
+            const id = dialog === "add" ? crypto.randomUUID() : dialog.id;
+            if (has(name, id)) return refuse(`${name} is already in the list.`);
+            if (dialog === "add" && cast.length >= MAX_NEW) return refuse(`Up to ${MAX_NEW} now. You can add more after saving the title.`);
+            setCast((l) => (dialog === "add" ? [...l, { id, name, image }] : l.map((c) => (c.id === id ? { id, name, image } : c))));
+            return { ok: true, message: "" };
+          }}
+          onDelete={() => {
+            if (dialog !== "add") setCast((l) => l.filter((c) => c.id !== dialog.id));
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+          onDone={() => {}}
+        />
+      )}
+    </>
   );
 }
 
@@ -233,14 +316,14 @@ function CategorySelect({ categories, value, onChange }: { categories: AdminCate
 }
 
 /** SourceForm ke bahar hi rakhna: popup ka apna <form> hai, form ke andar form nahi chalta */
-export function DeleteSource({ source }: { source: SourceDetail }) {
+export function DeleteSource({ source, manage }: { source: SourceDetail; manage: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const used = source.packs + source.resources > 0;
   return (
     <Panel title="Delete">
       <p className="text-[13px] leading-relaxed text-white/55">
-        {used ? "It still has packs or voice lines, so it can't be deleted. Set it to Hidden to take it off the site." : "Removes the title and its characters for good."}
+        {used ? `It still has packs or voice lines, so it can't be deleted.${manage ? " Set it to Hidden to take it off the site." : ""}` : "Removes the title and its characters for good."}
       </p>
       {!used && (
         <button type="button" onClick={() => setOpen(true)} className="mt-3 h-10 rounded-xl border border-rose-400/30 px-4 text-[13.5px] text-rose-200 transition-colors hover:bg-rose-400/10">

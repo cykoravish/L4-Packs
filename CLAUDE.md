@@ -463,6 +463,17 @@
     field against bots) → `/admin/messages` (owner) + email through the `EMAIL` binding (`send_email`, only to the client's
     verified Gmail, free).
   - The client's phone and home address must never be public.
+- **17 Dec: client's 3 Phase 2 fixes done (NOT committed, NOT deployed).**
+  - ⚠️ Migration `0016_creator_titles.sql` is only on **local** D1: `npm run db:migrate:remote` before the deploy. It rebuilds
+    `packs` + `pack_downloads` + `pack_clips` (rows are copied).
+  - **Photos:** "Add a title" has a Characters panel (by hand or from AniList, up to 30, saved with the title in one batch). A new
+    character typed in an upload form can have a photo (`new_character_image` on packs + resources), which moves to the character on approval.
+  - **Creators add titles** in their categories (`canAddTitle`; voice line / picture uploaders = every category): `sources.pending` = 1 +
+    `created_by`. Every uploader can pick a pending title in the upload forms. Its creator can edit it until it is approved. Approve it on the title
+    page, or approve its first upload (that publishes the title too). Creators use the same `/admin/sources` pages ("My titles"), access `title.add`.
+    "Waits for approval" is **our default**, the client didn't say it.
+  - **Separate clips by Mega / Drive link:** clip count + size typed, length optional, no `pack_clips` rows, so no clip library or ZIP.
+  - Local Worker test: stop the old `wrangler dev` tree first (TaskStop leaves it running); several on :8787 make it hang.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
