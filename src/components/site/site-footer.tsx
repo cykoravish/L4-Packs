@@ -1,8 +1,7 @@
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Logo } from "@/components/ui/logo";
 import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";
-import { categories } from "@/lib/mock-data";
-import { resources } from "@/lib/mock-resources";
+import { getSiteNav } from "@/db/queries/site";
 import { companyLinks, discordExternal, discordHref, discoverLinks, legalLinks, social, type NavLink } from "./site-nav";
 
 /**
@@ -11,7 +10,8 @@ import { companyLinks, discordExternal, discordHref, discoverLinks, legalLinks, 
  * Creator kit, L4. Neeche patti: © + Terms / Privacy / DMCA + data credit.
  * Pack page ka download dock neeche fixed hota hai, isliye footer ke neeche thodi jagah (pb-16).
  */
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { categories, kits: resources } = await getSiteNav();
   const packs: NavLink[] = categories.map((c) => ({ label: c.plural, href: c.href }));
   const kit: NavLink[] = [{ label: "Overview", href: "/resources" }, ...resources.map((r) => ({ label: r.label, href: r.href }))];
   const discover: NavLink[] = [...discoverLinks, { label: "Request a pack", href: "/request" }];

@@ -4,23 +4,38 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { ArrowRight, AudioWaveform, Check, Download, Folder, Info, Music, Play } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { setPlaying, usePlaying } from "@/components/audio/audio-store";
-import { agoToHours, getCategory, type CategoryId } from "@/lib/mock-data";
-import {
-  formatSeconds,
-  music,
-  musicKinds,
-  sfx,
-  sfxFolders,
-  voiceLines,
-  voiceLinesBySource,
-  waveform,
-  type AudioItem,
-  type MusicKind,
-  type SfxFolder,
-} from "@/lib/mock-resources";
+import { play, stop, useProgress, usePlaying } from "@/components/audio/audio-store";
+import type { CategoryId } from "@/lib/catalog";
+import type { KitAudio, KitGroup } from "@/lib/kit-pages";
 import { cn, formatCount } from "@/lib/utils";
 import { KitChip, KitToolbar } from "./kit";
+import { useSiteData } from "./site-data";
+
+type AudioItem = KitAudio;
+
+const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** Purani files (waveform ke bina): har baar same naqli bars (0.15–1), id se */
+function fakeWave(id: string, bars: number) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  let a = h >>> 0;
+  const r = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return Array.from({ length: bars }, (_, i) => Math.min(1, Math.max(0.15, (Math.sin((i / bars) * Math.PI) * 0.45 + 0.35) * (0.55 + r() * 0.9))));
+}
+
+/** Waveform ki bars 0–1: asli peaks (upload pe bane) ko `bars` mein, warna naqli */
+function waveBars(item: AudioItem, bars: number) {
+  const p = item.peaks;
+  if (!p?.length) return fakeWave(item.id, bars);
+  const max = Math.max(1, ...p);
+  return Array.from({ length: bars }, (_, i) => Math.max(0.08, p[Math.min(p.length - 1, Math.floor((i / bars) * p.length))] / max));
+}
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
 
 /* ---------------- Ek audio row ---------------- */
@@ -28,7 +43,7 @@ import { ToolbarSearch, ToolbarSelect } from "./toolbar";
 /**
  * Music / SFX / voice lines ki ek line (source page ki rows jaisi compact): play button (voice lines
  * mein character ki photo), title + details, waveform (lg+), length, Download.
- * Demo: asli audio abhi nahi, Play sirf clip ki length tak waveform bharta hai.
+ * Play = asli audio (R2 se, /api/kit/audio). Mega / Drive wali file ka player nahi, sirf download.
  */
 export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: React.ReactNode; order?: number }) {
   const isPlaying = usePlaying() === item.id;
@@ -40,7 +55,8 @@ export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: R
     return () => window.clearTimeout(t);
   }, [saved]);
 
-  const toggle = () => setPlaying(isPlaying ? null : item.id);
+  const toggle = () => (isPlaying ? stop() : item.src && play(item.id, item.src));
+  const playable = Boolean(item.src);
 
   return (
     <li
@@ -53,6 +69,8 @@ export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: R
       <button
         type="button"
         onClick={toggle}
+        disabled={!playable}
+        title={playable ? undefined : "No preview for this one, download it to listen"}
         aria-label={`${isPlaying ? "Stop" : "Play"} ${item.title}`}
         className={cn(
           "relative grid size-10 place-items-center overflow-hidden text-white/70 ring-1 transition-colors",
@@ -75,7 +93,7 @@ export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: R
         </p>
       </div>
 
-      <Waveform item={item} playing={isPlaying} onDone={() => setPlaying(null)} />
+      <Waveform item={item} playing={isPlaying} />
       <span className="hidden text-right font-mono text-[11px] text-white/55 @3xl:block">{formatSeconds(item.seconds)}</span>
 
       <button
@@ -93,8 +111,9 @@ export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: R
 }
 
 /** Play ke time clip ki length tak bars lime se bharti hain (sirf chaudi list mein: @3xl+) */
-function Waveform({ item, playing, onDone }: { item: AudioItem; playing: boolean; onDone: () => void }) {
-  const bars = waveform(item.id, 56);
+function Waveform({ item, playing }: { item: AudioItem; playing: boolean }) {
+  const bars = waveBars(item, 56);
+  const progress = useProgress(item.id);
   const shape = (
     <span className="flex h-full w-full items-center justify-between">
       {bars.map((h, i) => (
@@ -105,11 +124,10 @@ function Waveform({ item, playing, onDone }: { item: AudioItem; playing: boolean
   return (
     <div aria-hidden className="relative hidden h-7 text-white/[0.14] @3xl:block">
       {shape}
+      {/* Lime hissa audio ke asli time ke saath (timeupdate ~4 baar / sec, transition se smooth) */}
       <div
-        key={playing ? "on" : "off"}
-        onAnimationEnd={onDone}
-        className={cn("absolute inset-y-0 left-0 overflow-hidden text-accent-300", playing ? "wave-progress" : "w-0")}
-        style={{ "--wave-duration": `${item.seconds}s` } as React.CSSProperties}
+        className={cn("absolute inset-y-0 left-0 overflow-hidden text-accent-300 transition-[width] duration-300 ease-linear", !playing && "w-0")}
+        style={playing ? { width: `${progress * 100}%` } : undefined}
       >
         <span className="block h-full w-[220px] @6xl:w-[280px]">{shape}</span>
       </div>
@@ -149,7 +167,15 @@ function GroupHead({ icon, title, meta, href, linkLabel }: { icon: React.ReactNo
   );
 }
 
-function Empty({ query, onReset }: { query: string; onReset: () => void }) {
+// none = kit me abhi ek bhi file nahi (filter ka masla nahi), to "clear filters" ka matlab nahi
+function Empty({ query, onReset, none }: { query: string; onReset: () => void; none?: boolean }) {
+  if (none)
+    return (
+      <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
+        <p className="font-display text-[18px] font-bold text-white">Nothing here yet</p>
+        <p className="mt-1.5 text-[13.5px] text-white/50">New files drop here soon.</p>
+      </div>
+    );
   return (
     <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
       <p className="font-display text-[18px] font-bold text-white">{query ? `Nothing for “${query}”` : "Nothing here yet"}</p>
@@ -168,16 +194,20 @@ const sortLabels: [Sort, string][] = [
   ["az", "A–Z"],
 ];
 const sorter = (sort: Sort) => (a: AudioItem, b: AudioItem) =>
-  sort === "trending" ? b.downloads - a.downloads : sort === "newest" ? agoToHours(a.ago) - agoToHours(b.ago) : a.title.localeCompare(b.title);
+  sort === "trending" ? b.downloads - a.downloads : sort === "newest" ? b.published - a.published : a.title.localeCompare(b.title);
+
+/** Sirf wahi groups jinme kuch hai */
+const usedGroups = (groups: KitGroup[], items: AudioItem[]) => groups.filter((g) => items.some((i) => i.group === g.id));
 
 /* ---------------- /music ---------------- */
 
-export function MusicBrowser() {
+export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; groups: KitGroup[] }) {
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<"all" | MusicKind>("all");
+  const [kind, setKind] = useState("all");
+  const musicKinds = usedGroups(groups, music);
   const [sort, setSort] = useState<Sort>("trending");
   const q = query.trim().toLowerCase();
-  const list = music.filter((m) => (kind === "all" || m.kind === kind) && (!q || `${m.title} ${m.subtitle}`.toLowerCase().includes(q))).sort(sorter(sort));
+  const list = music.filter((m) => (kind === "all" || m.group === kind) && (!q || `${m.title} ${m.subtitle}`.toLowerCase().includes(q))).sort(sorter(sort));
 
   return (
     <div>
@@ -188,7 +218,7 @@ export function MusicBrowser() {
           <>
             <KitChip on={kind === "all"} onClick={() => setKind("all")} label="All genres" count={music.length} />
             {musicKinds.map((k) => (
-              <KitChip key={k.id} on={kind === k.id} onClick={() => setKind(k.id)} label={k.label} count={music.filter((m) => m.kind === k.id).length} />
+              <KitChip key={k.id} on={kind === k.id} onClick={() => setKind(k.id)} label={k.label} count={music.filter((m) => m.group === k.id).length} />
             ))}
           </>
         }
@@ -204,7 +234,7 @@ export function MusicBrowser() {
             ))}
           </AudioList>
         ) : (
-          <Empty query={query.trim()} onReset={() => { setQuery(""); setKind("all"); }} />
+          <Empty none={music.length === 0} query={query.trim()} onReset={() => { setQuery(""); setKind("all"); }} />
         )}
       </div>
     </div>
@@ -213,13 +243,14 @@ export function MusicBrowser() {
 
 /* ---------------- /sfx ---------------- */
 
-export function SfxBrowser() {
+export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioItem[]; groups: KitGroup[] }) {
   const [query, setQuery] = useState("");
-  const [folder, setFolder] = useState<"all" | SfxFolder>("all");
+  const [folder, setFolder] = useState("all");
+  const sfxFolders = usedGroups(allFolders, sfx);
   const q = query.trim().toLowerCase();
   const groups = sfxFolders
     .filter((f) => folder === "all" || f.id === folder)
-    .map((f) => ({ ...f, items: sfx.filter((s) => s.folder === f.id && (!q || s.title.toLowerCase().includes(q))) }))
+    .map((f) => ({ ...f, items: sfx.filter((s) => s.group === f.id && (!q || s.title.toLowerCase().includes(q))) }))
     .filter((g) => g.items.length > 0);
 
   return (
@@ -230,7 +261,7 @@ export function SfxBrowser() {
           <>
             <KitChip on={folder === "all"} onClick={() => setFolder("all")} label="All folders" count={sfx.length} />
             {sfxFolders.map((f) => (
-              <KitChip key={f.id} on={folder === f.id} onClick={() => setFolder(f.id)} label={f.label} count={sfx.filter((s) => s.folder === f.id).length} />
+              <KitChip key={f.id} on={folder === f.id} onClick={() => setFolder(f.id)} label={f.label} count={sfx.filter((s) => s.group === f.id).length} />
             ))}
           </>
         }
@@ -250,7 +281,7 @@ export function SfxBrowser() {
             </AudioList>
           </section>
         ))}
-        {groups.length === 0 && <Empty query={query.trim()} onReset={() => { setQuery(""); setFolder("all"); }} />}
+        {groups.length === 0 && <Empty none={sfx.length === 0} query={query.trim()} onReset={() => { setQuery(""); setFolder("all"); }} />}
       </div>
     </div>
   );
@@ -258,15 +289,21 @@ export function SfxBrowser() {
 
 /* ---------------- /voice-lines ---------------- */
 
-export function VoiceBrowser() {
+export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | CategoryId>("all");
+  const { categories } = useSiteData();
   const q = query.trim().toLowerCase();
-  const cats = [...new Set(voiceLines.map((v) => v.category))];
+  const categoryOf = (v: AudioItem) => v.source!.category;
+  const cats = [...new Set(voiceLines.map(categoryOf))];
   const list = voiceLines.filter(
-    (v) => (category === "all" || v.category === category) && (!q || `${v.title} ${v.character} ${v.sourceSlug.replace(/-/g, " ")}`.toLowerCase().includes(q)),
+    (v) => (category === "all" || categoryOf(v) === category) && (!q || `${v.title} ${v.character ?? ""} ${v.source!.title}`.toLowerCase().includes(q)),
   );
-  const groups = voiceLinesBySource(list);
+  // Title ke hisaab se groups, jis order mein pehli baar aaye
+  const groups = [...new Set(list.map((v) => v.source!.slug))].map((slug) => {
+    const lines = list.filter((v) => v.source!.slug === slug);
+    return { source: lines[0].source!, lines };
+  });
 
   return (
     <div>
@@ -276,7 +313,7 @@ export function VoiceBrowser() {
           <>
             <KitChip on={category === "all"} onClick={() => setCategory("all")} label="Everything" count={voiceLines.length} />
             {cats.map((c) => (
-              <KitChip key={c} on={category === c} onClick={() => setCategory(c)} label={getCategory(c).plural} count={voiceLines.filter((v) => v.category === c).length} />
+              <KitChip key={c} on={category === c} onClick={() => setCategory(c)} label={categories.find((k) => k.id === c)?.plural ?? c} count={voiceLines.filter((v) => categoryOf(v) === c).length} />
             ))}
           </>
         }
@@ -292,7 +329,7 @@ export function VoiceBrowser() {
               }
               title={source.title}
               meta={`${lines.length} ${lines.length === 1 ? "line" : "lines"}`}
-              href={`/source/${source.slug}`}
+              href={source.listed ? `/source/${source.slug}` : undefined}
               linkLabel="Packs"
             />
             <AudioList>
@@ -302,7 +339,7 @@ export function VoiceBrowser() {
             </AudioList>
           </section>
         ))}
-        {groups.length === 0 && <Empty query={query.trim()} onReset={() => { setQuery(""); setCategory("all"); }} />}
+        {groups.length === 0 && <Empty none={voiceLines.length === 0} query={query.trim()} onReset={() => { setQuery(""); setCategory("all"); }} />}
       </div>
     </div>
   );

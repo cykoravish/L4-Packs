@@ -191,7 +191,7 @@ export function PreviewDialog({
               </dl>
 
               <p className="mt-3 text-[11.5px] text-white/45">
-                Cut by <CreditLink name={pack.credit} className="text-white/75" />
+                Cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/75" />
                 {/* Clip pack ki tiles mein Downloads nahi hai, isliye yahan */}
                 {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
                 {" · "}

@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MessageSquarePlus } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { agoToHours, categories, getSource, packs, type CategoryId, type PackType, type Quality } from "@/lib/mock-data";
+import type { CategoryId, PackType, Quality } from "@/lib/catalog";
+import type { ListPack } from "./pack-bits";
+import { useSiteData } from "./site-data";
 import { cn } from "@/lib/utils";
 import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
@@ -29,7 +31,8 @@ const sel = "flex flex-1 @min-[560px]:flex-none [&>select]:w-full";
  * /packs: saare packs ek library mein. Toolbar = search (character / title), category, sort, count;
  * neeche chips = type (URL mein `?type=`, taaki "Scenepacks" / "Clip packs" ka link seedha khule) + quality.
  */
-export function PackLibrary() {
+export function PackLibrary({ packs }: { packs: ListPack[] }) {
+  const { categories } = useSiteData();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -45,11 +48,8 @@ export function PackLibrary() {
   // Ek baar: title + category + ghante (filter / sort ke liye)
   const rows = useMemo(
     () =>
-      packs.map((p) => {
-        const s = getSource(p.sourceSlug);
-        return { p, title: s.title.toLowerCase(), category: s.category, hours: agoToHours(p.ago) };
-      }),
-    [],
+      packs.map((p) => ({ p, title: p.sourceTitle.toLowerCase(), category: p.category, hours: p.hours })),
+    [packs],
   );
 
   const update = (fn: () => void) => {
@@ -98,7 +98,7 @@ export function PackLibrary() {
             label="Category"
             value={category}
             onChange={(v) => update(() => setCategory(v as "all" | CategoryId))}
-            options={[["all", "All categories"], ...categories.map((c) => [c.id, c.plural] as [string, string])]}
+            options={[["all", "All categories"], ...categories.filter((c) => c.titles > 0).map((c) => [c.id, c.plural] as [string, string])]}
             className={cn(sel, category !== "all" && "ring-accent-400/50")}
           />
           <ToolbarSelect label="Sort" value={sort} onChange={(v) => update(() => setSort(v as Sort))} options={sortLabels} className={sel} />

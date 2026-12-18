@@ -3,8 +3,11 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Play, X } from "lucide-react";
-import { tutorialApps, tutorials, type Tutorial, type TutorialApp } from "@/lib/mock-resources";
-import { cn, formatCount } from "@/lib/utils";
+import type { KitTutorial } from "@/lib/kit-pages";
+
+type Tutorial = KitTutorial;
+import { cn } from "@/lib/utils";
+import { countView } from "./view-beacon";
 import { KitChip, KitToolbar } from "./kit";
 import { ToolbarSearch } from "./toolbar";
 
@@ -12,16 +15,16 @@ import { ToolbarSearch } from "./toolbar";
  * /tutorials: YouTube tutorials ke 16:9 cards (thumbnail + title + app + level). Admin link daalta hai,
  * title + thumbnail YouTube se aate hain (Phase D). Click = popup player (asli mein YouTube embed).
  */
-export function TutorialGrid({ limit }: { limit?: number }) {
+export function TutorialGrid({ tutorials, limit }: { tutorials: Tutorial[]; limit?: number }) {
   const [query, setQuery] = useState("");
-  const [app, setApp] = useState<"all" | TutorialApp>("all");
+  const [app, setApp] = useState("all");
   const [open, setOpen] = useState<Tutorial | null>(null);
 
   const q = query.trim().toLowerCase();
   const list = limit
     ? tutorials.slice(0, limit)
     : tutorials.filter((t) => (app === "all" || t.app === app) && (!q || `${t.title} ${t.app}`.toLowerCase().includes(q)));
-  const apps = tutorialApps.filter((a) => tutorials.some((t) => t.app === a));
+  const apps = [...new Set(tutorials.map((t) => t.app).filter(Boolean))];
 
   return (
     <div>
@@ -45,7 +48,10 @@ export function TutorialGrid({ limit }: { limit?: number }) {
         <ul className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {list.map((t, i) => (
             <li key={t.id} className="cft-card" style={{ ["--i" as string]: Math.min(i, 12) }}>
-              <button type="button" onClick={() => setOpen(t)} className="group block w-full text-left outline-none">
+              <button type="button" onClick={() => {
+                setOpen(t);
+                countView("resource", t.id);
+              }} className="group block w-full text-left outline-none">
                 <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] transition-shadow group-hover:ring-accent-400/50 group-focus-visible:ring-2 group-focus-visible:ring-accent-400">
                   <Image src={t.image} alt="" fill sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105" />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
@@ -53,12 +59,12 @@ export function TutorialGrid({ limit }: { limit?: number }) {
                     <Play className="ml-0.5 size-5 fill-current" />
                   </span>
                   <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white/90">{t.app}</span>
-                  <span className="absolute right-2 bottom-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white/90">{t.duration}</span>
+                  {t.duration && <span className="absolute right-2 bottom-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white/90">{t.duration}</span>}
                 </span>
                 <span className="mt-3 line-clamp-2 block text-[14.5px] leading-snug font-semibold text-white/90 transition-colors group-hover:text-accent-200">{t.title}</span>
                 <span className="mt-1 flex items-center gap-2 font-mono text-[10.5px] text-white/45">
                   <Level level={t.level} />
-                  {t.channel} · {formatCount(t.views)} views · {t.ago}
+                  {t.channel} · {t.ago}
                 </span>
               </button>
             </li>
@@ -66,8 +72,10 @@ export function TutorialGrid({ limit }: { limit?: number }) {
         </ul>
       ) : (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-          <p className="font-display text-[18px] font-bold text-white">No tutorials match</p>
-          <button
+          {/* Abhi ek bhi file nahi: filter ka button bekaar hai */}
+          <p className="font-display text-[18px] font-bold text-white">{tutorials.length === 0 ? "Nothing here yet" : "No tutorials match"}</p>
+          {tutorials.length === 0 && <p className="mt-1.5 text-[13.5px] text-white/50">New videos drop here soon.</p>}
+          {tutorials.length > 0 && (<button
             type="button"
             onClick={() => {
               setQuery("");
@@ -76,7 +84,7 @@ export function TutorialGrid({ limit }: { limit?: number }) {
             className="mt-5 inline-flex h-9 items-center rounded-xl border border-white/12 px-4 text-[13px] text-white/80 hover:border-white/25 hover:text-white"
           >
             Clear filters
-          </button>
+          </button>)}
         </div>
       )}
 
@@ -93,7 +101,7 @@ function Level({ level }: { level: Tutorial["level"] }) {
   );
 }
 
-/** Popup player. Asli mein yahan YouTube ka embed chalega (youtube-nocookie, click ke baad hi load) */
+/** Popup player: YouTube embed (youtube-nocookie), sirf popup khulne pe load hota hai */
 function TutorialDialog({ tutorial, onClose }: { tutorial: Tutorial | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -115,14 +123,22 @@ function TutorialDialog({ tutorial, onClose }: { tutorial: Tutorial | null; onCl
         <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0e0f10]">
           <div className="relative aspect-video bg-black">
             <Image src={t.image} alt="" fill sizes="980px" className="object-cover opacity-45" />
-            <div className="absolute inset-0 grid place-items-center text-center">
-              <div>
+            {t.videoId ? (
+              <iframe
+                key={t.videoId}
+                src={`https://www.youtube-nocookie.com/embed/${t.videoId}?autoplay=1&rel=0`}
+                title={t.title}
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                className="absolute inset-0 size-full"
+              />
+            ) : (
+              <div className="absolute inset-0 grid place-items-center text-center">
                 <span className="cfs-play mx-auto grid size-16 place-items-center rounded-full bg-accent-400 text-on-accent">
                   <Play className="ml-1 size-7 fill-current" />
                 </span>
-                <p className="mt-4 font-mono text-[11px] tracking-[0.12em] text-white/70 uppercase">The YouTube video plays here</p>
               </div>
-            </div>
+            )}
             <button type="button" onClick={onClose} aria-label="Close" className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-black/60 text-white/80 backdrop-blur-sm hover:text-white">
               <X className="size-4" />
             </button>
@@ -130,7 +146,7 @@ function TutorialDialog({ tutorial, onClose }: { tutorial: Tutorial | null; onCl
           <div className="p-4 sm:px-5">
             <p className="font-display text-[17px] font-bold tracking-[-0.015em]">{t.title}</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-white/50">
-              <Level level={t.level} /> {t.app} · {t.duration} · {t.channel} · {formatCount(t.views)} views
+              <Level level={t.level} /> {[t.app, t.duration, t.channel].filter(Boolean).join(" · ")}
             </p>
           </div>
         </div>

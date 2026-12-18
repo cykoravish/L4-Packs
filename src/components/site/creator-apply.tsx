@@ -18,7 +18,8 @@ import {
   type ApplicationPace,
   type MyApplication,
 } from "@/lib/application-rules";
-import { categories, type CategoryId } from "@/lib/mock-data";
+import type { CategoryId } from "@/lib/catalog";
+import { useSiteData } from "./site-data";
 import { cn, formatDay } from "@/lib/utils";
 import { Field, input, primaryBtn, Segmented } from "./form-bits";
 
@@ -39,6 +40,7 @@ const sampleHint: Record<ApplicationKind, [string, string]> = {
 };
 
 export function CreatorApply() {
+  const { categories } = useSiteData();
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user.id ?? null;
   // Kis user ka haal laaye the (logout / dusra account ho toh purana na dikhe). status undefined = abhi pata kar rahe hain

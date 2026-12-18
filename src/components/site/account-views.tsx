@@ -7,9 +7,9 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { authClient } from "@/lib/auth-client";
-import { ageLabel, downloadHistory, savedPacks, type DownloadEntry } from "@/lib/mock-account";
+import { ageLabel, downloadHistory, savedPacks, type DownloadEntry } from "@/lib/account-data";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
-import { getSource, type PackType } from "@/lib/mock-data";
+import type { PackType } from "@/lib/catalog";
 import { premiumPlan } from "@/lib/business";
 import { cn } from "@/lib/utils";
 import { canUpload, firstUpload, useAccount } from "./account-shell";
@@ -19,7 +19,7 @@ import { rowTitle } from "./pack-bits";
 import { ToolbarSearch } from "./toolbar";
 
 /**
- * Account pages ke andar ka content (12 Dec, client point 12). Sab mock (lib/mock-account.ts);
+ * Account pages ke andar ka content (12 Dec, client point 12). History / saved: lib/account-data.ts (Phase 5 tak khaali);
  * buttons jo abhi kaam nahi karte (edit, delete account…) saaf "Soon" / demo hain.
  */
 
@@ -63,7 +63,6 @@ const kindLabel = (e: DownloadEntry) =>
   e.kind === "video" ? "Video" : e.kind === "full-zip" ? "Full ZIP" : `${e.clips!.length} clips`;
 
 function HistoryRow({ e }: { e: DownloadEntry }) {
-  const source = getSource(e.pack.sourceSlug);
   const again = `/download/${e.pack.id}${e.clips ? `?clips=${e.clips.join(",")}` : ""}`;
   return (
     <li className="flex items-center gap-3.5 py-3">
@@ -74,7 +73,7 @@ function HistoryRow({ e }: { e: DownloadEntry }) {
         <Link href={`/pack/${e.pack.id}`} prefetch={false} className="block truncate text-[14px] font-medium text-white hover:text-accent-200">
           {e.pack.character} · {rowTitle(e.pack)}
         </Link>
-        <p className="truncate text-[12px] text-white/45">{source.title}</p>
+        <p className="truncate text-[12px] text-white/45">{e.pack.sourceTitle}</p>
         <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10.5px] text-white/45">
           <span className={cn("rounded px-1.5 py-0.5", e.kind === "clips" ? "bg-accent-400/12 text-accent-300" : "bg-white/[0.06] text-white/65")}>
             {kindLabel(e)}
@@ -115,21 +114,29 @@ export function ProfileView() {
       </div>
 
       <Panel title="Recent downloads" action={<SmallLink href="/account/downloads">All downloads</SmallLink>}>
-        <ul className="-my-3 divide-y divide-white/[0.06]">
-          {history.slice(0, 4).map((e) => (
-            <HistoryRow key={e.id} e={e} />
-          ))}
-        </ul>
+        {history.length > 0 ? (
+          <ul className="-my-3 divide-y divide-white/[0.06]">
+            {history.slice(0, 4).map((e) => (
+              <HistoryRow key={e.id} e={e} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-white/50">No downloads yet. Everything you download shows up here.</p>
+        )}
       </Panel>
 
       <Panel title="Saved packs" text="Packs you saved for later.">
-        <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {saved.slice(0, 6).map((p) => (
-            <li key={p.id}>
-              <PackTicket p={p} />
-            </li>
-          ))}
-        </ul>
+        {saved.length > 0 ? (
+          <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+            {saved.slice(0, 6).map((p) => (
+              <li key={p.id}>
+                <PackTicket p={p} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-white/50">Nothing saved yet.</p>
+        )}
       </Panel>
 
       {canUpload(user) && (
@@ -160,7 +167,7 @@ export function DownloadsView() {
 
   const q = query.trim().toLowerCase();
   const list = all.filter(
-    (e) => (type === "all" || e.pack.type === type) && (!q || e.pack.character.toLowerCase().includes(q) || getSource(e.pack.sourceSlug).title.toLowerCase().includes(q)),
+    (e) => (type === "all" || e.pack.type === type) && (!q || e.pack.character.toLowerCase().includes(q) || e.pack.sourceTitle.toLowerCase().includes(q)),
   );
   const groups = useMemo(() => {
     const out: { label: string; items: DownloadEntry[] }[] = [];
@@ -203,7 +210,9 @@ export function DownloadsView() {
           ))}
         </div>
       ) : (
-        <p className="mt-6 rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center text-[14px] text-white/50">Nothing matches “{query.trim()}”.</p>
+        <p className="mt-6 rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center text-[14px] text-white/50">
+          {all.length === 0 ? "No downloads yet. Find a pack and it shows up here." : `Nothing matches “${query.trim()}”.`}
+        </p>
       )}
       <p className="mt-8 text-[12px] text-white/35">Download links expire after a few minutes. “Again” opens a fresh download and counts as a new one.</p>
     </div>

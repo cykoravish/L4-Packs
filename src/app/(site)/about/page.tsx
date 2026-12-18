@@ -4,6 +4,7 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PageHeader } from "@/components/site/page-header";
 import { InfoSection } from "@/components/site/info";
 import { catalogStats } from "@/lib/site-stats";
+import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
 import { formatCount } from "@/lib/utils";
 
@@ -14,8 +15,10 @@ export const metadata: Metadata = pageMeta({
 });
 
 /** /about (12 Dec, client point 9): L4 kya hai aur editors ki kaise madad karta hai */
-export default function AboutPage() {
-  const c = catalogStats();
+export const revalidate = 3600;
+
+export default async function AboutPage() {
+  const c = catalogStats(await getCatalog());
 
   return (
     <div className="pt-14">

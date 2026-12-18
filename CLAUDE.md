@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 17 Dec 2026): Phases 1–3 LIVE → next is Phase 4 (see "▶ NEXT" at the end of this list)
+## ▶ RESUME HERE (status 18 Dec 2026): Phases 1–3 LIVE, Phase 4 built → deploy it, then Phase 5 (see "▶ NEXT" at the end of this list)
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -501,14 +501,32 @@
       the same member (ever), > 3 accounts per IP hash per item per day, suspended / banned. Tested on local D1.
     - `/admin/creators` (owner) = everyone who uploads with numbers → `/admin/creators/[id]`; `/admin/stats` =
       "My analytics" in the creator's Upload group (always the actor's own id). `StatsChart` = one metric at a time.
-- **▶ NEXT (new session): Phase 4 = website on real data** (`docs/roadmap.md`): every public page reads D1 instead of
-  `mock-data` / `mock-resources` / `mock-creators` (packs, sources, characters, counts, search), fast caching
-  (`unstable_cache` + tags, `revalidateTag` on admin writes), SEO (titles, link previews, sitemap).
-  - Already waiting for it: `listFeatured()` (empty list → fall back to most downloaded), seeded demo packs
-    (`uploaded_by` NULL) must be removed, audio files are private (the public player needs its own route),
-    `NEXT_PUBLIC_UPLOADS_URL` / `/media` serving, old `sources.featured` flag unused.
-  - Open with the client: TMDB token (`TMDB_TOKEN`, non-commercial terms), ₹399 / $5 billing period (we assumed month).
+- **18 Dec: Phase 4 (website on real data) done (committed, NOT deployed). ⚠️ Migration `0019_remove_demo.sql`
+  deletes the seeded demo packs + kit (`uploaded_by` NULL), the 10 seed requests, and blanks the 116 seed descriptions
+  ("133 packs of …"). Order: `npm run db:migrate:remote` → `npm run deploy`.**
+  - Data layer: `src/db/queries/site.ts` `getCatalog()` (one D1 batch, `unstable_cache` tag `catalog`, 1 h) → types +
+    helpers in `src/lib/catalog.ts` (`catalogIndex`, `portraitFirst`, `describeSource`). Kit = `getKit()` (types in
+    `lib/kit-pages.ts`), clips = `getPackClips()` (`lib/clips.ts`), homepage picks = `getHomeFeatured()`.
+    `runAction()` calls `updateTag("catalog")` after every admin action. Pages: ISR `revalidate = 3600`.
+  - Client parts get categories from `SiteDataProvider` / `useSiteData()` (`site/site-data.tsx`, set in `SiteShell`).
+  - Search = JSON index `/api/search-index` (static, 1 h) + `useSearchIndex()` (fetched once, only when a search opens).
+  - A title is on the site only with ≥ 1 published pack (`listed()`); `/source` and `/pack` 404 otherwise.
+    `[category]` has `dynamicParams = false` (unknown top-level paths = real 404).
+  - Creators: L4 Team (all owners) is always listed; other uploaders = `<name>-<6 chars of id>`, all verified (our default).
+  - Kit audio is public to listen: `/api/kit/audio?id=` (`worker.ts` → `handleKitAudio`; published r2 audio only, Range,
+    1 day cache). Downloads stay demo until Phase 5.
+  - Views: `site/view-beacon.ts` (once per item per day per browser) → `/api/view` → `recordView` (bots + curl skipped).
+  - `npm run deploy` now ends with `scripts/refresh-catalog.mjs`: `next build` reads LOCAL D1, so it marks
+    `<BUILD_ID>/catalog` as revalidated in live D1 and every page rebuilds from live data on its first visit.
+  - SEO: `app/sitemap.ts`, `app/robots.ts` (no /admin, /account, /download, /api, /search).
+  - Deleted: `mock-data`, `mock-resources`, `mock-creators`, `mock-clips`, `mock-account`, `db/seed.ts`,
+    `scripts/media-sync.ts` and the `db:seed*` / `media:sync` scripts (seeding would wipe real uploads). Still mock:
+    `mock-promos` (sponsors, later phase) and `mock-download` (gateway settings, Phase 5). Account history / saved = empty.
+  - Local gotcha: `next start` keeps `.next/cache/fetch-cache` across builds (old catalog). Delete it before a QA build.
+  - Open with the client: TMDB token, ₹399 / $5 billing period (we assumed month), valid-download rules.
   - Ravish is `owner` on live until launch (set back to `user` then).
+- **▶ NEXT: Phase 5 (downloads)** per `docs/roadmap.md`: real `/download` gateway (admin settings instead of
+  `mock-download`), call `recordDownload()` when the file is really given, account history / saved packs.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

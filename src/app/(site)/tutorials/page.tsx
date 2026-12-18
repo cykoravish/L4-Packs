@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
-import { getResource, tutorialApps } from "@/lib/mock-resources";
+import { kitPages } from "@/lib/kit-pages";
+import { getKit } from "@/db/queries/site";
 import { KitHeader } from "@/components/site/kit";
 import { TutorialGrid } from "@/components/site/tutorial-grid";
 
-const resource = getResource("tutorials");
+const resource = kitPages.find((k) => k.id === "tutorials")!;
 
 export const metadata: Metadata = pageMeta({
   title: "Editing tutorials",
@@ -12,8 +13,12 @@ export const metadata: Metadata = pageMeta({
   path: "/tutorials",
 });
 
+// ISR: admin change pe "catalog" tag turant naya karta hai
+export const revalidate = 3600;
+
 // Creator kit → Tutorials (naya, client 5 Dec): admin YouTube links daalta hai, yahan cards + popup player
-export default function TutorialsPage() {
+export default async function Page() {
+  const kit = await getKit();
   return (
     <div className="pt-14">
       <KitHeader
@@ -21,13 +26,13 @@ export default function TutorialsPage() {
         title="Tutorials"
         text={resource.description}
         stats={[
-          { value: resource.count, label: "tutorials" },
-          { value: tutorialApps.length, label: "apps" },
+          { value: kit.tutorials.length, label: kit.tutorials.length === 1 ? "tutorial" : "tutorials" },
+          { value: new Set(kit.tutorials.map((t) => t.app)).size, label: "apps" },
           { value: "Beginner → Advanced", label: "" },
         ]}
       />
       <div className="shell mt-10">
-        <TutorialGrid />
+        <TutorialGrid tutorials={kit.tutorials} />
       </div>
     </div>
   );

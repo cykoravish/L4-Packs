@@ -12,7 +12,7 @@ export type Role = "user" | "creator" | "staff" | "owner";
 export type UserStatus = "active" | "suspended" | "banned";
 
 // Packs: har category ki alag permission (client, 15 Dec), scenepack + clip pack dono ke liye.
-// Key ka aakhri hissa = category id (categories table / mock-data)
+// Key ka aakhri hissa = category id (categories table)
 export const packPermissions = {
   "upload.pack.anime": "Anime",
   "upload.pack.movie": "Movies",

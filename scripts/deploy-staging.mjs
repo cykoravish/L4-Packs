@@ -7,3 +7,4 @@ const run = (cmd) => execSync(cmd, { stdio: "inherit", env: { ...process.env, NE
 
 run("npx opennextjs-cloudflare build --env staging");
 run("npx opennextjs-cloudflare deploy --env staging");
+run("node scripts/refresh-catalog.mjs --env staging");

@@ -1,12 +1,12 @@
 import Image from "next/image";
-import type { Pack } from "@/lib/mock-data";
+import type { Pack } from "@/lib/catalog";
 import { packKindLabel } from "@/lib/pack-meta";
 import { cn } from "@/lib/utils";
 
 // Source page ki list aur preview popup dono ke shared types / helpers
 // (alag file taaki dono ek doosre ko import na karein)
 
-/** Server se: pack + kitne ghante pehle aaya (sort ke liye; mock-data client bundle mein na aaye) */
+/** Server se: pack + kitne ghante pehle aaya (sort ke liye, render ke waqt ka) */
 export type ListPack = Pack & { hours: number };
 export type CharacterHead = {
   name: string;

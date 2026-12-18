@@ -6,19 +6,25 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { CfHeading, CharacterCard } from "@/components/site/cf";
 import { CategoryNav } from "@/components/site/category-nav";
-import { characterEntries } from "@/components/site/characters";
 import { TitleLibrary } from "@/components/site/title-library";
+import { getCatalog } from "@/db/queries/site";
+import { catalogIndex, portraitFirst } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
-import { categories, findCategoryBySlug, getSource, sourcesByCategory } from "@/lib/mock-data";
 import { cn, formatCount } from "@/lib/utils";
 
-// /anime, /movies, /series, /games … build pe prerender
-export function generateStaticParams() {
-  return categories.map((c) => ({ category: c.slug }));
+// /anime, /movies … (10 fixed categories; ids permissions + routes mein hain, isliye admin badal nahi sakta).
+// Build pe bante hain; deploy ke baad "catalog" tag naya hota hai (scripts/refresh-catalog.mjs), toh pehli visit
+// live D1 se dobara banati hai. Koi aur top-level path = asli 404 (dynamicParams false).
+export const revalidate = 3600;
+export const dynamicParams = false;
+export async function generateStaticParams() {
+  return (await getCatalog()).categories.map((c) => ({ category: c.slug }));
 }
 
+const findCategory = async (slug: string) => catalogIndex(await getCatalog()).findCategoryBySlug(slug);
+
 export async function generateMetadata({ params }: PageProps<"/[category]">): Promise<Metadata> {
-  const category = findCategoryBySlug((await params).category);
+  const category = await findCategory((await params).category);
   if (!category) return {};
   return pageMeta({
     title: `${category.plural} scenepacks & clip packs`,
@@ -30,21 +36,20 @@ export async function generateMetadata({ params }: PageProps<"/[category]">): Pr
 // Category page (naya design, 11 Dec): header (naam, numbers, is hafte ke top 5), category tabs,
 // top characters (Character First), phir saare titles ki library (search, daur, sort).
 export default async function CategoryPage({ params }: PageProps<"/[category]">) {
-  const category = findCategoryBySlug((await params).category);
+  const catalog = await getCatalog();
+  const category = catalogIndex(catalog).findCategoryBySlug((await params).category);
   // koi bhi aur top-level path jo asli page nahi, yahan aata hai
   if (!category) notFound();
 
-  const titles = sourcesByCategory(category.id).sort((a, b) => b.downloads - a.downloads);
-  const top = titles.slice(0, 5);
+  const titles = catalogIndex(catalog).sourcesByCategory(category.id).sort((a, b) => b.downloads - a.downloads);
+  const top = [...titles].sort((a, b) => b.week - a.week || b.downloads - a.downloads).slice(0, 5);
+  const topValue = (s: (typeof titles)[number]) => (top[0]?.week ? s.week : s.downloads);
   const lead = titles[0];
   const characterCount = titles.reduce((n, s) => n + s.characters.length, 0);
   const downloads = titles.reduce((n, s) => n + s.downloads, 0);
   // Is category ke characters: asli portrait wale pehle (poster wale baad mein)
-  const own = characterEntries().filter((c) => getSource(c.sourceSlug).category === category.id);
-  const topCharacters = [
-    ...own.filter((c) => c.image !== getSource(c.sourceSlug).poster),
-    ...own.filter((c) => c.image === getSource(c.sourceSlug).poster),
-  ].slice(0, 6);
+  const own = new Set(titles.map((s) => s.slug));
+  const topCharacters = portraitFirst(catalog.characters.filter((c) => own.has(c.sourceSlug))).slice(0, 6);
   const group = category.groupLabel.toLowerCase();
 
   const stats = [
@@ -114,10 +119,10 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
                           <span className="block truncate text-[13.5px] font-semibold text-white/90 group-hover:text-white">{s.title}</span>
                           {/* Patli bar: #1 ke mukable kitne downloads */}
                           <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/[0.06]">
-                            <span className="block h-full rounded-full bg-accent-400/70" style={{ width: `${Math.max(8, (s.downloads / top[0].downloads) * 100)}%` }} />
+                            <span className="block h-full rounded-full bg-accent-400/70" style={{ width: `${Math.max(8, (topValue(s) / Math.max(1, topValue(top[0]))) * 100)}%` }} />
                           </span>
                         </span>
-                        <span className="w-11 text-right font-mono text-[11px] text-white/50">{formatCount(s.downloads)}</span>
+                        <span className="w-11 text-right font-mono text-[11px] text-white/50">{formatCount(topValue(s))}</span>
                       </Link>
                     </li>
                   ))}

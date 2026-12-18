@@ -37,6 +37,8 @@ export const partLength = (size: number, n: number) => (n < partCount(size) ? PA
 export const PART_PATH = "/api/upload/part";
 /** Private file ka preview (signed link), yeh bhi worker.ts seedha deta hai */
 export const FILE_PATH = "/api/upload/file";
+/** Site ka audio player (published kit audio) */
+export const AUDIO_PATH = "/api/kit/audio";
 /** Ek start call mein itni files */
 export const MAX_START = 50;
 

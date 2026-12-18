@@ -1,4 +1,4 @@
-import type { PackType, SourceStatus } from "@/lib/mock-data";
+import type { PackType, SourceStatus } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 const statusStyles: Record<SourceStatus, { label: string; className: string }> = {

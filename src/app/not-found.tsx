@@ -3,17 +3,17 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { SiteShell } from "@/components/layout/site-shell";
 import { CategoryNav } from "@/components/site/category-nav";
 import { CharacterSearch } from "@/components/site/character-search";
-import { characterEntries } from "@/components/site/characters";
 import { CfHeading, CharacterCard } from "@/components/site/cf";
-import { getSource, trendingSearches } from "@/lib/mock-data";
+import { getCatalog } from "@/db/queries/site";
+import { portraitFirst } from "@/lib/catalog";
+import { popularNames } from "@/lib/search";
 
 // Root not-found (site) layout ke bahar render hota hai, isliye SiteShell khud lagata hai.
 // Naya design (12 Dec): editor wala "missing frame" (timecode 00:04:04, timeline mein khaali jagah),
 // hero wali search, phir trending characters + categories taaki visitor site pe hi rahe.
-export default function NotFound() {
-  const trending = characterEntries()
-    .filter((c) => c.image !== getSource(c.sourceSlug).poster)
-    .slice(0, 6);
+export default async function NotFound() {
+  const { characters } = await getCatalog();
+  const trending = portraitFirst(characters).slice(0, 6);
 
   return (
     <SiteShell>
@@ -52,7 +52,7 @@ export default function NotFound() {
           </p>
 
           <div className="cfh-in mt-8 w-full max-w-2xl [animation-delay:160ms]">
-            <CharacterSearch chips={trendingSearches.slice(0, 4)} />
+            <CharacterSearch chips={popularNames(characters, 4)} />
           </div>
 
           <div className="cfh-in mt-6 flex flex-wrap justify-center gap-2 [animation-delay:200ms]">
@@ -66,6 +66,7 @@ export default function NotFound() {
         </section>
 
         <div className="mt-20 space-y-14">
+          {trending.length > 0 && (
           <section className="shell">
             <CfHeading title="Trending right now" text="Maybe you were looking for one of these." href="/trending" linkLabel="This week's chart" />
             <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
@@ -76,6 +77,7 @@ export default function NotFound() {
               ))}
             </ol>
           </section>
+          )}
           <section className="shell">
             <CfHeading title="Browse by category" />
             <div className="mt-5">

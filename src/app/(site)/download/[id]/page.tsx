@@ -3,21 +3,25 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DownloadGateway, type GatewayPack } from "@/components/site/download-gateway";
 import { rowTitle } from "@/components/site/pack-bits";
-import { findPack, getSource, latestPacks } from "@/lib/mock-data";
+import { getCatalog, getPackClips } from "@/db/queries/site";
+import { catalogIndex } from "@/lib/catalog";
 import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
-import { clipsFor } from "@/lib/mock-clips";
 import { promosFor } from "@/lib/mock-promos";
 import { hasClipLibrary } from "@/lib/pack-meta";
 import { DownloadSkeleton } from "@/components/ui/skeleton";
 
 // Download page (client spec §6): har request ek baar sponsor gateway se guzarti hai.
 // Kya download hoga (?clips=3,7,8) browser mein padha jaata hai, taaki page static rahe.
+// Gateway settings + limit abhi mock (Phase 5: admin settings + asli download).
+export const revalidate = 3600;
 export function generateStaticParams() {
-  return latestPacks.map((p) => ({ id: p.id }));
+  return [];
 }
 
+const findPack = async (id: string) => catalogIndex(await getCatalog()).findPack(id);
+
 export async function generateMetadata({ params }: PageProps<"/download/[id]">): Promise<Metadata> {
-  const pack = findPack((await params).id);
+  const pack = await findPack((await params).id);
   return {
     title: pack ? `Download ${pack.character} · ${rowTitle(pack)}` : "Download",
     // Download pages Google mein nahi chahiye
@@ -26,16 +30,16 @@ export async function generateMetadata({ params }: PageProps<"/download/[id]">):
 }
 
 export default async function DownloadPage({ params }: PageProps<"/download/[id]">) {
-  const pack = findPack((await params).id);
+  const pack = await findPack((await params).id);
   if (!pack) notFound();
 
-  const source = getSource(pack.sourceSlug);
   const library = hasClipLibrary(pack);
+  const clips = library ? await getPackClips(Number(pack.id)) : [];
   const info: GatewayPack = {
     id: pack.id,
     character: pack.character,
     title: rowTitle(pack),
-    sourceTitle: source.title,
+    sourceTitle: pack.sourceTitle,
     image: pack.image,
     thumb: pack.thumb,
     sizeGb: pack.sizeGb,
@@ -51,7 +55,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
       <Suspense fallback={<DownloadSkeleton />}>
         <DownloadGateway
           pack={info}
-          clips={library ? clipsFor(pack) : []}
+          clips={clips}
           promo={promosFor("download-gateway")[0] ?? null}
           settings={{ ...downloadSettings, usedDownloads: mockUsedDownloads }}
         />

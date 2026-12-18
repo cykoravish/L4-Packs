@@ -1,21 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { creators, type CreatorRole } from "@/lib/mock-creators";
-import { CreatorCard, totalsFor } from "./creator-bits";
+import type { Creator } from "@/lib/catalog";
+import { CreatorCard } from "./creator-bits";
 import { KitChip } from "./kit";
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
 
 type Sort = "downloads" | "packs" | "name";
-type Filter = "all" | "team" | CreatorRole | "verified";
+type Filter = "all" | "team" | "creator";
 
 /** /creators: search + role chips + sort, phir cards ka grid (rank = downloads ke hisaab se) */
-export function CreatorDirectory() {
+export function CreatorDirectory({ creators }: { creators: Creator[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("downloads");
 
-  const ranked = [...creators].sort((a, b) => totalsFor(b).downloads - totalsFor(a).downloads);
+  // Server se downloads ke hisaab se aate hain
+  const ranked = creators;
   const rankOf = new Map(ranked.map((c, i) => [c.slug, i + 1]));
 
   const q = query.trim().toLowerCase();
@@ -25,15 +26,14 @@ export function CreatorDirectory() {
         (!q || c.name.toLowerCase().includes(q)) &&
         (filter === "all" ||
           (filter === "team" && c.role !== "creator") ||
-          (filter === "creator" && c.role === "creator") ||
-          (filter === "verified" && c.verified)),
+          (filter === "creator" && c.role === "creator")),
     )
     .sort((a, b) =>
       sort === "name"
         ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
         : sort === "packs"
-          ? totalsFor(b).packs - totalsFor(a).packs
-          : totalsFor(b).downloads - totalsFor(a).downloads,
+          ? b.packs - a.packs
+          : b.downloads - a.downloads,
     );
 
   return (
@@ -57,7 +57,6 @@ export function CreatorDirectory() {
           <KitChip on={filter === "all"} onClick={() => setFilter("all")} label="Everyone" />
           <KitChip on={filter === "team"} onClick={() => setFilter("team")} label="L4 team" />
           <KitChip on={filter === "creator"} onClick={() => setFilter("creator")} label="Creators" />
-          <KitChip on={filter === "verified"} onClick={() => setFilter("verified")} label="Verified" />
         </div>
       </div>
 

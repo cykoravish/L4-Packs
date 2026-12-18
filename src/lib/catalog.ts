@@ -1,0 +1,213 @@
+import type { Resource } from "./kit-pages";
+
+/**
+ * Public site ka data (Phase 4): titles, characters, packs. Types + chhote helpers, browser aur server dono ke liye.
+ * Data D1 se db/queries/site.ts laata hai (cache ke saath); yahan koi data nahi, sirf shape.
+ * Pehle yahi shapes mock data mein the (Phase 4 se pehle), isliye naam wahi rakhe.
+ */
+
+export type CategoryId = "anime" | "movie" | "series" | "game" | "manga" | "sports" | "streamer" | "kpop" | "actor" | "celebrity";
+export type SourceStatus = "new" | "working" | "remaking";
+export type PackType = "scenepack" | "clippack";
+export type Quality = "4K" | "2K" | "1080p" | "REMUX";
+export type AudioTrack = "dub" | "sub";
+/** Files kahan hain: hamare R2 pe, ya bahar ka Mega / Google Drive link */
+export type PackHost = "r2" | "mega" | "drive";
+/** Scenepack ka type. "custom" pe uploader khud naam likhta hai (customType) */
+export type ScenepackType = "normal" | "parallel" | "custom";
+/** Clip pack ke clips ke saath kya kiya gaya. Scenepack hamesha raw */
+export type ClipProcessing = "raw" | "upscaled" | "interpolated" | "upscaled-interpolated";
+/** Clip pack: saare clips ek video mein (combined), ya har clip alag file (separate) */
+export type ClipFormat = "combined" | "separate";
+
+export type Category = {
+  id: CategoryId;
+  /** URL segment: /anime, /movies … */
+  slug: string;
+  label: string;
+  plural: string;
+  href: string;
+  description: string;
+  /** Kitne titles / packs site pe hain */
+  titles: number;
+  packs: number;
+  /** Title ke packs kis cheez se group hote hain: "Characters", asli logon mein "Roles" / "Moments" */
+  groupLabel: string;
+  /** Asli log: cards pe release year nahi dikhta */
+  people?: boolean;
+  /** Wide backdrop nahi hota: headers mein blurred poster */
+  ambient?: boolean;
+};
+
+export type Source = {
+  id: number;
+  slug: string;
+  title: string;
+  category: CategoryId;
+  /** Kuch titles ka saal nahi pata (admin ne khaali chhoda) */
+  year: number | null;
+  poster: string;
+  backdrop: string;
+  description: string;
+  /** Jin characters ke published packs hain, admin ke kram mein */
+  characters: string[];
+  packs: number;
+  downloads: number;
+  /** Pichle 7 din ke downloads (trending) */
+  week: number;
+  /** Usse pehle ke 7 din (chart mein upar / neeche) */
+  prevWeek: number;
+  status?: SourceStatus;
+};
+
+export type Pack = {
+  /** D1 ka id, URL mein /pack/<id> */
+  id: string;
+  character: string;
+  /** #c-<slug> anchor source page pe */
+  characterSlug: string;
+  sourceSlug: string;
+  sourceTitle: string;
+  category: CategoryId;
+  type: PackType;
+  quality: Quality;
+  sizeGb: number;
+  /** Sirf clip packs. Scenepack ek poori video hai, uska clip count nahi dikhta (client spec) */
+  clips?: number;
+  scenepackType?: ScenepackType;
+  customType?: string;
+  processing?: ClipProcessing;
+  format?: ClipFormat;
+  downloads: number;
+  /** Pichle 7 din ke downloads */
+  week: number;
+  /** "3h ago" (render ke waqt) */
+  ago: string;
+  /** Publish hone ka waqt (ms), "newest first" ke liye */
+  published: number;
+  /** 16:9 frame (pack rows, preview) */
+  thumb: string;
+  /** 2:3 character portrait (na ho toh title ka poster) */
+  image: string;
+  /** Preview video (R2 / media), na ho toh sirf thumb */
+  preview: string | null;
+  /** "S1 EP2", "S2", "Chapter 3"; films mein nahi */
+  season?: string;
+  audio?: AudioTrack;
+  /** "16:05" ("—" agar pata nahi) */
+  duration: string;
+  /** 0 = pata nahi */
+  fps: number;
+  /** Kisne cut kiya (creator ka naam) */
+  credit: string;
+  /** Uploader ka user id (stats ke liye) */
+  creatorId: string | null;
+  /** Credit kis creator profile pe jaata hai (/creators/<slug>); null = sirf naam (owner ne kisi aur ko credit diya) */
+  creatorSlug: string | null;
+  host: PackHost;
+  description: string;
+};
+
+/** Ek character (title ke andar), uske saare packs mila ke */
+export type CharacterEntry = {
+  key: string;
+  name: string;
+  sourceSlug: string;
+  sourceTitle: string;
+  image: string;
+  /** Asli character photo hai (title ka poster nahi) */
+  portrait: boolean;
+  packs: number;
+  downloads: number;
+  week: number;
+  href: string;
+  /** Pichle hafte se rank kitni badli (+ upar, - neeche) */
+  move: number;
+};
+
+export type CreatorRole = "official" | "staff" | "creator";
+
+/**
+ * Creator = jisne site pe kuch publish kiya (owner ki di upload permission se). Owner(s) ke uploads ek hi
+ * "L4 Team" profile mein (official). Har creator owner ka approved hai, isliye sab verified.
+ */
+export type Creator = {
+  slug: string;
+  name: string;
+  role: CreatorRole;
+  verified: boolean;
+  /** Discord avatar (L4 Team = L4 mark) */
+  image: string | null;
+  /** Bina avatar: is rang ka gola + pehla akshar */
+  hue: number;
+  packs: number;
+  /** Creator kit files (music, SFX …) */
+  kit: number;
+  downloads: number;
+};
+
+export const creatorRoleLabel: Record<CreatorRole, string> = { official: "Official", staff: "Staff", creator: "Creator" };
+export const L4_TEAM = { slug: "l4-team", name: "L4 Team" };
+
+export type Catalog = {
+  categories: Category[];
+  /** Saare published titles (packs wale aur bina packs ke dono); site pe sirf `listed()` wale */
+  sources: Source[];
+  /** Saare published packs, naye pehle */
+  packs: Pack[];
+  /** Characters jinke packs hain, sabse zyada downloads pehle */
+  characters: CharacterEntry[];
+  /** Creator kit ke 5 pages, published files ki ginti ke saath */
+  kits: Resource[];
+  /** Sabse zyada downloads pehle */
+  creators: Creator[];
+};
+
+/** Header / footer / mobile menu ko jitna chahiye (har page ke HTML mein jaata hai, isliye chhota) */
+export type SiteNav = { categories: Category[]; kits: Resource[] };
+
+export const characterSlug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+
+/** Bina poster wale title ke liye (admin poster chhod sakta hai) */
+export const FALLBACK_POSTER = "/poster-fallback.svg";
+
+export const packLabel = (p: Pick<Pack, "character" | "type">) => `${p.character} ${p.type === "scenepack" ? "Scenepack" : "Clip pack"}`;
+
+/** "Anime · 2023", asli logon pe sirf "Actor" */
+export const sourceLine = (s: Pick<Source, "year">, c: Pick<Category, "label" | "people">) => (c.people || !s.year ? c.label : `${c.label} · ${s.year}`);
+
+/** Title ke liye likha description na ho toh */
+export const describeSource = (s: Pick<Source, "packs" | "characters">) =>
+  s.characters.length
+    ? `${s.packs} ${s.packs === 1 ? "pack" : "packs"} of ${s.characters.slice(0, 3).join(", ")}${s.characters.length > 3 ? " and more" : ""}, cut clean and ready to edit.`
+    : "Packs for this title are on the way.";
+
+/** Catalog ke upar ke chhote lookups (server pages ke liye; ek baar bana ke reuse) */
+export function catalogIndex(c: Catalog) {
+  const sourceBySlug = new Map(c.sources.map((s) => [s.slug, s]));
+  const packById = new Map(c.packs.map((p) => [p.id, p]));
+  const categoryById = new Map(c.categories.map((k) => [k.id, k]));
+  return {
+    findSource: (slug: string) => sourceBySlug.get(slug),
+    findPack: (id: string) => packById.get(id),
+    findCategoryBySlug: (slug: string) => c.categories.find((k) => k.slug === slug),
+    getCategory: (id: CategoryId) => categoryById.get(id)!,
+    /** Site pe dikhne wale titles: kam se kam ek pack ho */
+    listed: () => c.sources.filter((s) => s.packs > 0),
+    sourcesByCategory: (id: CategoryId) => c.sources.filter((s) => s.category === id && s.packs > 0),
+    packsForSource: (slug: string) => c.packs.filter((p) => p.sourceSlug === slug),
+    /** Usi category ke dusre titles, sabse zyada downloads pehle */
+    relatedSources: (s: Source, limit = 12) =>
+      c.sources
+        .filter((o) => o.category === s.category && o.slug !== s.slug && o.packs > 0)
+        .sort((a, b) => b.downloads - a.downloads)
+        .slice(0, limit),
+  };
+}
+
+/** Asli photo wale characters pehle (cards achhe dikhte hain), baaki unke baad: order downloads ka hi rehta hai */
+export const portraitFirst = (list: CharacterEntry[]) => [...list.filter((c) => c.portrait), ...list.filter((c) => !c.portrait)];

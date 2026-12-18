@@ -1,10 +1,19 @@
-import { characterSlug, getCategory, getSource, packs, sources, trending, type Pack, type Source } from "./mock-data";
+import { packLabel, sourceLine, type Category, type CharacterEntry, type Pack, type Source } from "./catalog";
 import { formatCount } from "./utils";
 
 /**
- * Client-side search over the mock data — shared by the Ctrl+K palette and the /search page.
- * Phase E replaces this with a Postgres full-text + pg_trgm query.
+ * Search (Ctrl+K palette, /search page, hero search, request box). Browser mein chalta hai, ek index pe:
+ * `/api/search-index` (cached JSON, admin change pe naya) → `useSearchIndex()` (components/site/search-index.ts).
+ * Prefix match pehle, phir downloads. Typo tolerance nahi (SQLite FTS5 baad mein, jab data bahut ho).
  */
+
+export type SearchIndex = {
+  categories: Category[];
+  /** Sirf wo titles jinke packs hain */
+  titles: Source[];
+  characters: CharacterEntry[];
+  packs: Pack[];
+};
 
 export type SearchGroup = "Titles" | "Characters" | "Packs";
 
@@ -20,70 +29,74 @@ export type SearchResult = {
 
 const normalise = (text: string) => text.trim().toLowerCase();
 
-/** 0 when the text (or one of its words) starts with the query, 1 otherwise — prefix matches first. */
+/** Text (ya uska koi word) query se shuru ho toh 0, warna 1: prefix matches pehle */
 const rank = (text: string, q: string) =>
   text.toLowerCase().startsWith(q) || text.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) ? 0 : 1;
 
-export const packLabel = (p: Pack) => `${p.character} ${p.type === "scenepack" ? "Scenepack" : "Clip pack"}`;
-
-const titleResult = (s: Source): SearchResult => ({
-  id: `t-${s.slug}`,
-  group: "Titles",
-  title: s.title,
-  subtitle: getCategory(s.category).people ? getCategory(s.category).label : `${getCategory(s.category).label} · ${s.year}`,
-  image: s.poster,
-  href: `/source/${s.slug}`,
-  meta: `${s.packs} packs`,
-});
-
-export function searchTitles(query: string, limit = Infinity): SearchResult[] {
+/** Titles, naam pe. Khaali query = is hafte ke top titles */
+export function searchTitles(index: SearchIndex, query: string, limit = Infinity): Source[] {
   const q = normalise(query);
-  if (!q) return trending.slice(0, limit).map(titleResult);
-  return sources
+  if (!q) return [...index.titles].sort((a, b) => b.week - a.week || b.downloads - a.downloads).slice(0, limit);
+  return index.titles
     .filter((s) => s.title.toLowerCase().includes(q))
-    .sort((a, b) => rank(a.title, q) - rank(b.title, q))
-    .slice(0, limit)
-    .map(titleResult);
+    .sort((a, b) => rank(a.title, q) - rank(b.title, q) || b.downloads - a.downloads)
+    .slice(0, limit);
 }
 
-export function searchCharacters(query: string, limit = Infinity): SearchResult[] {
+/**
+ * Characters, naam pe: jo naam se shuru ho woh pehle, phir downloads.
+ * Anime + manga dono mein same character (Gojo, Gon) ek hi baar: zyada downloads wala.
+ */
+export function searchCharacterEntries(index: SearchIndex, query: string): CharacterEntry[] {
   const q = normalise(query);
   if (!q) return [];
-  return sources
-    .flatMap((s) => s.characters.map((name) => ({ name, s })))
-    .filter(({ name }) => name.toLowerCase().includes(q))
-    .sort((a, b) => rank(a.name, q) - rank(b.name, q))
-    .slice(0, limit)
-    .map(({ name, s }) => ({
-      id: `c-${s.slug}-${name}`,
-      group: "Characters",
-      title: name,
-      subtitle: s.title,
-      image: s.poster,
-      // jumps to that character's group on the source page
-      href: `/source/${s.slug}#c-${characterSlug(name)}`,
-    }));
+  return index.characters
+    .filter((c) => c.name.toLowerCase().includes(q))
+    .sort((a, b) => rank(a.name, q) - rank(b.name, q) || b.downloads - a.downloads)
+    .filter((c, i, list) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
 }
 
-export function searchPacks(query: string, limit = Infinity): SearchResult[] {
+/** Packs, character ya title ke naam pe */
+export function searchPacks(index: SearchIndex, query: string, limit = Infinity): Pack[] {
   const q = normalise(query);
   if (!q) return [];
-  return packs
-    .filter((p) => p.character.toLowerCase().includes(q) || getSource(p.sourceSlug).title.toLowerCase().includes(q))
+  return index.packs
+    .filter((p) => p.character.toLowerCase().includes(q) || p.sourceTitle.toLowerCase().includes(q))
     .sort((a, b) => rank(a.character, q) - rank(b.character, q) || b.downloads - a.downloads)
-    .slice(0, limit)
-    .map((p) => ({
-      id: `p-${p.id}`,
-      group: "Packs",
-      title: packLabel(p),
-      subtitle: `${getSource(p.sourceSlug).title} · ${p.quality} · ${p.sizeGb} GB`,
-      image: p.image,
-      href: `/pack/${p.id}`,
-      meta: `${formatCount(p.downloads)} dl`,
-    }));
+    .slice(0, limit);
 }
 
-/** Palette results: a few of each group (trending titles when the query is empty). */
-export function quickSearch(query: string, perGroup = 5): SearchResult[] {
-  return [...searchTitles(query, perGroup), ...searchCharacters(query, perGroup), ...searchPacks(query, perGroup)];
+/** Hero search ka dropdown: thode characters, titles, packs ek list mein */
+export function quickSearch(index: SearchIndex, query: string, perGroup = 5): SearchResult[] {
+  const categoryById = new Map(index.categories.map((c) => [c.id, c]));
+  const titles = searchTitles(index, query, perGroup).map<SearchResult>((s) => {
+    const c = categoryById.get(s.category);
+    return {
+      id: `t-${s.slug}`,
+      group: "Titles",
+      title: s.title,
+      subtitle: c ? sourceLine(s, c) : "",
+      image: s.poster,
+      href: `/source/${s.slug}`,
+      meta: `${s.packs} packs`,
+    };
+  });
+  const characters = searchCharacterEntries(index, query)
+    .slice(0, perGroup)
+    .map<SearchResult>((c) => ({ id: `c-${c.key}`, group: "Characters", title: c.name, subtitle: c.sourceTitle, image: c.image, href: c.href, meta: `${c.packs} packs` }));
+  const packs = searchPacks(index, query, perGroup).map<SearchResult>((p) => ({
+    id: `p-${p.id}`,
+    group: "Packs",
+    title: packLabel(p),
+    subtitle: `${p.sourceTitle} · ${p.quality} · ${p.sizeGb} GB`,
+    image: p.image,
+    href: `/pack/${p.id}`,
+    meta: `${formatCount(p.downloads)} dl`,
+  }));
+  return [...characters, ...titles, ...packs];
+}
+
+/** Search box ke "popular" chips: is hafte ke top characters ke naam (ek naam ek baar) */
+export function popularNames(characters: CharacterEntry[], n: number) {
+  return [...new Set(characters.map((c) => c.name))].slice(0, n);
 }

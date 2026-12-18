@@ -2,19 +2,18 @@ import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { StatusBadge } from "@/components/ui/badges";
-import { posterFrameClass } from "@/components/ui/poster-card";
-import { getCategory, type Source } from "@/lib/mock-data";
+import { posterFrameClass } from "@/components/ui/poster-frame";
+import type { Category, Source } from "@/lib/catalog";
 import { cn, formatCount } from "@/lib/utils";
 
 // Pack page ka source section (client, 12 Dec): poster, naam, year, category + "View all packs" button.
 // "aside" = 2xl+ pe left column (sticky), "strip" = chhote screens pe ek patli horizontal card.
 // Morph name yahan nahi lagate: dono layouts ek saath DOM mein hain (ek hidden), duplicate naam transition tod deta.
-export function SourceCard({ source, packs, layout, className }: { source: Source; packs: number; layout: "aside" | "strip"; className?: string }) {
-  const category = getCategory(source.category);
+export function SourceCard({ source, category, packs, layout, className }: { source: Source; category: Category; packs: number; layout: "aside" | "strip"; className?: string }) {
   const href = `/source/${source.slug}`;
   const facts = [
     { label: "Category", value: category.label },
-    { label: category.people ? "Active since" : "Released", value: String(source.year) },
+    { label: category.people ? "Active since" : "Released", value: source.year ? String(source.year) : "—" },
     { label: category.groupLabel, value: String(source.characters.length) },
     { label: "Downloads", value: formatCount(source.downloads) },
   ];
@@ -57,7 +56,7 @@ export function SourceCard({ source, packs, layout, className }: { source: Sourc
           <p className="mt-1 truncate font-mono text-[11px] text-white/45">
             {/* Phone pe category nahi (upar "From the anime" mein hai), warna "14 packs" kat jaata */}
             <span className="max-sm:hidden">{category.label} · </span>
-            {source.year} · {packs} packs
+            {source.year ? `${source.year} · ` : ""}{packs} packs
           </p>
         </div>
         {button}

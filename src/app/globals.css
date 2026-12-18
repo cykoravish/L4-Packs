@@ -265,14 +265,7 @@ body {
 
 }
 
-/* Audio rows: waveform audio ki length tak bharta hai, aur "now playing" bars uchhalte hain */
-.wave-progress {
-  animation: wave-progress var(--wave-duration, 30s) linear forwards;
-}
-@keyframes wave-progress {
-  from { width: 0; }
-  to { width: 100%; }
-}
+/* Audio rows: "now playing" bars uchhalte hain */
 .eq-bar {
   height: 30%;
   animation: eq 0.9s ease-in-out infinite alternate;
@@ -556,10 +549,6 @@ body {
   ::view-transition-group(*) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
-  }
-  /* waveform progress motion nahi, time dikhata hai: isko clip ki asli length tak chalne do */
-  .wave-progress {
-    animation-duration: var(--wave-duration, 30s) !important;
   }
 }
 

@@ -1,4 +1,6 @@
 import "server-only";
+import { updateTag } from "next/cache";
+import { CATALOG_TAG } from "@/db/queries/site";
 import { ActionError, requireFresh, requireUser, type Actor } from "./guard";
 
 /** Admin ke har server action ka jawab. `value`: jab page ko kuch wapas chahiye (jaise naye source ka slug) */
@@ -18,6 +20,9 @@ export async function runAction<T = undefined>(
     const actor = await requireUser();
     if (fresh) requireFresh(actor);
     const done = await job(actor);
+    // Public site ka cache turant purana (Phase 4): approve, edit, hide, homepage picks… sab agli visit pe dikhe.
+    // Har action pe, kyunki kaunsa action site badalta hai yeh yaad rakhna galti ka rasta hai; sasta hai.
+    updateTag(CATALOG_TAG);
     return typeof done === "string" ? { ok: true, message: done } : { ok: true, ...done };
   } catch (e) {
     if (e instanceof ActionError) return { ok: false, code: e.code, message: e.message };

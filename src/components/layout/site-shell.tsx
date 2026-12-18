@@ -6,15 +6,19 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { TiltLayer } from "@/components/ui/tilt-layer";
 import { ImageLoadLayer } from "@/components/ui/image-load-layer";
+import { SiteDataProvider } from "@/components/site/site-data";
+import { getSiteNav } from "@/db/queries/site";
 
 /**
  * Public site ka chrome, har page ke around (admin panel ka layout baad mein alag hoga).
  * 11 Dec: naya design (Concept C). Header fixed hai: naye pages upar `pt-14` chhodte hain,
  * purane pages (abhi redesign baaki) ka apna bada top padding pehle se hai.
  */
-export function SiteShell({ children }: { children: React.ReactNode }) {
+export async function SiteShell({ children }: { children: React.ReactNode }) {
+  // Categories (admin naam badal sakta hai) + kit ginti, header / footer / cards ke liye (Phase 4)
+  const nav = await getSiteNav();
   return (
-    <>
+    <SiteDataProvider value={nav}>
       <CfBackground />
       <NavProgress />
       <SiteHeader />
@@ -27,6 +31,6 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <TiltLayer />
       <ImageLoadLayer />
       <MorphLayer />
-    </>
+    </SiteDataProvider>
   );
 }

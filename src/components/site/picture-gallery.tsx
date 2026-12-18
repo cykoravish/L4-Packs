@@ -4,8 +4,12 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download, Maximize2, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { getCategory } from "@/lib/mock-data";
-import { pictureCategories, pictures, type Picture, type PictureKind } from "@/lib/mock-resources";
+import type { KitPicture } from "@/lib/kit-pages";
+import { useSiteData } from "./site-data";
+import { countView } from "./view-beacon";
+
+type Picture = KitPicture;
+type PictureKind = KitPicture["kind"];
 import { cn, formatCount } from "@/lib/utils";
 import { KitChip, KitToolbar } from "./kit";
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
@@ -20,7 +24,10 @@ const kindLabels: ["all" | PictureKind, string][] = [
  * /pictures: masonry gallery (16:9 stills + 2:3 wallpapers mile hue), upar toolbar (search, type,
  * category). Click = bada view (native dialog) ←/→ ke saath. Download abhi demo hai.
  */
-export function PictureGallery({ limit }: { limit?: number }) {
+export function PictureGallery({ pictures, limit }: { pictures: Picture[]; limit?: number }) {
+  const { categories } = useSiteData();
+  // Sirf wahi categories jinki pictures hain
+  const pictureCategories = categories.filter((c) => pictures.some((p) => p.category === c.id));
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"all" | PictureKind>("all");
   const [category, setCategory] = useState("all");
@@ -62,7 +69,10 @@ export function PictureGallery({ limit }: { limit?: number }) {
             <button
               key={p.id}
               type="button"
-              onClick={() => setOpenId(p.id)}
+              onClick={() => {
+                setOpenId(p.id);
+                countView("resource", p.id);
+              }}
               aria-label={`Open ${p.title}`}
               suppressHydrationWarning
               className={cn(
@@ -76,11 +86,11 @@ export function PictureGallery({ limit }: { limit?: number }) {
                 alt=""
                 fill
                 sizes={p.kind === "still" ? "(min-width: 1024px) 25vw, 50vw" : "(min-width: 1024px) 20vw, 50vw"}
-                className={cn("object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105", getCategory(p.category).people && "object-top")}
+                className={cn("object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105", p.people && "object-top")}
               />
               <span className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/10 to-transparent p-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 max-md:opacity-100 max-md:from-black/70">
                 <span className="truncate text-[13px] font-semibold text-white">{p.title}</span>
-                <span className="mt-0.5 font-mono text-[10px] text-white/60 max-sm:hidden">{p.resolution} · {p.size}</span>
+                <span className="mt-0.5 font-mono text-[10px] text-white/60 max-sm:hidden">{[p.resolution, p.size].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 max-md:hidden">
                 <Maximize2 className="size-3.5" />
@@ -90,8 +100,10 @@ export function PictureGallery({ limit }: { limit?: number }) {
         </div>
       ) : (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-          <p className="font-display text-[18px] font-bold text-white">No pictures match</p>
-          <button
+          {/* Abhi ek bhi file nahi: filter ka button bekaar hai */}
+          <p className="font-display text-[18px] font-bold text-white">{pictures.length === 0 ? "Nothing here yet" : "No pictures match"}</p>
+          {pictures.length === 0 && <p className="mt-1.5 text-[13.5px] text-white/50">New files drop here soon.</p>}
+          {pictures.length > 0 && (<button
             type="button"
             onClick={() => {
               setQuery("");
@@ -101,7 +113,7 @@ export function PictureGallery({ limit }: { limit?: number }) {
             className="mt-5 inline-flex h-9 items-center rounded-xl border border-white/12 px-4 text-[13px] text-white/80 hover:border-white/25 hover:text-white"
           >
             Clear filters
-          </button>
+          </button>)}
         </div>
       )}
 
@@ -155,7 +167,7 @@ function PictureDialog({ picture, onClose, onStep, position }: { picture: Pictur
       {p && (
         <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0e0f10]">
           <div key={p.id} className={cn("cfs-swap relative mx-auto bg-black", p.kind === "still" ? "aspect-video w-full" : "aspect-[2/3] h-[min(70svh,780px)] max-w-full")}>
-            <Image src={p.image} alt={p.title} fill sizes="(min-width: 1100px) 1100px, 100vw" className={cn("object-contain", getCategory(p.category).people && "object-top")} />
+            <Image src={p.image} alt={p.title} fill sizes="(min-width: 1100px) 1100px, 100vw" className={cn("object-contain", p.people && "object-top")} />
             <button type="button" onClick={onClose} aria-label="Close" className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-black/60 text-white/80 backdrop-blur-sm hover:text-white">
               <X className="size-4" />
             </button>
@@ -164,7 +176,7 @@ function PictureDialog({ picture, onClose, onStep, position }: { picture: Pictur
             <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
               <p className="truncate font-display text-[17px] font-bold tracking-[-0.015em]">{p.title}</p>
               <p className="mt-1 font-mono text-[11px] text-white/50">
-                {p.resolution} · {p.size} · ↓ {formatCount(p.downloads)} ·{" "}
+                {[p.resolution, p.size].filter(Boolean).join(" · ")} · ↓ {formatCount(p.downloads)} ·{" "}
                 <Link href={`/source/${p.sourceSlug}`} className="text-white/70 underline-offset-2 hover:text-accent-300 hover:underline">
                   {p.sourceTitle} packs
                 </Link>

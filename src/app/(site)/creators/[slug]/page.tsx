@@ -1,21 +1,35 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CfHeading } from "@/components/site/cf";
-import { CreatorAvatar, CreatorCard, RoleChip, totalsFor, VerifiedBadge } from "@/components/site/creator-bits";
+import { CreatorAvatar, CreatorCard, RoleChip, VerifiedBadge } from "@/components/site/creator-bits";
 import { CreatorPacks } from "@/components/site/creator-packs";
-import { creators, findCreator } from "@/lib/mock-creators";
+import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
 import { formatCount } from "@/lib/utils";
 
+export const revalidate = 3600;
 export function generateStaticParams() {
-  return creators.map((c) => ({ slug: c.slug }));
+  return [];
+}
+
+/**
+ * Slug = naam + id ka tukda ("ravi-cuts-nv9t2h"). Naam badla toh purana link bhi id ke tukde se mil jaata hai
+ * (`moved` = naya slug, page wahan bhej deta hai).
+ */
+async function findCreator(slug: string) {
+  const { creators, packs } = await getCatalog();
+  const exact = creators.find((c) => c.slug === slug);
+  const tail = slug.slice(slug.lastIndexOf("-") + 1);
+  const creator = exact ?? (tail.length === 6 ? creators.find((c) => c.slug.endsWith(`-${tail}`)) : undefined);
+  if (!creator) return null;
+  return { creator, creators, moved: !exact, packs: packs.filter((p) => p.creatorSlug === creator.slug) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/creators/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const c = findCreator(slug);
+  const c = (await findCreator(slug))?.creator;
   if (!c) return {};
   return pageMeta({
     title: `${c.name} · Creator`,
@@ -30,9 +44,11 @@ export async function generateMetadata({ params }: PageProps<"/creators/[slug]">
  */
 export default async function CreatorPage({ params }: PageProps<"/creators/[slug]">) {
   const { slug } = await params;
-  const creator = findCreator(slug);
-  if (!creator) notFound();
-  const t = totalsFor(creator);
+  const found = await findCreator(slug);
+  if (!found) notFound();
+  if (found.moved) permanentRedirect(`/creators/${found.creator.slug}`);
+  const { creator, creators, packs } = found;
+  const t = creator;
   const others = creators.filter((c) => c.slug !== creator.slug).slice(0, 4);
 
   return (
@@ -83,9 +99,10 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[slug
       </header>
 
       <section className="shell cfh-in mt-10 [animation-delay:120ms]">
-        <CreatorPacks name={creator.name} />
+        <CreatorPacks name={creator.name} packs={packs} />
       </section>
 
+      {others.length > 0 && (
       <section className="shell mt-20">
         <CfHeading title="More creators" href="/creators" linkLabel="All creators" />
         <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -96,6 +113,7 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[slug
           ))}
         </ul>
       </section>
+      )}
     </div>
   );
 }

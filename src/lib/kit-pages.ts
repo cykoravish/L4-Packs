@@ -1,0 +1,109 @@
+import type { CategoryId } from "./catalog";
+import type { KitKind } from "./kit-rules";
+
+/**
+ * Creator kit ke 5 public pages (nav, homepage, /resources). Naam + text yahin, ginti D1 se
+ * (db/queries/site.ts `getCatalog().kitCounts`). URL id ("voice-lines") aur DB kind ("voice-line") alag hain.
+ */
+export type ResourceId = "voice-lines" | "music" | "sfx" | "pictures" | "tutorials";
+
+export type Resource = {
+  id: ResourceId;
+  kind: KitKind;
+  label: string;
+  href: string;
+  description: string;
+  count: number;
+};
+
+export const kitPages: Omit<Resource, "count">[] = [
+  {
+    id: "voice-lines",
+    kind: "voice-line",
+    label: "Voice lines",
+    href: "/voice-lines",
+    description: "Iconic lines from anime, movies, series and games, clipped clean with no music under them.",
+  },
+  { id: "music", kind: "music", label: "Music", href: "/music", description: "Phonk, funk, slowed and film scores: the audio edits are built on." },
+  { id: "sfx", kind: "sfx", label: "SFX", href: "/sfx", description: "Whooshes, impacts, risers and transitions, sorted into folders." },
+  { id: "pictures", kind: "picture", label: "Pictures", href: "/pictures", description: "HD stills and wallpapers for thumbnails, covers and intros." },
+  { id: "tutorials", kind: "tutorial", label: "Tutorials", href: "/tutorials", description: "Hand-picked video tutorials to level up your edits." },
+];
+
+export const withCounts = (counts: Partial<Record<KitKind, number>>): Resource[] => kitPages.map((k) => ({ ...k, count: counts[k.kind] ?? 0 }));
+
+/* ---------------- Public pages ka data (db/queries/site.ts getKit) ---------------- */
+
+/** Music genre, SFX folder, tutorial app (admin ke kit_groups) */
+export type KitGroup = { id: string; label: string };
+
+/** Music / SFX / voice lines ki ek row */
+export type KitAudio = {
+  id: string;
+  title: string;
+  /** Music mein artist, SFX mein folder, voice lines mein character */
+  subtitle: string;
+  /** Title ke neeche chhote tags, jaise "PHONK" */
+  tags: string[];
+  seconds: number;
+  /** "4.2 MB" */
+  size: string;
+  credit: string;
+  ago: string;
+  /** Publish ka waqt (ms), "Newest" sort ke liye */
+  published: number;
+  downloads: number;
+  /** Voice lines: character ki photo (na ho toh title ka poster) */
+  image?: string;
+  /** Asli waveform (0-100), upload pe bani; purani files pe nahi */
+  peaks: number[] | null;
+  /** Player ka audio; Mega / Drive wali files ka nahi (sirf download) */
+  src: string | null;
+  /** Music: genre id, SFX: folder id */
+  group: string | null;
+  /** Voice lines: kis title + character ki */
+  source?: { slug: string; title: string; poster: string; category: CategoryId; listed: boolean };
+  character?: string;
+};
+
+export type KitPicture = {
+  id: string;
+  title: string;
+  sourceSlug: string;
+  sourceTitle: string;
+  category: CategoryId;
+  people: boolean;
+  kind: "still" | "wallpaper";
+  image: string;
+  /** "3840 × 2160" */
+  resolution: string;
+  size: string;
+  ago: string;
+  downloads: number;
+};
+
+export type TutorialLevel = "Beginner" | "Intermediate" | "Advanced";
+
+export type KitTutorial = {
+  id: string;
+  title: string;
+  /** App ka naam ("After Effects") */
+  app: string;
+  level: TutorialLevel;
+  /** "12:40", "" agar pata nahi */
+  duration: string;
+  channel: string;
+  image: string;
+  /** YouTube video id (popup player) */
+  videoId: string;
+  ago: string;
+};
+
+export type KitData = {
+  music: KitAudio[];
+  sfx: KitAudio[];
+  voice: KitAudio[];
+  pictures: KitPicture[];
+  tutorials: KitTutorial[];
+  groups: { music: KitGroup[]; sfx: KitGroup[]; tutorial: KitGroup[] };
+};

@@ -1,4 +1,4 @@
-import type { ClipProcessing, Pack } from "@/lib/mock-data";
+import type { ClipProcessing, Pack } from "@/lib/catalog";
 
 // Pack ki info ke labels, ek hi jagah (client spec 10 Dec: docs/pack-system-spec.md).
 // Scenepack aur clip pack alag info dikhate hain, isliye har component yahin se label le.
@@ -54,7 +54,7 @@ export function clipsLabel(p: Pick<Pack, "clips" | "format">) {
 export function packSpecs(p: Pack, opts: { downloads: string }): [label: string, value: string][] {
   const tail: [string, string][] = [
     ["Quality", p.quality],
-    ["FPS", `${p.fps}`],
+    ["FPS", p.fps ? `${p.fps}` : "—"],
     ["Length", p.duration],
     ["Size", `${p.sizeGb} GB`],
   ];

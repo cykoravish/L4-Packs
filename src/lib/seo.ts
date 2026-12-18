@@ -26,6 +26,8 @@ type OgImage = { url: string; width?: number; height?: number; alt?: string };
  * aur TMDB "original" kai baar 500 KB+ hoti hai.
  */
 export function ogImage(src: string, alt: string): OgImage {
+  // Apni static file (jaise bina poster wale title ka fallback SVG): preview mein site ka banner
+  if (src.startsWith("/") && !src.startsWith("/media/")) return DEFAULT_OG_IMAGE;
   const r2 = mediaOg(src);
   if (r2) return { url: r2, width: 1200, height: 630, alt };
   return { url: src.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+\//, "$1w780/"), alt };

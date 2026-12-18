@@ -199,19 +199,43 @@ export async function handleFile(req: Request, env: Env): Promise<Response> {
     "key" in t
       ? t.key
       : (await env.DB.prepare("SELECT file_key AS key FROM pack_clips WHERE pack_id = ?1 AND number = ?2").bind(t.pack, Number(params.get("n")) || 0).first<{ key: string }>())?.key;
-  const head = key ? await env.FILES.head(key) : null;
-  if (!key || !head) return new Response("File not found.", { status: 404 });
+  if (!key) return new Response("File not found.", { status: 404 });
+  const name = params.has("dl") ? `l4-${"pack" in t ? `${t.pack}-${Number(params.get("n"))}` : "file"}` : null;
+  return serveKey(req, env, key, { cache: "private, max-age=3600", download: name });
+}
+
+/**
+ * Site ke player ke liye: published music / SFX / voice line ka audio (?id=<resource id>). Sunna sabke liye khula
+ * (login nahi); download apne page se, count ke saath (Phase 5). Edge pe ek din cache.
+ */
+export async function handleKitAudio(req: Request, env: Env): Promise<Response> {
+  const id = Number(new URL(req.url).searchParams.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return new Response("File not found.", { status: 404 });
+  const row = await env.DB.prepare(
+    `SELECT file_key AS key FROM resources
+     WHERE id = ?1 AND status = 'published' AND deleted_at IS NULL AND host = 'r2' AND kind IN ('music', 'sfx', 'voice-line')`,
+  )
+    .bind(id)
+    .first<{ key: string }>();
+  if (!row || !/\.(mp3|wav|flac|m4a|ogg)$/.test(row.key)) return new Response("File not found.", { status: 404 });
+  return serveKey(req, env, row.key, { cache: "public, max-age=86400", download: null });
+}
+
+/** R2 ki file Range ke saath (beech se chalana, poori file na utre) */
+async function serveKey(req: Request, env: Env, key: string, opts: { cache: string; download: string | null }): Promise<Response> {
+  const head = await env.FILES.head(key);
+  if (!head) return new Response("File not found.", { status: 404 });
 
   const ext = key.split(".").pop()!;
   const headers = new Headers({
     "content-type": contentTypes[ext] ?? "application/octet-stream",
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-    "cache-control": "private, max-age=3600",
+    "cache-control": opts.cache,
     "accept-ranges": "bytes",
     etag: head.httpEtag,
   });
-  if (params.has("dl")) headers.set("content-disposition", `attachment; filename="l4-${"pack" in t ? `${t.pack}-${Number(params.get("n"))}` : "file"}.${ext}"`);
+  if (opts.download) headers.set("content-disposition", `attachment; filename="${opts.download}.${ext}"`);
 
   const size = head.size;
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");

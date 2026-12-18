@@ -15,8 +15,8 @@ import {
   Trophy,
   Tv,
 } from "lucide-react";
-import type { CategoryId } from "@/lib/mock-data";
-import type { ResourceId } from "@/lib/mock-resources";
+import type { CategoryId } from "@/lib/catalog";
+import type { ResourceId } from "@/lib/kit-pages";
 
 const icons = {
   anime: Sparkles,

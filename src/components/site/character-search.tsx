@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CornerDownLeft, Plus, Search } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { quickSearch } from "@/lib/search";
+import { useSearchIndex } from "./search-index";
 import { cn } from "@/lib/utils";
 
-const prompts = ["Satoru Gojo", "Thomas Shelby", "Arthur Morgan", "Jinx", "Sung Jinwoo", "Walter White"];
 
 /**
  * Concept C ka hero search: page ke beech mein badi search. Type karte hi neeche results
@@ -21,12 +21,16 @@ export function CharacterSearch({ chips, align = "center" }: { chips: string[]; 
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Placeholder mein site ke top characters (chips), khaali site pe ek seedha text
+  const prompts = chips.length ? chips : ["a character"];
+  // Index tabhi aata hai jab koi search box use kare
+  const index = useSearchIndex(open || query !== "");
 
   // Placeholder har 2.4 s pe agla character
   useEffect(() => {
     const t = setInterval(() => setHint((h) => (h + 1) % prompts.length), 2400);
     return () => clearInterval(t);
-  }, []);
+  }, [prompts.length]);
 
   // "/" dabane pe search pe focus
   useEffect(() => {
@@ -41,7 +45,7 @@ export function CharacterSearch({ chips, align = "center" }: { chips: string[]; 
   }, []);
 
   const q = query.trim();
-  const results = q ? quickSearch(q, 3).sort((a, b) => (a.group === "Characters" ? -1 : 0) - (b.group === "Characters" ? -1 : 0)).slice(0, 6) : [];
+  const results = q && index ? quickSearch(index, q, 3).sort((a, b) => (a.group === "Characters" ? -1 : 0) - (b.group === "Characters" ? -1 : 0)).slice(0, 6) : [];
 
   return (
     <div className={cn("relative w-full max-w-2xl", align === "center" ? "mx-auto" : "max-lg:mx-auto")}>
@@ -60,7 +64,7 @@ export function CharacterSearch({ chips, align = "center" }: { chips: string[]; 
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           aria-label="Search characters"
-          placeholder={`Search ${prompts[hint]}…`}
+          placeholder={`Search ${prompts[hint % prompts.length]}…`}
           className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/35 sm:text-[17px]"
         />
         <kbd className="hidden rounded-md border border-white/10 px-2 py-1 font-mono text-[11px] text-white/40 sm:block">/</kbd>
@@ -71,7 +75,9 @@ export function CharacterSearch({ chips, align = "center" }: { chips: string[]; 
 
       {open && q && (
         <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-white/10 bg-[#111213] text-left shadow-[0_30px_60px_-20px_rgb(0_0_0/0.9)]">
-          {results.length > 0 ? (
+          {!index ? (
+            <p className="p-4 text-[14px] text-white/45">Searching…</p>
+          ) : results.length > 0 ? (
             <ul className="p-1.5">
               {results.map((r) => (
                 <li key={r.id}>
@@ -109,7 +115,7 @@ export function CharacterSearch({ chips, align = "center" }: { chips: string[]; 
       )}
 
       <div className={cn("mt-4 flex flex-wrap items-center gap-2", align === "center" ? "justify-center" : "justify-center lg:justify-start")}>
-        <span className="text-[12px] text-white/35">Popular:</span>
+        {chips.length > 0 && <span className="text-[12px] text-white/35">Popular:</span>}
         {chips.map((c) => (
           <button
             key={c}

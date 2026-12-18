@@ -1,7 +1,7 @@
 import { ChevronRight, LayoutGrid } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ResourceIcon } from "@/components/ui/category-icon";
-import { resources, type ResourceId } from "@/lib/mock-resources";
+import { kitPages as resources, type ResourceId } from "@/lib/kit-pages";
 import { cn } from "@/lib/utils";
 
 // Creator kit (music, SFX, voice lines, pictures, tutorials) ke saare pages ka shared header + tabs.

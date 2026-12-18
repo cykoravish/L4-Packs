@@ -1,13 +1,12 @@
 "use client";
 
+import { useSiteData } from "./site-data";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ChevronRight, Gem, Menu, Search, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
 import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";
-import { categories } from "@/lib/mock-data";
-import { resources } from "@/lib/mock-resources";
 import { cn, openSearch } from "@/lib/utils";
 import { companyLinks, discordExternal, discordHref, discoverLinks, social } from "./site-nav";
 
@@ -20,6 +19,7 @@ import { companyLinks, discordExternal, discordHref, discoverLinks, social } fro
  */
 export function MobileMenu({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
+  const { categories, kits: resources } = useSiteData();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);

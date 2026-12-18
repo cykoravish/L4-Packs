@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { PosterCard } from "@/components/ui/poster-card";
-import type { Category, Source } from "@/lib/mock-data";
+import type { Category, Source } from "@/lib/catalog";
 import { cn, formatCount } from "@/lib/utils";
 
 export type LibraryTab = { category: Category; sources: Source[] };

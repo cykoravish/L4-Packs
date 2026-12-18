@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MessageSquarePlus, Search, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PosterCard } from "@/components/ui/poster-card";
-import type { Source } from "@/lib/mock-data";
+import type { Source } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { ToolbarSelect } from "./toolbar";
 
@@ -18,7 +18,7 @@ const sortLabels: [Sort, string][] = [
 const sorters: Record<Sort, (a: Source, b: Source) => number> = {
   downloads: (a, b) => b.downloads - a.downloads,
   packs: (a, b) => b.packs - a.packs,
-  newest: (a, b) => b.year - a.year,
+  newest: (a, b) => (b.year ?? 0) - (a.year ?? 0),
   az: (a, b) => a.title.localeCompare(b.title),
 };
 
@@ -26,7 +26,9 @@ const sorters: Record<Sort, (a: Source, b: Source) => number> = {
 const sel = "flex flex-1 @min-[560px]:flex-none [&>select]:w-full";
 
 /** Saal → daur ("2020s", "2010s", "2000s", baaki "Older") */
-const eraOf = (year: number) => (year >= 2000 ? `${Math.floor(year / 10) * 10}s` : "Older");
+const eraOf = (year: number | null) => (!year ? "Unknown" : year >= 2000 ? `${Math.floor(year / 10) * 10}s` : "Older");
+/** Nayi decades pehle, phir "Older", aakhir mein "Unknown" */
+const eraRank = (e: string) => (e === "Unknown" ? 2 : e === "Older" ? 1 : 0);
 
 type TitleLibraryProps = {
   sources: Source[];
@@ -50,7 +52,7 @@ export function TitleLibrary({ sources, searchPlaceholder, showCategory = false,
   const [visible, setVisible] = useState(pageSize);
 
   // Sirf wahi daur jinke titles hain, naye pehle
-  const eras = people ? [] : [...new Set(sources.map((s) => eraOf(s.year)))].sort((a, b) => (a === "Older" ? 1 : b === "Older" ? -1 : b.localeCompare(a)));
+  const eras = people ? [] : [...new Set(sources.map((s) => eraOf(s.year)))].sort((a, b) => eraRank(a) - eraRank(b) || b.localeCompare(a));
 
   const q = query.trim().toLowerCase();
   const results = sources

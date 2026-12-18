@@ -3,26 +3,39 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ChevronRight, MessageSquarePlus } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { PosterCard, posterFrameClass } from "@/components/ui/poster-card";
+import { PosterCard } from "@/components/ui/poster-card";
+import { posterFrameClass } from "@/components/ui/poster-frame";
 import { StatusBadge } from "@/components/ui/badges";
 import { CfHeading } from "@/components/site/cf";
 import { SourcePacks, type CharacterHead } from "@/components/site/source-packs";
 import { PromoRail } from "@/components/site/promo-rail";
 import { promosFor } from "@/lib/mock-promos";
-import { agoToHours, characterSlug, describeSource, findSource, getCategory, packsForSource, relatedSources, sources } from "@/lib/mock-data";
+import { getCatalog } from "@/db/queries/site";
+import { catalogIndex, describeSource } from "@/lib/catalog";
 import { ogImage, pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
 
 // Source page (naya design, client ne 10 Dec approve kiya): left poster + info, beech mein packs
 // character headings ke neeche compact list mein (preview popup), right mein sponsor / promo rail.
+// Build pe nahi banta (build local D1 padhta hai): pehli visit pe, phir cache. Admin change → "catalog" tag → naya.
+export const revalidate = 3600;
 export function generateStaticParams() {
-  return sources.map((s) => ({ slug: s.slug }));
+  return [];
+}
+
+/** Site pe sirf wahi title jiska kam se kam ek pack ho (khaali title ka page nahi) */
+async function load(slug: string) {
+  const catalog = await getCatalog();
+  const index = catalogIndex(catalog);
+  const source = index.findSource(slug);
+  if (!source || source.packs === 0) return null;
+  return { catalog, index, source, category: index.getCategory(source.category) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/source/[slug]">): Promise<Metadata> {
-  const source = findSource((await params).slug);
-  if (!source) return {};
-  const category = getCategory(source.category);
+  const data = await load((await params).slug);
+  if (!data) return {};
+  const { source, category } = data;
   // preview image: wide backdrop (people / manga ke paas nahi, toh poster)
   const wide = !category.ambient && source.backdrop;
   return pageMeta({
@@ -34,30 +47,33 @@ export async function generateMetadata({ params }: PageProps<"/source/[slug]">):
 }
 
 export default async function SourcePage({ params }: PageProps<"/source/[slug]">) {
-  const source = findSource((await params).slug);
-  if (!source) notFound();
+  const data = await load((await params).slug);
+  if (!data) notFound();
+  const { catalog, index, source, category } = data;
 
-  const category = getCategory(source.category);
-  const packs = packsForSource(source.slug).map((p) => ({ ...p, hours: agoToHours(p.ago) }));
+  const now = Date.now();
+  const packs = index.packsForSource(source.slug).map((p) => ({ ...p, hours: (now - p.published) / 36e5 }));
   const updated = [...packs].sort((a, b) => a.hours - b.hours)[0]?.ago ?? "—";
-  // Character headings: title ke cast ke order mein; photo tabhi jab asli portrait ho (poster nahi)
-  const characters: CharacterHead[] = source.characters
+  // Character headings: title ke cast ke order mein (bina character wale packs title ke naam se, aakhir mein);
+  // photo tabhi jab asli portrait ho (poster nahi)
+  const entries = new Map(catalog.characters.filter((c) => c.sourceSlug === source.slug).map((c) => [c.name, c]));
+  const names = [...new Set([...source.characters, ...packs.map((p) => p.character)])];
+  const characters: CharacterHead[] = names
     .map((name) => {
       const own = packs.filter((p) => p.character === name);
-      const portrait = own.find((p) => p.image !== source.poster)?.image ?? null;
-      return { name, slug: characterSlug(name), image: portrait, count: own.length };
+      const e = entries.get(name);
+      return { name, slug: own[0]?.characterSlug ?? "", image: e?.portrait ? e.image : null, count: own.length };
     })
     .filter((c) => c.count > 0);
   const qualities = [...new Set(packs.map((p) => p.quality))].join(" · ");
   const promos = promosFor("source-rail");
-  const related = relatedSources(source, 6);
-  // Asli pack count ke saath (describeSource ka number mock mein alag hai)
-  const names = characters.slice(0, 3).map((c) => c.name).join(", ");
-  const blurb = `${packs.length} packs of ${names}${characters.length > 3 ? " and more" : ""}, cut clean and ready to edit.`;
+  const related = index.relatedSources(source, 6);
+  // Admin ka likha description, warna packs se bana ek line
+  const blurb = source.description || describeSource(source);
 
   const info = [
     { label: "Category", value: <Link href={category.href} className="hover:text-accent-300">{category.label}</Link> },
-    { label: category.people ? "Active since" : "Year", value: source.year },
+    { label: category.people ? "Active since" : "Year", value: source.year ?? "—" },
     { label: "Packs", value: packs.length },
     { label: "Downloads", value: formatCount(source.downloads) },
     { label: "Quality", value: qualities },
@@ -117,7 +133,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
                 <Link href={category.href} className="hover:text-white">{category.plural}</Link>
               </nav>
               <h1 className="mt-3 font-display text-[clamp(2rem,4.2vw,3.4rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">
-                {source.title} {!category.people && <span className="font-bold text-white/30">({source.year})</span>}
+                {source.title} {!category.people && source.year && <span className="font-bold text-white/30">({source.year})</span>}
               </h1>
               <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-white/60">{blurb}</p>
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px] text-white/50">
@@ -150,6 +166,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
       </div>
 
       {/* -------- Related -------- */}
+      {related.length > 0 && (
       <section className="shell mt-24">
         <CfHeading title={`More ${category.plural.toLowerCase()}`} text="Titles editors are cutting right now." href={category.href} linkLabel={`All ${category.plural.toLowerCase()}`} />
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
@@ -158,6 +175,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }

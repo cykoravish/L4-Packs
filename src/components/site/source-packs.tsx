@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { Download, Play, Search, SlidersHorizontal, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import type { Pack, PackType } from "@/lib/mock-data";
+import type { Pack, PackType } from "@/lib/catalog";
 import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
 import { cn, formatCount } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";
@@ -357,7 +357,7 @@ function PackRow({
         {/* Kam jagah: specs ek line mein (columns chaudi list mein dikhte hain) */}
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/55 @3xl:hidden">
           <span className="font-semibold text-accent-300">{p.quality}</span>
-          {p.clips ? ` · ${p.clips} clips` : ""} · {p.fps} fps · {p.sizeGb} GB · ↓ {formatCount(p.downloads)}
+          {p.clips ? ` · ${p.clips} clips` : ""}{p.fps ? ` · ${p.fps} fps` : ""} · {p.sizeGb} GB · ↓ {formatCount(p.downloads)}
         </p>
         {/* Tags (SUB / DUB, Mega / Drive) yahan, taaki title kabhi na kate */}
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] leading-snug whitespace-nowrap text-white/40">
@@ -367,7 +367,7 @@ function PackRow({
           {p.audio && <Tag>{p.audio}</Tag>}
           {p.host !== "r2" && <Tag>{p.host === "mega" ? "MEGA" : "DRIVE"}</Tag>}
           <span className="truncate">
-            by <CreditLink name={p.credit} className="text-white/65" badge={false} />
+            by <CreditLink name={p.credit} slug={p.creatorSlug} className="text-white/65" badge={false} />
             {/* Clip count chaudi list mein yahan; patli list mein upar wali meta line mein */}
             {p.clips && <span className="hidden @3xl:inline"> · {p.clips} clips</span>} · {p.ago}
           </span>
@@ -378,7 +378,7 @@ function PackRow({
       <span className="hidden @3xl:block">
         <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-accent-300">{p.quality}</span>
       </span>
-      <span className={stat}>{p.fps} fps</span>
+      <span className={stat}>{p.fps ? `${p.fps} fps` : "—"}</span>
       <span className={stat}>{p.duration}</span>
       <span className={stat}>{p.sizeGb} GB</span>
       <span className={stat}>↓ {formatCount(p.downloads)}</span>

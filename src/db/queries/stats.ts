@@ -54,7 +54,7 @@ export async function recordView(item: StatItem) {
   const [table, column, from] = item.kind === "pack" ? ["pack_views", "pack_id", "packs"] : ["resource_views", "resource_id", "resources"];
   await db
     .prepare(
-      `INSERT INTO ${table} (${column}, day, views) SELECT id, ?2, 1 FROM ${from} WHERE id = ?1
+      `INSERT INTO ${table} (${column}, day, views) SELECT id, ?2, 1 FROM ${from} WHERE id = ?1 AND status = 'published' AND deleted_at IS NULL
        ON CONFLICT DO UPDATE SET views = views + 1`,
     )
     .bind(item.id, statsDay())

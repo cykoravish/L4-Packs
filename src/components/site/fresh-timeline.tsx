@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { agoToHours, categories, getSource, packs, type CategoryId, type PackType } from "@/lib/mock-data";
+import type { CategoryId, PackType } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { PackTicket } from "./cf";
+import type { ListPack } from "./pack-bits";
+import { useSiteData } from "./site-data";
 import { KitChip } from "./kit";
 import { ToolbarSelect } from "./toolbar";
 
@@ -26,7 +28,8 @@ type TypeFilter = "all" | PackType;
  * /new ki timeline: packs din ke hisaab se (Today → This month). lg pe left mein sticky din ka label
  * ek patli lakeer pe, right mein tickets; har khaane ka apna "Show more". Upar type chips + category.
  */
-export function FreshTimeline() {
+export function FreshTimeline({ packs }: { packs: ListPack[] }) {
+  const { categories } = useSiteData();
   const [type, setType] = useState<TypeFilter>("all");
   const [category, setCategory] = useState<"all" | CategoryId>("all");
   const [open, setOpen] = useState<Record<string, number>>({});
@@ -35,10 +38,10 @@ export function FreshTimeline() {
   const recent = useMemo(
     () =>
       packs
-        .map((p) => ({ p, hours: agoToHours(p.ago), category: getSource(p.sourceSlug).category }))
+        .map((p) => ({ p, hours: p.hours, category: p.category }))
         .filter((x) => x.hours < 24 * 30)
         .sort((a, b) => a.hours - b.hours || b.p.downloads - a.p.downloads),
-    [],
+    [packs],
   );
 
   const list = recent.filter((x) => (type === "all" || x.p.type === type) && (category === "all" || x.category === category));
@@ -71,7 +74,7 @@ export function FreshTimeline() {
             label="Category"
             value={category}
             onChange={(v) => reset(() => setCategory(v as "all" | CategoryId))}
-            options={[["all", "All categories"], ...categories.map((c) => [c.id, c.plural] as [string, string])]}
+            options={[["all", "All categories"], ...categories.filter((c) => c.titles > 0).map((c) => [c.id, c.plural] as [string, string])]}
             className={cn("flex max-[420px]:max-w-[42%] [&>select]:w-full", category !== "all" && "ring-accent-400/50")}
           />
           <span className="hidden px-2 font-mono text-[11px] whitespace-nowrap text-white/40 @min-[640px]:inline">

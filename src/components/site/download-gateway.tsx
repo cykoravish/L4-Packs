@@ -7,8 +7,8 @@ import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, FileArch
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
-import type { Clip } from "@/lib/mock-clips";
-import { formatMb } from "@/lib/mock-clips";
+import type { Clip } from "@/lib/clips";
+import { formatMb } from "@/lib/clips";
 import type { Promo } from "@/lib/mock-promos";
 import { cn } from "@/lib/utils";
 

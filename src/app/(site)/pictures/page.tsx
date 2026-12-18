@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
-import { getResource, pictureCategories } from "@/lib/mock-resources";
+import { kitPages } from "@/lib/kit-pages";
+import { getKit } from "@/db/queries/site";
 import { KitHeader } from "@/components/site/kit";
 import { PictureGallery } from "@/components/site/picture-gallery";
 
-const resource = getResource("pictures");
+const resource = kitPages.find((k) => k.id === "pictures")!;
 
 export const metadata: Metadata = pageMeta({
   title: "Pictures: stills & wallpapers",
@@ -12,8 +13,12 @@ export const metadata: Metadata = pageMeta({
   path: "/pictures",
 });
 
+// ISR: admin change pe "catalog" tag turant naya karta hai
+export const revalidate = 3600;
+
 // Creator kit → Pictures (client ne 5 Dec ko wapas maanga; naya design 12 Dec): masonry gallery + bada view
-export default function PicturesPage() {
+export default async function Page() {
+  const kit = await getKit();
   return (
     <div className="pt-14">
       <KitHeader
@@ -21,13 +26,12 @@ export default function PicturesPage() {
         title="Pictures"
         text={resource.description}
         stats={[
-          { value: resource.count, label: "pictures" },
-          { value: pictureCategories.length, label: "categories" },
-          { value: "Up to 4K", label: "" },
+          { value: kit.pictures.length, label: kit.pictures.length === 1 ? "picture" : "pictures" },
+          { value: new Set(kit.pictures.map((p) => p.category)).size, label: "categories" },
         ]}
       />
       <div className="shell mt-10">
-        <PictureGallery />
+        <PictureGallery pictures={kit.pictures} />
       </div>
     </div>
   );

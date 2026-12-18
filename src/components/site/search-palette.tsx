@@ -4,10 +4,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CornerDownLeft, FileText, Gem, Layers, LayoutGrid, MessageSquarePlus, Search, Sparkles, TrendingUp, X } from "lucide-react";
-import { getSource } from "@/lib/mock-data";
-import { searchPacks, searchTitles } from "@/lib/search";
+import { packLabel, portraitFirst, sourceLine } from "@/lib/catalog";
+import { searchCharacterEntries, searchPacks, searchTitles } from "@/lib/search";
 import { cn, formatCount } from "@/lib/utils";
-import { allCharacters, searchCharacterEntries } from "./characters";
+import { useSearchIndex } from "./search-index";
 import { companyLinks, legalLinks } from "./site-nav";
 import { Avatar } from "./pack-bits";
 
@@ -64,25 +64,38 @@ export function SearchPalette() {
   const listRef = useRef<HTMLDivElement>(null);
 
   const q = query.trim().toLowerCase();
+  // Pehli baar khulne pe index aata hai (band palette kuch nahi laata)
+  const index = useSearchIndex(open);
   // Band palette kuch nahi banata (har page ke SSR / hydration pe kaam bachta hai)
   const items = useMemo<Item[]>(() => {
     if (!open) return [];
-    const portrait = (image: string, slug: string) => (image !== getSource(slug).poster ? image : null);
+    const pages = sitePages.filter((p) => p.title.toLowerCase().includes(q)).slice(0, 3);
+    if (!index) return q ? pages : shortcuts;
     if (!q) {
-      const trending = allCharacters()
-        .filter((c) => c.image !== getSource(c.sourceSlug).poster)
+      const trending = portraitFirst(index.characters)
         .slice(0, 4)
-        .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: c.image, meta: `${c.packs} packs` }));
+        .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: c.portrait ? c.image : null, meta: `${c.packs} packs` }));
       return [...shortcuts, ...trending];
     }
-    const characters = searchCharacterEntries(q)
+    const categoryById = new Map(index.categories.map((c) => [c.id, c]));
+    const characters = searchCharacterEntries(index, q)
       .slice(0, PER_GROUP)
-      .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: portrait(c.image, c.sourceSlug), meta: `${c.packs} packs` }));
-    const titles = searchTitles(q, PER_GROUP).map<Item>((r) => ({ id: r.id, kind: "title", title: r.title, subtitle: r.subtitle, href: r.href, image: r.image, meta: r.meta }));
-    const packs = searchPacks(q, PER_GROUP).map<Item>((r) => ({ id: r.id, kind: "pack", title: r.title, subtitle: r.subtitle, href: r.href, image: r.image, meta: r.meta }));
-    const pages = sitePages.filter((p) => p.title.toLowerCase().includes(q)).slice(0, 3);
+      .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: c.portrait ? c.image : null, meta: `${c.packs} packs` }));
+    const titles = searchTitles(index, q, PER_GROUP).map<Item>((s) => {
+      const c = categoryById.get(s.category);
+      return { id: `t-${s.slug}`, kind: "title", title: s.title, subtitle: c ? sourceLine(s, c) : "", href: `/source/${s.slug}`, image: s.poster, meta: `${s.packs} packs` };
+    });
+    const packs = searchPacks(index, q, PER_GROUP).map<Item>((p) => ({
+      id: `p-${p.id}`,
+      kind: "pack",
+      title: packLabel(p),
+      subtitle: `${p.sourceTitle} · ${p.quality} · ${p.sizeGb} GB`,
+      href: `/pack/${p.id}`,
+      image: p.image,
+      meta: `${formatCount(p.downloads)} dl`,
+    }));
     return [...pages, ...characters, ...titles, ...packs];
-  }, [q, open]);
+  }, [q, open, index]);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -264,7 +277,7 @@ export function SearchPalette() {
               See all results <ArrowRight className="size-3" />
             </button>
           ) : (
-            <span className="ml-auto max-sm:mx-auto">Type to search {open ? formatCount(allCharacters().length) : ""} characters</span>
+            <span className="ml-auto max-sm:mx-auto">Type to search {index ? formatCount(index.characters.length) : ""} characters</span>
           )}
         </div>
       </div>

@@ -6,15 +6,14 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Logo } from "@/components/ui/logo";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserMenu } from "@/components/layout/user-menu";
-import { categories } from "@/lib/mock-data";
-import { resources } from "@/lib/mock-resources";
 import { cn, openSearch } from "@/lib/utils";
 import { MobileMenu } from "./mobile-menu";
+import { useSiteData } from "./site-data";
 import { BrowsePanel, KitPanel, NavDropdown } from "./nav-menus";
 import { discordExternal, discordHref } from "./site-nav";
 
 const browsePaths = ["/trending", "/new", "/packs", "/creators", "/source/", "/pack/"];
-const kitPaths = ["/resources", ...resources.map((r) => r.href)];
+const kitPaths = ["/resources", "/music", "/sfx", "/voice-lines", "/pictures", "/tutorials"];
 
 /**
  * Site header (12 Dec redesign, client: "too basic"). Fixed h-14, isliye har page upar `pt-14`.
@@ -23,6 +22,7 @@ const kitPaths = ["/resources", ...resources.map((r) => r.href)];
  */
 export function SiteHeader() {
   const pathname = usePathname();
+  const { categories } = useSiteData();
   const inBrowse =
     categories.some((c) => pathname === c.href) || browsePaths.some((p) => pathname.startsWith(p) && p !== "/new");
 

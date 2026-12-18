@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { pageMeta } from "@/lib/seo";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ResourceIcon } from "@/components/ui/category-icon";
-import { music, resources, voiceLines } from "@/lib/mock-resources";
+import { getCatalog, getKit } from "@/db/queries/site";
 import { CfHeading } from "@/components/site/cf";
 import { KitHeader } from "@/components/site/kit";
 import { AudioLine, AudioList } from "@/components/site/audio-kit";
@@ -18,10 +18,13 @@ export const metadata: Metadata = pageMeta({
 });
 
 // Creator kit overview (naya design, 12 Dec): 5 kit cards, phir har kit ki chhoti jhalak
-export default function ResourcesPage() {
+export const revalidate = 3600;
+
+export default async function ResourcesPage() {
+  const [{ kits: resources }, kit] = await Promise.all([getCatalog(), getKit()]);
   const total = resources.reduce((n, r) => n + r.count, 0);
-  const trendingAudio = [...music].sort((a, b) => b.downloads - a.downloads).slice(0, 5);
-  const latestLines = voiceLines.slice(0, 5);
+  const trendingAudio = [...kit.music].sort((a, b) => b.downloads - a.downloads).slice(0, 5);
+  const latestLines = kit.voice.slice(0, 5);
 
   return (
     <div className="pt-14">
@@ -58,7 +61,9 @@ export default function ResourcesPage() {
           ))}
         </ul>
 
+        {(trendingAudio.length > 0 || latestLines.length > 0) && (
         <div className="grid gap-12 xl:grid-cols-2 xl:gap-8">
+          {trendingAudio.length > 0 && (
           <section>
             <CfHeading title="Trending music" text="What editors are cutting to this week." href="/music" linkLabel="All music" />
             <div className="mt-5">
@@ -69,6 +74,8 @@ export default function ResourcesPage() {
               </AudioList>
             </div>
           </section>
+          )}
+          {latestLines.length > 0 && (
           <section>
             <CfHeading title="Fresh voice lines" text="Clean lines, no music under them." href="/voice-lines" linkLabel="All voice lines" />
             <div className="mt-5">
@@ -79,21 +86,27 @@ export default function ResourcesPage() {
               </AudioList>
             </div>
           </section>
+          )}
         </div>
+        )}
 
+        {kit.pictures.length > 0 && (
         <section>
           <CfHeading title="Pictures" text="Stills and wallpapers for thumbnails and covers." href="/pictures" linkLabel="All pictures" />
           <div className="mt-6">
-            <PictureGallery limit={10} />
+            <PictureGallery pictures={kit.pictures} limit={10} />
           </div>
         </section>
+        )}
 
+        {kit.tutorials.length > 0 && (
         <section>
           <CfHeading title="Tutorials" text="Level up your edits, one video at a time." href="/tutorials" linkLabel="All tutorials" />
           <div className="mt-6">
-            <TutorialGrid limit={4} />
+            <TutorialGrid tutorials={kit.tutorials} limit={4} />
           </div>
         </section>
+        )}
       </div>
     </div>
   );

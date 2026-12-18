@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getCatalog } from "@/db/queries/site";
+import { portraitFirst } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
+import { popularNames } from "@/lib/search";
 import { SearchView } from "@/components/site/search-view";
 import { SearchSkeleton } from "@/components/ui/skeleton";
 
@@ -14,12 +17,23 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+export const revalidate = 3600;
+
 // Search page (naya design, 11 Dec): bada search box, phir Characters → Titles → Packs (tabs + count).
-// ?q= URL mein rehta hai, isliye Suspense (useSearchParams).
-export default function SearchPage() {
+// ?q= URL mein rehta hai, isliye Suspense (useSearchParams). Results browser mein (search index), khaali wala hissa yahin se.
+export default async function SearchPage() {
+  const { characters, sources } = await getCatalog();
+  const discover = {
+    popular: popularNames(characters, 6),
+    characters: portraitFirst(characters).slice(0, 6),
+    titles: sources
+      .filter((s) => s.packs > 0)
+      .sort((a, b) => b.week - a.week || b.downloads - a.downloads)
+      .slice(0, 12),
+  };
   return (
     <Suspense fallback={<SearchSkeleton />}>
-      <SearchView />
+      <SearchView discover={discover} />
     </Suspense>
   );
 }

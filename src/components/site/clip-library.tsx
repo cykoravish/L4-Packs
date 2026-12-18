@@ -4,8 +4,8 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, CheckSquare, ChevronLeft, ChevronRight, Download, FileArchive, Play, Square, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import type { Clip } from "@/lib/mock-clips";
-import { formatMb } from "@/lib/mock-clips";
+import type { Clip } from "@/lib/clips";
+import { formatMb } from "@/lib/clips";
 import { cn } from "@/lib/utils";
 
 const CLIP_PAGE = 24;
@@ -123,12 +123,12 @@ export function ClipLibrary({
                     )}
                   >
                     <Image
-                      src={thumb}
+                      src={c.thumb ?? thumb}
                       alt=""
                       fill
                       sizes="(min-width: 1536px) 18vw, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 46vw"
-                      className="cfc-clip-img scale-[1.6] object-cover"
-                      style={{ objectPosition: c.crop }}
+                      className={cn("cfc-clip-img object-cover", !c.thumb && "scale-[1.6]")}
+                      style={c.thumb ? undefined : { objectPosition: c.crop }}
                     />
                     <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
                     <span className="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white backdrop-blur-sm">
@@ -330,7 +330,7 @@ function ClipDialog({
 
           <div key={clip.n} className="cfs-swap p-4 sm:p-5">
             <div className="relative aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
-              <Image src={thumb} alt="" fill sizes="(min-width: 900px) 820px, 100vw" className="cfs-player-img scale-[1.6] object-cover" style={{ objectPosition: clip.crop }} />
+              <Image src={clip.thumb ?? thumb} alt="" fill sizes="(min-width: 900px) 820px, 100vw" className={cn("cfs-player-img object-cover", !clip.thumb && "scale-[1.6]")} style={clip.thumb ? undefined : { objectPosition: clip.crop }} />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
               <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[11px] font-semibold backdrop-blur-sm">{pad(clip.n)}</span>
               <div className="absolute inset-0 grid place-items-center">

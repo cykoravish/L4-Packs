@@ -7,9 +7,10 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import type { RequestListItem } from "@/db/queries/requests";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
-import { categories, getSource, sources, type CategoryId } from "@/lib/mock-data";
+import type { CategoryId, CharacterEntry } from "@/lib/catalog";
 import { cn, formatCount } from "@/lib/utils";
-import { characterEntries } from "./characters";
+import { useSearchIndex } from "./search-index";
+import { useSiteData } from "./site-data";
 import { KitChip } from "./kit";
 import { Avatar } from "./pack-bits";
 
@@ -20,8 +21,6 @@ const kinds: [Kind, string][] = [
   ["clippack", "Clip pack"],
 ];
 
-let entries: ReturnType<typeof characterEntries> | null = null;
-const allCharacters = () => (entries ??= characterEntries());
 
 /**
  * Request composer (naya flow, 12 Dec; editpacks wale form + board se alag):
@@ -39,9 +38,13 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
   const [kind, setKind] = useState<Kind>("either");
   const [note, setNote] = useState("");
   const { data: session } = authClient.useSession();
+  const { categories } = useSiteData();
+  // "Already on L4" ke liye site ka search index (likhna shuru karte hi aata hai)
+  const index = useSearchIndex(query !== "" || step === "details");
+  const sources = index?.titles ?? [];
 
   const q = query.trim().toLowerCase();
-  const onSite = q.length >= 2 ? dedupe(allCharacters().filter((c) => c.name.toLowerCase().includes(q))).slice(0, 4) : [];
+  const onSite = q.length >= 2 && index ? dedupe(index.characters.filter((c) => c.name.toLowerCase().includes(q))).slice(0, 4) : [];
   const asked = q.length >= 2 ? requests.filter((r) => r.status !== "done" && `${r.title} ${r.source_name}`.toLowerCase().includes(q)).slice(0, 3) : [];
 
   const goDetails = () => {
@@ -99,7 +102,7 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
                 <Box title="Already on L4" hint="Open the packs">
                   {onSite.map((c) => (
                     <Link key={c.key} href={c.href} className="group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.045]">
-                      <Avatar name={c.name} image={c.image !== getSource(c.sourceSlug).poster ? c.image : null} className="size-9 text-[12px]" />
+                      <Avatar name={c.name} image={c.portrait ? c.image : null} className="size-9 text-[12px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-white">{c.name}</span>
                         <span className="block truncate text-[11.5px] text-white/45">{c.sourceTitle} · {c.packs} packs</span>
@@ -256,7 +259,7 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
 }
 
 /** Same naam + title ek hi baar (anime + manga) */
-function dedupe(list: ReturnType<typeof characterEntries>) {
+function dedupe(list: CharacterEntry[]) {
   return list.filter((c, i) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
 }
 

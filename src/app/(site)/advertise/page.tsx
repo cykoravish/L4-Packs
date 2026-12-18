@@ -5,6 +5,7 @@ import { InfoSection } from "@/components/site/info";
 import { AdInquiry } from "@/components/site/ad-inquiry";
 import { emails } from "@/components/site/site-nav";
 import { audienceStats } from "@/lib/site-stats";
+import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
 
@@ -19,8 +20,10 @@ export const metadata: Metadata = pageMeta({
  * Stats: client ka rule, nakli numbers nahi. Jo abhi track nahi hota woh "Live at launch" dikhata hai
  * (lib/site-stats.ts). Placements ke chhote wireframes asli slots dikhate hain (PromoRail, gateway, home).
  */
-export default function AdvertisePage() {
-  const stats = audienceStats();
+export const revalidate = 3600;
+
+export default async function AdvertisePage() {
+  const stats = audienceStats(await getCatalog());
 
   return (
     <div className="pt-14">

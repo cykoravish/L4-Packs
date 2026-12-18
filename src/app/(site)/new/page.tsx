@@ -4,7 +4,8 @@ import { Sparkles } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { FreshTimeline } from "@/components/site/fresh-timeline";
 import { PageHeader } from "@/components/site/page-header";
-import { agoToHours, getCategory, newThisWeek, packs } from "@/lib/mock-data";
+import { getCatalog } from "@/db/queries/site";
+import { catalogIndex } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
@@ -16,10 +17,18 @@ export const metadata: Metadata = pageMeta({
 
 // /new (naya design, 12 Dec): "Fresh" timeline. Header ke saath is hafte ke naye titles,
 // neeche FreshTimeline (Today / Yesterday / Earlier this week / This month).
-export default function NewPage() {
-  const hours = packs.map((p) => agoToHours(p.ago));
-  const today = hours.filter((h) => h < 24).length;
-  const week = hours.filter((h) => h < 24 * 7).length;
+export const revalidate = 3600;
+
+export default async function NewPage() {
+  const catalog = await getCatalog();
+  const { getCategory, findSource } = catalogIndex(catalog);
+  const now = Date.now();
+  // Timeline sirf pichle 30 din dikhati hai, toh utne hi packs page ke saath jaate hain
+  const packs = catalog.packs.map((p) => ({ ...p, hours: (now - p.published) / 36e5 })).filter((p) => p.hours < 24 * 30);
+  const today = packs.filter((p) => p.hours < 24).length;
+  const week = packs.filter((p) => p.hours < 24 * 7).length;
+  // Is hafte jin titles mein naye packs aaye (sabse naya pehle)
+  const newThisWeek = [...new Set(packs.filter((p) => p.hours < 24 * 7).map((p) => p.sourceSlug))].map((slug) => findSource(slug)!);
   const titles = newThisWeek.slice(0, 4);
 
   return (
@@ -40,6 +49,7 @@ export default function NewPage() {
           { value: newThisWeek.length, label: "new titles" },
         ]}
         aside={
+          titles.length > 0 && (
           <aside aria-label="New titles this week" className="rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-1.5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur-xl">
             <p className="flex items-center justify-between px-2.5 pt-2 pb-2.5 font-mono text-[10.5px] tracking-[0.14em] text-white/45 uppercase">
               New titles this week <Sparkles className="size-3.5 text-accent-300" />
@@ -66,11 +76,12 @@ export default function NewPage() {
               })}
             </ul>
           </aside>
+          )
         }
       />
 
       <div className="mt-10">
-        <FreshTimeline />
+        <FreshTimeline packs={packs} />
       </div>
     </div>
   );

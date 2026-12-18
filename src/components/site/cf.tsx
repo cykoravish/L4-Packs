@@ -2,24 +2,13 @@ import Image from "next/image";
 import { ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Minus } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ResourceIcon } from "@/components/ui/category-icon";
-import { posterFrameClass } from "@/components/ui/poster-card";
-import { getSource, type Pack } from "@/lib/mock-data";
-import { resources } from "@/lib/mock-resources";
+import { posterFrameClass } from "@/components/ui/poster-frame";
+import type { CharacterEntry, Pack } from "@/lib/catalog";
+import type { Resource } from "@/lib/kit-pages";
+
+export type { CharacterEntry };
 import { formatCount } from "@/lib/utils";
 
-/** Ek character (title ke andar), uske saare packs mila ke */
-export type CharacterEntry = {
-  key: string;
-  name: string;
-  sourceSlug: string;
-  sourceTitle: string;
-  image: string;
-  packs: number;
-  downloads: number;
-  href: string;
-  /** Pichle hafte se rank kitni badli (+ upar, - neeche) */
-  move: number;
-};
 
 /* ---------------- Background ---------------- */
 
@@ -179,7 +168,6 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
  * `meta`: neeche ki line mein size ki jagah kuch aur (jaise /trending pe downloads).
  */
 export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: string }) {
-  const source = getSource(p.sourceSlug);
   return (
     <Link
       href={href ?? `/pack/${p.id}`}
@@ -196,12 +184,12 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
           <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 text-accent-300">{p.quality}</span>
         </span>
         <span className="mt-1.5 truncate text-[14.5px] font-semibold text-white">{p.character}</span>
-        <span className="truncate text-[12px] text-white/50">{source.title}</span>
+        <span className="truncate text-[12px] text-white/50">{p.sourceTitle}</span>
         <span className="mt-auto flex gap-2.5 pt-2 font-mono text-[10.5px] whitespace-nowrap text-white/45">
           {/* Chhota card: sirf "Scenepack" / "Clip pack" (poora type source page pe) */}
           <span className="min-w-0 truncate">{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
           {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
-          <span className="shrink-0">{p.clips ? `${p.clips} clips` : `${p.fps} fps`}</span>
+          <span className="shrink-0">{p.clips ? `${p.clips} clips` : p.fps ? `${p.fps} fps` : p.duration}</span>
           <span className="shrink-0">{meta ?? `${p.sizeGb} GB`}</span>
         </span>
       </span>
@@ -211,7 +199,7 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
 
 /* ---------------- Creator kit: audio, pictures, tutorials ---------------- */
 
-export function CreatorKit() {
+export function CreatorKit({ kits: resources }: { kits: Resource[] }) {
   // Paanchon kits (music, SFX, voice lines, pictures, tutorials), sab ke apne pages
   const items = resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: `${formatCount(r.count)} files`, icon: <ResourceIcon id={r.id} className="size-5" /> }));
   return (

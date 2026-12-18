@@ -1,6 +1,9 @@
+"use client";
+
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CategoryIcon } from "@/components/ui/category-icon";
-import { categories, type CategoryId } from "@/lib/mock-data";
+import type { CategoryId } from "@/lib/catalog";
+import { useSiteData } from "./site-data";
 import { cn } from "@/lib/utils";
 
 /**
@@ -8,6 +11,7 @@ import { cn } from "@/lib/utils";
  * Phone pe side-scroll (fade edges `.cfs-chips` se), active wala lime.
  */
 export function CategoryNav({ active }: { active?: CategoryId }) {
+  const { categories } = useSiteData();
   return (
     <nav aria-label="Categories" className="cfs-chips no-scrollbar -mx-(--gutter) overflow-x-auto px-(--gutter)">
       <div className="flex w-max gap-1 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/70 p-1 backdrop-blur-xl">

@@ -6,13 +6,16 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Download, MessageSquarePlus, Search, TrendingUp, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PosterCard } from "@/components/ui/poster-card";
-import { findPack, findSource, getSource, trending, trendingSearches, type Pack } from "@/lib/mock-data";
-import { searchPacks, searchTitles } from "@/lib/search";
+import type { CharacterEntry, Pack, Source } from "@/lib/catalog";
+import { searchCharacterEntries, searchPacks, searchTitles } from "@/lib/search";
 import { cn, formatCount } from "@/lib/utils";
 import { CfHeading, CharacterCard } from "./cf";
 import { CategoryNav } from "./category-nav";
-import { allCharacters, searchCharacterEntries } from "./characters";
 import { cropFor, rowTitle } from "./pack-bits";
+import { useSearchIndex } from "./search-index";
+
+/** Khaali query wala hissa server se aata hai (index aane ka intezaar nahi) */
+export type SearchDiscover = { popular: string[]; characters: CharacterEntry[]; titles: Source[] };
 
 type Tab = "all" | "characters" | "titles" | "packs";
 const tabLabels: [Tab, string][] = [
@@ -26,7 +29,7 @@ const preview: Record<Exclude<Tab, "all">, number> = { characters: 6, titles: 6,
 const PAGE = 24;
 
 /** Full search page (/search?q=…). Likhte hi results badalte hain; URL thodi der baad update hota hai (share-able). */
-export function SearchView() {
+export function SearchView({ discover }: { discover: SearchDiscover }) {
   const router = useRouter();
   const pathname = usePathname();
   const urlQuery = useSearchParams().get("q") ?? "";
@@ -53,9 +56,11 @@ export function SearchView() {
   const [more, setMore] = useState({ q, n: PAGE });
   const limit = more.q === q ? more.n : PAGE;
 
-  const characters = q ? searchCharacterEntries(q) : [];
-  const titles = q ? searchTitles(q).map((r) => findSource(r.href.replace("/source/", ""))).filter((s) => s !== undefined) : [];
-  const packs = q ? searchPacks(q).map((r) => findPack(r.id.slice(2))).filter((p) => p !== undefined) : [];
+  // Index pehle se aa jaata hai (page khulte hi), toh likhne tak tayyar
+  const index = useSearchIndex();
+  const characters = q && index ? searchCharacterEntries(index, q) : [];
+  const titles = q && index ? searchTitles(index, q) : [];
+  const packs = q && index ? searchPacks(index, q) : [];
   const counts: Record<Tab, number> = { all: characters.length + titles.length + packs.length, characters: characters.length, titles: titles.length, packs: packs.length };
   // Jis tab mein ab kuch nahi, woh "All" pe gir jaata hai
   const tab = counts[rawTab] ? rawTab : "all";
@@ -117,12 +122,12 @@ export function SearchView() {
               </button>
             )}
           </form>
-          {!q && (
+          {!q && discover.popular.length > 0 && (
             <div className="cfh-in mt-5 flex flex-wrap items-center justify-center gap-1.5 [animation-delay:140ms]">
               <span className="mr-1 inline-flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.14em] text-white/40 uppercase">
                 <TrendingUp className="size-3.5 text-accent-300" /> Popular
               </span>
-              {trendingSearches.slice(0, 6).map((t) => (
+              {discover.popular.slice(0, 6).map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -138,9 +143,11 @@ export function SearchView() {
       </header>
 
       {!q ? (
-        <Discover />
+        <Discover data={discover} />
+      ) : !index ? (
+        <p className="shell mt-12 text-center text-[14px] text-white/45">Searching…</p>
       ) : counts.all === 0 ? (
-        <NoResults query={input.trim()} onPick={pick} />
+        <NoResults query={input.trim()} popular={discover.popular} onPick={pick} />
       ) : (
         <div className="shell mt-10">
           {/* -------- Tabs (count ke saath), scroll pe header ke neeche chipke -------- */}
@@ -261,7 +268,6 @@ function More({ left, onMore }: { left: number; onMore: () => void }) {
 
 /** Ek pack, source page ki row jaisa compact: thumbnail, character + type, specs, Download */
 function PackLine({ p, order }: { p: Pack; order: number }) {
-  const source = getSource(p.sourceSlug);
   return (
     <li className="cfs-row cfs-row-in group/row relative grid grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-1.5 py-1.5 sm:grid-cols-[104px_minmax(0,1fr)_auto]" style={{ ["--i" as string]: order }}>
       <Link href={`/pack/${p.id}`} prefetch={false} tabIndex={-1} aria-hidden suppressHydrationWarning className="img-skeleton relative aspect-video w-full overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]">
@@ -275,7 +281,7 @@ function PackLine({ p, order }: { p: Pack; order: number }) {
           </Link>
         </p>
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/50">
-          <span className="text-white/70">{source.title}</span> · <span className="font-semibold text-accent-300">{p.quality}</span> · {p.fps} fps · {p.sizeGb} GB
+          <span className="text-white/70">{p.sourceTitle}</span> · <span className="font-semibold text-accent-300">{p.quality}</span>{p.fps ? ` · ${p.fps} fps` : ""} · {p.sizeGb} GB
           <span className="max-sm:hidden"> · ↓ {formatCount(p.downloads)}</span>
         </p>
       </div>
@@ -292,40 +298,42 @@ function PackLine({ p, order }: { p: Pack; order: number }) {
 }
 
 /** Khaali query: trending characters, categories, trending titles */
-function Discover() {
-  const list = allCharacters();
-  const withPortrait = list.filter((c) => c.image !== getSource(c.sourceSlug).poster).slice(0, 6);
+function Discover({ data }: { data: SearchDiscover }) {
   return (
     <div className="mt-16 space-y-16">
+      {data.characters.length > 0 && (
       <section className="shell">
         <CfHeading title="Trending characters" text="Who editors are downloading this week." href="/trending" />
         <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-          {withPortrait.map((c, i) => (
+          {data.characters.map((c, i) => (
             <li key={c.key}>
               <CharacterCard c={c} rank={i + 1} />
             </li>
           ))}
         </ol>
       </section>
+      )}
       <section className="shell">
         <CfHeading title="Browse by category" text="Or jump straight into a category." />
         <div className="mt-6">
           <CategoryNav />
         </div>
       </section>
+      {data.titles.length > 0 && (
       <section className="shell">
         <CfHeading title="Trending titles" text="The most downloaded titles right now." />
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-          {trending.slice(0, 12).map((s) => (
+          {data.titles.map((s) => (
             <PosterCard key={s.slug} source={s} fluid />
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }
 
-function NoResults({ query, onPick }: { query: string; onPick: (t: string) => void }) {
+function NoResults({ query, popular, onPick }: { query: string; popular: string[]; onPick: (t: string) => void }) {
   return (
     <div className="shell mt-12">
       <div className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-14 text-center">
@@ -337,14 +345,18 @@ function NoResults({ query, onPick }: { query: string; onPick: (t: string) => vo
         >
           <MessageSquarePlus className="size-4" /> Request “{query}”
         </Link>
+        {popular.length > 0 && (
+          <>
         <p className="mt-8 font-mono text-[10.5px] tracking-[0.14em] text-white/40 uppercase">Or try</p>
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-          {trendingSearches.slice(0, 5).map((t) => (
+          {popular.slice(0, 5).map((t) => (
             <button key={t} type="button" onClick={() => onPick(t)} className="h-8 rounded-lg bg-white/[0.04] px-3 text-[12.5px] text-white/70 ring-1 ring-white/[0.07] hover:text-white">
               {t}
             </button>
           ))}
         </div>
+          </>
+        )}
       </div>
     </div>
   );

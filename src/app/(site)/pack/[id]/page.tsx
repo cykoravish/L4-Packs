@@ -9,32 +9,41 @@ import { ClipLibrary } from "@/components/site/clip-library";
 import { Avatar, cropFor, rowTitle } from "@/components/site/pack-bits";
 import { PackDownload, PackPreview } from "@/components/site/pack-download";
 import { PromoRail } from "@/components/site/promo-rail";
-import { characterSlug, findPack, getCategory, getSource, latestPacks, packsForSource, relatedSources, type Pack } from "@/lib/mock-data";
-import { clipsFor } from "@/lib/mock-clips";
+import { getCatalog, getPackClips } from "@/db/queries/site";
+import { catalogIndex, packLabel, type Pack } from "@/lib/catalog";
 import { promosFor } from "@/lib/mock-promos";
 import { clipsLabel, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
-import { packLabel } from "@/lib/search";
 import { ogImage, pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
 import { CreditLink } from "@/components/site/creator-bits";
 import { SourceCard } from "@/components/site/source-card";
 import { ReportPack } from "@/components/site/report-pack";
+import { ViewBeacon } from "@/components/site/view-beacon";
 
 // Pack page (naya design, 11 Dec). Client spec §7: popup jaisa visual style, par info aur buttons
 // pack type ke hisaab se: scenepack / combined clip pack = poori video, separate clips = clip library,
 // Mega / Drive = normal download (hamare download page ke baad link khulta hai).
 const hostName = { mega: "Mega", drive: "Google Drive" } as const;
 
-// Sirf homepage wale curated packs build pe bante hain; baaki pehli visit pe render hoke cache ho jaate hain.
+// Build pe nahi banta: pehli visit pe render hoke cache (ISR). Admin change → "catalog" tag → naya.
+export const revalidate = 3600;
 export function generateStaticParams() {
-  return latestPacks.map((p) => ({ id: p.id }));
+  return [];
+}
+
+async function load(id: string) {
+  const catalog = await getCatalog();
+  const index = catalogIndex(catalog);
+  const pack = index.findPack(id);
+  if (!pack) return null;
+  const source = index.findSource(pack.sourceSlug)!;
+  return { catalog, index, pack, source, category: index.getCategory(source.category) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Promise<Metadata> {
-  const pack = findPack((await params).id);
-  if (!pack) return {};
-  const source = getSource(pack.sourceSlug);
-  const category = getCategory(source.category);
+  const data = await load((await params).id);
+  if (!data) return {};
+  const { pack, source, category } = data;
   const wide = !category.ambient && source.backdrop;
   return pageMeta({
     title: `${packLabel(pack)} — ${source.title}${pack.season ? ` ${pack.season}` : ""} [${pack.quality}]`,
@@ -54,18 +63,18 @@ function actionFor(pack: Pack) {
 }
 
 export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
-  const pack = findPack((await params).id);
-  if (!pack) notFound();
+  const data = await load((await params).id);
+  if (!data) notFound();
+  const { catalog, index, pack, source, category } = data;
 
-  const source = getSource(pack.sourceSlug);
-  const category = getCategory(source.category);
-  const all = packsForSource(source.slug);
+  const all = index.packsForSource(source.slug);
   const versions = all.filter((p) => p.character === pack.character);
-  const portrait = pack.image !== source.poster ? pack.image : null;
-  const clips = clipsFor(pack);
+  const entry = catalog.characters.find((c) => c.key === `${source.slug}:${pack.characterSlug}`);
+  const portrait = entry?.portrait ? entry.image : null;
+  const clips = hasClipLibrary(pack) ? await getPackClips(Number(pack.id)) : [];
   const specs = packSpecs(pack, { downloads: formatCount(pack.downloads) });
   const promos = promosFor("source-rail");
-  const related = relatedSources(source, 6);
+  const related = index.relatedSources(source, 6);
   const external = pack.host !== "r2" ? hostName[pack.host] : null;
 
   const chips = [
@@ -82,7 +91,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   // "Cut by L4 Team · ↓ 5.1k · 4d ago"
   const credit = (
     <p className="mt-2 text-[11.5px] text-white/45">
-      Cut by <CreditLink name={pack.credit} className="text-white/75" />
+      Cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/75" />
       {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
     </p>
   );
@@ -92,7 +101,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   const panel = (
     <div className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e]/90 p-5 shadow-[0_40px_100px_-40px_rgb(0_0_0/0.9)]", !library && "cfh-in [animation-delay:120ms] sm:p-6")}>
       <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
-      <Link href={`/source/${source.slug}#c-${characterSlug(pack.character)}`} className="group flex items-center gap-3">
+      <Link href={`/source/${source.slug}#c-${pack.characterSlug}`} className="group flex items-center gap-3">
         <Avatar name={pack.character} image={portrait} className="size-10 text-[15px]" />
         <span className="min-w-0">
           <span className="block truncate text-[14.5px] leading-tight font-semibold group-hover:text-accent-300">{pack.character}</span>
@@ -163,6 +172,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
     // --shell-max: 1320px tak (preview / library had mein). 2xl+ pe 1640px: left mein source aside
     // aata hai (client, 12 Dec: 1920 pe dono taraf khaali jagah thi), preview utna hi rehta hai.
     <div className="pt-14 [--shell-max:1320px] 2xl:[--shell-max:1640px]">
+      <ViewBeacon kind="pack" id={pack.id} />
       <div className="relative isolate">
         {/* Peeche faded backdrop (people / manga: blurred poster) */}
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[620px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
@@ -183,7 +193,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
             <ChevronRight className="size-3.5" />
             <Link href={`/source/${source.slug}`} className="hover:text-white">{source.title}</Link>
             <ChevronRight className="size-3.5" />
-            <Link href={`/source/${source.slug}#c-${characterSlug(pack.character)}`} className="text-white/70 hover:text-white">
+            <Link href={`/source/${source.slug}#c-${pack.characterSlug}`} className="text-white/70 hover:text-white">
               {pack.character}
             </Link>
           </nav>
@@ -191,7 +201,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           {/* 2xl+: source aside | baaki sab (hero + versions + sponsors). Chhote screens pe aside nahi, strip aata hai */}
           <div className="2xl:grid 2xl:grid-cols-[224px_minmax(0,1fr)] 2xl:gap-10">
             <aside aria-label="Source" className="hidden 2xl:sticky 2xl:top-[72px] 2xl:mt-5 2xl:block 2xl:self-start">
-              <SourceCard source={source} packs={all.length} layout="aside" />
+              <SourceCard source={source} category={category} packs={all.length} layout="aside" />
             </aside>
             <div className="min-w-0">
               {library ? (
@@ -216,7 +226,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                 <div className="min-w-0 space-y-16">
                   <section aria-labelledby="versions-title">
                     {/* 2xl se chhote screens: source ek patli strip (aside wahan nahi hai) */}
-                    <SourceCard source={source} packs={all.length} layout="strip" className="mb-10 2xl:hidden" />
+                    <SourceCard source={source} category={category} packs={all.length} layout="strip" className="mb-10 2xl:hidden" />
                     <h2 id="versions-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
                       All {pack.character} packs
                     </h2>
@@ -241,7 +251,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                                   {rowTitle(v)}
                                 </span>
                                 <span className="mt-0.5 block truncate font-mono text-[10.5px] text-white/45">
-                                  {v.quality} · {clipsLabel(v) ?? `${v.fps} fps`} · {v.sizeGb} GB · ↓ {formatCount(v.downloads)}
+                                  {v.quality} · {clipsLabel(v) ?? (v.fps ? `${v.fps} fps` : v.duration)} · {v.sizeGb} GB · ↓ {formatCount(v.downloads)}
                                   {v.audio && ` · ${v.audio.toUpperCase()}`}
                                 </span>
                               </span>
@@ -279,6 +289,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       </div>
 
       {/* -------- Related titles -------- */}
+      {related.length > 0 && (
       <section className="shell mt-24">
         <CfHeading title={`More ${category.plural.toLowerCase()}`} text="Titles editors are cutting right now." href={category.href} linkLabel={`All ${category.plural.toLowerCase()}`} />
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
@@ -287,6 +298,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { ArrowUpRight, Download, Layers } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { posterFrameClass } from "@/components/ui/poster-card";
+import { posterFrameClass } from "@/components/ui/poster-frame";
 import { cn, formatCount } from "@/lib/utils";
 import { CharacterSearch } from "./character-search";
 import type { CharacterEntry } from "./cf";
@@ -74,7 +74,8 @@ export function CfHero({ spotlight, chips, stats }: { spotlight: CharacterEntry[
           </dl>
         </div>
 
-        {/* -------- Right: spotlight stack -------- */}
+        {/* -------- Right: spotlight stack (site pe abhi koi character na ho toh nahi) -------- */}
+        {current && (
         <div
           className="cfh-in relative mx-auto w-full max-w-[460px] [animation-delay:200ms]"
           onPointerEnter={() => setPaused(true)}
@@ -167,6 +168,7 @@ export function CfHero({ spotlight, chips, stats }: { spotlight: CharacterEntry[
             ))}
           </div>
         </div>
+        )}
       </div>
     </section>
   );

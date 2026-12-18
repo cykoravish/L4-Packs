@@ -3,8 +3,7 @@ import { ArrowRight, BadgeCheck, Users } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PageHeader } from "@/components/site/page-header";
 import { CreatorDirectory } from "@/components/site/creator-directory";
-import { creatorTotals } from "@/components/site/creator-bits";
-import { creators } from "@/lib/mock-creators";
+import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
 import { formatCount } from "@/lib/utils";
 
@@ -14,10 +13,12 @@ export const metadata: Metadata = pageMeta({
   path: "/creators",
 });
 
-/** /creators (12 Dec, client point 5): simple aur compact, sirf card ki 6 cheezein */
-export default function CreatorsPage() {
-  const all = [...creatorTotals().values()];
-  const downloads = all.reduce((n, t) => n + t.downloads, 0);
+export const revalidate = 3600;
+
+/** /creators (12 Dec, client point 5): simple aur compact, sirf card ki 6 cheezein. Jinhone kuch publish kiya, wahi */
+export default async function CreatorsPage() {
+  const { creators } = await getCatalog();
+  const downloads = creators.reduce((n, t) => n + t.downloads, 0);
 
   // "Creator bano" card: lg+ pe header ki right side, chhoti screen pe grid ke neeche
   const apply = (
@@ -48,16 +49,16 @@ export default function CreatorsPage() {
             The <span className="text-accent-300">creators</span>
           </>
         }
-        text="The people cutting L4's packs. Every creator is approved by L4, and the ones with the badge are verified."
+        text="The people cutting L4's packs. Every creator here is approved and verified by L4."
         stats={[
           { value: creators.length, label: "creators" },
-          { value: creators.filter((c) => c.verified).length, label: "verified" },
+          { value: formatCount(creators.reduce((n, c) => n + c.packs, 0)), label: "packs" },
           { value: formatCount(downloads), label: "downloads" },
         ]}
         aside={apply}
       />
       <div className="mt-10">
-        <CreatorDirectory />
+        <CreatorDirectory creators={creators} />
       </div>
       <div className="shell mt-8 lg:hidden">{apply}</div>
     </div>

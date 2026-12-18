@@ -1,25 +1,13 @@
+"use client";
+
 import Image from "next/image";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ArrowUpRight, Download, Layers } from "lucide-react";
-import { getCategory, type Source } from "@/lib/mock-data";
+import type { Source } from "@/lib/catalog";
+import { useCategory } from "@/components/site/site-data";
+import { POSTER_SIZES, posterFrameClass } from "./poster-frame";
 import { cn, formatCount } from "@/lib/utils";
 import { StatusBadge } from "./badges";
-
-/** `sizes` for every 2:3 card — matches --poster-w in globals.css */
-export const POSTER_SIZES = "(min-width: 1920px) 252px, (min-width: 1280px) 220px, (min-width: 768px) 180px, 140px";
-
-/**
- * 2:3 cards (PosterCard + PackCard) ka common frame. Hover motion zyadatar globals.css mein hai
- * (`.poster-frame`, `.poster-img`, `.poster-edge`, `.poster-glare`): frame uthta aur pointer ki taraf
- * jhukta hai, image ulti disha mein khiskti hai (depth), aur border pe lime roshni pointer ke saath chalti hai.
- */
-export const posterFrameClass = (group: "card" | "pack") =>
-  cn(
-    "poster-frame img-skeleton relative aspect-[2/3] overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.08]",
-    group === "card"
-      ? "group-active/card:scale-[0.98] group-focus-visible/card:ring-2 group-focus-visible/card:ring-accent-400"
-      : "group-active/pack:scale-[0.98] group-focus-visible/pack:ring-2 group-focus-visible/pack:ring-accent-400",
-  );
 
 type PosterCardProps = {
   source: Source;
@@ -35,7 +23,7 @@ type PosterCardProps = {
 
 /** 2:3 poster card used in every source row and grid. Width comes from --poster-w so everything matches. */
 export function PosterCard({ source, className, showCategory = true, fluid = false, rank, href }: PosterCardProps) {
-  const category = getCategory(source.category);
+  const category = useCategory(source.category);
 
   return (
     <Link
@@ -67,7 +55,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
           </span>
           <p className="poster-info-row mt-2 line-clamp-2 font-display text-[15px] leading-[1.1] font-bold tracking-[-0.01em] text-white">
             {source.title}
-            {!category.people && <span className="font-semibold text-white/45"> ({source.year})</span>}
+            {!category.people && source.year && <span className="font-semibold text-white/45"> ({source.year})</span>}
           </p>
           <p className="poster-info-row mt-1.5 line-clamp-2 text-[11px] leading-snug text-white/60">
             {source.characters.join(", ")}
@@ -110,7 +98,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
         </h3>
         {/* @container: patle cards (phone pe 3-column grid) mein downloads chhupta hai, warna line agle card mein ghusti thi */}
         <div className="@container mt-1 flex items-center gap-2.5 overflow-hidden font-mono text-[10.5px] whitespace-nowrap text-white/40">
-          {showCategory || category.people ? <span>{category.label}</span> : <span>{source.year}</span>}
+          {showCategory || category.people || !source.year ? <span>{category.label}</span> : <span>{source.year}</span>}
           <span className="inline-flex items-center gap-1">
             <Layers className="size-3" />
             {source.packs}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { agoToHours, getSource, packs, type PackType } from "@/lib/mock-data";
+import type { Pack, PackType } from "@/lib/catalog";
 import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
@@ -13,7 +13,7 @@ type Sort = "newest" | "downloads";
  * Creator profile: us creator ke saare packs (client: "profile = all packs by that creator").
  * Search (character / title), type chips, sort, "Show more".
  */
-export function CreatorPacks({ name }: { name: string }) {
+export function CreatorPacks({ name, packs }: { name: string; packs: Pack[] }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"all" | PackType>("all");
   const [sort, setSort] = useState<Sort>("newest");
@@ -21,17 +21,15 @@ export function CreatorPacks({ name }: { name: string }) {
 
   const rows = useMemo(
     () =>
-      packs
-        .filter((p) => p.credit === name)
-        .map((p) => ({ p, title: getSource(p.sourceSlug).title.toLowerCase(), hours: agoToHours(p.ago) })),
-    [name],
+      packs.map((p) => ({ p, title: p.sourceTitle.toLowerCase() })),
+    [packs],
   );
   const counts = { scenepack: rows.filter((r) => r.p.type === "scenepack").length, clippack: rows.filter((r) => r.p.type === "clippack").length };
 
   const q = query.trim().toLowerCase();
   const results = rows
     .filter((r) => (type === "all" || r.p.type === type) && (!q || r.p.character.toLowerCase().includes(q) || r.title.includes(q)))
-    .sort((a, b) => (sort === "newest" ? a.hours - b.hours || b.p.downloads - a.p.downloads : b.p.downloads - a.p.downloads));
+    .sort((a, b) => (sort === "newest" ? b.p.published - a.p.published || b.p.downloads - a.p.downloads : b.p.downloads - a.p.downloads));
   const shown = results.slice(0, visible);
   const reset = (fn: () => void) => {
     fn();
@@ -79,7 +77,7 @@ export function CreatorPacks({ name }: { name: string }) {
         </ul>
       ) : (
         <p className="mt-6 rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center text-[14px] text-white/50">
-          No packs match “{query.trim()}”.
+          {rows.length === 0 ? `${name} has no packs on L4 yet.` : `No packs match “${query.trim()}”.`}
         </p>
       )}
 
