@@ -489,7 +489,18 @@
 - **18 Dec: client's 17 Dec round FIRST (before Phase 4)** → end of `docs/roadmap-decisions.md` (4 points).
   - Done (`361806e`, committed, NOT deployed): remote images (AniList / TMDB / Steam / YouTube) are fetched by the browser
     (CORS), `/api/admin/image` only as fallback (AniList gives the Worker a 404 on live). Premium: $5/month big, ₹399 below.
-  - Open: TMDB needs the `TMDB_TOKEN` secret (UI already built). Creator analytics = plan + foundation next.
+  - TMDB: UI already built, only the `TMDB_TOKEN` secret is missing. Client message drafted (18 Dec): he sends the
+    "API Read Access Token" in DM → `npx wrangler secret put TMDB_TOKEN` + `.dev.vars`, then test search + characters.
+  - **Creator analytics done (committed, NOT deployed). ⚠️ Migration `0018_creator_stats.sql` only on local D1.**
+    - Tables: `pack_views` / `resource_views` (per day), `valid` column on `pack_downloads` / `resource_downloads`,
+      `download_events` (one row per download, kept after the item is deleted = future creator payments, IP hash only).
+    - Days are IST (`statsDay()` in `lib/stats-rules.ts`). Pages read only the daily totals (cheap D1 reads).
+    - `recordDownload()` / `recordView()` in `db/queries/stats.ts` are ready but **not called yet**: Phase 4 calls
+      `recordView` (skip bots + repeat opens), Phase 5 calls `recordDownload` when the file is really given.
+    - Valid rules = **our default, client not asked yet** (`IP_LIMIT` etc. in `lib/stats-rules.ts`): own upload, repeat by
+      the same member (ever), > 3 accounts per IP hash per item per day, suspended / banned. Tested on local D1.
+    - `/admin/creators` (owner) = everyone who uploads with numbers → `/admin/creators/[id]`; `/admin/stats` =
+      "My analytics" in the creator's Upload group (always the actor's own id). `StatsChart` = one metric at a time.
 - **▶ NEXT (new session): Phase 4 = website on real data** (`docs/roadmap.md`): every public page reads D1 instead of
   `mock-data` / `mock-resources` / `mock-creators` (packs, sources, characters, counts, search), fast caching
   (`unstable_cache` + tags, `revalidateTag` on admin writes), SEO (titles, link previews, sitemap).

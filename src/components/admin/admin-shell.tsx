@@ -31,6 +31,7 @@ import {
   ScrollText,
   Settings,
   Timer,
+  TrendingUp,
   Upload,
   Users,
   X,
@@ -75,6 +76,7 @@ const icons: Record<AdminKey, React.ComponentType<{ className?: string }>> = {
   "upload.picture": ImageIcon,
   "upload.tutorial": GraduationCap,
   "my-uploads": Upload,
+  "my-stats": TrendingUp,
 };
 
 const isOn = (href: string, pathname: string) =>

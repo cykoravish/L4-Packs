@@ -57,7 +57,7 @@ const groups = [
   },
 ] as const satisfies { title: string; items: readonly Item[] }[];
 
-export type AdminKey = (typeof groups)[number]["items"][number]["key"] | "upload.pack" | ResourcePermission | "my-uploads";
+export type AdminKey = (typeof groups)[number]["items"][number]["key"] | "upload.pack" | ResourcePermission | "my-uploads" | "my-stats";
 export type AdminNavItem = { key: AdminKey; label: string; href: string; ready: boolean };
 export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 
@@ -91,6 +91,7 @@ export function adminNav(u: Access): AdminNavGroup[] {
       items: [
         ...uploads.map((s) => ({ ...s, ready: true })),
         { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: true },
+        { key: "my-stats", label: "My analytics", href: "/admin/stats", ready: true },
         // Content manager ke paas "Sources & categories" pehle se hai, wahi page
         ...(canAddTitles(u) && !can(u, "content.manage") ? [{ key: "sources" as const, label: "My titles", href: "/admin/sources", ready: true }] : []),
       ],

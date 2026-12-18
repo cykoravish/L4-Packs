@@ -1,35 +1,76 @@
 import type { Metadata } from "next";
-import { AdminHeading } from "@/components/admin/admin-bits";
-import { EmptyState, MemberList } from "@/components/admin/member-list";
+import { ChevronRight } from "lucide-react";
+import { UserAvatar } from "@/components/layout/user-menu";
+import { AdminHeading, RoleTag } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
-import { listTeam } from "@/db/queries/users";
+import { EmptyState } from "@/components/admin/member-list";
+import { listCreatorStats } from "@/db/queries/stats";
 import { requireAdmin } from "@/lib/guard";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Creators" };
+const fmt = (n: number) => n.toLocaleString("en-US");
 
-/** Sab creators + kaun kya upload kar sakta hai. Badalna user ke page pe hota hai. */
+/**
+ * Har creator ka overview (client, 17 Dec): uploads ka haal + views / downloads / valid downloads. Isme wo sab hain
+ * jo creator hain ya jinhone kuch upload kiya (owner + staff bhi). Row → us creator ki analytics; permissions wahan se.
+ */
 export default async function CreatorsPage() {
   await requireAdmin("owner");
-  const creators = (await listTeam()).filter((m) => m.role === "creator");
+  const creators = await listCreatorStats();
   const pick = (
-    <Link href="/admin/users" className="inline-flex h-10 items-center rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
-      Find a user
+    <Link href="/admin/users?view=creators" className="inline-flex h-10 items-center rounded-xl border border-white/12 px-4 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white">
+      Permissions
     </Link>
   );
 
   return (
     <>
-      <AdminHeading
-        title="Creators"
-        text="People who can upload. Open one to choose what they can upload."
-        action={creators.length > 0 && pick}
-      />
+      <AdminHeading title="Creators" text="Everyone who uploads, with their uploads, views and downloads. Open one for the full numbers." action={pick} />
       <div className="mt-6">
         {creators.length ? (
-          <MemberList members={creators} show="permissions" />
+          <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02]">
+            {creators.map((c) => {
+              const numbers: [string, number][] = [
+                ["Published", c.published],
+                ["Waiting", c.pending],
+                ["Views", c.views],
+                ["Downloads", c.downloads],
+                ["Valid", c.valid],
+              ];
+              return (
+                <li key={c.id} className="@container">
+                  <Link href={`/admin/creators/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 transition-colors hover:bg-white/[0.03]">
+                    <UserAvatar user={c} className="size-9 shrink-0" />
+                    <span className="min-w-0 flex-1 basis-32">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[13.5px] font-medium text-white/90">{c.name}</span>
+                        <RoleTag role={c.role} status={c.status} />
+                      </span>
+                      <span className="mt-0.5 block text-[12px] text-white/50">
+                        {c.total === 1 ? "1 upload" : `${fmt(c.total)} uploads`}
+                        {c.rejected > 0 && `, ${fmt(c.rejected)} rejected`}
+                      </span>
+                    </span>
+                    <dl className="grid w-full grid-cols-5 gap-2 @2xl:w-auto @2xl:gap-4">
+                      {numbers.map(([label, n]) => (
+                        <div key={label} className="@2xl:w-[4.5rem] @2xl:text-right">
+                          <dt className="text-[11px] text-white/45">{label}</dt>
+                          <dd className={cn("text-[14px] font-medium tabular-nums", n === 0 && "text-white/35")}>{fmt(n)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <ChevronRight className="size-4 shrink-0 text-white/30 @max-2xl:hidden" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <EmptyState title="No creators yet" text="Open a user, set their role to Creator and turn on what they can upload.">
-            {pick}
+            <Link href="/admin/users" className="inline-flex h-10 items-center rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
+              Find a user
+            </Link>
           </EmptyState>
         )}
       </div>

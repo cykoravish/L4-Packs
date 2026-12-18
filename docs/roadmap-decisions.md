@@ -154,3 +154,6 @@ separate clips with Mega / Drive links, the 7-day reapplication wait. "You can p
 - 1: the server proxy `/api/admin/image` gets no image from AniList on live (404 there; Steam works). AniList, TMDB, Steam
   and YouTube images all send CORS headers, so the browser now fetches them directly; the proxy is only the fallback.
 - 2: the TMDB search + characters UI is already built (same finder as AniList). Only the `TMDB_TOKEN` secret is missing.
+- 3: built as the foundation + pages (18 Dec). Valid download = our default rules (see `src/lib/stats-rules.ts`), still to
+  be confirmed with the client: own downloads, repeat downloads by the same member, more than 3 accounts on one network per
+  upload per day, and suspended / banned accounts don't count. Views start in Phase 4, downloads in Phase 5.
