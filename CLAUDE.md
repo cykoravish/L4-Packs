@@ -486,6 +486,10 @@
   - QA: `next dev -p 3100` + temp `qa-*` users works for server actions (faster than the Worker build).
 - **17 Dec: client update drafted** (Phase 2 fixes + Phase 3 + how to test, under 2000 chars for Discord). Ravish sends it.
   The "new creator titles wait for approval" rule is still our default; change it only if the client says so.
+- **18 Dec: client's 17 Dec round FIRST (before Phase 4)** → end of `docs/roadmap-decisions.md` (4 points).
+  - Done (`361806e`, committed, NOT deployed): remote images (AniList / TMDB / Steam / YouTube) are fetched by the browser
+    (CORS), `/api/admin/image` only as fallback (AniList gives the Worker a 404 on live). Premium: $5/month big, ₹399 below.
+  - Open: TMDB needs the `TMDB_TOKEN` secret (UI already built). Creator analytics = plan + foundation next.
 - **▶ NEXT (new session): Phase 4 = website on real data** (`docs/roadmap.md`): every public page reads D1 instead of
   `mock-data` / `mock-resources` / `mock-creators` (packs, sources, characters, counts, search), fast caching
   (`unstable_cache` + tags, `revalidateTag` on admin writes), SEO (titles, link previews, sitemap).
