@@ -9,6 +9,11 @@ export function formatCount(n: number) {
   return String(n);
 }
 
+/** 1 → "1 clip", 5 → "5 clips", 1200 → "1.2k clips" */
+export function countOf(n: number, one: string, many = `${one}s`) {
+  return `${formatCount(n)} ${n === 1 ? one : many}`;
+}
+
 function trim(n: number) {
   return n >= 100 ? Math.round(n).toString() : n.toFixed(1).replace(/\.0$/, "");
 }

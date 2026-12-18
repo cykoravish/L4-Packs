@@ -10,7 +10,7 @@ import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { Clip } from "@/lib/clips";
 import { formatMb } from "@/lib/clips";
 import type { Promo } from "@/lib/mock-promos";
-import { cn } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
 
 /**
  * Download page (client spec §6, docs/pack-system-spec.md):
@@ -367,9 +367,9 @@ function describe(pack: GatewayPack, picked: Clip[]) {
       const mb = picked.reduce((s, c) => s + c.sizeMb, 0);
       const list = picked.map((c) => pad(c.n));
       const shown = list.length > 12 ? `${list.slice(0, 12).join(", ")} +${list.length - 12} more` : list.join(", ");
-      return { icon: <FileArchive className="size-3" />, label: `${picked.length} clips · ZIP`, detail: `Clips ${shown}`, size: formatMb(mb) };
+      return { icon: <FileArchive className="size-3" />, label: `${countOf(picked.length, "clip")} · ZIP`, detail: `Clips ${shown}`, size: formatMb(mb) };
     }
-    return { icon: <FileArchive className="size-3" />, label: `Full ZIP · ${pack.clipCount} clips`, detail: null, size: `${pack.sizeGb} GB` };
+    return { icon: <FileArchive className="size-3" />, label: `Full ZIP · ${countOf(pack.clipCount ?? 0, "clip")}`, detail: null, size: `${pack.sizeGb} GB` };
   }
   return { icon: <Film className="size-3" />, label: "Full video", detail: null, size: `${pack.sizeGb} GB` };
 }

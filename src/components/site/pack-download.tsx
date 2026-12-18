@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Download, Heart, Link2, Play } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { cn } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
 
 type DockInfo = {
   character: string;
@@ -134,7 +134,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
                 </span>
                 <span className="block truncate font-mono text-[10.5px] text-white/45">
                   {info.quality}
-                  {info.clips ? ` · ${info.clips} clips` : ""} · {info.sizeGb} GB
+                  {info.clips ? ` · ${countOf(info.clips, "clip")}` : ""} · {info.sizeGb} GB
                 </span>
               </span>
               <a

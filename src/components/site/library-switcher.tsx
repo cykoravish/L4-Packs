@@ -6,7 +6,7 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { PosterCard } from "@/components/ui/poster-card";
 import type { Category, Source } from "@/lib/catalog";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
 
 export type LibraryTab = { category: Category; sources: Source[] };
 
@@ -42,7 +42,7 @@ export function LibrarySwitcher({ tabs }: { tabs: LibraryTab[] }) {
 
       <div className="mt-6 flex flex-wrap items-baseline justify-between gap-3">
         <p className="text-[14px] text-white/55">
-          <span className="text-white">{tab.category.titles} titles</span> · {formatCount(tab.category.packs)} packs · {tab.category.description}
+          <span className="text-white">{countOf(tab.category.titles, "title")}</span> · {countOf(tab.category.packs, "pack")} · {tab.category.description}
         </p>
         <Link href={tab.category.href} className="inline-flex items-center gap-1.5 text-[13px] text-accent-300 hover:text-accent-200">
           Open {tab.category.plural} <ArrowRight className="size-3.5" />

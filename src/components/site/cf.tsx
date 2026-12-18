@@ -7,7 +7,7 @@ import type { CharacterEntry, Pack } from "@/lib/catalog";
 import type { Resource } from "@/lib/kit-pages";
 
 export type { CharacterEntry };
-import { formatCount } from "@/lib/utils";
+import { formatCount, countOf } from "@/lib/utils";
 
 
 /* ---------------- Background ---------------- */
@@ -112,7 +112,7 @@ export function CharacterCard({ c, rank, sizes = "(min-width: 1024px) 16vw, (min
           <p className="poster-info-row font-display text-[15px] leading-[1.1] font-bold tracking-[-0.01em] text-white">{c.name}</p>
           <p className="poster-info-row mt-1 truncate text-[11px] text-white/60">{c.sourceTitle}</p>
           <p className="poster-info-row mt-2 flex items-center justify-between font-mono text-[10.5px] text-white/85">
-            <span>{c.packs} packs · {formatCount(c.downloads)}</span>
+            <span>{countOf(c.packs, "pack")} · {formatCount(c.downloads)}</span>
             <span className="grid size-7 place-items-center rounded-full bg-accent-400 text-on-accent">
               <ArrowUpRight className="size-3.5 transition-transform duration-500 ease-(--ease-spring) group-hover/pack:rotate-45" />
             </span>
@@ -189,7 +189,7 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
           {/* Chhota card: sirf "Scenepack" / "Clip pack" (poora type source page pe) */}
           <span className="min-w-0 truncate">{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
           {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
-          <span className="shrink-0">{p.clips ? `${p.clips} clips` : p.fps ? `${p.fps} fps` : p.duration}</span>
+          <span className="shrink-0">{p.clips ? countOf(p.clips, "clip") : p.fps ? `${p.fps} fps` : p.duration}</span>
           <span className="shrink-0">{meta ?? `${p.sizeGb} GB`}</span>
         </span>
       </span>
@@ -201,7 +201,7 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
 
 export function CreatorKit({ kits: resources }: { kits: Resource[] }) {
   // Paanchon kits (music, SFX, voice lines, pictures, tutorials), sab ke apne pages
-  const items = resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: `${formatCount(r.count)} files`, icon: <ResourceIcon id={r.id} className="size-5" /> }));
+  const items = resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: countOf(r.count, "file"), icon: <ResourceIcon id={r.id} className="size-5" /> }));
   return (
     <section className="shell">
       <CfHeading id="kit" title="Creator kit" text="Everything else your edit needs, in one place." href="/resources" linkLabel="Open the kit" />

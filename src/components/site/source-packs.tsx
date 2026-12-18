@@ -6,7 +6,7 @@ import { Download, Play, Search, SlidersHorizontal, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { Pack, PackType } from "@/lib/catalog";
 import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, formatCount, countOf } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";
 import { ToolbarSelect } from "./toolbar";
 import { Avatar, cropFor, rowTitle, type CharacterHead, type ListPack } from "./pack-bits";
@@ -357,7 +357,7 @@ function PackRow({
         {/* Kam jagah: specs ek line mein (columns chaudi list mein dikhte hain) */}
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/55 @3xl:hidden">
           <span className="font-semibold text-accent-300">{p.quality}</span>
-          {p.clips ? ` · ${p.clips} clips` : ""}{p.fps ? ` · ${p.fps} fps` : ""} · {p.sizeGb} GB · ↓ {formatCount(p.downloads)}
+          {p.clips ? ` · ${countOf(p.clips, "clip")}` : ""}{p.fps ? ` · ${p.fps} fps` : ""} · {p.sizeGb} GB · ↓ {formatCount(p.downloads)}
         </p>
         {/* Tags (SUB / DUB, Mega / Drive) yahan, taaki title kabhi na kate */}
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] leading-snug whitespace-nowrap text-white/40">
@@ -369,7 +369,7 @@ function PackRow({
           <span className="truncate">
             by <CreditLink name={p.credit} slug={p.creatorSlug} className="text-white/65" badge={false} />
             {/* Clip count chaudi list mein yahan; patli list mein upar wali meta line mein */}
-            {p.clips && <span className="hidden @3xl:inline"> · {p.clips} clips</span>} · {p.ago}
+            {p.clips && <span className="hidden @3xl:inline"> · {countOf(p.clips, "clip")}</span>} · {p.ago}
           </span>
         </p>
       </div>

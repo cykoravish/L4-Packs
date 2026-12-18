@@ -8,7 +8,7 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import type { RequestListItem } from "@/db/queries/requests";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { CategoryId, CharacterEntry } from "@/lib/catalog";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, formatCount, countOf } from "@/lib/utils";
 import { useSearchIndex } from "./search-index";
 import { useSiteData } from "./site-data";
 import { KitChip } from "./kit";
@@ -105,7 +105,7 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
                       <Avatar name={c.name} image={c.portrait ? c.image : null} className="size-9 text-[12px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-white">{c.name}</span>
-                        <span className="block truncate text-[11.5px] text-white/45">{c.sourceTitle} · {c.packs} packs</span>
+                        <span className="block truncate text-[11.5px] text-white/45">{c.sourceTitle} · {countOf(c.packs, "pack")}</span>
                       </span>
                       <ArrowUpRight className="size-4 text-white/30 transition-colors group-hover:text-accent-300" />
                     </Link>

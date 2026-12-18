@@ -9,7 +9,7 @@ import { KitHeader } from "@/components/site/kit";
 import { AudioLine, AudioList } from "@/components/site/audio-kit";
 import { PictureGallery } from "@/components/site/picture-gallery";
 import { TutorialGrid } from "@/components/site/tutorial-grid";
-import { formatCount } from "@/lib/utils";
+import { formatCount, countOf } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
   title: "Creator kit: music, SFX, voice lines, pictures, tutorials",
@@ -55,7 +55,7 @@ export default async function ResourcesPage() {
                 </span>
                 <span className="mt-6 text-[15px] font-semibold text-white">{r.label}</span>
                 <span className="mt-1 text-[12.5px] leading-snug text-white/50">{r.description}</span>
-                <span className="mt-auto pt-4 font-mono text-[10.5px] text-white/40">{formatCount(r.count)} files</span>
+                <span className="mt-auto pt-4 font-mono text-[10.5px] text-white/40">{countOf(r.count, "file")}</span>
               </Link>
             </li>
           ))}

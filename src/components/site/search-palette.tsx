@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CornerDownLeft, FileText, Gem, Layers, LayoutGrid, MessageSquarePlus, Search, Sparkles, TrendingUp, X } from "lucide-react";
 import { packLabel, portraitFirst, sourceLine } from "@/lib/catalog";
 import { searchCharacterEntries, searchPacks, searchTitles } from "@/lib/search";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, formatCount, countOf } from "@/lib/utils";
 import { useSearchIndex } from "./search-index";
 import { companyLinks, legalLinks } from "./site-nav";
 import { Avatar } from "./pack-bits";
@@ -74,16 +74,16 @@ export function SearchPalette() {
     if (!q) {
       const trending = portraitFirst(index.characters)
         .slice(0, 4)
-        .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: c.portrait ? c.image : null, meta: `${c.packs} packs` }));
+        .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: c.portrait ? c.image : null, meta: countOf(c.packs, "pack") }));
       return [...shortcuts, ...trending];
     }
     const categoryById = new Map(index.categories.map((c) => [c.id, c]));
     const characters = searchCharacterEntries(index, q)
       .slice(0, PER_GROUP)
-      .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: c.portrait ? c.image : null, meta: `${c.packs} packs` }));
+      .map<Item>((c) => ({ id: `c-${c.key}`, kind: "character", title: c.name, subtitle: c.sourceTitle, href: c.href, image: c.portrait ? c.image : null, meta: countOf(c.packs, "pack") }));
     const titles = searchTitles(index, q, PER_GROUP).map<Item>((s) => {
       const c = categoryById.get(s.category);
-      return { id: `t-${s.slug}`, kind: "title", title: s.title, subtitle: c ? sourceLine(s, c) : "", href: `/source/${s.slug}`, image: s.poster, meta: `${s.packs} packs` };
+      return { id: `t-${s.slug}`, kind: "title", title: s.title, subtitle: c ? sourceLine(s, c) : "", href: `/source/${s.slug}`, image: s.poster, meta: countOf(s.packs, "pack") };
     });
     const packs = searchPacks(index, q, PER_GROUP).map<Item>((p) => ({
       id: `p-${p.id}`,
