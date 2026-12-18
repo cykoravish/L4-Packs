@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 18 Dec 2026): Phases 1–3 LIVE, Phase 4 built → deploy it, then Phase 5 (see "▶ NEXT" at the end of this list)
+## ▶ RESUME HERE (status 18 Dec 2026): Phases 1–4 LIVE → next is Phase 5 (see "▶ NEXT" at the end of this list)
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -501,7 +501,7 @@
       the same member (ever), > 3 accounts per IP hash per item per day, suspended / banned. Tested on local D1.
     - `/admin/creators` (owner) = everyone who uploads with numbers → `/admin/creators/[id]`; `/admin/stats` =
       "My analytics" in the creator's Upload group (always the actor's own id). `StatsChart` = one metric at a time.
-- **18 Dec: Phase 4 (website on real data) done (committed, NOT deployed). ⚠️ Migration `0019_remove_demo.sql`
+- **18 Dec: Phase 4 (website on real data) LIVE (`b6c506f`, migration 0019 applied on live; checked: 3 packs + 3 kit, real 404s, audio). `0019_remove_demo.sql`
   deletes the seeded demo packs + kit (`uploaded_by` NULL), the 10 seed requests, and blanks the 116 seed descriptions
   ("133 packs of …"). Order: `npm run db:migrate:remote` → `npm run deploy`.**
   - Data layer: `src/db/queries/site.ts` `getCatalog()` (one D1 batch, `unstable_cache` tag `catalog`, 1 h) → types +
