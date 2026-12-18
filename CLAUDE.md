@@ -525,8 +525,17 @@
   - Local gotcha: `next start` keeps `.next/cache/fetch-cache` across builds (old catalog). Delete it before a QA build.
   - Open with the client: TMDB token, ₹399 / $5 billing period (we assumed month), valid-download rules.
   - Ravish is `owner` on live until launch (set back to `user` then).
+  - 18 Dec after deploy: fix "1 clips / 1 titles / 1 files" → `countOf(n, "clip")` in `lib/utils.ts` (`6b4772a`).
+    Needs one more `npm run deploy` (no migration) if Ravish hasn't run it yet: check live homepage "Fresh drops".
+- **18 Dec: client update sent (Phase 4 live + how to test + valid-download rules question).** The client has
+  **3 unanswered messages** (Phase 2/3 update, the TMDB token request, this Phase 4 one); he will reply to all at once.
+  Waiting on him: `TMDB_TOKEN`, OK / changes on the valid-download rules (`lib/stats-rules.ts`), feedback on Phase 4.
+  When his reply comes, handle his points first (same as the 17 Dec round), then continue Phase 5.
 - **▶ NEXT: Phase 5 (downloads)** per `docs/roadmap.md`: real `/download` gateway (admin settings instead of
-  `mock-download`), call `recordDownload()` when the file is really given, account history / saved packs.
+  `mock-download`: gateway on/off, countdown, free limit 5 / day, reset period), Discord login required, limit checked
+  server-side, signed short-lived file links (R2) / Mega-Drive redirect after the gateway, call `recordDownload()` when
+  the file is really given, separate-clip ZIP (selected / full, test > 4 GB), account download history + saved packs.
+  Still mock until then: `mock-download`, `lib/account-data.ts` (empty), sponsors = `mock-promos` (later phase).
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 
