@@ -133,3 +133,24 @@ any missing ones." The gateway itself is integrated later, once the site is read
 - Refunds: none after a successful purchase of Premium or digital products. Duplicate payments, failed transactions and paid
   access that isn't delivered are resolved or refunded. Include applicable legal exceptions.
 - All policies must be specific to L4Packs.
+
+---
+
+## Client feedback after testing Phase 2 fixes + Phase 3 (17 Dec 2026, Discord)
+
+Tested OK: character creation permissions, creator applications, approvals, rejections, email notifications, audit logs,
+separate clips with Mega / Drive links, the 7-day reapplication wait. "You can proceed with the next phase."
+
+1. **AniList image importing:** character import works, but copying the images from AniList fails ("The image couldn't be
+   copied from the other site"). Same for posters and backdrops. Manual uploads work. Fix for owners and creators.
+2. **TMDB integration:** search + import don't work. Wants a proper search and selection like AniList, characters import too.
+3. **Creator analytics:** plan an individual creator overview: total uploads, published / pending / rejected packs, total
+   views + downloads, daily / monthly / lifetime statistics. Creators see only their own, the owner sees everyone's.
+   Keep the foundation ready for future payments per 1000 valid downloads, with protection against fake and repeated
+   downloads. No payment system now.
+4. **Premium page:** make **$5/month** the main, prominent price; **₹399/month in India** smaller underneath. Keep one plan.
+
+### What we found (18 Dec)
+- 1: the server proxy `/api/admin/image` gets no image from AniList on live (404 there; Steam works). AniList, TMDB, Steam
+  and YouTube images all send CORS headers, so the browser now fetches them directly; the proxy is only the fallback.
+- 2: the TMDB search + characters UI is already built (same finder as AniList). Only the `TMDB_TOKEN` secret is missing.

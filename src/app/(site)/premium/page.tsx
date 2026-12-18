@@ -13,7 +13,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "L4 Premium",
-  description: `Unlimited downloads, no sponsor wait and direct files for ${premiumPlan.inr} a ${premiumPlan.period} in India or ${premiumPlan.usd} worldwide.`,
+  description: `Unlimited downloads, no sponsor wait and direct files for ${premiumPlan.usd} a ${premiumPlan.period} (${premiumPlan.inr} in India).`,
   path: "/premium",
 });
 
@@ -93,8 +93,8 @@ export default function PremiumPage() {
             <p className="eyebrow text-[10.5px] text-white/45">Free</p>
             <h3 className="mt-2 font-display text-[1.6rem] font-bold tracking-[-0.02em]">For everyone</h3>
             <p className="mt-1 text-[13px] text-white/50">Log in with Discord and start downloading.</p>
-            <p className="mt-5 font-display text-[2.2rem] leading-none font-extrabold tracking-[-0.04em]">₹0</p>
-            <p className="mt-2 text-[13px] text-white/50">No card needed</p>
+            <p className="mt-5 font-display text-[2.9rem] leading-none font-extrabold tracking-[-0.045em]">$0</p>
+            <p className="mt-2.5 text-[13px] text-white/50">No card needed</p>
             <ul className="mt-6 space-y-2.5">
               {free.map((f) => (
                 <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-white/75">
@@ -115,12 +115,13 @@ export default function PremiumPage() {
             </p>
             <h3 className="mt-2 font-display text-[1.6rem] font-bold tracking-[-0.02em]">For daily editors</h3>
             <p className="mt-1 text-[13px] text-white/55">No limits, no waiting, nothing between you and the file.</p>
-            <p className="mt-5 flex items-baseline gap-2">
-              <span className="font-display text-[2.2rem] leading-none font-extrabold tracking-[-0.04em] text-accent-300">{premiumPlan.inr}</span>
-              <span className="text-[13.5px] text-white/60">a {premiumPlan.period} in India</span>
+            {/* Client, 17 Dec: $5 main price (bada), India ka ₹399 uske neeche chhota */}
+            <p className="mt-5 flex items-baseline gap-1.5">
+              <span className="font-display text-[2.9rem] leading-none font-extrabold tracking-[-0.045em] text-accent-300">{premiumPlan.usd}</span>
+              <span className="text-[15px] font-medium text-white/70">/{premiumPlan.period}</span>
             </p>
-            <p className="mt-2 text-[13px] text-white/60">
-              <b className="font-semibold text-white">{premiumPlan.usd}</b> a {premiumPlan.period} everywhere else
+            <p className="mt-2.5 text-[13px] text-white/55">
+              <b className="font-semibold text-white/85">{premiumPlan.inr}</b>/{premiumPlan.period} in India
             </p>
             <ul className="mt-6 space-y-2.5">
               {premium.map((f) => (

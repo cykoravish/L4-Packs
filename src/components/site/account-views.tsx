@@ -299,7 +299,7 @@ export function SubscriptionView() {
           </p>
           <h2 className="mt-2 text-[18px] font-semibold">Unlimited, no wait</h2>
           <p className="mt-1 text-[13px] text-white/60">
-            {premiumPlan.inr} a {premiumPlan.period} in India, {premiumPlan.usd} everywhere else
+            {premiumPlan.usd} a {premiumPlan.period}, {premiumPlan.inr} in India
           </p>
           <ul className="mt-4 space-y-2">
             {["Unlimited downloads", "No sponsor page, no countdown", "Direct downloads"].map((t) => (

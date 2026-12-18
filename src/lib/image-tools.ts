@@ -99,8 +99,22 @@ async function upload(file: Blob): Promise<string> {
   return body.src;
 }
 
-// Save fail hoke dobara dabaya: wahi file phir upload na ho
+// Save fail hoke dobara dabaya: wahi file / link phir upload na ho
 const sent = new WeakMap<File, string>();
+const sentRemote = new Map<string, string>();
+
+/**
+ * Bahar ki image ka blob. Pehle browser seedha laata hai: AniList, TMDB, Steam aur YouTube sab CORS dete hain, aur
+ * CORS se aayi image canvas pe padh sakte hain. Server proxy sirf backup: live pe AniList Worker ki request ko
+ * image nahi deta (18 Dec, 404), isliye wahi pehla rasta nahi ho sakta.
+ */
+async function remoteBlob(url: string): Promise<Blob> {
+  const direct = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }).catch(() => null);
+  if (direct?.ok && direct.headers.get("content-type")?.startsWith("image/")) return direct.blob();
+  const res = await fetch(`/api/admin/image?url=${encodeURIComponent(url)}`).catch(() => null);
+  if (!res?.ok) throw new ImageError("The image couldn't be copied from the other site. Upload one yourself.");
+  return res.blob();
+}
 
 /** Chuni hui image → DB mein likhne wali value. Nayi ho toh yahin upload hoti hai. */
 export async function storeImage(image: PickedImage): Promise<string | null> {
@@ -111,7 +125,7 @@ export async function storeImage(image: PickedImage): Promise<string | null> {
     sent.set(image.file, src);
     return src;
   }
-  const res = await fetch(`/api/admin/image?url=${encodeURIComponent(image.url)}`).catch(() => null);
-  if (!res?.ok) throw new ImageError("The image couldn't be copied from the other site. Upload one yourself.");
-  return upload(await res.blob());
+  const src = sentRemote.get(image.url) ?? (await upload(await remoteBlob(image.url)));
+  sentRemote.set(image.url, src);
+  return src;
 }
