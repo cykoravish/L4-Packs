@@ -531,6 +531,34 @@
   **3 unanswered messages** (Phase 2/3 update, the TMDB token request, this Phase 4 one); he will reply to all at once.
   Waiting on him: `TMDB_TOKEN`, OK / changes on the valid-download rules (`lib/stats-rules.ts`), feedback on Phase 4.
   When his reply comes, handle his points first (same as the 17 Dec round), then continue Phase 5.
+- **19 Dec: client replied to all 3 (18 Dec)** → end of `docs/roadmap-decisions.md` ("Client's replies…"). Summary:
+  - Valid-download rules **approved**, but the shared-network (IP) rule must **flag** for review, not reject.
+  - AniList image copy still fails. Root cause found (cached non-CORS `<img>` response): add `cache: "no-store"` in
+    `remoteBlob()`.
+  - TMDB: personal key = commercial-use breach (Premium + sponsors). Waiting on his choice (TMDB sales quote / TVmaze for
+    series / manual).
+  - Phase 4 fixes: global bottom audio player (kit pages), pictures not limited to still / wallpaper, merge Overview +
+    My analytics into "My analytics" (first in the creator panel).
+  - **Razorpay on hold → Patreon research only, no code** until he decides. Findings in the doc.
+  - Order: AniList fix + IP-flag + 3 Phase 4 fixes → client reply (fixes + TMDB answer + Patreon findings) → Phase 5.
+    Phase 5 keeps Premium behind a provider-neutral `isPremium(user)` so Patreon / Razorpay can plug in later.
+- **19 Dec: all 5 fixes done (NOT committed, NOT deployed). ⚠️ Migrations `0020` + `0021` only on local D1:
+  `npm run db:migrate:remote` first, then `npm run deploy`.** `next build` passes; tested locally with temp `qa-*` data
+  (deleted afterwards).
+  - AniList: `cache: "no-store"` in `remoteBlob()`.
+  - Flagged downloads: `0020` adds `download_events.flagged / reviewed_by / reviewed_at`. ip-limit = valid 0 + flagged 1.
+    Repeat + network counts include flagged rows. Owner reviews at `/admin/creators/flagged` (`db/queries/flagged.ts`,
+    per upload + network + day, fresh login, audit `download.count` / `download.skip`). There is a notice on the
+    Overview and on Creators.
+  - Audio dock: `components/audio/audio-store.ts` (queue, pause, prev / next, seek, volume, Media Session; music
+    auto-plays the next track) + `audio-dock.tsx` in `SiteShell` (keeps playing across pages). `AudioLine` needs
+    `kit` + `queue`. CSS `.cfa-*`: the dock moves up when the pack dock or clip bar shows.
+  - Pictures: `0021` rebuilds `kit_groups` (+ `picture`) and `resources` (no `picture_type`; picture needs `group_id`).
+    Downloads and views are copied over. Seeded categories: Stills, Wallpapers, PNG renders, Overlays, Textures,
+    Backgrounds, Logos. Title optional, GIF + AVIF allowed. Gallery tiles use the real ratio (`KitPicture.ratio`,
+    `source` may be null).
+  - Creator panel: `/admin` = "My analytics" for non-owner uploaders (first nav item). `/admin/stats` redirects to it.
+  - `DEMO_NOTE` (upload done card) now says "It is live on the site now."
 - **▶ NEXT: Phase 5 (downloads)** per `docs/roadmap.md`: real `/download` gateway (admin settings instead of
   `mock-download`: gateway on/off, countdown, free limit 5 / day, reset period), Discord login required, limit checked
   server-side, signed short-lived file links (R2) / Mega-Drive redirect after the gateway, call `recordDownload()` when

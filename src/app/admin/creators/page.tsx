@@ -4,6 +4,7 @@ import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminHeading, RoleTag } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { EmptyState } from "@/components/admin/member-list";
+import { flaggedCount } from "@/db/queries/flagged";
 import { listCreatorStats } from "@/db/queries/stats";
 import { requireAdmin } from "@/lib/guard";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
  */
 export default async function CreatorsPage() {
   await requireAdmin("owner");
-  const creators = await listCreatorStats();
+  const [creators, flagged] = await Promise.all([listCreatorStats(), flaggedCount()]);
   const pick = (
     <Link href="/admin/users?view=creators" className="inline-flex h-10 items-center rounded-xl border border-white/12 px-4 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white">
       Permissions
@@ -27,7 +28,17 @@ export default async function CreatorsPage() {
   return (
     <>
       <AdminHeading title="Creators" text="Everyone who uploads, with their uploads, views and downloads. Open one for the full numbers." action={pick} />
-      <div className="mt-6">
+      <Link
+        href="/admin/creators/flagged"
+        className={cn(
+          "mt-6 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-[13.5px] transition-colors",
+          flagged > 0 ? "bg-amber-300/10 text-amber-100 hover:bg-amber-300/15" : "border border-white/[0.07] text-white/60 hover:text-white",
+        )}
+      >
+        <span>{flagged > 0 ? `${flagged === 1 ? "1 flagged download" : `${flagged} flagged downloads`} waiting for you` : "Flagged downloads: nothing to review"}</span>
+        <ChevronRight className="size-4 shrink-0" />
+      </Link>
+      <div className="mt-4">
         {creators.length ? (
           <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02]">
             {creators.map((c) => {

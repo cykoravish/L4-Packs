@@ -109,7 +109,9 @@ const sentRemote = new Map<string, string>();
  * image nahi deta (18 Dec, 404), isliye wahi pehla rasta nahi ho sakta.
  */
 async function remoteBlob(url: string): Promise<Blob> {
-  const direct = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }).catch(() => null);
+  // no-store zaroori: form ne yahi image pehle <img> se dikhayi thi, Chrome ne woh copy bina CORS headers ke cache ki,
+  // aur cache wali copy se CORS fetch "Failed to fetch" deta hai (19 Dec, AniList pe test kiya)
+  const direct = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" }).catch(() => null);
   if (direct?.ok && direct.headers.get("content-type")?.startsWith("image/")) return direct.blob();
   const res = await fetch(`/api/admin/image?url=${encodeURIComponent(url)}`).catch(() => null);
   if (!res?.ok) throw new ImageError("The image couldn't be copied from the other site. Upload one yourself.");

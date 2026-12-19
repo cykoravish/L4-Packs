@@ -25,13 +25,14 @@ export async function recordDownload(item: StatItem, userId: string, ipHash: str
   await db.batch([
     db
       .prepare(
-        `INSERT INTO download_events (item_kind, item_id, creator_id, user_id, clips, ip_hash, valid, reason, day)
-         SELECT ?1, ?2, x.creator, ?3, ?4, ?5, x.reason IS NULL, x.reason, ?6 FROM (
+        `INSERT INTO download_events (item_kind, item_id, creator_id, user_id, clips, ip_hash, valid, reason, flagged, day)
+         SELECT ?1, ?2, x.creator, ?3, ?4, ?5, x.reason IS NULL, x.reason, x.reason IS 'ip-limit', ?6 FROM (
            SELECT i.uploaded_by AS creator, CASE
              WHEN u.status IS NULL OR u.status <> 'active' THEN 'not-active'
              WHEN i.uploaded_by = ?3 THEN 'own'
-             WHEN EXISTS (SELECT 1 FROM download_events e WHERE e.item_kind = ?1 AND e.item_id = ?2 AND e.user_id = ?3 AND e.valid = 1) THEN 'repeat'
-             WHEN (SELECT count(*) FROM download_events e WHERE e.item_kind = ?1 AND e.item_id = ?2 AND e.ip_hash = ?5 AND e.valid = 1
+             WHEN EXISTS (SELECT 1 FROM download_events e WHERE e.item_kind = ?1 AND e.item_id = ?2 AND e.user_id = ?3 AND (e.valid = 1 OR e.flagged = 1)) THEN 'repeat'
+             -- ip-limit = flag (client, 18 Dec): owner review karta hai, tab tak valid nahi (lib/stats-rules.ts)
+             WHEN (SELECT count(*) FROM download_events e WHERE e.item_kind = ?1 AND e.item_id = ?2 AND e.ip_hash = ?5 AND (e.valid = 1 OR e.flagged = 1)
                      AND e.created_at > datetime('now', '-1 day')) >= ?7 THEN 'ip-limit'
            END AS reason
            FROM (SELECT uploaded_by FROM packs WHERE ?1 = 'pack' AND id = ?2

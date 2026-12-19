@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, Pause, Play } from "lucide-react";
 import { checkKitDuplicates, saveKit } from "@/app/admin/upload/actions";
-import { Field, Segmented } from "@/components/site/form-bits";
+import { Field } from "@/components/site/form-bits";
 import { probeAudio, type AudioProbe } from "@/lib/audio-probe";
 import { ImageError, savedImage, storeImage } from "@/lib/image-tools";
 import {
@@ -11,14 +11,12 @@ import {
   kitCount,
   kits,
   MAX_KIT,
-  pictureTypes,
   titleFromFile,
   trackFromFile,
   type FileKit,
   type KitDuplicate,
   type KitGroup,
   type KitItem,
-  type PictureType,
 } from "@/lib/kit-rules";
 import { formatLength, parseLength, type UploadSource } from "@/lib/pack-rules";
 import { probePicture, type PictureProbe } from "@/lib/picture-probe";
@@ -35,7 +33,7 @@ import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "
  */
 
 /** Haath se badla hua. Jo na badla ho woh file se aata hai */
-type Edit = { title?: string; artist?: string; length?: string; type?: PictureType };
+type Edit = { title?: string; artist?: string; length?: string };
 const start = {
   groupId: null as string | null,
   source: null as UploadSource | null,
@@ -97,24 +95,21 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
   const scope = `kit-${kind}`;
   const files = useUploads(scope).items;
   const picture = kind === "picture";
-  const grouped = kind === "music" || kind === "sfx" ? kind : null;
+  const grouped = kind === "music" || kind === "sfx" || kind === "picture" ? kind : null;
   const titled = kind === "voice-line" || kind === "picture" ? kind : null;
   const read = useProbes<AudioProbe | PictureProbe>(files, picture ? probePicture : probeAudio);
   const { source, character } = draft;
 
   // ---------- Har file ki details: haath ka likha, warna file se
-  const counts = { still: 0, wallpaper: 0 };
   const rows = files.map((item) => {
     const e = draft.edits[item.id] ?? {};
     const probe = read.get(item.file);
     if (picture) {
       const size = probe as PictureProbe | undefined;
-      const type = e.type ?? (size && size.height > size.width ? "wallpaper" : "still");
-      const n = ++counts[type];
-      // Camera / download ke naam (IMG_2034) bekaar hote hain: title se naam banao
+      // Camera / download ke naam (IMG_2034) bekaar hote hain: title ho toh usse naam banao, warna file ka naam
       const base = character?.name ?? source?.title;
-      const auto = base ? `${base} ${pictureTypes[type].toLowerCase()}${files.length > 1 ? ` ${n}` : ""}` : "";
-      return { item, probed: probe !== undefined, size, type, title: e.title ?? auto, artist: "", seconds: null, peaks: null, askLength: false, length: "" };
+      const auto = base ? `${base}${files.length > 1 ? ` ${files.indexOf(item) + 1}` : ""}` : titleFromFile(item.file.name);
+      return { item, probed: probe !== undefined, size, title: e.title ?? auto, artist: "", seconds: null, peaks: null, askLength: false, length: "" };
     }
     const audio = probe as AudioProbe | undefined;
     const fromFile = kind === "music" ? trackFromFile(item.file.name) : { title: titleFromFile(item.file.name), artist: "" };
@@ -123,7 +118,6 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
       item,
       probed: probe !== undefined,
       size: undefined,
-      type: "still" as PictureType,
       title: e.title ?? fromFile.title,
       artist: e.artist ?? (fromFile.artist || draft.artist),
       seconds: askLength ? parseLength(e.length ?? "") : (audio?.seconds ?? null),
@@ -166,7 +160,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
   const percent = total ? Math.floor((files.reduce((n, f) => n + f.sent, 0) / total) * 100) : 0;
   const todo = [
     grouped && !draft.groupId && `Choose the ${groupName[grouped].toLowerCase()}`,
-    titled && !source && "Pick the title",
+    kind === "voice-line" && !source && "Pick the title",
     kind === "voice-line" && source && !character && (source.people ? "Name the role or moment" : "Pick the character"),
     !files.length && `Add the ${kits[kind].many}`,
     files.length > MAX_KIT && `Remove ${files.length - MAX_KIT}, you can save ${MAX_KIT} at once`,
@@ -174,7 +168,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
     unsent.length > 0 && !failed && `Wait for the upload (${percent}%)`,
     rows.some((r) => !r.probed) && !unsent.length && "Reading the files",
     rows.some((r) => r.size === null) && "Remove the pictures that can't be opened",
-    rows.some((r) => !r.title.trim()) && (picture ? source && "Name every picture" : `Name every ${kits[kind].one}`),
+    rows.some((r) => !r.title.trim()) && `Name every ${kits[kind].one}`,
     kind === "music" && rows.some((r) => !r.artist.trim()) && "Type the artist of every track",
     rows.some((r) => r.askLength && !r.seconds) && "Type the missing lengths",
     !twinsOk && (owner ? "Confirm the duplicates" : "Say why the duplicates should be added"),
@@ -201,7 +195,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
           artist: r.artist,
           seconds: r.seconds,
           peaks: r.peaks,
-          picture: r.size ? { type: r.type, width: r.size.width, height: r.size.height, image } : null,
+          picture: r.size ? { width: r.size.width, height: r.size.height, image } : null,
         });
       }
       setBusy("Saving");
@@ -262,7 +256,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
         {grouped && <GroupPick kind={grouped} groups={groups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId, allow: false, note: "" })} />}
         {titled && (
           <div className="grid items-start gap-4 sm:grid-cols-2">
-            <SourcePick use={titled} value={source} onPick={(s) => set({ source: s, character: null, allow: false, note: "" })} />
+            <SourcePick use={titled} optional={picture} value={source} onPick={(s) => set({ source: s, character: null, allow: false, note: "" })} />
             {source && (
               <CharacterPick key={source.id} use={titled} source={source} owner={owner} optional={picture} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />
             )}
@@ -305,13 +299,12 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
                         value={r.title}
                         onChange={(e) => edit(item.id, { title: e.target.value })}
                         maxLength={120}
-                        placeholder={picture ? "Pick the title above, or type a name" : kind === "voice-line" ? "The line they say" : "Name"}
+                        placeholder={picture ? "Name" : kind === "voice-line" ? "The line they say" : "Name"}
                         className={cn(field, "h-10")}
                       />
                       {kind === "music" && (
                         <input aria-label={`Artist of ${name}`} value={r.artist} onChange={(e) => edit(item.id, { artist: e.target.value })} maxLength={80} placeholder="Artist" className={cn(field, "h-10")} />
                       )}
-                      {picture && <Segmented value={r.type} options={Object.entries(pictureTypes)} onChange={(v) => edit(item.id, { type: v as PictureType })} />}
                     </div>
                     {r.askLength && (
                       <label className="mt-2 flex items-center gap-2.5 text-[12px] text-white/60">

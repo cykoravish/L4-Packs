@@ -27,7 +27,7 @@ export default async function Page() {
         text={resource.description}
         stats={[
           { value: kit.sfx.length, label: kit.sfx.length === 1 ? "sound" : "sounds" },
-          { value: new Set(kit.sfx.map((s) => s.group)).size, label: "folders" },
+          { value: new Set(kit.sfx.map((s) => s.group)).size, label: new Set(kit.sfx.map((s) => s.group)).size === 1 ? "folder" : "folders" },
         ]}
       />
       <div className="shell mt-10">

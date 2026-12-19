@@ -120,6 +120,11 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   // Creator applications (queries/applications.ts)
   if (action === "application.approve") return { text: "approved the creator application of", note: `Gave: ${permissionLabels(parsePermissions(d.granted)).join(", ")}` };
   if (action === "application.reject") return { text: "rejected the creator application of", note: String(d.reason) };
+  // Flagged downloads (queries/flagged.ts)
+  if (action === "download.count" || action === "download.skip") {
+    const n = Number(d.downloads);
+    return { text: action === "download.count" ? "counted flagged downloads of" : "didn't count flagged downloads of", note: `${n === 1 ? "1 download" : `${n} downloads`} from one network on ${d.day}` };
+  }
   if (action === "user.logout") return { text: self ? "logged out their other devices" : "logged out all devices of", note: null };
   // Sources, characters, categories (queries/sources.ts)
   const shown = d.published === true ? "Published" : d.published === false ? "Hidden" : null;

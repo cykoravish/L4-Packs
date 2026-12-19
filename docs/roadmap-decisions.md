@@ -157,3 +157,72 @@ separate clips with Mega / Drive links, the 7-day reapplication wait. "You can p
 - 3: built as the foundation + pages (18 Dec). Valid download = our default rules (see `src/lib/stats-rules.ts`), still to
   be confirmed with the client: own downloads, repeat downloads by the same member, more than 3 accounts on one network per
   upload per day, and suspended / banned accounts don't count. Views start in Phase 4, downloads in Phase 5.
+
+---
+
+## Client's replies to the 3 open messages (18 Dec 2026, Discord, read 19 Dec)
+
+**TMDB (14:25):** asks whether a key made with "personal use" can be used on l4packs.com for movie / series search and
+character imports. The commercial plan ($149/month) is too expensive for him right now.
+
+**Phase 2/3 fixes (14:30):** "everything is working fine so far but the AniList image auto-copy issue is still there"
+(screenshot: "Add title", My Hero Academia, AniList characters + poster + backdrop shown, save fails with "The image
+couldn't be copied from the other site. Upload one yourself."). Valid-download rules: **approved**, but "make sure the
+shared network rule flags suspicious activity instead of automatically rejecting it".
+
+**Phase 4 (14:56):** tested everything, "everything else looks good", "you can proceed with phase 5 now but please don't
+overlook the anilist and tmdb issues". Three changes:
+1. Music, SFX and voice lines need a **fixed player at the bottom** (play / pause, next / previous) so users keep control
+   while browsing.
+2. **Pictures shouldn't be limited to stills or wallpapers**: users should be able to upload any kind of picture
+   (screenshot: `/admin/upload/picture`, title required, JPG / PNG / WEBP).
+3. **Combine Overview and My analytics into one page called "My analytics"**, first item in the creator panel.
+
+**Patreon (15:23):** "temporarily put the Razorpay integration on hold". He has an existing Patreon creator account (used
+for memberships before; payouts screen shows $12.37 paid out on 18 Dec). Research whether Patreon can be integrated to
+automatically verify memberships and unlock Premium, and whether the existing account can be used for L4Packs.
+**"Don't start implementing anything yet. First share your findings and the possible integration approach."**
+
+### What we found (19 Dec)
+- **AniList images, root cause found:** the form shows the AniList image with a plain `<img>` first. Chrome caches that
+  response without CORS headers, and our later `fetch(url, { mode: "cors" })` gets the cached copy → "Failed to fetch".
+  Tested on l4packs.com: img load → cors fetch fails; same URL with `cache: "no-store"` → 200. Fix: `cache: "no-store"`
+  in `remoteBlob()` (`src/lib/image-tools.ts`). The server fallback can't help (AniList gives the Worker a 404).
+- **TMDB:** API terms §2: any site that earns money (charging users, ads, "driving traffic or generating revenue") is
+  commercial use and needs a written agreement. L4Packs has Premium + sponsors, so a personal key would break the terms and
+  TMDB can cut the key off at any time. Options: email TMDB sales for a small-site quote; **TVmaze** for TV series
+  (CC BY-SA, commercial use OK with a credit link, has cast + character photos, no key); movies by hand.
+- **Patreon:** API v2 supports exactly this: "Connect Patreon" OAuth (scopes `identity identity.memberships`),
+  `/api/oauth2/v2/identity?include=memberships.campaign` → `patron_status` / `currently_entitled_tiers`, and webhooks
+  (`members:create/update/delete`, signed with `X-Patreon-Signature`, HMAC-MD5) to keep it in sync. Patreon also has its
+  own Discord role sync. The existing account can be used: rename the page (web only) or add a new page under the same
+  login. Fees: 10% for pages launched after 4 Aug 2025 (an older page keeps its old plan unless unpublished) + 2.9% + $0.30
+  processing + payout fee. Risk: Patreon's guidelines forbid benefits that use others' IP without permission; sell Premium
+  as "support + faster downloads", not as access to footage.
+
+### Re-checked against the official pages (19 Dec, before the client reply)
+Ravish's rule: every claim to the client must be checked first (the client wants nothing paid).
+- **AniList API terms** (docs.anilist.co/guide/terms-of-use, read in Chrome): commercial use is free under **$150 revenue / month**,
+  no permission needed. Above that a commercial licence is needed (contact@anilist.co). Also banned: using the API as backup /
+  data storage, "hoarding or mass collection". So keep AniList to one title at a time in the admin form, never a bulk import.
+- **TMDB:** API terms (updated 20 Oct 2023) §2.A name charging users and advertising as commercial use, "only permitted under a
+  separate written agreement", no small-site exception. The FAQ says "free to use for non-commercial purposes". The
+  api-for-business page shows no price (contact form only); the $149 / month is the client's figure. The terms also don't allow
+  re-hosting TMDB images and cap caching of TMDB data at 6 months. That is one more reason not to use TMDB without an agreement.
+- **TVmaze** (tvmaze.com/api): CC BY-SA 4.0, "can freely be used for any purpose" with a link back to TVmaze. TV shows only (no
+  movies). Cast = person + character, with images. Images: hotlinking is allowed and they say "cache the images on your end"
+  (cache indefinitely); the image licence itself isn't stated. Rate limit: 20 calls / 10 s per IP. ShareAlike: copy facts
+  (name, year, cast) + images, and **don't copy TVmaze's summary text** into our descriptions (that text would be CC BY-SA).
+- **Patreon, verified:**
+  - Pricing page: 10% "plus payment processing, currency conversion, and payout fees". Help centre: pages published on or
+    before 4 Aug 2025 that stayed published keep their legacy rate (5 / 8 / 11%).
+  - API docs: OAuth scopes and webhooks as above. API v1 retires 7 Oct 2026; v2 is "supported and maintained" but has limited
+    forum help. A User-Agent header is required. There is no sandbox.
+  - iOS: Apple's 30% (15% after a year) applies to joins in the Patreon iPhone app. US fans get Patreon checkout by default
+    (Jan 2026 update).
+  - Discord: Patreon's bot gives and removes roles per tier. Its role must sit above those roles.
+  - India payouts: bank transfer (Payoneer-processed), PayPal, Payoneer wallet. Exact fees not verified.
+  - Guidelines: "Creators on Patreon should offer original creative works"; benefits "may not infringe upon … intellectual
+    property rights of any third party"; Patreon may remove any benefit "for any reason". That is a real risk for a clips
+    site, so the client should confirm with Patreon.
+  - Not verified (support.patreon.com blocks us): renaming a page, several pages under one login. Left out of the reply.

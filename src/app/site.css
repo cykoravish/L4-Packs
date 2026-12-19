@@ -528,3 +528,51 @@ html:has(.cfm-sheet) { overflow: hidden; }
 @starting-style { .adm-drawer[open]::backdrop { background: rgb(5 6 7 / 0); } }
 html:has(.adm-drawer[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .adm-drawer, .adm-drawer::backdrop { transition: none; } }
+
+/* ---------- Audio dock (18 Dec, client): neeche ka player, site pe har jagah ---------- */
+.cfa-dock {
+  transform: translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.55s var(--ease-out-expo), opacity 0.35s;
+}
+.cfa-dock[data-on] { transform: none; opacity: 1; pointer-events: auto; }
+/* Pack page ka download dock / clip selection bar bhi neeche aate hain: player unke upar khisak jaata hai */
+body:has(.cfp-dock[data-on], .cfc-bar[data-on]:not([aria-hidden="true"])) .cfa-dock[data-on] { transform: translateY(-76px); }
+@media (min-width: 40rem) {
+  body:has(.cfp-dock[data-on], .cfc-bar[data-on]:not([aria-hidden="true"])) .cfa-dock[data-on] { transform: translateY(-84px); }
+}
+/* Player khula ho toh footer ka aakhri hissa uske neeche na chhupe */
+body:has(.cfa-dock[data-on]) { padding-bottom: 84px; }
+/* Seek / volume: patli line, lime bhara hissa (--p), hover pe gol knob */
+.cfa-range {
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.cfa-range:disabled { cursor: default; }
+.cfa-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-accent-400) var(--p, 0%), rgb(255 255 255 / 0.12) var(--p, 0%));
+}
+.cfa-range::-moz-range-track { height: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.12); }
+.cfa-range::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--color-accent-400); }
+.cfa-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.cfa-range::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; opacity: 0; transition: opacity 0.15s; }
+.cfa-range:hover::-webkit-slider-thumb, .cfa-range:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.cfa-range:hover::-moz-range-thumb, .cfa-range:focus-visible::-moz-range-thumb { opacity: 1; }
+.cfa-range:focus-visible { outline: 2px solid var(--color-accent-400); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .cfa-dock { transition: opacity 0.2s; transform: none; }
+}

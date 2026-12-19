@@ -1,5 +1,6 @@
 import { MorphLayer, PageTransition } from "./page-transition";
 import { NavProgress } from "./nav-progress";
+import { AudioDock } from "@/components/audio/audio-dock";
 import { SearchPalette } from "@/components/site/search-palette";
 import { CfBackground } from "@/components/site/cf";
 import { SiteFooter } from "@/components/site/site-footer";
@@ -27,6 +28,8 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
       </main>
       <SiteFooter />
       <SearchPalette />
+      {/* Music / SFX / voice lines ka player: page badlo, bajta rahe (client, 18 Dec) */}
+      <AudioDock />
       {/* Poster cards ka tilt / glare / edge light (client ko pasand hai, 7 Dec) */}
       <TiltLayer />
       <ImageLoadLayer />

@@ -1,7 +1,7 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
-import { kitCount, pictureTypes, tutorialLevels, youtubeId, type KitEditInput, type KitKind, type PictureType, type TutorialLevel } from "@/lib/kit-rules";
+import { kitCount, tutorialLevels, youtubeId, type KitEditInput, type KitKind, type TutorialLevel } from "@/lib/kit-rules";
 import {
   formatLength,
   kindName,
@@ -47,7 +47,6 @@ type Facts = {
   artist?: string | null;
   group?: string | null;
   level?: TutorialLevel | null;
-  pictureType?: PictureType | null;
   width?: number | null;
   height?: number | null;
   character?: string | null;
@@ -78,7 +77,7 @@ const packsFrom = (trash: boolean) => `SELECT 'pack' AS type, p.id, coalesce(c.n
 const kitFrom = (trash: boolean) => `SELECT r.kind AS type, r.id, r.title, coalesce(s.title, g.label, '') AS place, r.image_url AS image, r.size_bytes AS size,
     r.duration_seconds AS seconds, r.file_key AS fileKey, r.status, r.reject_reason AS reason, r.duplicate_note AS duplicateNote, r.new_character AS newName, r.new_character_image AS newImage, s.pending AS newTitle,
     r.uploaded_by AS byId, r.created_at AS createdAt, r.updated_at AS version, s.category_id AS category, r.deleted_at AS deletedAt,
-    json_object('artist', r.artist, 'group', g.label, 'level', r.level, 'pictureType', r.picture_type, 'width', r.width, 'height', r.height,
+    json_object('artist', r.artist, 'group', g.label, 'level', r.level, 'width', r.width, 'height', r.height,
       'character', coalesce(c.name, r.new_character), 'host', r.host) AS facts
   FROM resources r LEFT JOIN sources s ON s.id = r.source_id LEFT JOIN characters c ON c.id = r.character_id
     LEFT JOIN kit_groups g ON g.kind = r.kind AND g.id = r.group_id
@@ -107,7 +106,7 @@ function factLine(r: Row) {
         ]
       : r.type === "tutorial"
         ? [f.artist && `by ${f.artist}`, f.level && tutorialLevels[f.level], length]
-        : [f.artist, f.character, f.pictureType && pictureTypes[f.pictureType], f.width && `${f.width} × ${f.height}`, length, size];
+        : [f.artist, f.character, r.type === "picture" && f.group, f.width && `${f.width} × ${f.height}`, length, size];
   return parts.filter(Boolean).join(", ");
 }
 
@@ -278,11 +277,11 @@ export async function getUpload(ref: string, trash = false) {
     : [
         ["Artist", row.type === "tutorial" ? null : f.artist],
         ["Channel", row.type === "tutorial" ? f.artist : null],
-        [row.type === "music" ? "Genre" : row.type === "sfx" ? "Folder" : "App", f.group],
-        ["Title", row.type === "voice-line" || row.type === "picture" ? row.place : null],
+        [row.type === "music" ? "Genre" : row.type === "sfx" ? "Folder" : row.type === "picture" ? "Category" : "App", f.group],
+        // Bina title ki picture ka place = uski category (kitFrom), woh "Title" nahi
+        ["Title", row.type === "voice-line" || (row.type === "picture" && row.place !== f.group) ? row.place : null],
         ["Character", f.character],
         ["Level", f.level && tutorialLevels[f.level]],
-        ["Type", f.pictureType && pictureTypes[f.pictureType]],
         ["Picture size", f.width ? `${f.width} × ${f.height}` : null],
       ];
   details.push(
@@ -614,11 +613,11 @@ export async function getKitEdit(actor: Actor, id: number): Promise<KitEdit | nu
   const db = await getDb();
   const r = await db
     .prepare(
-      `SELECT ${EDIT_COLUMNS}, x.kind, x.title, x.artist, x.group_id AS groupId, x.level, x.picture_type AS pictureType, x.duration_seconds AS seconds, x.image_url AS image, x.credit
+      `SELECT ${EDIT_COLUMNS}, x.kind, x.title, x.artist, x.group_id AS groupId, x.level, x.duration_seconds AS seconds, x.image_url AS image, x.credit
        FROM resources x ${EDIT_JOINS}`,
     )
     .bind(id)
-    .first<EditRow & { kind: KitKind; title: string; artist: string | null; groupId: string | null; level: TutorialLevel | null; pictureType: PictureType | null; seconds: number | null; image: string | null; credit: string }>();
+    .first<EditRow & { kind: KitKind; title: string; artist: string | null; groupId: string | null; level: TutorialLevel | null; seconds: number | null; image: string | null; credit: string }>();
   if (!r || !r.byId || !canEdit(actor, r)) return null;
   const { ref, version, status, reason } = { ref: `kit-${id}`, version: r.version, status: r.status, reason: r.reason };
   return {
@@ -628,7 +627,6 @@ export async function getKitEdit(actor: Actor, id: number): Promise<KitEdit | nu
     artist: r.artist ?? "",
     groupId: r.groupId,
     level: r.level,
-    pictureType: r.pictureType,
     seconds: r.seconds,
     image: r.image,
     credit: r.credit,

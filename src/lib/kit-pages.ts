@@ -26,7 +26,7 @@ export const kitPages: Omit<Resource, "count">[] = [
   },
   { id: "music", kind: "music", label: "Music", href: "/music", description: "Phonk, funk, slowed and film scores: the audio edits are built on." },
   { id: "sfx", kind: "sfx", label: "SFX", href: "/sfx", description: "Whooshes, impacts, risers and transitions, sorted into folders." },
-  { id: "pictures", kind: "picture", label: "Pictures", href: "/pictures", description: "HD stills and wallpapers for thumbnails, covers and intros." },
+  { id: "pictures", kind: "picture", label: "Pictures", href: "/pictures", description: "Stills, wallpapers, renders, overlays and textures for your edits." },
   { id: "tutorials", kind: "tutorial", label: "Tutorials", href: "/tutorials", description: "Hand-picked video tutorials to level up your edits." },
 ];
 
@@ -69,11 +69,14 @@ export type KitAudio = {
 export type KitPicture = {
   id: string;
   title: string;
-  sourceSlug: string;
-  sourceTitle: string;
-  category: CategoryId;
+  /** Category (kit_groups): Stills, Wallpapers, PNG renders… (client, 18 Dec: koi bhi picture) */
+  group: string;
+  groupLabel: string;
+  /** Title optional: render / texture ka koi title nahi hota */
+  source: { slug: string; title: string; category: CategoryId; listed: boolean } | null;
   people: boolean;
-  kind: "still" | "wallpaper";
+  /** width / height: gallery tile isi shape ki (bahut lambi / chaudi ho toh had mein) */
+  ratio: number;
   image: string;
   /** "3840 × 2160" */
   resolution: string;
@@ -105,5 +108,5 @@ export type KitData = {
   voice: KitAudio[];
   pictures: KitPicture[];
   tutorials: KitTutorial[];
-  groups: { music: KitGroup[]; sfx: KitGroup[]; tutorial: KitGroup[] };
+  groups: { music: KitGroup[]; sfx: KitGroup[]; picture: KitGroup[]; tutorial: KitGroup[] };
 };

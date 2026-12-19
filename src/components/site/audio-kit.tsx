@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { ArrowRight, AudioWaveform, Check, Download, Folder, Info, Music, Play } from "lucide-react";
+import { ArrowRight, AudioWaveform, Check, Download, Folder, Info, Music, Pause, Play } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { play, stop, useProgress, usePlaying } from "@/components/audio/audio-store";
+import { play, useAudio, useProgress, type Track } from "@/components/audio/audio-store";
 import type { CategoryId } from "@/lib/catalog";
 import type { KitAudio, KitGroup } from "@/lib/kit-pages";
 import { cn, formatCount } from "@/lib/utils";
@@ -12,6 +12,12 @@ import { KitChip, KitToolbar } from "./kit";
 import { useSiteData } from "./site-data";
 
 type AudioItem = KitAudio;
+type Kit = Track["kit"];
+
+/** Row → player ka track. Mega / Drive wali file ka src nahi, woh queue mein nahi aati */
+const toTrack = (item: AudioItem, kit: Kit): Track | null =>
+  item.src ? { id: item.id, title: item.title, subtitle: item.subtitle, src: item.src, image: item.image, kit } : null;
+const tracksOf = (items: AudioItem[], kit: Kit) => items.map((i) => toTrack(i, kit)).filter((t): t is Track => t !== null);
 
 const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -44,9 +50,11 @@ import { ToolbarSearch, ToolbarSelect } from "./toolbar";
  * Music / SFX / voice lines ki ek line (source page ki rows jaisi compact): play button (voice lines
  * mein character ki photo), title + details, waveform (lg+), length, Download.
  * Play = asli audio (R2 se, /api/kit/audio). Mega / Drive wali file ka player nahi, sirf download.
+ * `queue`: poori dikhti list, usi order mein: neeche ke player ka agla / pichhla (client, 18 Dec).
  */
-export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: React.ReactNode; order?: number }) {
-  const isPlaying = usePlaying() === item.id;
+export function AudioLine({ item, kit, queue, icon, order = 0 }: { item: AudioItem; kit: Kit; queue?: AudioItem[]; icon?: React.ReactNode; order?: number }) {
+  const current = useAudio((s) => s.track?.id === item.id);
+  const isPlaying = useAudio((s) => s.track?.id === item.id && !s.paused);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -55,14 +63,17 @@ export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: R
     return () => window.clearTimeout(t);
   }, [saved]);
 
-  const toggle = () => (isPlaying ? stop() : item.src && play(item.id, item.src));
+  const toggle = () => {
+    const track = toTrack(item, kit);
+    if (track) play(track, tracksOf(queue ?? [item], kit), kit === "music");
+  };
   const playable = Boolean(item.src);
 
   return (
     <li
       className={cn(
         "cfs-row cfs-row-in group/row relative grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-1.5 py-1.5 @3xl:grid-cols-[40px_minmax(0,1fr)_220px_44px_auto] @6xl:grid-cols-[40px_minmax(0,1fr)_280px_44px_auto]",
-        isPlaying && "bg-accent-400/[0.05]",
+        current && "bg-accent-400/[0.05]",
       )}
       style={{ ["--i" as string]: Math.min(order, 14) }}
     >
@@ -71,21 +82,21 @@ export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: R
         onClick={toggle}
         disabled={!playable}
         title={playable ? undefined : "No preview for this one, download it to listen"}
-        aria-label={`${isPlaying ? "Stop" : "Play"} ${item.title}`}
+        aria-label={`${isPlaying ? "Pause" : "Play"} ${item.title}`}
         className={cn(
           "relative grid size-10 place-items-center overflow-hidden text-white/70 ring-1 transition-colors",
           item.image ? "rounded-lg" : "rounded-full",
-          isPlaying ? "bg-accent-400 text-on-accent ring-accent-400" : "bg-white/[0.05] ring-white/[0.08] group-hover/row:text-white",
+          current ? "bg-accent-400 text-on-accent ring-accent-400" : "bg-white/[0.05] ring-white/[0.08] group-hover/row:text-white",
         )}
       >
         {item.image && <Image src={item.image} alt="" fill sizes="48px" className="object-cover object-top" />}
-        <span className={cn("relative grid size-full place-items-center", item.image && (isPlaying ? "bg-black/55" : "bg-black/35"))}>
-          {isPlaying ? <Equalizer /> : item.image ? <Play className="ml-0.5 size-3.5 fill-current text-white" /> : (icon ?? <Play className="ml-0.5 size-3.5 fill-current" />)}
+        <span className={cn("relative grid size-full place-items-center", item.image && (current ? "bg-black/55" : "bg-black/35"))}>
+          {isPlaying ? <Equalizer /> : current ? <Pause className="size-3.5 fill-current" /> : item.image ? <Play className="ml-0.5 size-3.5 fill-current text-white" /> : (icon ?? <Play className="ml-0.5 size-3.5 fill-current" />)}
         </span>
       </button>
 
       <div className="min-w-0">
-        <p className={cn("truncate text-[13.5px] leading-tight font-semibold", isPlaying ? "text-accent-200" : "text-white")}>{item.title}</p>
+        <p className={cn("truncate text-[13.5px] leading-tight font-semibold", current ? "text-accent-200" : "text-white")}>{item.title}</p>
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/50">
           <span className="text-white/70">{item.subtitle}</span>
           <span className="@3xl:hidden"> · {formatSeconds(item.seconds)}</span> · {item.size}
@@ -93,7 +104,7 @@ export function AudioLine({ item, icon, order = 0 }: { item: AudioItem; icon?: R
         </p>
       </div>
 
-      <Waveform item={item} playing={isPlaying} />
+      <Waveform item={item} playing={current} />
       <span className="hidden text-right font-mono text-[11px] text-white/55 @3xl:block">{formatSeconds(item.seconds)}</span>
 
       <button
@@ -230,7 +241,7 @@ export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; gro
         {list.length > 0 ? (
           <AudioList>
             {list.map((m, i) => (
-              <AudioLine key={m.id} item={m} icon={<Music className="size-4" />} order={i} />
+              <AudioLine key={m.id} item={m} kit="music" queue={list} icon={<Music className="size-4" />} order={i} />
             ))}
           </AudioList>
         ) : (
@@ -252,6 +263,7 @@ export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioIte
     .filter((f) => folder === "all" || f.id === folder)
     .map((f) => ({ ...f, items: sfx.filter((s) => s.group === f.id && (!q || s.title.toLowerCase().includes(q))) }))
     .filter((g) => g.items.length > 0);
+  const queue = groups.flatMap((g) => g.items);
 
   return (
     <div>
@@ -276,7 +288,7 @@ export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioIte
             />
             <AudioList>
               {g.items.map((s, i) => (
-                <AudioLine key={s.id} item={s} icon={<AudioWaveform className="size-4" />} order={i} />
+                <AudioLine key={s.id} item={s} kit="sfx" queue={queue} icon={<AudioWaveform className="size-4" />} order={i} />
               ))}
             </AudioList>
           </section>
@@ -304,6 +316,7 @@ export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
     const lines = list.filter((v) => v.source!.slug === slug);
     return { source: lines[0].source!, lines };
   });
+  const queue = groups.flatMap((g) => g.lines);
 
   return (
     <div>
@@ -334,7 +347,7 @@ export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
             />
             <AudioList>
               {lines.map((v, i) => (
-                <AudioLine key={v.id} item={v} order={i} />
+                <AudioLine key={v.id} item={v} kit="voice-line" queue={queue} order={i} />
               ))}
             </AudioList>
           </section>

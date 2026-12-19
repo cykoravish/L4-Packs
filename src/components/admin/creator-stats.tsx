@@ -45,7 +45,7 @@ export function CreatorStatsView({ stats, items, total, page, pages, pageHref, o
         title="Over time"
         text={
           owner
-            ? `Valid = each member counts once per upload. Not counted: the creator's own downloads, repeat downloads, more than ${IP_LIMIT} accounts on one network in a day, suspended or banned accounts.`
+            ? `Valid = each member counts once per upload. Not counted: the creator's own downloads, repeat downloads, suspended or banned accounts. More than ${IP_LIMIT} accounts on one network in a day are flagged: they count only if you say so (Creators → Flagged downloads).`
             : "Valid downloads leave out repeat downloads, your own downloads and suspicious ones."
         }
       >

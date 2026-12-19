@@ -6,7 +6,7 @@ import { editKit } from "@/app/admin/uploads/actions";
 import { Field, Segmented } from "@/components/site/form-bits";
 import type { KitEdit } from "@/db/queries/review";
 import { ImageError, savedImage, storeImage } from "@/lib/image-tools";
-import { groupName, isGroupedKit, kits, pictureTypes, tutorialLevels, type KitGroup, type PictureType, type TutorialLevel } from "@/lib/kit-rules";
+import { groupName, isGroupedKit, kits, tutorialLevels, type KitGroup, type TutorialLevel } from "@/lib/kit-rules";
 import { formatLength, parseLength } from "@/lib/pack-rules";
 import { cn } from "@/lib/utils";
 import { field, Group, LengthField, SaveBox } from "./form-steps";
@@ -25,7 +25,6 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
     artist: item.artist,
     groupId: item.groupId,
     level: item.level,
-    pictureType: item.pictureType,
     source: item.source,
     character: item.character as PickedCharacter | null,
     credit: item.credit,
@@ -50,7 +49,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
     !draft.title.trim() && "Type the name",
     kind === "music" && !draft.artist.trim() && "Type the artist",
     isGroupedKit(kind) && !draft.groupId && `Choose the ${groupName[kind].toLowerCase()}`,
-    titled && !draft.source && "Pick the title",
+    kind === "voice-line" && !draft.source && "Pick the title",
     kind === "voice-line" && draft.source && !draft.character && "Pick the character",
     tutorial && draft.length && !seconds && "Fix the length",
     tutorial && !draft.thumb && "Add a thumbnail",
@@ -73,7 +72,6 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
         artist: draft.artist,
         groupId: draft.groupId,
         level: draft.level,
-        pictureType: draft.pictureType,
         seconds,
         image,
         credit: draft.credit,
@@ -111,18 +109,13 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
           {isGroupedKit(kind) && <GroupPick kind={kind} groups={groups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId })} />}
           {titled && (
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <SourcePick use={titled} value={draft.source} onPick={(source) => set({ source, character: null })} />
+              <SourcePick use={titled} optional={kind === "picture"} value={draft.source} onPick={(source) => set({ source, character: null })} />
               {draft.source && (
                 <CharacterPick key={draft.source.id} use={titled} source={draft.source} owner={owner && item.status === "published"} optional={kind === "picture"} value={draft.character} onPick={(character) => set({ character })} />
               )}
             </div>
           )}
           <div className="grid items-start gap-4 sm:grid-cols-2">
-            {kind === "picture" && (
-              <Group label="Type">
-                <Segmented value={draft.pictureType ?? ""} options={Object.entries(pictureTypes)} onChange={(v) => set({ pictureType: v as PictureType })} />
-              </Group>
-            )}
             {tutorial && (
               <>
                 <ImageField label="Thumbnail" value={draft.thumb} onChange={(thumb) => set({ thumb })} frame="aspect-video w-full" sizes="420px" />

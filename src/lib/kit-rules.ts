@@ -5,21 +5,21 @@ import type { PackStatus } from "./pack-rules";
 /** Files wale kits ek hi form se (kit-form.tsx), tutorial YouTube link se (tutorial-form.tsx) */
 export type FileKit = "music" | "sfx" | "voice-line" | "picture";
 export type KitKind = FileKit | "tutorial";
-/** Jinke groups hote hain: genre, folder, app */
-export type GroupedKit = "music" | "sfx" | "tutorial";
+/** Jinke groups hote hain: genre, folder, picture category (18 Dec), app */
+export type GroupedKit = "music" | "sfx" | "picture" | "tutorial";
 
 type KitText = { one: string; many: string; title: string; text: string };
 export const kits: Record<KitKind, KitText> = {
   music: { one: "track", many: "tracks", title: "Upload music", text: "Add one track or a whole batch of the same genre." },
   sfx: { one: "sound", many: "sounds", title: "Upload SFX", text: "Add one sound or a whole folder at once." },
   "voice-line": { one: "voice line", many: "voice lines", title: "Upload voice lines", text: "Pick the character once, then add all their lines." },
-  picture: { one: "picture", many: "pictures", title: "Upload pictures", text: "Stills and wallpapers, kept in original quality." },
+  picture: { one: "picture", many: "pictures", title: "Upload pictures", text: "Any picture: stills, wallpapers, renders, overlays, textures. Kept in original quality." },
   tutorial: { one: "tutorial", many: "tutorials", title: "Add a tutorial", text: "Paste a YouTube link. The title and thumbnail fill in on their own." },
 };
 export const isKitKind = (k: unknown): k is KitKind => typeof k === "string" && Object.hasOwn(kits, k);
 export const isFileKit = (k: unknown): k is FileKit => isKitKind(k) && k !== "tutorial";
-export const isGroupedKit = (k: unknown): k is GroupedKit => k === "music" || k === "sfx" || k === "tutorial";
-export const groupName: Record<GroupedKit, string> = { music: "Genre", sfx: "Folder", tutorial: "App" };
+export const isGroupedKit = (k: unknown): k is GroupedKit => k === "music" || k === "sfx" || k === "picture" || k === "tutorial";
+export const groupName: Record<GroupedKit, string> = { music: "Genre", sfx: "Folder", picture: "Category", tutorial: "App" };
 
 /** "1 track", "12 tracks" */
 export const kitCount = (kind: KitKind, n: number) => `${n} ${n === 1 ? kits[kind].one : kits[kind].many}`;
@@ -29,8 +29,6 @@ export const MAX_KIT = 50;
 /** Waveform ki itni bars, har ek 0-100 */
 export const PEAKS = 56;
 
-export type PictureType = "still" | "wallpaper";
-export const pictureTypes: Record<PictureType, string> = { still: "Still", wallpaper: "Wallpaper" };
 export type TutorialLevel = "beginner" | "intermediate" | "advanced";
 export const tutorialLevels: Record<TutorialLevel, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" };
 
@@ -79,13 +77,13 @@ export type KitItem = {
   seconds: number | null;
   peaks: number[] | null;
   /** Picture */
-  picture: { type: PictureType; width: number; height: number; image: string } | null;
+  picture: { width: number; height: number; image: string } | null;
 };
 export type KitInput = {
   kind: FileKit;
-  /** Music: genre, SFX: folder */
+  /** Music: genre, SFX: folder, picture: category */
   groupId: string | null;
-  /** Voice line aur picture */
+  /** Voice line (zaroori) aur picture (optional) */
   sourceId: number | null;
   characterId: number | null;
   newCharacter: string;
@@ -110,7 +108,6 @@ export type KitEditInput = {
   artist: string;
   groupId: string | null;
   level: TutorialLevel | null;
-  pictureType: PictureType | null;
   seconds: number | null;
   image: string | null;
   credit: string;

@@ -24,7 +24,9 @@ const sourceItem = (s: UploadSource): PickItem => ({
   image: s.poster,
 });
 
-export function SourcePick({ use, value, onPick }: { use: UploadFor; value: UploadSource | null; onPick: (s: UploadSource | null) => void }) {
+/** `optional`: pictures mein title zaroori nahi (client, 18 Dec: render, texture…) */
+export function SourcePick({ use, value, optional, onPick }: { use: UploadFor; value: UploadSource | null; optional?: boolean; onPick: (s: UploadSource | null) => void }) {
+  const label = optional ? "Title (optional)" : "Title";
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; matches: SourceMatches; failed?: boolean } | null>(null);
   const [changing, setChanging] = useState(false);
@@ -44,7 +46,7 @@ export function SourcePick({ use, value, onPick }: { use: UploadFor; value: Uplo
   if (value)
     return (
       <Picked
-        label="Title"
+        label={label}
         item={sourceItem(value)}
         onChange={() => {
           setChanging(true);
@@ -55,7 +57,7 @@ export function SourcePick({ use, value, onPick }: { use: UploadFor; value: Uplo
   const matches = found?.matches;
   return (
     <PickBox
-      label="Title"
+      label={label}
       placeholder="Search a movie, series, anime, game…"
       query={query}
       onQuery={setQuery}

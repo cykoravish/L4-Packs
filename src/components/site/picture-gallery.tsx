@@ -5,37 +5,40 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download, Maximize2, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { KitPicture } from "@/lib/kit-pages";
+import type { KitGroup } from "@/lib/kit-rules";
 import { useSiteData } from "./site-data";
 import { countView } from "./view-beacon";
 
 type Picture = KitPicture;
-type PictureKind = KitPicture["kind"];
 import { cn, formatCount } from "@/lib/utils";
 import { KitChip, KitToolbar } from "./kit";
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
 
-const kindLabels: ["all" | PictureKind, string][] = [
-  ["all", "All"],
-  ["still", "Stills"],
-  ["wallpaper", "Wallpapers"],
-];
+/** Tile ki shape picture jaisi, bas had mein (bahut lambi / patli picture masonry bigaadti hai) */
+const tileRatio = (p: Picture) => Math.min(2, Math.max(0.56, p.ratio));
+const tall = (p: Picture) => p.ratio < 1;
 
 /**
- * /pictures: masonry gallery (16:9 stills + 2:3 wallpapers mile hue), upar toolbar (search, type,
- * category). Click = bada view (native dialog) ←/→ ke saath. Download abhi demo hai.
+ * /pictures: masonry gallery (har picture apni shape mein), upar toolbar: search, picture category chips (Stills,
+ * Wallpapers, PNG renders…, admin badal sakta hai) aur title ki category. Click = bada view (native dialog) ←/→ ke saath. Download abhi demo hai.
  */
-export function PictureGallery({ pictures, limit }: { pictures: Picture[]; limit?: number }) {
+export function PictureGallery({ pictures, groups: allGroups = [], limit }: { pictures: Picture[]; groups?: KitGroup[]; limit?: number }) {
   const { categories } = useSiteData();
   // Sirf wahi categories jinki pictures hain
-  const pictureCategories = categories.filter((c) => pictures.some((p) => p.category === c.id));
+  const pictureCategories = categories.filter((c) => pictures.some((p) => p.source?.category === c.id));
+  // Sirf wahi picture categories jinme kuch hai, admin ke order mein
+  const groups = allGroups.filter((g) => pictures.some((p) => p.group === g.id)).map((g) => [g.id, g.label] as const);
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<"all" | PictureKind>("all");
+  const [kind, setKind] = useState("all");
   const [category, setCategory] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
   const list = pictures.filter(
-    (p) => (kind === "all" || p.kind === kind) && (category === "all" || p.category === category) && (!q || p.title.toLowerCase().includes(q)),
+    (p) =>
+      (kind === "all" || p.group === kind) &&
+      (category === "all" || p.source?.category === category) &&
+      (!q || `${p.title} ${p.source?.title ?? ""} ${p.groupLabel}`.toLowerCase().includes(q)),
   );
   const shown = limit ? pictures.slice(0, limit) : list;
   const index = openId ? shown.findIndex((p) => p.id === openId) : -1;
@@ -45,9 +48,9 @@ export function PictureGallery({ pictures, limit }: { pictures: Picture[]; limit
       {!limit && (
         <div className="mb-6">
           <KitToolbar
-            search={<ToolbarSearch value={query} onChange={setQuery} placeholder="Search a title…" />}
+            search={<ToolbarSearch value={query} onChange={setQuery} placeholder="Search pictures…" />}
             controls={
-              <ToolbarSelect
+              pictureCategories.length > 0 && <ToolbarSelect
                 label="Category"
                 value={category}
                 onChange={setCategory}
@@ -55,9 +58,14 @@ export function PictureGallery({ pictures, limit }: { pictures: Picture[]; limit
                 className={cn("flex max-w-[44%]", category !== "all" && "ring-accent-400/50")}
               />
             }
-            chips={kindLabels.map(([k, l]) => (
-              <KitChip key={k} on={kind === k} onClick={() => setKind(k)} label={l} count={k === "all" ? pictures.length : pictures.filter((p) => p.kind === k).length} />
-            ))}
+            chips={
+              <>
+                <KitChip on={kind === "all"} onClick={() => setKind("all")} label="All" count={pictures.length} />
+                {groups.map(([id, label]) => (
+                  <KitChip key={id} on={kind === id} onClick={() => setKind(id)} label={label} count={pictures.filter((p) => p.group === id).length} />
+                ))}
+              </>
+            }
           />
         </div>
       )}
@@ -77,20 +85,19 @@ export function PictureGallery({ pictures, limit }: { pictures: Picture[]; limit
               suppressHydrationWarning
               className={cn(
                 "cfp-tile img-skeleton group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] sm:mb-4",
-                p.kind === "still" ? "aspect-video" : "aspect-[2/3]",
               )}
-              style={{ ["--i" as string]: Math.min(i, 12) }}
+              style={{ ["--i" as string]: Math.min(i, 12), aspectRatio: tileRatio(p) }}
             >
               <Image
                 src={p.image}
                 alt=""
                 fill
-                sizes={p.kind === "still" ? "(min-width: 1024px) 25vw, 50vw" : "(min-width: 1024px) 20vw, 50vw"}
+                sizes={tall(p) ? "(min-width: 1024px) 20vw, 50vw" : "(min-width: 1024px) 25vw, 50vw"}
                 className={cn("object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105", p.people && "object-top")}
               />
               <span className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/10 to-transparent p-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 max-md:opacity-100 max-md:from-black/70">
                 <span className="truncate text-[13px] font-semibold text-white">{p.title}</span>
-                <span className="mt-0.5 font-mono text-[10px] text-white/60 max-sm:hidden">{[p.resolution, p.size].filter(Boolean).join(" · ")}</span>
+                <span className="mt-0.5 font-mono text-[10px] text-white/60 max-sm:hidden">{[p.groupLabel, p.resolution].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 max-md:hidden">
                 <Maximize2 className="size-3.5" />
@@ -161,12 +168,12 @@ function PictureDialog({ picture, onClose, onStep, position }: { picture: Pictur
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      // Wallpaper (2:3) ke liye patla popup, still (16:9) ke liye chauda
-      className={cn("cfs-modal m-auto max-w-none overflow-visible bg-transparent p-0 text-white outline-none", p?.kind === "wallpaper" ? "w-[min(100%-1.5rem,560px)]" : "w-[min(100%-1.5rem,1100px)]")}
+      // Khadi picture ke liye patla popup, chaudi ke liye chauda
+      className={cn("cfs-modal m-auto max-w-none overflow-visible bg-transparent p-0 text-white outline-none", p && tall(p) ? "w-[min(100%-1.5rem,560px)]" : "w-[min(100%-1.5rem,1100px)]")}
     >
       {p && (
         <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0e0f10]">
-          <div key={p.id} className={cn("cfs-swap relative mx-auto bg-black", p.kind === "still" ? "aspect-video w-full" : "aspect-[2/3] h-[min(70svh,780px)] max-w-full")}>
+          <div key={p.id} className={cn("cfs-swap relative mx-auto bg-black", tall(p) ? "h-[min(70svh,780px)] max-w-full" : "max-h-[70svh] w-full")} style={{ aspectRatio: tileRatio(p) }}>
             <Image src={p.image} alt={p.title} fill sizes="(min-width: 1100px) 1100px, 100vw" className={cn("object-contain", p.people && "object-top")} />
             <button type="button" onClick={onClose} aria-label="Close" className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-black/60 text-white/80 backdrop-blur-sm hover:text-white">
               <X className="size-4" />
@@ -176,10 +183,15 @@ function PictureDialog({ picture, onClose, onStep, position }: { picture: Pictur
             <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
               <p className="truncate font-display text-[17px] font-bold tracking-[-0.015em]">{p.title}</p>
               <p className="mt-1 font-mono text-[11px] text-white/50">
-                {[p.resolution, p.size].filter(Boolean).join(" · ")} · ↓ {formatCount(p.downloads)} ·{" "}
-                <Link href={`/source/${p.sourceSlug}`} className="text-white/70 underline-offset-2 hover:text-accent-300 hover:underline">
-                  {p.sourceTitle} packs
-                </Link>
+                {[p.groupLabel, p.resolution, p.size].filter(Boolean).join(" · ")} · ↓ {formatCount(p.downloads)}
+                {p.source?.listed && (
+                  <>
+                    {" · "}
+                    <Link href={`/source/${p.source.slug}`} className="text-white/70 underline-offset-2 hover:text-accent-300 hover:underline">
+                      {p.source.title} packs
+                    </Link>
+                  </>
+                )}
               </p>
             </div>
             <div className="flex w-full items-center gap-1.5 sm:w-auto">

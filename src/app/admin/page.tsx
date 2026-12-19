@@ -1,26 +1,34 @@
 import { Check, Download, Eye, Hourglass, Upload, Users } from "lucide-react";
 import { ActivityList, AdminHeading, Panel, RoleTag, StatCard } from "@/components/admin/admin-bits";
 import { UserAvatar } from "@/components/layout/user-menu";
+import { CreatorStatsView } from "@/components/admin/creator-stats";
+import { listHref, parsePage } from "@/components/admin/list-controls";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { latestMembers, userTotals } from "@/db/queries/admin";
 import { waitingApplications } from "@/db/queries/applications";
+import { flaggedCount } from "@/db/queries/flagged";
 import { listAudit } from "@/db/queries/audit";
 import { uploadTotals } from "@/db/queries/packs";
 import { waitingTitles } from "@/db/queries/sources";
+import { getCreatorStats, listItemStats, STATS_PAGE } from "@/db/queries/stats";
 import { storageUsage } from "@/db/queries/uploads";
+import { canUploadAny } from "@/lib/admin-nav";
 import { requireAdmin } from "@/lib/guard";
 import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
 import { WARN_AT } from "@/lib/upload-rules";
 import { formatSize } from "@/lib/utils";
 
 /**
- * Overview (client spec §8). Sirf asli numbers: jo abhi track nahi hota (downloads, views) wahan "—" + kab shuru hoga. DB ke packs abhi demo hain, unki ginti yahan nahi dikhate.
+ * Overview (client spec §8). Creator panel (upload karne wala, owner nahi) mein yahi page "My analytics" hai (client, 18 Dec):
+ * uski apni analytics upar, uska access neeche. Data hamesha actor.id ka, URL se koi id nahi aati.
+ * Sirf asli numbers: jo abhi track nahi hota (downloads, views) wahan "—" + kab shuru hoga. DB ke packs abhi demo hain, unki ginti yahan nahi dikhate.
  */
-export default async function AdminOverview() {
+export default async function AdminOverview({ searchParams }: PageProps<"/admin">) {
   const actor = await requireAdmin();
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
-  const [totals, members, activity, storage, uploads, titles, applications] = await Promise.all([
+  if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
+  const [totals, members, activity, storage, uploads, titles, applications, flagged] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
@@ -28,6 +36,7 @@ export default async function AdminOverview() {
     owner ? uploadTotals() : null,
     owner ? waitingTitles() : 0,
     owner ? waitingApplications() : 0,
+    owner ? flaggedCount() : 0,
   ]);
 
   return (
@@ -56,6 +65,15 @@ export default async function AdminOverview() {
         </p>
       )}
 
+      {flagged > 0 && (
+        <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
+          {flagged === 1 ? "1 download was" : `${flagged} downloads were`} flagged: many accounts on one network. They don&apos;t count as valid until you decide.{" "}
+          <Link href="/admin/creators/flagged" className="font-medium underline underline-offset-2">
+            Review them
+          </Link>
+        </p>
+      )}
+
       {totals && (
         <section aria-label="Totals" className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-5">
           <StatCard
@@ -75,22 +93,7 @@ export default async function AdminOverview() {
       <div className={`grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] ${owner ? "mt-4" : "mt-7"}`}>
         {!owner && <YourAccess permissions={actor.permissions} />}
 
-        {members && (
-          <Panel title="Newest members" text="Latest people to log in for the first time.">
-            <ul className="divide-y divide-white/[0.06]">
-              {members.map((m) => (
-                <li key={m.id}>
-                  <Link href={`/admin/users/${m.id}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-white/[0.04]">
-                    <UserAvatar user={m} className="size-9 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-white/90">{m.name}</span>
-                    <RoleTag role={m.role} status={m.status} />
-                    <span className="w-16 shrink-0 text-right font-mono text-[11px] text-white/50">{m.joined}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        )}
+        {members && <NewestMembers members={members} />}
 
         {totals && (
           <div className="grid items-start gap-4 md:max-xl:grid-cols-2">
@@ -130,6 +133,30 @@ export default async function AdminOverview() {
   );
 }
 
+async function MyAnalytics({ actor, page, seesUsers }: { actor: Awaited<ReturnType<typeof requireAdmin>>; page: number; seesUsers: boolean }) {
+  const [stats, { items, total }, members] = await Promise.all([getCreatorStats(actor.id), listItemStats(actor.id, page), seesUsers ? latestMembers() : null]);
+  return (
+    <>
+      <AdminHeading title="My analytics" text={`Hi, ${actor.name}. How your uploads are doing: views, downloads and valid downloads, by day and by month.`} />
+      <div className="mt-6">
+        <CreatorStatsView
+          stats={stats}
+          items={items}
+          total={total}
+          page={page}
+          pages={Math.ceil(total / STATS_PAGE)}
+          pageHref={(p) => listHref("/admin", { page: p > 1 ? p : null })}
+          owner={false}
+        />
+      </div>
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <YourAccess permissions={actor.permissions} />
+        {members && <NewestMembers members={members} />}
+      </div>
+    </>
+  );
+}
+
 /** Staff / creator ko saaf dikhe ki use kya-kya mila hai */
 function YourAccess({ permissions }: { permissions: readonly Permission[] }) {
   return (
@@ -139,6 +166,25 @@ function YourAccess({ permissions }: { permissions: readonly Permission[] }) {
           <li key={label} className="flex items-center gap-2.5 rounded-xl bg-white/[0.03] px-3.5 py-3 text-[13px] text-white/85">
             <Check className="size-4 shrink-0 text-accent-300" />
             {label}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function NewestMembers({ members }: { members: Awaited<ReturnType<typeof latestMembers>> }) {
+  return (
+    <Panel title="Newest members" text="Latest people to log in for the first time.">
+      <ul className="divide-y divide-white/[0.06]">
+        {members.map((m) => (
+          <li key={m.id}>
+            <Link href={`/admin/users/${m.id}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-white/[0.04]">
+              <UserAvatar user={m} className="size-9 shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-white/90">{m.name}</span>
+              <RoleTag role={m.role} status={m.status} />
+              <span className="w-16 shrink-0 text-right font-mono text-[11px] text-white/50">{m.joined}</span>
+            </Link>
           </li>
         ))}
       </ul>

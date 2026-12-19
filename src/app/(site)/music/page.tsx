@@ -27,8 +27,8 @@ export default async function Page() {
         text={resource.description}
         stats={[
           { value: kit.music.length, label: kit.music.length === 1 ? "track" : "tracks" },
-          { value: new Set(kit.music.map((m) => m.group)).size, label: "genres" },
-          { value: new Set(kit.music.map((m) => m.subtitle)).size, label: "artists" },
+          { value: new Set(kit.music.map((m) => m.group)).size, label: new Set(kit.music.map((m) => m.group)).size === 1 ? "genre" : "genres" },
+          { value: new Set(kit.music.map((m) => m.subtitle)).size, label: new Set(kit.music.map((m) => m.subtitle)).size === 1 ? "artist" : "artists" },
         ]}
       />
       <div className="shell mt-10">

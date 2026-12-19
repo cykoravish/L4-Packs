@@ -69,7 +69,7 @@ export default async function ResourcesPage() {
             <div className="mt-5">
               <AudioList>
                 {trendingAudio.map((m, i) => (
-                  <AudioLine key={m.id} item={m} order={i} />
+                  <AudioLine key={m.id} item={m} kit="music" queue={trendingAudio} order={i} />
                 ))}
               </AudioList>
             </div>
@@ -81,7 +81,7 @@ export default async function ResourcesPage() {
             <div className="mt-5">
               <AudioList>
                 {latestLines.map((v, i) => (
-                  <AudioLine key={v.id} item={v} order={i} />
+                  <AudioLine key={v.id} item={v} kit="voice-line" queue={latestLines} order={i} />
                 ))}
               </AudioList>
             </div>

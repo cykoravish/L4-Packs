@@ -373,7 +373,6 @@ type KitRow = {
   artist: string | null;
   groupId: string | null;
   level: string | null;
-  pictureType: "still" | "wallpaper" | null;
   width: number | null;
   height: number | null;
   sourceId: number | null;
@@ -396,7 +395,7 @@ const loadKit = unstable_cache(
     const db = await getDb();
     const [rows, groups] = await db.batch([
       db.prepare(
-        `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.level, r.picture_type AS pictureType, r.width, r.height,
+        `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.level, r.width, r.height,
                 r.source_id AS sourceId, r.character_id AS characterId, r.duration_seconds AS seconds, r.peaks, r.size_bytes AS size,
                 r.credit, r.image_url AS image, r.host, r.external_url AS url, r.published_at AS publishedAt, r.created_at AS createdAt,
                 u.name AS uploader, coalesce(d.downloads, 0) AS downloads
@@ -408,9 +407,9 @@ const loadKit = unstable_cache(
       ),
       db.prepare(`SELECT kind, id, label FROM kit_groups ORDER BY sort_order, label`),
     ]);
-    return { rows: rows.results as KitRow[], groups: groups.results as { kind: "music" | "sfx" | "tutorial"; id: string; label: string }[] };
+    return { rows: rows.results as KitRow[], groups: groups.results as { kind: "music" | "sfx" | "picture" | "tutorial"; id: string; label: string }[] };
   },
-  ["site-kit-v1"],
+  ["site-kit-v2"],
   { tags: [CATALOG_TAG], revalidate: 3600 },
 );
 
@@ -446,6 +445,7 @@ export const getKit = cache(async (): Promise<KitData> => {
     groups: {
       music: groups.filter((g) => g.kind === "music"),
       sfx: groups.filter((g) => g.kind === "sfx"),
+      picture: groups.filter((g) => g.kind === "picture"),
       tutorial: groups.filter((g) => g.kind === "tutorial"),
     },
   };
@@ -455,8 +455,8 @@ export const getKit = cache(async (): Promise<KitData> => {
     const ago = formatAgo(now - published);
     const credit = r.credit || r.uploader || L4_TEAM.name;
     const s = r.sourceId ? sourceById.get(r.sourceId) : undefined;
-    // Title abhi site pe nahi (hidden / pending): voice line / picture bhi nahi dikhti
-    if ((r.kind === "voice-line" || r.kind === "picture") && !s) continue;
+    // Title abhi site pe nahi (hidden / pending): voice line / title wali picture bhi nahi dikhti. Bina title ki picture dikhti hai
+    if ((r.kind === "voice-line" && !s) || (r.kind === "picture" && r.sourceId && !s)) continue;
 
     if (r.kind === "music" || r.kind === "sfx" || r.kind === "voice-line") {
       const c = r.characterId ? characterById.get(r.characterId) : undefined;
@@ -487,11 +487,11 @@ export const getKit = cache(async (): Promise<KitData> => {
       kit.pictures.push({
         id: String(r.id),
         title: r.title,
-        sourceSlug: s!.slug,
-        sourceTitle: s!.title,
-        category: s!.category,
-        people: peopleCats.has(s!.category),
-        kind: r.pictureType ?? "still",
+        group: r.groupId ?? "",
+        groupLabel: r.groupId ? (groupLabel.get(`picture:${r.groupId}`) ?? r.groupId) : "",
+        source: s ? { slug: s.slug, title: s.title, category: s.category, listed: listedSlugs.has(s.slug) } : null,
+        people: s ? peopleCats.has(s.category) : false,
+        ratio: r.width && r.height ? r.width / r.height : 16 / 9,
         image: r.image,
         resolution: r.width && r.height ? `${r.width} × ${r.height}` : "",
         size: mb(r.size),

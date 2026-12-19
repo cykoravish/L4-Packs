@@ -7,7 +7,6 @@ import {
   kitCount,
   MAX_KIT,
   PEAKS,
-  pictureTypes,
   tutorialLevels,
   youtubeId,
   youtubeUrl,
@@ -147,10 +146,10 @@ function cleanItem(kind: FileKit, i: KitItem) {
   const base = { uploadId: String(i.uploadId), title, artist: kind === "music" ? text(i.artist, "The artist", 80) : null };
   if (kind !== "picture") return { ...base, seconds: seconds(i.seconds, `length of ${title}`), peaks: cleanPeaks(i.peaks) };
   const p = i.picture;
-  if (!p || !isOneOf(pictureTypes, p.type)) throw invalid("Choose still or wallpaper for every picture.");
+  if (!p) throw invalid("A picture preview is missing. Try again.");
   const image = imageUrl(p.image);
   if (!image) throw invalid("A picture preview is missing. Try again.");
-  return { ...base, type: p.type, width: whole(p.width, "picture size", 1, 100_000), height: whole(p.height, "picture size", 1, 100_000), image };
+  return { ...base, width: whole(p.width, "picture size", 1, 100_000), height: whole(p.height, "picture size", 1, 100_000), image };
 }
 
 /** Ek hi baar mein saari files: ya sab save hoti hain ya koi nahi */
@@ -168,9 +167,9 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
   const owner = isOwner(actor);
   const status = statusFor(actor);
   const credit = owner ? text(raw.credit, "The credit", 40) : actor.name.slice(0, 40);
-  const groupId = kind === "music" || kind === "sfx" ? await mustGroup(db, kind, raw.groupId) : null;
-  // Voice line: title + character zaroori. Picture: title zaroori (gallery usi se filter hoti hai), character optional
-  const source = kind === "voice-line" || kind === "picture" ? await uploadSource(db, actor, kind, raw.sourceId) : null;
+  const groupId = kind === "music" || kind === "sfx" || kind === "picture" ? await mustGroup(db, kind, raw.groupId) : null;
+  // Voice line: title + character zaroori. Picture: title optional (client, 18 Dec: render / texture ka title nahi hota), character bhi
+  const source = kind === "voice-line" || (kind === "picture" && raw.sourceId) ? await uploadSource(db, actor, kind, raw.sourceId) : null;
   const named = raw.characterId !== null || String(raw.newCharacter ?? "").trim() !== "";
   const character = source && (kind === "voice-line" || named) ? await chosenCharacter(db, source.id, raw.characterId, raw.newCharacter, raw.newCharacterImage) : null;
   await readyFiles(db, actor, kind, ids);
@@ -194,9 +193,9 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
       // Size server ke record se. Ek bhi file is beech hat gayi ho toh ginti nahi milti aur kuch nahi judta
       db
         .prepare(
-          `INSERT INTO resources (kind, title, artist, group_id, picture_type, width, height, source_id, character_id, new_character, new_character_image, duration_seconds, peaks,
+          `INSERT INTO resources (kind, title, artist, group_id, width, height, source_id, character_id, new_character, new_character_image, duration_seconds, peaks,
                                   size_bytes, credit, image_url, host, file_key, status, duplicate_ok, duplicate_note, uploaded_by, published_at)
-           SELECT ?2, json_extract(j.value, '$.title'), json_extract(j.value, '$.artist'), ?3, json_extract(j.value, '$.type'), json_extract(j.value, '$.width'),
+           SELECT ?2, json_extract(j.value, '$.title'), json_extract(j.value, '$.artist'), ?3, json_extract(j.value, '$.width'),
                   json_extract(j.value, '$.height'), ?4, coalesce(?5, CASE WHEN ?7 = 'published' THEN (SELECT id FROM characters WHERE source_id = ?4 AND slug = ?8) END),
                   CASE WHEN ?5 IS NULL AND ?7 <> 'published' THEN ?6 END, CASE WHEN ?5 IS NULL AND ?7 <> 'published' THEN ?13 END, json_extract(j.value, '$.seconds'), json_extract(j.value, '$.peaks'),
                   u.size_bytes, ?9, json_extract(j.value, '$.image'), 'r2', u.file_key, ?7,
@@ -249,15 +248,13 @@ export async function updateKitItem(actor: Actor, raw: KitEditInput): Promise<{ 
   const groupId = isGroupedKit(kind) ? await mustGroup(db, kind, raw.groupId) : null;
   const level = tutorial ? raw.level : null;
   if (tutorial && !isOneOf(tutorialLevels, level)) throw invalid("Choose the level.");
-  const pictureType = kind === "picture" ? raw.pictureType : null;
-  if (kind === "picture" && !isOneOf(pictureTypes, pictureType)) throw invalid("Choose still or wallpaper.");
   const image = tutorial ? imageUrl(raw.image) : cur.image;
   if (tutorial && !image) throw invalid("Add a thumbnail.");
   const length = tutorial ? (raw.seconds === null ? null : seconds(raw.seconds, "length")) : cur.seconds;
   // Tutorial ka credit hamesha YouTube channel
   const credit = owner && !tutorial ? text(raw.credit, "The credit", 40) : null;
 
-  const source = kind === "voice-line" || kind === "picture" ? await uploadSource(db, actor, kind, raw.sourceId) : null;
+  const source = kind === "voice-line" || (kind === "picture" && raw.sourceId) ? await uploadSource(db, actor, kind, raw.sourceId) : null;
   const named = raw.characterId !== null || String(raw.newCharacter ?? "").trim() !== "";
   const character = source && (kind === "voice-line" || named) ? await chosenCharacter(db, source.id, raw.characterId, raw.newCharacter, raw.newCharacterImage) : null;
 
@@ -279,7 +276,8 @@ export async function updateKitItem(actor: Actor, raw: KitEditInput): Promise<{ 
       ...(source && character ? [addCharacter(db, source.id, character, live)] : []),
       db
         .prepare(
-          `UPDATE resources SET title = ?2, artist = coalesce(?3, artist), group_id = ?4, level = ?5, picture_type = ?6, image_url = ?7, duration_seconds = ?8,
+          `UPDATE resources SET title = ?2, artist = coalesce(?3, artist), group_id = ?4, level = ?5, image_url = ?7, -- ?6 = purana picture_type (hata, 0021)
+             duration_seconds = ?8,
              credit = coalesce(?9, credit), source_id = ?10,
              character_id = coalesce(?11, CASE WHEN ?13 = 1 THEN (SELECT id FROM characters WHERE source_id = ?10 AND slug = ?14) END),
              new_character = CASE WHEN ?11 IS NULL AND ?13 = 0 THEN ?12 END, new_character_image = CASE WHEN ?11 IS NULL AND ?13 = 0 THEN ?21 END,
@@ -287,7 +285,7 @@ export async function updateKitItem(actor: Actor, raw: KitEditInput): Promise<{ 
            WHERE id = ?1 AND updated_at = ?19 AND status = ?20 AND deleted_at IS NULL`,
         )
         .bind(
-          id, title, artist, groupId, level, pictureType, image, length, credit, source?.id ?? null, character?.id ?? null, character?.name ?? null, live ? 1 : 0,
+          id, title, artist, groupId, level, null, image, length, credit, source?.id ?? null, character?.id ?? null, character?.name ?? null, live ? 1 : 0,
           character?.slug ?? "", status, owner && twin ? 1 : 0, owner ? "" : note, changeStamp(), cur.version, cur.status, character?.image ?? null,
         ),
       auditAfterChange(db, actor, { action: "upload.edit", targetType: "resource", targetId: String(id), targetLabel: title, details: { again: cur.status === "rejected" && !owner } }),

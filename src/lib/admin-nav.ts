@@ -61,7 +61,8 @@ export type AdminKey = (typeof groups)[number]["items"][number]["key"] | "upload
 export type AdminNavItem = { key: AdminKey; label: string; href: string; ready: boolean };
 export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 
-const canUploadAny = (u: Access) => (Object.keys(uploadPermissions) as UploadPermission[]).some((p) => can(u, p));
+/** Kuch bhi upload kar sakta hai (owner ko chhod ke yahi "creator panel" hai) */
+export const canUploadAny = (u: Access) => (Object.keys(uploadPermissions) as UploadPermission[]).some((p) => can(u, p));
 export const hasAdminAccess = (u: Access, access: AdminAccess) =>
   access === "panel" ? true : access === "owner" ? isOwner(u) : access === "upload.pack" ? canUploadAnyPack(u) : access === "upload.any" ? canUploadAny(u) : access === "title.add" ? canAddTitles(u) : can(u, access);
 
@@ -86,12 +87,13 @@ export function adminNav(u: Access): AdminNavGroup[] {
   const uploads = uploadSections(u);
   // Owner ke liye ek hi "Upload" item hai (Content group mein), isliye yeh group use nahi dikhta
   if (!isOwner(u) && uploads.length) {
+    // Client (18 Dec): Overview + My analytics ek hi page "My analytics", panel mein sabse upar (/admin)
+    nav[0].items[0] = { key: "my-stats", label: "My analytics", href: "/admin", ready: true };
     nav.splice(1, 0, {
       title: "Upload",
       items: [
         ...uploads.map((s) => ({ ...s, ready: true })),
         { key: "my-uploads", label: "My uploads", href: "/admin/uploads", ready: true },
-        { key: "my-stats", label: "My analytics", href: "/admin/stats", ready: true },
         // Content manager ke paas "Sources & categories" pehle se hai, wahi page
         ...(canAddTitles(u) && !can(u, "content.manage") ? [{ key: "sources" as const, label: "My titles", href: "/admin/sources", ready: true }] : []),
       ],

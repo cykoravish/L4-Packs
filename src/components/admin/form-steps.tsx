@@ -114,7 +114,8 @@ export function SaveBox({ owner, todo, busy, error, label, ready, onSave }: { ow
 
 export const APPROVAL_NOTE = "It goes live when the owner approves it.";
 /** Phase 4 tak: public pages abhi mock data dikhate hain */
-export const DEMO_NOTE = "The public pages still show demo content, they switch to the real uploads in a later update.";
+// Phase 4 se public pages asli data dikhate hain (cache turant refresh hota hai, runAction)
+export const DEMO_NOTE = "It is live on the site now.";
 
 /** Save ke baad. Pehla action = mukhya button */
 export function DoneCard({ title, text, actions }: { title: string; text: string; actions: [label: string, onClick: () => void][] }) {

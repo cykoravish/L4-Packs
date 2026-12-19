@@ -13,7 +13,8 @@ export const uploadKinds: Record<UploadKind, { label: string; types: readonly st
   music: { label: "Music", types: audio, maxMb: 50 },
   sfx: { label: "Sound effect", types: audio, maxMb: 20 },
   "voice-line": { label: "Voice line", types: audio, maxMb: 20 },
-  picture: { label: "Picture", types: ["jpg", "jpeg", "png", "webp"], maxMb: 30 },
+  // GIF + AVIF bhi (client, 18 Dec: "any kind of picture")
+  picture: { label: "Picture", types: ["jpg", "jpeg", "png", "webp", "gif", "avif"], maxMb: 30 },
 };
 export const allKinds = Object.keys(uploadKinds) as UploadKind[];
 export const isUploadKind = (k: unknown): k is UploadKind => typeof k === "string" && Object.hasOwn(uploadKinds, k);
