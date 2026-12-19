@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Download, Maximize2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Download, LoaderCircle, Maximize2, X } from "lucide-react";
+import { useKitDownload } from "./downloads-client";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { KitPicture } from "@/lib/kit-pages";
 import type { KitGroup } from "@/lib/kit-rules";
@@ -20,7 +21,7 @@ const tall = (p: Picture) => p.ratio < 1;
 
 /**
  * /pictures: masonry gallery (har picture apni shape mein), upar toolbar: search, picture category chips (Stills,
- * Wallpapers, PNG renders…, admin badal sakta hai) aur title ki category. Click = bada view (native dialog) ←/→ ke saath. Download abhi demo hai.
+ * Wallpapers, PNG renders…, admin badal sakta hai) aur title ki category. Click = bada view (native dialog) ←/→ ke saath. Download = asli file (login, ginti; gateway nahi).
  */
 export function PictureGallery({ pictures, groups: allGroups = [], limit }: { pictures: Picture[]; groups?: KitGroup[]; limit?: number }) {
   const { categories } = useSiteData();
@@ -137,7 +138,7 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit }: { pi
 /** Bada view: poori picture, details, Download; ←/→ agli-pichli */
 function PictureDialog({ picture, onClose, onStep, position }: { picture: Picture | null; onClose: () => void; onStep: (d: number) => void; position: string }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [saved, setSaved] = useState(false);
+  const dl = useKitDownload(picture?.id ?? "");
 
   useEffect(() => {
     const d = ref.current;
@@ -156,11 +157,6 @@ function PictureDialog({ picture, onClose, onStep, position }: { picture: Pictur
     return () => window.removeEventListener("keydown", onKey);
   }, [picture, onStep]);
 
-  useEffect(() => {
-    if (!saved) return;
-    const t = window.setTimeout(() => setSaved(false), 1800);
-    return () => window.clearTimeout(t);
-  }, [saved]);
 
   const p = picture;
   return (
@@ -204,12 +200,13 @@ function PictureDialog({ picture, onClose, onStep, position }: { picture: Pictur
               </button>
               <button
                 type="button"
-                onClick={() => setSaved(true)}
-                title={saved ? "Demo: downloads go live once files are uploaded" : undefined}
+                onClick={dl.run}
+                disabled={dl.busy}
+                title={dl.error}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent-400 px-4 text-[13px] font-semibold text-on-accent hover:bg-accent-300"
               >
-                {saved ? <Check className="size-4" /> : <Download className="size-4" />}
-                {saved ? "Saved" : "Download"}
+                {dl.busy ? <LoaderCircle className="size-4 animate-spin" /> : dl.done ? <Check className="size-4" /> : <Download className="size-4" />}
+                {dl.error ? "Try again" : dl.done ? "Started" : "Download"}
               </button>
             </div>
           </div>

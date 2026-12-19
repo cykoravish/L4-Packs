@@ -6,9 +6,8 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { accountIcons, accountLinks } from "@/components/site/site-nav";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
-import { useSiteData } from "@/components/site/site-data";
+import { useMeter } from "@/components/site/downloads-client";
 import { meterBars, thisPeriod } from "@/lib/download-rules";
-import { mockUsedDownloads } from "@/lib/mock-download";
 import { canOpenAdmin, toAccess } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -164,13 +163,18 @@ function AccountMenu({ user, refresh }: { user: SessionUser; refresh: () => void
 }
 
 /**
- * Free plan ka meter: aaj kitne downloads bache (mock; asli count Phase E mein server se).
- * Premium user ko yeh nahi dikhega, "Premium · unlimited" dikhega.
+ * Free plan ka meter: is period mein kitne downloads bache (server se, /api/download/meter).
+ * Premium: "Premium · unlimited". Menu khulte hi aata hai (menu sirf login ke baad).
  */
 function FreeMeter() {
-  const { freeLimit, freePeriod } = useSiteData().downloads;
-  const left = Math.max(0, freeLimit - mockUsedDownloads);
-  const when = thisPeriod[freePeriod];
+  const meter = useMeter(true);
+  if (!meter) return <div className="mx-1 mt-1 h-[86px] animate-pulse rounded-xl bg-white/[0.03]" />;
+  if (meter.premium) {
+    return <div className="mx-1 mt-1 rounded-xl border border-accent-400/25 bg-accent-400/[0.06] p-2.5 text-[12px] text-accent-200">Premium · unlimited downloads</div>;
+  }
+  const freeLimit = meter.limit;
+  const left = Math.max(0, freeLimit - meter.used);
+  const when = thisPeriod[meter.period];
   return (
     <div className="mx-1 mt-1 rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5">
       <div className="flex items-baseline justify-between text-[12px]">

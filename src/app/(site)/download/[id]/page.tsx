@@ -5,14 +5,13 @@ import { DownloadGateway, type GatewayPack } from "@/components/site/download-ga
 import { rowTitle } from "@/components/site/pack-bits";
 import { getCatalog, getDownloadSettings, getPackClips } from "@/db/queries/site";
 import { catalogIndex } from "@/lib/catalog";
-import { mockUsedDownloads } from "@/lib/mock-download";
 import { promosFor } from "@/lib/mock-promos";
 import { hasClipLibrary } from "@/lib/pack-meta";
 import { DownloadSkeleton } from "@/components/ui/skeleton";
 
 // Download page (client spec §6): har request ek baar sponsor gateway se guzarti hai.
 // Kya download hoga (?clips=3,7,8) browser mein padha jaata hai, taaki page static rahe.
-// Gateway settings admin se (Phase 5 step 1); used count + asli download step 2 mein.
+// Gateway settings admin se; limit, pass aur file browser mangata hai (/api/download), page static rehta hai.
 export const revalidate = 3600;
 export function generateStaticParams() {
   return [];
@@ -57,7 +56,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
           pack={info}
           clips={clips}
           promo={promosFor("download-gateway")[0] ?? null}
-          settings={{ ...settings, usedDownloads: mockUsedDownloads }}
+          settings={settings}
         />
       </Suspense>
     </div>

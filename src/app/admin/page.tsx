@@ -17,18 +17,19 @@ import { requireAdmin } from "@/lib/guard";
 import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
 import { WARN_AT } from "@/lib/upload-rules";
 import { formatSize } from "@/lib/utils";
+import { downloadTotals, viewTotals } from "@/db/queries/downloads";
 
 /**
  * Overview (client spec §8). Creator panel (upload karne wala, owner nahi) mein yahi page "My analytics" hai (client, 18 Dec):
  * uski apni analytics upar, uska access neeche. Data hamesha actor.id ka, URL se koi id nahi aati.
- * Sirf asli numbers: jo abhi track nahi hota (downloads, views) wahan "—" + kab shuru hoga. DB ke packs abhi demo hain, unki ginti yahan nahi dikhate.
+ * Sirf asli numbers. Downloads + views Phase 5 se asli (download_events, din ke views).
  */
 export default async function AdminOverview({ searchParams }: PageProps<"/admin">) {
   const actor = await requireAdmin();
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
   if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
-  const [totals, members, activity, storage, uploads, titles, applications, flagged] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
@@ -37,6 +38,8 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
     owner ? waitingTitles() : 0,
     owner ? waitingApplications() : 0,
     owner ? flaggedCount() : 0,
+    owner ? downloadTotals() : null,
+    owner ? viewTotals() : null,
   ]);
 
   return (
@@ -84,8 +87,8 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
             note={totals.newThisWeek > 0 ? `+${totals.newThisWeek} this week` : "No new users this week"}
           />
           <StatCard icon={<Upload />} label="Uploads" value={uploads?.total} note="Packs and kit files added here" />
-          <StatCard icon={<Download />} label="Downloads" note="Counts once downloads are live" />
-          <StatCard icon={<Eye />} label="Views" note="Counts once real packs are live" />
+          <StatCard href="/admin/downloads" icon={<Download />} label="Downloads" value={downloads?.all} note={`${downloads?.today ?? 0} today`} />
+          <StatCard icon={<Eye />} label="Views" value={views?.all} note={`${views?.today ?? 0} today, packs and kit`} />
           <StatCard href="/admin/approvals" icon={<Hourglass />} label="Approvals" value={(uploads?.pending ?? 0) + titles} note={uploads?.pending || titles ? "Uploads and titles waiting for you" : "Nothing is waiting"} />
         </section>
       )}

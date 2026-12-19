@@ -1,25 +1,28 @@
 import type { Pack } from "./catalog";
 
 /**
- * Account pages ka data. Download history Phase 5 mein `download_events` se aayegi (user + pack + kya liya + kab),
- * saved packs jab "Save" bane. Tab tak dono khaali: pages apna empty state dikhate hain (nakli data nahi).
+ * Account pages ka data (Phase 5): `/api/account/downloads` se, logged-in member ka hi. History = download_events
+ * (pichle 30 din), saved = saved_packs. Pages static rehte hain, data browser mein aata hai.
  */
-export type DownloadKind = "video" | "full-zip" | "clips";
+export type DownloadKind = "video" | "full-zip" | "clips" | "link" | "kit";
 
 export type DownloadEntry = {
-  id: string;
-  pack: Pack;
+  id: number;
   kind: DownloadKind;
-  /** kind "clips": kaunse clip numbers */
+  /** ISO (UTC) */
+  at: string;
+  /** Pack (site pe abhi bhi ho toh). Hata diya gaya ho toh null + `removed` */
+  pack: Pack | null;
+  /** kind "clips": kaunse clip numbers ("Again" wahi kholta hai) */
   clips?: number[];
-  sizeGb: number;
-  hoursAgo: number;
+  /** Kit file: naam + kahan milti hai */
+  kit?: { title: string; kind: string; href: string };
+  removed: boolean;
 };
 
-export const downloadHistory = (): DownloadEntry[] => [];
+export type AccountData = { history: DownloadEntry[]; saved: Pack[] };
 
-/** Pack page ka "Save" (dil) yahan aayega */
-export const savedPacks = (): Pack[] => [];
+export const hoursSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 3_600_000));
 
 export const ageLabel = (hours: number) =>
   hours < 1 ? "just now" : hours < 24 ? `${hours}h ago` : hours < 48 ? "yesterday" : `${Math.floor(hours / 24)}d ago`;

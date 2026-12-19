@@ -16,7 +16,8 @@ const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll("+", "
 const unb64 = (s: string) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 
 // "upload:" / "file:" — yahi secret login cookies bhi sign karta hai, ek ka signature doosri jagah na chale
-type Use = "upload" | "file";
+// "pass" / "dl" / "zip-part": member ka download (gateway pass, file link, ZIP ka hissa)
+export type Use = "upload" | "file" | "pass" | "dl" | "zip-part";
 const signed = (use: Use, body: string) => bytes(`${use}:${body}`);
 const hmacKey = (env: Env, use: "sign" | "verify") =>
   crypto.subtle.importKey("raw", bytes(env.BETTER_AUTH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, [use]);
@@ -26,6 +27,10 @@ async function sign(env: Env, use: Use, ticket: object) {
   const body = b64(bytes(JSON.stringify(ticket)));
   return `${body}.${b64(new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(env, "sign"), signed(use, body))))}`;
 }
+/** Kisi bhi kaam ka signed token (`ms` baad khatam). Download wale yahi use karte hain. */
+export const signToken = (env: Pick<Env, "BETTER_AUTH_SECRET">, use: Use, t: object, ms: number) => sign(env as Env, use, { ...t, exp: Date.now() + ms });
+export const readToken = <T extends { exp: number }>(env: Pick<Env, "BETTER_AUTH_SECRET">, token: string | null, use: Use) => readTicket<T>(env as Env, token, use);
+
 export const signTicket = (env: Env, t: Omit<Ticket, "exp">) => sign(env, "upload", { ...t, exp: Date.now() + TOKEN_MS } satisfies Ticket);
 async function readTicket<T extends { exp: number } = Ticket>(env: Env, token: string | null, use: Use = "upload"): Promise<T | null> {
   try {
@@ -224,7 +229,7 @@ export async function handleKitAudio(req: Request, env: Env): Promise<Response> 
 }
 
 /** R2 ki file Range ke saath (beech se chalana, poori file na utre) */
-async function serveKey(req: Request, env: Env, key: string, opts: { cache: string; download: string | null }): Promise<Response> {
+export async function serveKey(req: Request, env: Pick<Env, "FILES">, key: string, opts: { cache: string; download: string | null }): Promise<Response> {
   const head = await env.FILES.head(key);
   if (!head) return new Response("File not found.", { status: 404 });
 
@@ -237,7 +242,7 @@ async function serveKey(req: Request, env: Env, key: string, opts: { cache: stri
     "accept-ranges": "bytes",
     etag: head.httpEtag,
   });
-  if (opts.download) headers.set("content-disposition", `attachment; filename="${opts.download}.${ext}"`);
+  if (opts.download) headers.set("content-disposition", attachment(`${opts.download}.${ext}`));
 
   const size = head.size;
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
@@ -258,3 +263,9 @@ async function serveKey(req: Request, env: Env, key: string, opts: { cache: stri
   return new Response(file.body, { status: 206, headers });
 }
 
+
+/** "Save as" ka naam: ASCII wala sab browsers ke liye, filename* mein asli (UTF-8, jaise naam mein emoji / Hindi) */
+export function attachment(name: string) {
+  const plain = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "");
+  return `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}

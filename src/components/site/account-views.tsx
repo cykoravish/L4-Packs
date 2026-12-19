@@ -7,13 +7,13 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { authClient } from "@/lib/auth-client";
-import { ageLabel, downloadHistory, savedPacks, type DownloadEntry } from "@/lib/account-data";
+import { ageLabel, hoursSince, type DownloadEntry } from "@/lib/account-data";
 import { useSiteData } from "./site-data";
-import { meterBars, perPeriod, resetText, thisPeriod } from "@/lib/download-rules";
-import { mockUsedDownloads } from "@/lib/mock-download";
+import { useAccountData, useMeterView } from "./downloads-client";
+import { meterBars, packNumbers, perPeriod, resetIn, resetText, thisPeriod } from "@/lib/download-rules";
 import type { PackType } from "@/lib/catalog";
 import { premiumPlan } from "@/lib/business";
-import { cn } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
 import { canUpload, firstUpload, useAccount } from "./account-shell";
 import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
@@ -62,10 +62,38 @@ const SmallLink = ({ href, children }: { href: string; children: React.ReactNode
 );
 
 const kindLabel = (e: DownloadEntry) =>
-  e.kind === "video" ? "Video" : e.kind === "full-zip" ? "Full ZIP" : `${e.clips!.length} clips`;
+  e.kind === "video" ? "Video" : e.kind === "full-zip" ? "Full ZIP" : e.kind === "link" ? "Link" : e.kind === "kit" ? e.kit!.kind : countOf(e.clips!.length, "clip");
 
+/** Ek download: pack (thumbnail + Again), kit file (uske page ka link), ya hata diya gaya pack */
 function HistoryRow({ e }: { e: DownloadEntry }) {
-  const again = `/download/${e.pack.id}${e.clips ? `?clips=${e.clips.join(",")}` : ""}`;
+  const meta = (
+    <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10.5px] text-white/45">
+      <span className={cn("rounded px-1.5 py-0.5", e.kind === "clips" ? "bg-accent-400/12 text-accent-300" : "bg-white/[0.06] text-white/65")}>{kindLabel(e)}</span>
+      {e.clips && <span className="hidden sm:inline">#{e.clips.slice(0, 12).map((n) => String(n).padStart(2, "0")).join(", ")}{e.clips.length > 12 ? "…" : ""}</span>}
+      {e.pack && e.kind !== "clips" && <span>{e.pack.sizeGb} GB</span>}
+      <span suppressHydrationWarning>{ageLabel(hoursSince(e.at))}</span>
+    </p>
+  );
+  if (!e.pack) {
+    return (
+      <li className="flex items-center gap-3.5 py-3">
+        <span className="grid aspect-video w-24 shrink-0 place-items-center rounded-lg bg-white/[0.04] text-white/35 sm:w-28">
+          <Download className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          {e.kit && !e.removed ? (
+            <Link href={e.kit.href} prefetch={false} className="block truncate text-[14px] font-medium text-white hover:text-accent-200">
+              {e.kit.title}
+            </Link>
+          ) : (
+            <p className="truncate text-[14px] text-white/55">{e.kit ? e.kit.title : "A pack that was removed"}</p>
+          )}
+          {meta}
+        </div>
+      </li>
+    );
+  }
+  const again = `/download/${e.pack.id}${e.clips ? `?clips=${packNumbers(e.clips)}` : ""}`;
   return (
     <li className="flex items-center gap-3.5 py-3">
       <Link href={`/pack/${e.pack.id}`} prefetch={false} className="img-skeleton relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-ink-800 sm:w-28" suppressHydrationWarning>
@@ -76,14 +104,7 @@ function HistoryRow({ e }: { e: DownloadEntry }) {
           {e.pack.character} · {rowTitle(e.pack)}
         </Link>
         <p className="truncate text-[12px] text-white/45">{e.pack.sourceTitle}</p>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10.5px] text-white/45">
-          <span className={cn("rounded px-1.5 py-0.5", e.kind === "clips" ? "bg-accent-400/12 text-accent-300" : "bg-white/[0.06] text-white/65")}>
-            {kindLabel(e)}
-          </span>
-          {e.clips && <span className="hidden sm:inline">#{e.clips.map((n) => String(n).padStart(2, "0")).join(", ")}</span>}
-          <span>{e.sizeGb} GB</span>
-          <span>{ageLabel(e.hoursAgo)}</span>
-        </p>
+        {meta}
       </div>
       <Link
         href={again}
@@ -98,25 +119,33 @@ function HistoryRow({ e }: { e: DownloadEntry }) {
   );
 }
 
+const Loading = () => <div className="h-24 animate-pulse rounded-xl bg-white/[0.03]" />;
+
 /* ---------------- Profile (overview) ---------------- */
 
 export function ProfileView() {
   const user = useAccount();
-  const history = downloadHistory();
-  const saved = savedPacks();
-  const { freeLimit, freePeriod } = useSiteData().downloads;
-  const month = history.filter((e) => e.hoursAgo < 24 * 30);
+  const data = useAccountData(true);
+  const history = data?.history ?? [];
+  const saved = data?.saved ?? [];
+  const m = useMeterView(true);
 
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label={`Free downloads left ${thisPeriod[freePeriod]}`} value={`${Math.max(0, freeLimit - mockUsedDownloads)} of ${freeLimit}`} note={resetText[freePeriod].replace(" IST", "")} />
-        <Stat label="Downloads this month" value={String(month.length)} note={`${month.reduce((n, e) => n + e.sizeGb, 0).toFixed(1)} GB of footage`} />
-        <Stat label="Saved packs" value={String(saved.length)} note="Tap the heart on any pack" />
+        {m.premium ? (
+          <Stat label="Downloads" value="Unlimited" note="Premium" />
+        ) : (
+          <Stat label={`Free downloads left ${thisPeriod[m.period]}`} value={`${m.left ?? "…"} of ${m.limit}`} note={resetText[m.period].replace(" IST", "")} />
+        )}
+        <Stat label="Downloads, last 30 days" value={data ? String(history.length) : "…"} note={`${history.filter((e) => e.pack).length} packs · ${history.filter((e) => e.kind === "kit").length} kit files`} />
+        <Stat label="Saved packs" value={data ? String(saved.length) : "…"} note="Tap the heart on any pack" />
       </div>
 
       <Panel title="Recent downloads" action={<SmallLink href="/account/downloads">All downloads</SmallLink>}>
-        {history.length > 0 ? (
+        {!data ? (
+          <Loading />
+        ) : history.length > 0 ? (
           <ul className="-my-3 divide-y divide-white/[0.06]">
             {history.slice(0, 4).map((e) => (
               <HistoryRow key={e.id} e={e} />
@@ -128,7 +157,9 @@ export function ProfileView() {
       </Panel>
 
       <Panel title="Saved packs" text="Packs you saved for later.">
-        {saved.length > 0 ? (
+        {!data ? (
+          <Loading />
+        ) : saved.length > 0 ? (
           <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {saved.slice(0, 6).map((p) => (
               <li key={p.id}>
@@ -163,18 +194,22 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
 /* ---------------- Download history ---------------- */
 
 export function DownloadsView() {
-  const all = downloadHistory();
+  const data = useAccountData(true);
+  const all = data?.history ?? [];
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"all" | PackType>("all");
+  const [type, setType] = useState<"all" | PackType | "kit">("all");
 
   const q = query.trim().toLowerCase();
   const list = all.filter(
-    (e) => (type === "all" || e.pack.type === type) && (!q || e.pack.character.toLowerCase().includes(q) || e.pack.sourceTitle.toLowerCase().includes(q)),
+    (e) =>
+      (type === "all" || (type === "kit" ? e.kind === "kit" : e.pack?.type === type)) &&
+      (!q || [e.pack?.character, e.pack?.sourceTitle, e.kit?.title].some((t) => t?.toLowerCase().includes(q))),
   );
   const groups = useMemo(() => {
     const out: { label: string; items: DownloadEntry[] }[] = [];
     for (const e of list) {
-      const label = e.hoursAgo < 24 ? "Today" : e.hoursAgo < 48 ? "Yesterday" : e.hoursAgo < 24 * 7 ? "This week" : "Earlier";
+      const h = hoursSince(e.at);
+      const label = h < 24 ? "Today" : h < 48 ? "Yesterday" : h < 24 * 7 ? "This week" : "Earlier";
       const g = out.find((x) => x.label === label);
       if (g) g.items.push(e);
       else out.push({ label, items: [e] });
@@ -192,11 +227,16 @@ export function DownloadsView() {
             <KitChip on={type === "all"} onClick={() => setType("all")} label="All" count={all.length} />
             <KitChip on={type === "scenepack"} onClick={() => setType("scenepack")} label="Scenepacks" />
             <KitChip on={type === "clippack"} onClick={() => setType("clippack")} label="Clip packs" />
+            <KitChip on={type === "kit"} onClick={() => setType("kit")} label="Creator kit" />
           </div>
         </div>
       </div>
 
-      {groups.length > 0 ? (
+      {!data ? (
+        <div className="mt-6">
+          <Loading />
+        </div>
+      ) : groups.length > 0 ? (
         <div className="mt-6 space-y-7">
           {groups.map((g) => (
             <section key={g.label}>
@@ -216,7 +256,7 @@ export function DownloadsView() {
           {all.length === 0 ? "No downloads yet. Find a pack and it shows up here." : `Nothing matches “${query.trim()}”.`}
         </p>
       )}
-      <p className="mt-8 text-[12px] text-white/35">Download links expire after a few minutes. “Again” opens a fresh download and counts as a new one.</p>
+      <p className="mt-8 text-[12px] text-white/35">Download links expire after 30 minutes. “Again” opens a fresh download and counts as a new one.</p>
     </div>
   );
 }
@@ -276,9 +316,12 @@ export function UploadsView() {
 /* ---------------- Subscription ---------------- */
 
 export function SubscriptionView() {
-  const { freeLimit, freePeriod, countdownSeconds, gatewayEnabled } = useSiteData().downloads;
+  const { countdownSeconds, gatewayEnabled } = useSiteData().downloads;
+  const m = useMeterView(true);
+  const freeLimit = m.limit;
+  const freePeriod = m.period;
+  const left = m.left ?? 0;
   const [notify, setNotify] = useState(false);
-  const left = Math.max(0, freeLimit - mockUsedDownloads);
 
   return (
     <div className="space-y-5">
@@ -291,7 +334,7 @@ export function SubscriptionView() {
             ))}
           </div>
           <p className="mt-2 font-mono text-[11px] text-white/55">
-            {left} of {freeLimit} free downloads left {thisPeriod[freePeriod]}
+            {m.left ?? "…"} of {freeLimit} free downloads left {thisPeriod[freePeriod]}{m.resetAt && m.left === 0 ? ` · refills ${resetIn(freePeriod)}` : ""}
           </p>
           <ul className="mt-5 space-y-2">
             {["Browse, search and previews", `${freeLimit} downloads ${perPeriod[freePeriod]}`, gatewayEnabled ? `Short sponsor page (up to ${countdownSeconds}s)` : "No wait before the file", "Download history"].map((t) => (

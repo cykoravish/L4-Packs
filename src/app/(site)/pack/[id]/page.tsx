@@ -151,6 +151,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
             clips: pack.clips,
             action: actionFor(pack),
             href: `/download/${pack.id}`,
+            packId: Number(pack.id),
           }}
         />
         {external && (

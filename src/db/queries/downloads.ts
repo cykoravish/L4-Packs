@@ -1,9 +1,15 @@
 import "server-only";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
-import { defaultDownloadSettings, parseDownloadSettings, perPeriod, type DownloadSettings } from "@/lib/download-rules";
+import { DL_PATH, defaultDownloadSettings, fileSafe, LINK_MINUTES, packNumbers, parseDownloadSettings, PASS_HOURS, perPeriod, periodWindow, unpackNumbers, type DownloadSettings } from "@/lib/download-rules";
+import { signDownload, type DownloadTicket } from "@/lib/download-core";
+import { promosFor } from "@/lib/mock-promos";
+import { readToken, signToken } from "@/lib/upload-core";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
+import { addDays, statsDay } from "@/lib/stats-rules";
+import { recordDownload } from "./stats";
 
 /* ---------------- Settings (owner) ---------------- */
 
@@ -42,4 +48,363 @@ export async function saveDownloadSettings(actor: Actor, raw: unknown) {
       },
     }),
   ]);
+}
+
+/* ---------------- Premium (provider-neutral) ---------------- */
+
+/**
+ * Premium hai? Abhi kisi ke paas nahi (payment provider tay nahi: Patreon / Razorpay, client ka faisla baaki).
+ * Jab bane: yahi ek function badlega (subscription table / Patreon membership), baaki download code waisa hi.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function isPremium(_userId: string): Promise<boolean> {
+  return false;
+}
+
+/* ---------------- Meter (kitne free downloads bache) ---------------- */
+
+export type Meter = {
+  premium: boolean;
+  blocked: boolean;
+  used: number;
+  limit: number;
+  period: DownloadSettings["freePeriod"];
+  /** Agla refill (ISO) */
+  resetAt: string;
+};
+
+/** Is period mein kitne free downloads hue. Sirf `free = 1` (pack, free member) gine jaate hain. */
+async function freeUsed(userId: string, settings: DownloadSettings) {
+  const db = await getDb();
+  const row = await db
+    .prepare("SELECT count(*) AS n FROM download_events WHERE user_id = ?1 AND free = 1 AND created_at >= ?2")
+    .bind(userId, periodWindow(settings.freePeriod).from)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+async function isBlocked(userId: string) {
+  const db = await getDb();
+  return !!(await db.prepare("SELECT 1 AS x FROM download_blocks WHERE user_id = ?1").bind(userId).first());
+}
+
+export async function getMeter(actor: Actor, settings?: DownloadSettings): Promise<Meter> {
+  const s = settings ?? (await getDownloadSettingsFresh());
+  const [premium, blocked, used] = await Promise.all([isPremium(actor.id), isBlocked(actor.id), freeUsed(actor.id, s)]);
+  return { premium, blocked, used, limit: s.freeLimit, period: s.freePeriod, resetAt: periodWindow(s.freePeriod).reset.toISOString() };
+}
+
+const canStill = (m: Meter) => m.premium || m.used < m.limit;
+
+/* ---------------- Pack download: pass → link ---------------- */
+
+type PackRow = {
+  id: number;
+  host: "r2" | "mega" | "drive";
+  file_key: string | null;
+  external_url: string | null;
+  type: string;
+  format: string | null;
+  quality: string;
+  season_label: string | null;
+  character: string | null;
+  source: string;
+  library: number;
+};
+
+async function findPack(id: number) {
+  const db = await getDb();
+  return db
+    .prepare(
+      `SELECT p.id, p.host, p.file_key, p.external_url, p.type, p.format, p.quality, p.season_label,
+              coalesce(c.name, p.new_character) AS character, s.title AS source,
+              EXISTS (SELECT 1 FROM pack_clips k WHERE k.pack_id = p.id) AS library
+       FROM packs p JOIN sources s ON s.id = p.source_id LEFT JOIN characters c ON c.id = p.character_id
+       WHERE p.id = ?1 AND p.status = 'published' AND p.deleted_at IS NULL`,
+    )
+    .bind(id)
+    .first<PackRow>();
+}
+
+/** "Gojo - Jujutsu Kaisen S2 [4K] - L4Packs" */
+const packFileName = (p: PackRow, extra = "") =>
+  fileSafe(`${[p.character, p.source].filter(Boolean).join(" - ")}${p.season_label ? ` ${p.season_label}` : ""} [${p.quality}]${extra} - L4Packs`);
+
+/** Gateway ka intezaar: admin ne on kiya ho aur dikhane ko sponsor ho (warna browser bhi countdown nahi dikhata) */
+export const gatewaySeconds = (s: DownloadSettings) => (s.gatewayEnabled && promosFor("download-gateway").length > 0 ? s.countdownSeconds : 0);
+
+type Pass = { u: string; p: number; c: string | null; at: number; w: number; id: string };
+
+export type PassResult =
+  | { ok: true; pass: string; wait: number; meter: Meter }
+  | { ok: false; code: "not-found" | "blocked" | "limit" | "suspended"; message: string; meter?: Meter };
+
+/**
+ * Download page khulte hi (login ke saath): kya mil sakta hai, aur gateway ka "start" time server pe likha pass.
+ * Countdown browser sirf dikhata hai: link tabhi milta hai jab yahan likhe time se `wait` second guzar jaayein.
+ */
+export async function startPass(actor: Actor, packId: number, rawClips: unknown): Promise<PassResult> {
+  const pack = await findPack(packId);
+  if (!pack) return { ok: false, code: "not-found", message: "This pack is not available any more." };
+  let clips: string | null = null;
+  if (pack.library && typeof rawClips === "string" && rawClips) {
+    const ns = unpackNumbers(rawClips);
+    if (!ns?.length) return { ok: false, code: "not-found", message: "Those clips are not in this pack." };
+    clips = packNumbers(ns);
+  }
+  const settings = await getDownloadSettingsFresh();
+  const meter = await getMeter(actor, settings);
+  if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account. Contact us if you think this is a mistake.", meter };
+  if (!canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
+
+  const { env } = await getCloudflareContext({ async: true });
+  const wait = meter.premium ? 0 : gatewaySeconds(settings);
+  const pass: Pass = { u: actor.id, p: pack.id, c: clips, at: Date.now(), w: wait, id: crypto.randomUUID() };
+  return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait, meter };
+}
+
+export type RedeemResult =
+  | { ok: true; url: string; external: boolean; meter: Meter }
+  | { ok: false; code: "expired" | "wait" | "not-found" | "blocked" | "limit"; message: string; meter?: Meter };
+
+/**
+ * Countdown ke baad "Download now": pass check, ginti (ek pass = ek download, dobara click = wahi download, dobara gina
+ * nahi jaata), phir 30 min ka signed link (R2) ya Mega / Drive ka asli link (pehli baar yahin dikhta hai).
+ */
+export async function redeemPass(actor: Actor, token: unknown, ipHash: string): Promise<RedeemResult> {
+  const { env } = await getCloudflareContext({ async: true });
+  const t = await readToken<{ pass: Pass; exp: number }>(env, typeof token === "string" ? token : null, "pass");
+  const pass = t?.pass;
+  if (!pass || pass.u !== actor.id) return { ok: false, code: "expired", message: "This download page has expired. Reload the page and try again." };
+  // 1.5 s chhoot: browser ka timer aur server ki ghadi bilkul ek nahi hote
+  if (Date.now() < pass.at + pass.w * 1000 - 1500) return { ok: false, code: "wait", message: "Wait for the countdown to finish." };
+
+  const pack = await findPack(pass.p);
+  if (!pack) return { ok: false, code: "not-found", message: "This pack is not available any more." };
+  const db = await getDb();
+  const already = await db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(pass.id).first();
+  const settings = await getDownloadSettingsFresh();
+  const meter = await getMeter(actor, settings);
+  if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account.", meter };
+  if (!already) {
+    // Pass milne aur click ke beech doosre tab se limit bhar gayi ho
+    if (!canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
+    const clipCount = pass.c ? (unpackNumbers(pass.c)?.length ?? null) : null;
+    await recordDownload({ kind: "pack", id: pack.id }, actor.id, ipHash, { clips: clipCount, clipList: pass.c, passId: pass.id, free: !meter.premium });
+    if (!meter.premium) meter.used += 1;
+  }
+
+  if (pack.host !== "r2") return { ok: true, url: pack.external_url!, external: true, meter };
+  let ticket: DownloadTicket | null = null;
+  if (pack.library) {
+    const ns = pass.c ? unpackNumbers(pass.c) : null;
+    if (ns?.length === 1) {
+      // Ek clip: seedha woh file (ZIP nahi)
+      const clip = await db.prepare("SELECT file_key AS key FROM pack_clips WHERE pack_id = ?1 AND number = ?2").bind(pack.id, ns[0]).first<{ key: string }>();
+      if (!clip) return { ok: false, code: "not-found", message: "That clip is not in this pack any more.", meter };
+      ticket = { f: "file", key: clip.key, name: packFileName(pack, ` clip ${String(ns[0]).padStart(2, "0")}`) };
+    } else ticket = { f: "zip", pack: pack.id, n: pass.c, name: packFileName(pack, pass.c ? " (selected clips)" : "") };
+  } else if (pack.file_key) ticket = { f: "file", key: pack.file_key, name: packFileName(pack) };
+  if (!ticket) return { ok: false, code: "not-found", message: "This pack has no file yet.", meter };
+  return { ok: true, url: `${DL_PATH}?t=${encodeURIComponent(await signDownload(env, ticket, LINK_MINUTES))}`, external: false, meter };
+}
+
+/* ---------------- Creator kit file (music, SFX, voice line, picture) ---------------- */
+
+/**
+ * Kit file: login zaroori + ginti (creator analytics), par gateway aur free limit nahi (hamara default, 19 Dec:
+ * har SFX pe 8 second ka sponsor bahut zyada hota; client se poochna hai). Block kiye member ko nahi milta.
+ */
+export async function kitDownload(actor: Actor, id: unknown, ipHash: string): Promise<RedeemResult> {
+  if (!Number.isInteger(id) || (id as number) <= 0) return { ok: false, code: "not-found", message: "This file is not available any more." };
+  const db = await getDb();
+  const row = await db
+    .prepare(
+      `SELECT id, title, kind, host, file_key, external_url FROM resources
+       WHERE id = ?1 AND status = 'published' AND deleted_at IS NULL AND kind <> 'tutorial'`,
+    )
+    .bind(id)
+    .first<{ id: number; title: string | null; kind: string; host: string; file_key: string | null; external_url: string | null }>();
+  if (!row) return { ok: false, code: "not-found", message: "This file is not available any more." };
+  const settings = await getDownloadSettingsFresh();
+  const meter = await getMeter(actor, settings);
+  if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account.", meter };
+  await recordDownload({ kind: "resource", id: row.id }, actor.id, ipHash);
+  if (row.host !== "r2" || !row.file_key) return { ok: true, url: row.external_url!, external: true, meter };
+  const { env } = await getCloudflareContext({ async: true });
+  const name = fileSafe(`${row.title || row.kind} - L4Packs`);
+  return { ok: true, url: `${DL_PATH}?t=${encodeURIComponent(await signDownload(env, { f: "file", key: row.file_key, name }, LINK_MINUTES))}`, external: false, meter };
+}
+
+/* ---------------- Member ki history + saved packs (account pages) ---------------- */
+
+export type HistoryRow = {
+  id: number;
+  kind: "pack" | "resource";
+  itemId: number;
+  clipList: string | null;
+  at: string;
+  /** Kit file ka naam + type (pack ka naam catalog se aata hai) */
+  kitTitle: string | null;
+  kitKind: string | null;
+};
+
+/** Pichle 30 din ke downloads, naye pehle */
+export async function listHistory(userId: string): Promise<HistoryRow[]> {
+  const db = await getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT e.id, e.item_kind AS kind, e.item_id AS itemId, e.clip_list AS clipList, e.created_at AS at,
+              r.title AS kitTitle, r.kind AS kitKind
+       FROM download_events e LEFT JOIN resources r ON e.item_kind = 'resource' AND r.id = e.item_id
+       WHERE e.user_id = ?1 AND e.created_at >= datetime('now', '-30 days')
+       ORDER BY e.created_at DESC, e.id DESC LIMIT 300`,
+    )
+    .bind(userId)
+    .all<HistoryRow>();
+  return results;
+}
+
+export async function listSaved(userId: string): Promise<number[]> {
+  const db = await getDb();
+  const { results } = await db.prepare("SELECT pack_id AS id FROM saved_packs WHERE user_id = ?1 ORDER BY created_at DESC LIMIT 500").bind(userId).all<{ id: number }>();
+  return results.map((r) => r.id);
+}
+
+/** Dil dabaya: save / hatao. Sirf published pack save hota hai. */
+export async function setSaved(userId: string, packId: unknown, saved: boolean) {
+  if (!Number.isInteger(packId) || (packId as number) <= 0) throw new ActionError("invalid", "Invalid pack.");
+  const db = await getDb();
+  if (!saved) {
+    await db.prepare("DELETE FROM saved_packs WHERE user_id = ?1 AND pack_id = ?2").bind(userId, packId).run();
+    return;
+  }
+  const r = await db
+    .prepare(
+      `INSERT INTO saved_packs (user_id, pack_id) SELECT ?1, id FROM packs WHERE id = ?2 AND status = 'published' AND deleted_at IS NULL
+       ON CONFLICT DO NOTHING`,
+    )
+    .bind(userId, packId)
+    .run();
+  if (!r.meta.changes) {
+    const exists = await db.prepare("SELECT 1 AS x FROM saved_packs WHERE user_id = ?1 AND pack_id = ?2").bind(userId, packId).first();
+    if (!exists) throw new ActionError("invalid", "This pack is not available any more.");
+  }
+}
+
+/* ---------------- Owner: overview + restrictions (/admin/downloads) ---------------- */
+
+export type DownloadTotals = { today: number; week: number; all: number; packs: number; kit: number; members: number };
+
+export async function downloadTotals(): Promise<DownloadTotals> {
+  const db = await getDb();
+  const today = statsDay();
+  const row = await db
+    .prepare(
+      `SELECT count(*) FILTER (WHERE day = ?1) AS today, count(*) FILTER (WHERE day >= ?2) AS week, count(*) AS "all",
+              count(*) FILTER (WHERE item_kind = 'pack') AS packs, count(*) FILTER (WHERE item_kind = 'resource') AS kit,
+              count(DISTINCT user_id) AS members
+       FROM download_events`,
+    )
+    .bind(today, addDays(today, -6))
+    .first<DownloadTotals>();
+  return row ?? { today: 0, week: 0, all: 0, packs: 0, kit: 0, members: 0 };
+}
+
+export type AdminDownload = {
+  id: number;
+  kind: "pack" | "resource";
+  itemId: number;
+  item: string;
+  userId: string | null;
+  user: string | null;
+  image: string | null;
+  clips: number | null;
+  valid: number;
+  reason: string | null;
+  flagged: number;
+  free: number;
+  at: string;
+  total: number;
+};
+
+export const DOWNLOADS_PAGE = 50;
+export const downloadFilters = { all: null, packs: "pack", kit: "resource", "not-counted": "not-counted" } as const;
+export type DownloadFilter = keyof typeof downloadFilters;
+
+/** Naye pehle. `q` = member ya item ka naam (instr: D1 mein LIKE ki 50 byte had). `user` = ek hi member. */
+export async function listDownloads(opts: { q: string; filter: DownloadFilter; page: number; user?: string | null }): Promise<{ items: AdminDownload[]; total: number }> {
+  const db = await getDb();
+  const f = downloadFilters[opts.filter];
+  const { results } = await db
+    .prepare(
+      `WITH x AS (
+         SELECT e.id, e.item_kind AS kind, e.item_id AS itemId, e.user_id AS userId, e.clips, e.valid, e.reason, e.flagged, e.free, e.created_at AS at,
+                u.name AS user, u.image,
+                CASE WHEN e.item_kind = 'pack'
+                  THEN (SELECT coalesce(c.name, p.new_character, 'Pack') || ' · ' || s.title FROM packs p JOIN sources s ON s.id = p.source_id
+                        LEFT JOIN characters c ON c.id = p.character_id WHERE p.id = e.item_id)
+                  ELSE (SELECT coalesce(r.title, r.kind) FROM resources r WHERE r.id = e.item_id) END AS item
+         FROM download_events e LEFT JOIN users u ON u.id = e.user_id
+         WHERE (?1 IS NULL OR (?1 = 'not-counted' AND e.valid = 0) OR e.item_kind = ?1)
+           AND (?2 IS NULL OR e.user_id = ?2)
+       )
+       SELECT *, count(*) OVER () AS total FROM x
+       WHERE ?3 = '' OR instr(lower(coalesce(user, '')), ?3) > 0 OR instr(lower(coalesce(item, '')), ?3) > 0
+       ORDER BY at DESC, id DESC LIMIT ?4 OFFSET ?5`,
+    )
+    .bind(f, opts.user ?? null, opts.q.toLowerCase(), DOWNLOADS_PAGE, (opts.page - 1) * DOWNLOADS_PAGE)
+    .all<Omit<AdminDownload, "item"> & { item: string | null }>();
+  return { items: results.map((r) => ({ ...r, item: r.item ?? "Deleted item" })), total: results[0]?.total ?? 0 };
+}
+
+export type BlockedMember = { id: string; name: string; image: string | null; reason: string; by: string | null; at: string };
+
+export async function listBlocked(): Promise<BlockedMember[]> {
+  const db = await getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT b.user_id AS id, u.name, u.image, b.reason, a.name AS by, b.created_at AS at
+       FROM download_blocks b JOIN users u ON u.id = b.user_id LEFT JOIN users a ON a.id = b.blocked_by
+       ORDER BY b.created_at DESC LIMIT 200`,
+    )
+    .all<BlockedMember>();
+  return results;
+}
+
+/** Owner kisi ki downloads rokta / kholta hai. Owner apne aap ko nahi rok sakta. */
+export async function setDownloadBlock(actor: Actor, userId: unknown, blocked: boolean, rawReason: unknown) {
+  if (!isOwner(actor)) throw new ActionError("forbidden", "Only the owner can change this.");
+  if (typeof userId !== "string" || !userId) throw new ActionError("invalid", "Invalid member.");
+  if (blocked && userId === actor.id) throw new ActionError("invalid", "You can't block your own downloads.");
+  const reason = typeof rawReason === "string" ? rawReason.trim().slice(0, 300) : "";
+  if (blocked && !reason) throw new ActionError("invalid", "Write a short reason. It helps when you look back later.");
+  const db = await getDb();
+  const user = await db.prepare("SELECT name FROM users WHERE id = ?1").bind(userId).first<{ name: string }>();
+  if (!user) throw new ActionError("invalid", "This member doesn't exist any more.");
+  await db.batch([
+    blocked
+      ? db.prepare("INSERT INTO download_blocks (user_id, reason, blocked_by) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING").bind(userId, reason, actor.id)
+      : db.prepare("DELETE FROM download_blocks WHERE user_id = ?1").bind(userId),
+    auditAfterChange(db, actor, {
+      action: blocked ? "download.block" : "download.unblock",
+      targetType: "user",
+      targetId: userId,
+      targetLabel: user.name,
+      details: blocked ? { reason } : {},
+    }),
+  ]);
+}
+
+/** Overview ke liye: packs + kit ke saare views (din ke totals se, sasta) */
+export async function viewTotals(): Promise<{ all: number; today: number }> {
+  const db = await getDb();
+  const row = await db
+    .prepare(
+      `SELECT coalesce(sum(views), 0) AS "all", coalesce(sum(views) FILTER (WHERE day = ?1), 0) AS today FROM (
+         SELECT day, views FROM pack_views UNION ALL SELECT day, views FROM resource_views)`,
+    )
+    .bind(statsDay())
+    .first<{ all: number; today: number }>();
+  return row ?? { all: 0, today: 0 };
 }

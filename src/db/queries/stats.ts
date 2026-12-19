@@ -16,17 +16,19 @@ export type StatItem = { kind: "pack" | "resource"; id: number };
 
 /**
  * Ek download gino: event row (valid ya kyun nahi, rules lib/stats-rules.ts) + din ka total, ek hi batch mein.
- * Download page (Phase 5) isse tab bulaye jab file sach mein di ja rahi ho. Ek request = ek download, chahe
+ * Download (Phase 5) isse tab bulata hai jab file sach mein di ja rahi ho. Ek request = ek download, chahe
  * poora pack ho, chune clips ka ZIP ya ek clip (client). `ipHash`: IP ka HMAC, asli IP nahi.
+ * `passId`: wahi pass dobara aaye (download ruka, phir click) toh kuch nahi likhta. `free`: free limit mein gina jaaye.
  */
-export async function recordDownload(item: StatItem, userId: string, ipHash: string, clips: number | null = null) {
+export async function recordDownload(item: StatItem, userId: string, ipHash: string, opts: { clips?: number | null; clipList?: string | null; passId?: string | null; free?: boolean } = {}) {
+  const clips = opts.clips ?? null;
   const db = await getDb();
   const table = item.kind === "pack" ? "pack_downloads (pack_id" : "resource_downloads (resource_id";
   await db.batch([
     db
       .prepare(
-        `INSERT INTO download_events (item_kind, item_id, creator_id, user_id, clips, ip_hash, valid, reason, flagged, day)
-         SELECT ?1, ?2, x.creator, ?3, ?4, ?5, x.reason IS NULL, x.reason, x.reason IS 'ip-limit', ?6 FROM (
+        `INSERT INTO download_events (item_kind, item_id, creator_id, user_id, clips, ip_hash, valid, reason, flagged, day, pass_id, free, clip_list)
+         SELECT ?1, ?2, x.creator, ?3, ?4, ?5, x.reason IS NULL, x.reason, x.reason IS 'ip-limit', ?6, ?8, ?9, ?10 FROM (
            SELECT i.uploaded_by AS creator, CASE
              WHEN u.status IS NULL OR u.status <> 'active' THEN 'not-active'
              WHEN i.uploaded_by = ?3 THEN 'own'
@@ -37,13 +39,16 @@ export async function recordDownload(item: StatItem, userId: string, ipHash: str
            END AS reason
            FROM (SELECT uploaded_by FROM packs WHERE ?1 = 'pack' AND id = ?2
                  UNION ALL SELECT uploaded_by FROM resources WHERE ?1 = 'resource' AND id = ?2) AS i
-           LEFT JOIN users u ON u.id = ?3) AS x`,
+           LEFT JOIN users u ON u.id = ?3) AS x
+         -- "WHERE true": INSERT … SELECT ke saath ON CONFLICT ho toh SQLite ko yeh chahiye
+         WHERE true ON CONFLICT (pass_id) WHERE pass_id IS NOT NULL DO NOTHING`,
       )
-      .bind(item.kind, item.id, userId, clips, ipHash, statsDay(), IP_LIMIT),
-    // Upar wali row hi (last_insert_rowid: batch ek hi connection pe chalta hai). Item na mila toh dono kuch nahi likhte.
+      .bind(item.kind, item.id, userId, clips, ipHash, statsDay(), IP_LIMIT, opts.passId ?? null, opts.free ? 1 : 0, opts.clipList ?? null),
+    // Upar wali row hi (last_insert_rowid: batch ek hi connection pe chalta hai). Item na mila ya pass pehle gina ja chuka:
+    // upar kuch nahi likha (changes() = 0), toh yahan bhi nahi (warna last_insert_rowid purani row ki hoti).
     db.prepare(
       `INSERT INTO ${table}, day, downloads, valid)
-       SELECT item_id, day, 1, valid FROM download_events WHERE id = last_insert_rowid() AND item_kind = ?1
+       SELECT item_id, day, 1, valid FROM download_events WHERE id = last_insert_rowid() AND item_kind = ?1 AND changes() = 1
        ON CONFLICT DO UPDATE SET downloads = downloads + 1, valid = valid + excluded.valid`,
     ).bind(item.kind),
   ]);

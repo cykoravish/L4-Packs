@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { ArrowRight, AudioWaveform, Check, Download, Folder, Info, Music, Pause, Play } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, AudioWaveform, Check, Download, Folder, Info, LoaderCircle, Music, Pause, Play } from "lucide-react";
+import { useKitDownload } from "./downloads-client";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { play, useAudio, useProgress, type Track } from "@/components/audio/audio-store";
 import type { CategoryId } from "@/lib/catalog";
@@ -55,13 +56,7 @@ import { ToolbarSearch, ToolbarSelect } from "./toolbar";
 export function AudioLine({ item, kit, queue, icon, order = 0 }: { item: AudioItem; kit: Kit; queue?: AudioItem[]; icon?: React.ReactNode; order?: number }) {
   const current = useAudio((s) => s.track?.id === item.id);
   const isPlaying = useAudio((s) => s.track?.id === item.id && !s.paused);
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    if (!saved) return;
-    const t = window.setTimeout(() => setSaved(false), 1800);
-    return () => window.clearTimeout(t);
-  }, [saved]);
+  const dl = useKitDownload(item.id);
 
   const toggle = () => {
     const track = toTrack(item, kit);
@@ -109,13 +104,14 @@ export function AudioLine({ item, kit, queue, icon, order = 0 }: { item: AudioIt
 
       <button
         type="button"
-        onClick={() => setSaved(true)}
+        onClick={dl.run}
+        disabled={dl.busy}
         aria-label={`Download ${item.title}`}
-        title={saved ? "Demo: downloads go live once files are uploaded" : undefined}
+        title={dl.error}
         className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/[0.05] px-2.5 text-[12.5px] font-medium text-white/85 ring-1 ring-white/[0.08] transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400 sm:px-3.5"
       >
-        {saved ? <Check className="size-4" /> : <Download className="size-4" />}
-        <span className="max-sm:hidden">{saved ? "Saved" : "Download"}</span>
+        {dl.busy ? <LoaderCircle className="size-4 animate-spin" /> : dl.done ? <Check className="size-4" /> : <Download className="size-4" />}
+        <span className="max-sm:hidden">{dl.error ? "Try again" : dl.done ? "Started" : "Download"}</span>
       </button>
     </li>
   );

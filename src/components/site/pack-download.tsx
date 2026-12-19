@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Download, Heart, Link2, Play } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
+import { authClient } from "@/lib/auth-client";
 import { cn, countOf } from "@/lib/utils";
+import { toggleSaved, useSavedIds } from "./downloads-client";
 
 type DockInfo = {
   character: string;
@@ -19,6 +21,8 @@ type DockInfo = {
   action: string;
   /** Download page (sponsor gateway): /download/<id> */
   href: string;
+  /** Save (dil) ke liye */
+  packId: number;
 };
 
 /**
@@ -28,7 +32,11 @@ type DockInfo = {
  */
 export function PackDownload({ info }: { info: DockInfo }) {
   const [copied, setCopied] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // Dil: member ke saved packs (server), guest dabaye toh Discord login
+  const { data: session } = authClient.useSession();
+  const savedIds = useSavedIds(!!session);
+  const saved = !!savedIds?.includes(info.packId);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [dock, setDock] = useState(false);
   // Portal sirf browser mein (pehli IO callback ke baad), server pe document nahi hota
   const [mounted, setMounted] = useState(false);
@@ -91,7 +99,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
           type="button"
           aria-pressed={saved}
           aria-label={saved ? "Remove from favourites" : "Save to favourites"}
-          onClick={() => setSaved((v) => !v)}
+          onClick={async () => setSaveError(await toggleSaved(info.packId, !!session))}
           className={cn(
             "grid size-12 shrink-0 place-items-center rounded-xl border transition-colors",
             saved
@@ -107,7 +115,9 @@ export function PackDownload({ info }: { info: DockInfo }) {
           />
         </button>
       </div>
-      <p className="mt-3 mb-3 text-[12px] text-white/40">Free download · counts as 1 of your free downloads.</p>
+      <p className="mt-3 mb-3 text-[12px] text-white/40" aria-live="polite">
+        {saveError ? <span className="text-rose-200">{saveError}</span> : "Free download · counts as 1 of your free downloads."}
+      </p>
 
       {/* Neeche ka dock: hero ke buttons nikalne ke baad. Portal se body mein, kyunki hero column ka
           transform animation fixed element ko column ke andar hi bandh deta hai */}

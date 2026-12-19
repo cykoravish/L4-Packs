@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 18 Dec 2026): Phases 1–4 LIVE → next is Phase 5 (see "▶ NEXT" at the end of this list)
+## ▶ RESUME HERE (status 19 Dec 2026): Phases 1–4 LIVE, Phase 5 built (not deployed) → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -564,12 +564,27 @@
     (`periodWindow()` gives the start for counting, `resetIn()`, `meterBars()`).
   - Reads: `getDownloadSettingsFresh()` (`db/queries/downloads.ts`, admin + the real check) and the cached
     `getDownloadSettings()` (`db/queries/site.ts`, catalog tag) for Premium, Terms and the download page. Client parts read
-    `useSiteData().downloads` (SiteNav). `mock-download.ts` now only has `mockUsedDownloads` (real count = step 2).
-- **▶ NEXT: Phase 5 (downloads)** per `docs/roadmap.md`: real `/download` gateway (admin settings instead of
-  `mock-download`: gateway on/off, countdown, free limit 5 / day, reset period), Discord login required, limit checked
-  server-side, signed short-lived file links (R2) / Mega-Drive redirect after the gateway, call `recordDownload()` when
-  the file is really given, separate-clip ZIP (selected / full, test > 4 GB), account download history + saved packs.
-  Still mock until then: `mock-download`, `lib/account-data.ts` (empty), sponsors = `mock-promos` (later phase).
+    `useSiteData().downloads` (SiteNav). `mock-download.ts` is deleted (step 2).
+- **19 Dec: Phase 5 steps 2-5 (real downloads) done (committed, NOT deployed). ⚠️ Migration `0022_downloads.sql` only on
+  local D1 → `npm run db:migrate:remote`, then `npm run deploy`.**
+  - 0022: `download_events` + `pass_id` (unique), `clip_list`, `free`; tables `saved_packs`, `download_blocks`.
+  - Flow: download page → `POST /api/download` `pass` (login, block, free limit checked) → signed pass (2 h) with the
+    start time → countdown → `redeem` (refused before the countdown ends; one pass = one counted download via
+    `pass_id`, a retry gives the link again without counting) → `recordDownload()` → signed file link (30 min,
+    `/api/download/get`) or the Mega / Drive URL. Gateway only when it is on, a sponsor exists and not Premium.
+  - `isPremium()` (`db/queries/downloads.ts`) = always false until Patreon / Razorpay is decided.
+  - Kit files (music / SFX / voice lines / pictures): login + counted for creators, **no gateway and no free limit
+    (our default, client not asked yet)**.
+  - ZIP (`lib/download-core.ts`, runs in `worker.ts`): STORE, no compression, exact Content-Length, ZIP64 past 4 GB.
+    Every 40 clips run in their own sub-request (`/api/download/part` via `WORKER_SELF_REFERENCE`) because of the
+    50 subrequest limit on Workers Free. Tested: 85 clips on local workerd (3 parts) + a 4.4 GB ZIP64 in Node
+    (`unzip -t` + .NET OK). **A real > 4 GB test on Cloudflare is still to do** after the deploy.
+  - Client: `site/downloads-client.ts` (meter, saved, history, `askDownload`, `useKitDownload`). APIs:
+    `/api/download/meter`, `/api/saved`, `/api/account/downloads` (30 days). Account pages + pack heart are real.
+  - `/admin/downloads` (owner): totals, every download (counts / repeat / free tags), turn downloads off / on per member
+    (reason, audit `download.block` / `download.unblock`). Overview has Downloads + Views cards.
+- **▶ NEXT:** Ravish deploys (migrate first), then a live test (scenepack, full ZIP, picked clips, Mega link, limit),
+  then a client update. Still mock: sponsors = `mock-promos` (later phase). Waiting on the client: TMDB choice, Patreon.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

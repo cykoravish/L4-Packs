@@ -2,13 +2,14 @@
 
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, FileArchive, Film, LoaderCircle, Lock, Pause } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { Clip } from "@/lib/clips";
-import { perPeriod, resetIn, thisPeriod, type DownloadSettings } from "@/lib/download-rules";
+import { meterBars, packNumbers, unpackNumbers, perPeriod, resetIn, thisPeriod, type DownloadSettings } from "@/lib/download-rules";
+import { askDownload, startFile, type DownloadAnswer, type Meter } from "./downloads-client";
 import { formatMb } from "@/lib/clips";
 import type { Promo } from "@/lib/mock-promos";
 import { cn, countOf } from "@/lib/utils";
@@ -20,7 +21,7 @@ import { cn, countOf } from "@/lib/utils";
  *   Tab chhupa ho toh countdown ruk jaata hai (asli version mein server bhi time check karega).
  * - Premium gateway aur free limit skip karta hai; admin gateway band kar sakta hai (settings).
  * - Mega / Drive packs: wahi flow, aakhir mein unka link khulta hai.
- * Abhi sab demo: asli download (R2 signed URL / ZIP stream) functionality phase mein.
+ * Phase 5: asli. Pass + ginti + link server pe (db/queries/downloads.ts), file / ZIP Worker se (lib/download-core.ts).
  */
 export type GatewayPack = {
   id: string;
@@ -37,7 +38,7 @@ export type GatewayPack = {
   clipCount?: number;
 };
 
-export type GatewaySettings = DownloadSettings & { usedDownloads: number };
+export type GatewaySettings = DownloadSettings;
 
 type Phase = "waiting" | "ready" | "starting" | "done";
 
@@ -48,28 +49,69 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
   // Kya download ho raha hai: ?clips=3,7,8 sirf library wale packs pe maana jaata hai
   const picked = useMemo(() => {
     if (pack.kind !== "library") return [];
-    const wanted = new Set((params.get("clips") ?? "").split(",").map(Number));
+    // "3,7,8" ya "1-5,9" (history ka Again)
+    const wanted = new Set(unpackNumbers(params.get("clips") ?? "") ?? []);
     return clips.filter((c) => wanted.has(c.n));
   }, [params, clips, pack.kind]);
   const what = describe(pack, picked);
 
   // Kaun download kar sakta hai (client, 12 Dec): Discord login zaroori, free = har period mein freeLimit.
-  // ?demo=guest | ?demo=limit: sirf design preview mein client ko ye states dikhane ke liye (mock).
-  const demo = params.get("demo");
-  const used = demo === "limit" ? settings.freeLimit : settings.usedDownloads;
-  const access: "pending" | "guest" | "limit" | "ok" =
-    demo === "guest" ? "guest" : demo === "limit" ? "limit" : isPending ? "pending" : !session ? "guest" : used >= settings.freeLimit ? "limit" : "ok";
-
-  const gateway = settings.gatewayEnabled && !!promo;
-  const [left, setLeft] = useState(gateway ? settings.countdownSeconds : 0);
+  // Server tay karta hai (/api/download "pass"): limit, block, aur gateway ka start time. Countdown yahan sirf dikhta
+  // hai; link tabhi milta hai jab server pe likhe time se itne second guzar jaayein (Phase 5).
+  const clipParam = pack.kind === "library" && picked.length ? packNumbers(picked.map((c) => c.n)) : null;
+  const [pass, setPass] = useState<{ token: string; wait: number } | null>(null);
+  const [meter, setMeterState] = useState<Meter | null>(null);
+  const [problem, setProblem] = useState<{ code: string; message: string } | null>(null);
+  const [link, setLink] = useState<{ url: string; external: boolean } | null>(null);
+  const [left, setLeft] = useState(0);
   const [paused, setPaused] = useState(false);
-  // Countdown khatam hone tak "waiting"; uske baad button ka apna state
   const [stage, setStage] = useState<"ready" | "starting" | "done">("ready");
-  const phase: Phase = left > 0 ? "waiting" : stage;
+
+  const loggedIn = !!session;
+  // Server ka jawab → state (effect se .then() mein: effect ke andar seedha setState nahi)
+  const applyPass = useCallback((a: DownloadAnswer) => {
+    setLink(null);
+    setStage("ready");
+    if (a.meter) setMeterState(a.meter);
+    setProblem(a.ok ? null : { code: a.code, message: a.message });
+    if (!a.ok) return setPass(null);
+    if (a.pass) {
+      setPass({ token: a.pass, wait: a.wait });
+      setLeft(a.wait);
+    }
+  }, []);
+  const requestPass = useCallback(() => askDownload({ action: "pass", pack: Number(pack.id), clips: clipParam }).then(applyPass), [pack.id, clipParam, applyPass]);
+
+  useEffect(() => {
+    // Login pata chalte hi pass (guest ko login card)
+    if (!loggedIn) return;
+    let alive = true;
+    askDownload({ action: "pass", pack: Number(pack.id), clips: clipParam }).then((a) => alive && applyPass(a));
+    return () => {
+      alive = false;
+    };
+  }, [loggedIn, pack.id, clipParam, applyPass]);
+
+  const access: "pending" | "guest" | "limit" | "blocked" | "error" | "loading" | "ok" = isPending
+    ? "pending"
+    : !session
+      ? "guest"
+      : problem?.code === "limit"
+        ? "limit"
+        : problem?.code === "blocked" || problem?.code === "suspended"
+          ? "blocked"
+          : problem
+            ? "error"
+            : pass
+              ? "ok"
+              : "loading";
+
+  // Premium ko gateway nahi; baaki ko tab jab admin ne on kiya ho aur sponsor ho (server bhi yahi maanta hai)
+  const gateway = settings.gatewayEnabled && !!promo && !meter?.premium;
+  const phase: Phase = access !== "ok" ? "waiting" : left > 0 ? "waiting" : stage;
   const waiting = left > 0;
 
-  // Countdown: har second ek kam; tab chhupa ho toh ruk jaata hai. Guest / limit pe chalta hi nahi
-  // (login ke baad page wapas aata hai aur countdown shuru se).
+  // Countdown: har second ek kam; tab chhupa ho toh ruk jaata hai (server ka time phir bhi chalta hai, koi nuksaan nahi)
   const canRun = access === "ok";
   useEffect(() => {
     if (!waiting || !canRun) return;
@@ -85,16 +127,33 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
     };
   }, [waiting, canRun]);
 
-  const start = () => {
-    if (phase !== "ready") return;
+  const start = async () => {
+    if (phase !== "ready" || !pass) return;
     setStage("starting");
-    window.setTimeout(() => setStage("done"), 1200);
+    const a = await askDownload({ action: "redeem", pass: pass.token });
+    if (a.meter) setMeterState(a.meter);
+    if (a.ok && a.url) {
+      setLink({ url: a.url, external: a.external });
+      startFile(a.url, a.external);
+      setStage("done");
+      return;
+    }
+    if (!a.ok && a.code === "wait") {
+      // Ghadi thodi aage-peeche: do second aur
+      setLeft(2);
+      setStage("ready");
+      return;
+    }
+    if (!a.ok && a.code === "expired") return requestPass();
+    if (!a.ok) setProblem({ code: a.code, message: a.message });
+    setStage("ready");
   };
 
-  const total = settings.countdownSeconds;
-  const progress = gateway ? (total - left) / total : 1;
-  const remaining = Math.max(0, settings.freeLimit - used);
-  const period = ` ${thisPeriod[settings.freePeriod]}`;
+  const total = pass?.wait || settings.countdownSeconds;
+  const progress = gateway ? (pass ? (total - left) / total : 0) : 1;
+  const limit = meter?.limit ?? settings.freeLimit;
+  const remaining = meter ? Math.max(0, meter.limit - meter.used) : null;
+  const period = ` ${thisPeriod[meter?.period ?? settings.freePeriod]}`;
 
   return (
     // --shell-max 1240px: client (12 Dec) chahta hai poora page desktop screen mein aaye, sponsor stage itna bada na ho
@@ -203,11 +262,30 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
               // Free limit khatam: button band, reset kab hoga, Premium (neeche card highlight)
               <div className="mt-5">
                 <div className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white/[0.06] text-[14px] font-semibold text-white/55">
-                  <Lock className="size-4" /> {settings.freeLimit} of {settings.freeLimit} free downloads used
+                  <Lock className="size-4" /> {limit} of {limit} free downloads used
                 </div>
                 <p className="mt-3 text-[12.5px] leading-snug text-white/55">
-                  Your free downloads refill <span suppressHydrationWarning className="text-white">{resetIn(settings.freePeriod)}</span>. This pack will still be here.
+                  Your free downloads refill <span suppressHydrationWarning className="text-white">{resetIn(meter?.period ?? settings.freePeriod)}</span>. This pack will still be here.
                 </p>
+              </div>
+            ) : access === "blocked" || access === "error" ? (
+              <div className="mt-5">
+                <div className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white/[0.06] px-4 text-center text-[13.5px] font-medium text-white/70">
+                  {access === "blocked" && <Lock className="size-4 shrink-0" />} {problem?.message}
+                </div>
+                {access === "error" ? (
+                  <button type="button" onClick={requestPass} className="mt-3 text-[12.5px] font-medium text-accent-300 hover:text-accent-200">
+                    Try again
+                  </button>
+                ) : (
+                  <p className="mt-3 text-[12.5px] text-white/50">
+                    Questions?{" "}
+                    <Link href="/contact#support" className="text-white underline underline-offset-2">
+                      Contact us
+                    </Link>
+                    .
+                  </p>
+                )}
               </div>
             ) : (
               <>
@@ -248,7 +326,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
                       (phase === "starting" || phase === "done") && "bg-white/[0.08] text-white",
                     )}
                   >
-                    {phase === "waiting" && (paused ? "Paused, come back to this tab" : `Ready in ${left}s`)}
+                    {phase === "waiting" && (access !== "ok" ? "Getting your download ready…" : paused ? "Paused, come back to this tab" : `Ready in ${left}s`)}
                     {phase === "ready" &&
                       (pack.kind === "external" ? (
                         <>
@@ -266,15 +344,21 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
                     )}
                     {phase === "done" && (
                       <>
-                        <Check className="size-4" /> Opens at launch
+                        <Check className="size-4" /> {link?.external ? `Opened ${pack.hostName}` : "Download started"}
                       </>
                     )}
                   </button>
                 </div>
                 <p className="mt-3 min-h-[2.5em] text-[12px] leading-snug text-white/45">
-                  {phase === "done"
-                    ? "Downloads switch on when the site launches. This is a design preview."
-                    : pack.kind === "external"
+                  {phase === "done" && link ? (
+                    <>
+                      {link.external ? "Didn't open?" : "Didn't start?"}{" "}
+                      <a href={link.url} target={link.external ? "_blank" : undefined} rel={link.external ? "noopener noreferrer" : undefined} className="text-white underline underline-offset-2">
+                        {link.external ? `Open ${pack.hostName}` : "Download it here"}
+                      </a>
+                      {link.external ? "." : ". The link works for 30 minutes and doesn't count again."}
+                    </>
+                  ) : pack.kind === "external"
                       ? `This pack is hosted on ${pack.hostName}. It opens there in a new tab.`
                       : pack.kind === "library" && picked.length > 1
                         ? "Your clips come as one ZIP with the original files, no re-encoding."
@@ -294,12 +378,12 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
                   <div className="flex items-baseline justify-between gap-3 text-[13px]">
                     <span className="text-white/70">Free downloads{period}</span>
                     <span className="font-mono text-white">
-                      {remaining} <span className="text-white/40">/ {settings.freeLimit} left</span>
+                      {meter?.premium ? "Unlimited" : (remaining ?? "…")} {!meter?.premium && <span className="text-white/40">/ {limit} left</span>}
                     </span>
                   </div>
                   <div className="mt-2.5 flex gap-1">
-                    {Array.from({ length: settings.freeLimit }, (_, i) => (
-                      <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < remaining ? "bg-accent-400" : "bg-white/10")} />
+                    {meterBars(limit, meter?.premium ? limit : (remaining ?? 0)).map((on, i) => (
+                      <span key={i} className={cn("h-1.5 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
                     ))}
                   </div>
                   <p className="mt-2 text-[11.5px] text-white/40">{access === "limit" ? "Premium has no limit." : "This one uses 1, however many clips it has."}</p>

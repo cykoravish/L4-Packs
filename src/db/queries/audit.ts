@@ -166,6 +166,8 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "kit.group") return { text: `added the ${d.what}`, note: null };
   if (action === "category.update") return { text: "edited the category", note: null };
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };
+  if (action === "download.block") return { text: "turned off downloads for", note: typeof d.reason === "string" ? d.reason : null };
+  if (action === "download.unblock") return { text: "turned downloads back on for", note: null };
   if (action === "settings.downloads") return { text: "changed the", note: `Gateway ${d.gateway} · ${d.free}` };
   if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
   if (action === "category.order") return { text: "changed the order of", note: null };

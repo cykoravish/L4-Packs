@@ -20,7 +20,7 @@ export const metadata: Metadata = pageMeta({
 
 /**
  * /premium (12 Dec, client point 6): Free vs Premium. Price 17 Dec se lib/business.ts mein, baad mein
- * admin se (Phase 8). Free limit / countdown mock-download se, taaki admin badle toh yahan bhi badle.
+ * admin se (Phase 8). Free limit / countdown admin settings se (getDownloadSettings), taaki admin badle toh yahan bhi badle.
  */
 // Free limit / countdown admin se badalte hain: catalog tag ke saath naye
 export const revalidate = 3600;

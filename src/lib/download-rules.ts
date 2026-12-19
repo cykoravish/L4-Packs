@@ -103,3 +103,48 @@ export function meterBars(limit: number, left: number): boolean[] {
   const on = Math.round((Math.max(0, left) / Math.max(1, limit)) * n);
   return Array.from({ length: n }, (_, i) => i < on);
 }
+
+/* ---------------- Download ke raaste (worker.ts + Next routes) ---------------- */
+
+/** Asli file / ZIP yahan se behti hai (live pe worker.ts, Next ise buffer kar deta) */
+export const DL_PATH = "/api/download/get";
+/** Badi ZIP ka ek hissa (sirf Worker khud ko bulata hai, browser ko kabhi nahi milta) */
+export const ZIP_PART_PATH = "/api/download/part";
+/** Gateway ke baad mila link kitni der chale: download shuru karne + ruk ke dobara chalane ke liye */
+export const LINK_MINUTES = 30;
+/** Gateway khulne ke baad itni der tak pass chalta hai (tab khula chhod ke chala gaya) */
+export const PASS_HOURS = 2;
+
+/** Clip numbers ↔ chhota text: [1,2,3,7] ↔ "1-3,7" (URL / token chhota rahe) */
+export function packNumbers(ns: number[]): string {
+  const sorted = [...new Set(ns)].sort((a, b) => a - b);
+  const out: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    out.push(j > i ? `${sorted[i]}-${sorted[j]}` : String(sorted[i]));
+    i = j;
+  }
+  return out.join(",");
+}
+export function unpackNumbers(s: string, max = 5000): number[] | null {
+  const out = new Set<number>();
+  for (const part of s.split(",")) {
+    const m = /^(\d{1,5})(?:-(\d{1,5}))?$/.exec(part.trim());
+    if (!m) return null;
+    const a = Number(m[1]);
+    const b = m[2] ? Number(m[2]) : a;
+    if (a < 1 || b < a || b - a > max) return null;
+    for (let n = a; n <= b; n++) out.add(n);
+    if (out.size > max) return null;
+  }
+  return [...out].sort((x, y) => x - y);
+}
+
+/** File ke naam mein na chalne wale chinh hatao: "Gojo - Jujutsu Kaisen S2 [4K]" */
+export const fileSafe = (s: string) =>
+  s
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 150) || "download";
