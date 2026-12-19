@@ -3,16 +3,16 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DownloadGateway, type GatewayPack } from "@/components/site/download-gateway";
 import { rowTitle } from "@/components/site/pack-bits";
-import { getCatalog, getPackClips } from "@/db/queries/site";
+import { getCatalog, getDownloadSettings, getPackClips } from "@/db/queries/site";
 import { catalogIndex } from "@/lib/catalog";
-import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
+import { mockUsedDownloads } from "@/lib/mock-download";
 import { promosFor } from "@/lib/mock-promos";
 import { hasClipLibrary } from "@/lib/pack-meta";
 import { DownloadSkeleton } from "@/components/ui/skeleton";
 
 // Download page (client spec §6): har request ek baar sponsor gateway se guzarti hai.
 // Kya download hoga (?clips=3,7,8) browser mein padha jaata hai, taaki page static rahe.
-// Gateway settings + limit abhi mock (Phase 5: admin settings + asli download).
+// Gateway settings admin se (Phase 5 step 1); used count + asli download step 2 mein.
 export const revalidate = 3600;
 export function generateStaticParams() {
   return [];
@@ -34,7 +34,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
   if (!pack) notFound();
 
   const library = hasClipLibrary(pack);
-  const clips = library ? await getPackClips(Number(pack.id)) : [];
+  const [clips, settings] = await Promise.all([library ? getPackClips(Number(pack.id)) : [], getDownloadSettings()]);
   const info: GatewayPack = {
     id: pack.id,
     character: pack.character,
@@ -57,7 +57,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
           pack={info}
           clips={clips}
           promo={promosFor("download-gateway")[0] ?? null}
-          settings={{ ...downloadSettings, usedDownloads: mockUsedDownloads }}
+          settings={{ ...settings, usedDownloads: mockUsedDownloads }}
         />
       </Suspense>
     </div>

@@ -8,7 +8,9 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { authClient } from "@/lib/auth-client";
 import { ageLabel, downloadHistory, savedPacks, type DownloadEntry } from "@/lib/account-data";
-import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
+import { useSiteData } from "./site-data";
+import { meterBars, perPeriod, resetText, thisPeriod } from "@/lib/download-rules";
+import { mockUsedDownloads } from "@/lib/mock-download";
 import type { PackType } from "@/lib/catalog";
 import { premiumPlan } from "@/lib/business";
 import { cn } from "@/lib/utils";
@@ -102,13 +104,13 @@ export function ProfileView() {
   const user = useAccount();
   const history = downloadHistory();
   const saved = savedPacks();
-  const { freeLimit } = downloadSettings;
+  const { freeLimit, freePeriod } = useSiteData().downloads;
   const month = history.filter((e) => e.hoursAgo < 24 * 30);
 
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Free downloads left today" value={`${Math.max(0, freeLimit - mockUsedDownloads)} of ${freeLimit}`} note="Refills every day" />
+        <Stat label={`Free downloads left ${thisPeriod[freePeriod]}`} value={`${Math.max(0, freeLimit - mockUsedDownloads)} of ${freeLimit}`} note={resetText[freePeriod].replace(" IST", "")} />
         <Stat label="Downloads this month" value={String(month.length)} note={`${month.reduce((n, e) => n + e.sizeGb, 0).toFixed(1)} GB of footage`} />
         <Stat label="Saved packs" value={String(saved.length)} note="Tap the heart on any pack" />
       </div>
@@ -274,7 +276,7 @@ export function UploadsView() {
 /* ---------------- Subscription ---------------- */
 
 export function SubscriptionView() {
-  const { freeLimit, countdownSeconds } = downloadSettings;
+  const { freeLimit, freePeriod, countdownSeconds, gatewayEnabled } = useSiteData().downloads;
   const [notify, setNotify] = useState(false);
   const left = Math.max(0, freeLimit - mockUsedDownloads);
 
@@ -284,15 +286,15 @@ export function SubscriptionView() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Current plan: Free" text="Everything you need to start editing.">
           <div className="flex gap-1" aria-hidden>
-            {Array.from({ length: freeLimit }, (_, i) => (
-              <span key={i} className={cn("h-2 flex-1 rounded-full", i < left ? "bg-accent-400" : "bg-white/10")} />
+            {meterBars(freeLimit, left).map((on, i) => (
+              <span key={i} className={cn("h-2 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
             ))}
           </div>
           <p className="mt-2 font-mono text-[11px] text-white/55">
-            {left} of {freeLimit} free downloads left today · refills every day
+            {left} of {freeLimit} free downloads left {thisPeriod[freePeriod]}
           </p>
           <ul className="mt-5 space-y-2">
-            {["Browse, search and previews", `${freeLimit} downloads a day`, `Short sponsor page (up to ${countdownSeconds}s)`, "Download history"].map((t) => (
+            {["Browse, search and previews", `${freeLimit} downloads ${perPeriod[freePeriod]}`, gatewayEnabled ? `Short sponsor page (up to ${countdownSeconds}s)` : "No wait before the file", "Download history"].map((t) => (
               <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/70">
                 <Check className="size-4 text-white/45" />
                 {t}

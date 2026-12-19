@@ -89,6 +89,7 @@ function targetHref(r: AuditRow) {
   // Ek hi upload ka record: uska page (trash mein ho tab bhi). Hamesha ke liye delete hua toh link nahi
   if ((r.target_type === "pack" || r.target_type === "resource") && r.action !== "content.purge" && /^\d+$/.test(r.target_id)) return `/admin/content/${r.target_type === "pack" ? "pack" : "kit"}-${r.target_id}`;
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
+  if (r.target_id === "downloads") return "/admin/gateway";
   return r.target_type === "source" && r.action !== "source.delete" ? `/admin/sources/${r.target_id}` : null;
 }
 
@@ -165,6 +166,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "kit.group") return { text: `added the ${d.what}`, note: null };
   if (action === "category.update") return { text: "edited the category", note: null };
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };
+  if (action === "settings.downloads") return { text: "changed the", note: `Gateway ${d.gateway} · ${d.free}` };
   if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
   if (action === "category.order") return { text: "changed the order of", note: null };
   return { text: action, note: null };

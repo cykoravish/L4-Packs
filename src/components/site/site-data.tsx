@@ -2,13 +2,14 @@
 
 import { createContext, use } from "react";
 import type { Category, CategoryId, SiteNav } from "@/lib/catalog";
+import { defaultDownloadSettings } from "@/lib/download-rules";
 
 /**
  * Header, footer, mobile menu, poster cards: categories (admin naam badal sakta hai) + kit ki ginti. Site layout
  * server pe ek baar laata hai (getSiteNav), yahan se har client component padhta hai. Poora catalog nahi: woh
  * har page ke HTML mein chala jaata.
  */
-const SiteData = createContext<SiteNav>({ categories: [], kits: [] });
+const SiteData = createContext<SiteNav>({ categories: [], kits: [], downloads: defaultDownloadSettings });
 
 export function SiteDataProvider({ value, children }: { value: SiteNav; children: React.ReactNode }) {
   return <SiteData value={value}>{children}</SiteData>;

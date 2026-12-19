@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/site/info";
 import { Email, operatorLine, PolicyLink } from "@/components/site/policy-bits";
 import { operator, premiumPlan } from "@/lib/business";
-import { downloadSettings } from "@/lib/mock-download";
+import { getDownloadSettings } from "@/db/queries/site";
+import { perPeriod } from "@/lib/download-rules";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -12,8 +13,11 @@ export const metadata: Metadata = pageMeta({
 });
 
 // Price aur free limit seedhe settings se, taaki yahan purana number na reh jaaye
-export default function TermsPage() {
-  const { freeLimit } = downloadSettings;
+// Free limit admin se badalta hai: catalog tag ke saath naya
+export const revalidate = 3600;
+
+export default async function TermsPage() {
+  const { freeLimit, freePeriod } = await getDownloadSettings();
   const { inr, usd, period } = premiumPlan;
   return (
     <LegalPage
@@ -54,7 +58,7 @@ export default function TermsPage() {
           title: "Downloads and limits",
           body: (
             <ul>
-              <li>Free accounts get {freeLimit} downloads a day. We may change the limit or when it resets.</li>
+              <li>Free accounts get {freeLimit} downloads {perPeriod[freePeriod]}. We may change the limit or when it resets.</li>
               <li>One request counts as one download, whether it is a video, a single clip or a ZIP.</li>
               <li>Free downloads may show a short sponsor page first.</li>
               <li>Download links are for you only. Don&apos;t share them.</li>

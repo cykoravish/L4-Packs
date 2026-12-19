@@ -6,7 +6,9 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { accountIcons, accountLinks } from "@/components/site/site-nav";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
-import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
+import { useSiteData } from "@/components/site/site-data";
+import { meterBars, thisPeriod } from "@/lib/download-rules";
+import { mockUsedDownloads } from "@/lib/mock-download";
 import { canOpenAdmin, toAccess } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -166,9 +168,9 @@ function AccountMenu({ user, refresh }: { user: SessionUser; refresh: () => void
  * Premium user ko yeh nahi dikhega, "Premium · unlimited" dikhega.
  */
 function FreeMeter() {
-  const { freeLimit, freePeriod } = downloadSettings;
+  const { freeLimit, freePeriod } = useSiteData().downloads;
   const left = Math.max(0, freeLimit - mockUsedDownloads);
-  const when = freePeriod === "day" ? "today" : freePeriod === "month" ? "this month" : "";
+  const when = thisPeriod[freePeriod];
   return (
     <div className="mx-1 mt-1 rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5">
       <div className="flex items-baseline justify-between text-[12px]">
@@ -178,8 +180,8 @@ function FreeMeter() {
         </span>
       </div>
       <div className="mt-2 flex gap-1" aria-hidden>
-        {Array.from({ length: freeLimit }, (_, i) => (
-          <span key={i} className={cn("h-1 flex-1 rounded-full", i < left ? "bg-accent-400" : "bg-white/10")} />
+        {meterBars(freeLimit, left).map((on, i) => (
+          <span key={i} className={cn("h-1 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
         ))}
       </div>
       <Link href="/premium" className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-accent-300 hover:text-accent-200">

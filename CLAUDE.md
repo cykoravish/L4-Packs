@@ -542,9 +542,8 @@
   - **Razorpay on hold → Patreon research only, no code** until he decides. Findings in the doc.
   - Order: AniList fix + IP-flag + 3 Phase 4 fixes → client reply (fixes + TMDB answer + Patreon findings) → Phase 5.
     Phase 5 keeps Premium behind a provider-neutral `isPremium(user)` so Patreon / Razorpay can plug in later.
-- **19 Dec: all 5 fixes done (NOT committed, NOT deployed). ⚠️ Migrations `0020` + `0021` only on local D1:
-  `npm run db:migrate:remote` first, then `npm run deploy`.** `next build` passes; tested locally with temp `qa-*` data
-  (deleted afterwards).
+- **19 Dec: all 5 fixes LIVE (`1bcedeb`, migrations 0020 + 0021 applied on live).** Client reply sent (fixes + TMDB / AniList
+  terms + Patreon findings, facts re-checked in `docs/roadmap-decisions.md`). Waiting on him: TMDB choice (TVmaze / by hand), Patreon.
   - AniList: `cache: "no-store"` in `remoteBlob()`.
   - Flagged downloads: `0020` adds `download_events.flagged / reviewed_by / reviewed_at`. ip-limit = valid 0 + flagged 1.
     Repeat + network counts include flagged rows. Owner reviews at `/admin/creators/flagged` (`db/queries/flagged.ts`,
@@ -559,6 +558,13 @@
     `source` may be null).
   - Creator panel: `/admin` = "My analytics" for non-owner uploaders (first nav item). `/admin/stats` redirects to it.
   - `DEMO_NOTE` (upload done card) now says "It is live on the site now."
+- **19 Dec: Phase 5 step 1 (download settings) done (committed, NOT deployed; no migration).**
+  - `/admin/gateway` (owner): gateway on/off, countdown 3-60 s, free limit 1-100, refill day / week / month. Saved in D1
+    `settings` key 'downloads' (audit `settings.downloads`). Rules + IST period maths: `lib/download-rules.ts`
+    (`periodWindow()` gives the start for counting, `resetIn()`, `meterBars()`).
+  - Reads: `getDownloadSettingsFresh()` (`db/queries/downloads.ts`, admin + the real check) and the cached
+    `getDownloadSettings()` (`db/queries/site.ts`, catalog tag) for Premium, Terms and the download page. Client parts read
+    `useSiteData().downloads` (SiteNav). `mock-download.ts` now only has `mockUsedDownloads` (real count = step 2).
 - **▶ NEXT: Phase 5 (downloads)** per `docs/roadmap.md`: real `/download` gateway (admin settings instead of
   `mock-download`: gateway on/off, countdown, free limit 5 / day, reset period), Discord login required, limit checked
   server-side, signed short-lived file links (R2) / Mega-Drive redirect after the gateway, call `recordDownload()` when

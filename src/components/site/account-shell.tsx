@@ -8,7 +8,9 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar, type SessionUser } from "@/components/layout/user-menu";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import { uploadSections } from "@/lib/admin-nav";
-import { downloadSettings, mockUsedDownloads } from "@/lib/mock-download";
+import { useSiteData } from "./site-data";
+import { thisPeriod } from "@/lib/download-rules";
+import { mockUsedDownloads } from "@/lib/mock-download";
 import { can, isActive, toAccess, uploadPermissions, type UploadPermission } from "@/lib/permissions";
 import { cn, formatDay } from "@/lib/utils";
 import { accountIcons, accountLinks } from "./site-nav";
@@ -96,7 +98,7 @@ function SuspendedNote({ user }: { user: SessionUser }) {
 }
 
 function AccountHeader({ user }: { user: SessionUser }) {
-  const { freeLimit, freePeriod } = downloadSettings;
+  const { freeLimit, freePeriod } = useSiteData().downloads;
   const { role } = toAccess(user);
   const left = Math.max(0, freeLimit - mockUsedDownloads);
   const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : null;
@@ -124,7 +126,7 @@ function AccountHeader({ user }: { user: SessionUser }) {
           <p className="flex items-baseline justify-between text-[12px] text-white/50">
             Free downloads
             <span className="font-mono text-[11px] text-white/85">
-              {left}/{freeLimit} {freePeriod === "day" ? "today" : ""}
+              {left}/{freeLimit} {thisPeriod[freePeriod]}
             </span>
           </p>
           <div className="mt-2 flex gap-1" aria-hidden>

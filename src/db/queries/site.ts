@@ -10,6 +10,7 @@ import { formatLength } from "@/lib/pack-rules";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
+import { getDownloadSettingsFresh } from "./downloads";
 import { parseDbTime } from "../types";
 
 /**
@@ -337,9 +338,15 @@ export const getHomeFeatured = unstable_cache(
 );
 
 /** Header / footer ke liye catalog ka chhota hissa (site layout + 404) */
+/**
+ * Download settings public pages ke liye (Premium, Terms, header ka meter, download page), catalog ke saath cache.
+ * Admin save kare toh runAction() catalog tag purana kar deta hai: agli visit pe nayi value.
+ */
+export const getDownloadSettings = unstable_cache(getDownloadSettingsFresh, ["download-settings-v1"], { tags: [CATALOG_TAG], revalidate: 3600 });
+
 export async function getSiteNav(): Promise<SiteNav> {
-  const { categories, kits } = await getCatalog();
-  return { categories, kits };
+  const [{ categories, kits }, downloads] = await Promise.all([getCatalog(), getDownloadSettings()]);
+  return { categories, kits, downloads };
 }
 
 /** Separate clip pack ke clips (clip library + download page). Pack ke saath hi cache, admin change pe naye */

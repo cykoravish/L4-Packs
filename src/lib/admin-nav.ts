@@ -42,7 +42,7 @@ const groups = [
       { key: "downloads", label: "Downloads", href: "/admin/downloads", access: "owner" },
       { key: "premium", label: "Premium", href: "/admin/premium", access: "owner" },
       { key: "sponsors", label: "Sponsors & ads", href: "/admin/sponsors", access: "owner" },
-      { key: "gateway", label: "Download gateway", href: "/admin/gateway", access: "owner" },
+      { key: "gateway", label: "Download gateway", href: "/admin/gateway", access: "owner", ready: true },
     ],
   },
   {

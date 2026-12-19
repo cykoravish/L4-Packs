@@ -8,6 +8,7 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { Clip } from "@/lib/clips";
+import { perPeriod, resetIn, thisPeriod, type DownloadSettings } from "@/lib/download-rules";
 import { formatMb } from "@/lib/clips";
 import type { Promo } from "@/lib/mock-promos";
 import { cn, countOf } from "@/lib/utils";
@@ -36,13 +37,7 @@ export type GatewayPack = {
   clipCount?: number;
 };
 
-export type GatewaySettings = {
-  gatewayEnabled: boolean;
-  countdownSeconds: number;
-  freeLimit: number;
-  freePeriod: "day" | "month" | null;
-  usedDownloads: number;
-};
+export type GatewaySettings = DownloadSettings & { usedDownloads: number };
 
 type Phase = "waiting" | "ready" | "starting" | "done";
 
@@ -99,7 +94,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
   const total = settings.countdownSeconds;
   const progress = gateway ? (total - left) / total : 1;
   const remaining = Math.max(0, settings.freeLimit - used);
-  const period = settings.freePeriod === "day" ? " today" : settings.freePeriod === "month" ? " this month" : "";
+  const period = ` ${thisPeriod[settings.freePeriod]}`;
 
   return (
     // --shell-max 1240px: client (12 Dec) chahta hai poora page desktop screen mein aaye, sponsor stage itna bada na ho
@@ -196,7 +191,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
                   <DiscordIcon className="size-5" /> Log in with Discord to download
                 </button>
                 <ul className="mt-3.5 space-y-1.5 text-[12.5px] text-white/55">
-                  {[`Free account, ${settings.freeLimit} downloads${period === " today" ? " a day" : period === " this month" ? " a month" : ""}`, "One click, no password: we only get your Discord name and avatar", "You come straight back to this download"].map((t) => (
+                  {[`Free account, ${settings.freeLimit} downloads ${perPeriod[settings.freePeriod]}`, "One click, no password: we only get your Discord name and avatar", "You come straight back to this download"].map((t) => (
                     <li key={t} className="flex gap-2">
                       <Check className="mt-0.5 size-3.5 shrink-0 text-accent-300" />
                       {t}
@@ -211,13 +206,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
                   <Lock className="size-4" /> {settings.freeLimit} of {settings.freeLimit} free downloads used
                 </div>
                 <p className="mt-3 text-[12.5px] leading-snug text-white/55">
-                  {settings.freePeriod ? (
-                    <>
-                      Your free downloads refill <span suppressHydrationWarning className="text-white">{resetIn(settings.freePeriod)}</span>. This pack will still be here.
-                    </>
-                  ) : (
-                    "You have used all your free downloads."
-                  )}
+                  Your free downloads refill <span suppressHydrationWarning className="text-white">{resetIn(settings.freePeriod)}</span>. This pack will still be here.
                 </p>
               </div>
             ) : (
@@ -343,17 +332,6 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Free limit kab bharega: "in 5h 12m" (din) / "on 1 Jan" (mahina). Mock: browser ka local time; asli reset server batayega */
-function resetIn(period: "day" | "month") {
-  const now = new Date();
-  if (period === "month") {
-    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    return `on ${next.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
-  }
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const mins = Math.max(1, Math.round((next.getTime() - now.getTime()) / 60000));
-  return `in ${Math.floor(mins / 60)}h ${mins % 60}m`;
-}
-
 /** Kya download ho raha hai: label (chip), detail (clips list) aur size */
 function describe(pack: GatewayPack, picked: Clip[]) {
   if (pack.kind === "external") {

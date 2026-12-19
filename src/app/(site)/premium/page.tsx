@@ -8,7 +8,8 @@ import { PolicyLink } from "@/components/site/policy-bits";
 import { CompareTable, DownloadPaths, type PlanRow } from "@/components/site/premium-bits";
 import { discordExternal, discordHref } from "@/components/site/site-nav";
 import { premiumPlan } from "@/lib/business";
-import { downloadSettings } from "@/lib/mock-download";
+import { getDownloadSettings } from "@/db/queries/site";
+import { perPeriod } from "@/lib/download-rules";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -21,9 +22,12 @@ export const metadata: Metadata = pageMeta({
  * /premium (12 Dec, client point 6): Free vs Premium. Price 17 Dec se lib/business.ts mein, baad mein
  * admin se (Phase 8). Free limit / countdown mock-download se, taaki admin badle toh yahan bhi badle.
  */
-export default function PremiumPage() {
-  const { freeLimit, countdownSeconds } = downloadSettings;
-  const per = downloadSettings.freePeriod === "month" ? "a month" : "a day";
+// Free limit / countdown admin se badalte hain: catalog tag ke saath naye
+export const revalidate = 3600;
+
+export default async function PremiumPage() {
+  const { freeLimit, countdownSeconds, freePeriod, gatewayEnabled } = await getDownloadSettings();
+  const per = perPeriod[freePeriod];
 
   const free = [
     "Browse and search every pack",
@@ -44,7 +48,7 @@ export default function PremiumPage() {
     { label: "Downloads", free: `${freeLimit} ${per}`, premium: "Unlimited" },
     { label: "Download history", free: true, premium: true },
     { label: "Sponsor page before a download", free: "When enabled", premium: "Skipped" },
-    { label: "Wait before the file", free: `Up to ${countdownSeconds}s`, premium: "None" },
+    { label: "Wait before the file", free: gatewayEnabled ? `Up to ${countdownSeconds}s` : "None right now", premium: "None" },
     { label: "Direct downloads", free: false, premium: true },
     { label: "Full and selected-clip ZIPs", free: "Counts toward the limit", premium: "Unlimited" },
   ];
@@ -175,7 +179,7 @@ export default function PremiumPage() {
               },
               {
                 q: "When does my free limit reset?",
-                a: `Your free downloads refill ${per === "a day" ? "every day" : "every month"}. The account menu shows how many you have left.`,
+                a: `Your free downloads refill every ${freePeriod} (midnight India time). The account menu shows how many you have left.`,
               },
               {
                 q: "Does a ZIP of 20 clips count as 20 downloads?",
