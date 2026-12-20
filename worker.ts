@@ -1,17 +1,17 @@
 // Cloudflare Worker ka darwaza (wrangler.jsonc "main"). Sab kuch Next ko jaata hai, teen cheezein chhod ke:
 // 1. File ke tukde: Next unhe poora memory mein bharta (Worker ke paas 128 MB hai), yahan seedha R2 mein behte hain.
 // 2. Private file ka preview: badi video R2 se seedha browser tak behti hai.
-// 3. Site ke player ka audio (music / SFX / voice lines), wahi seedha R2 se.
+// 3. Site ke player ka audio (music / SFX / voice lines) aur gallery ki chalti GIF, wahi seedha R2 se.
 // 4. Member ka download (file / clip ZIP, Phase 5): gateway + ginti Next mein, phir signed link se yahan seedha R2 se.
 // 5. Roz ka cleanup (cron): Next ke paas `scheduled` hota hi nahi.
-// `next dev` / `next start` mein yeh file nahi chalti, wahan app/api/upload/{part,file}/route.ts, app/api/kit/audio aur
+// `next dev` / `next start` mein yeh file nahi chalti, wahan app/api/upload/{part,file}/route.ts, app/api/kit/{audio,picture} aur
 // app/api/download/get wahi kaam karte hain.
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: OpenNext build ke baad hi banti hai
 import next from "./.open-next/worker.js";
 import { DL_PATH, handleDownload, handleZipPart, ZIP_PART_PATH } from "./src/lib/download-core";
-import { cleanupUploads, handleFile, handleKitAudio, handlePart } from "./src/lib/upload-core";
-import { AUDIO_PATH, FILE_PATH, PART_PATH } from "./src/lib/upload-rules";
+import { cleanupUploads, handleFile, handleKitAudio, handleKitPicture, handlePart } from "./src/lib/upload-core";
+import { AUDIO_PATH, FILE_PATH, PART_PATH, PICTURE_PATH } from "./src/lib/upload-rules";
 
 const app = next as Required<Pick<ExportedHandler<CloudflareEnv>, "fetch">>;
 
@@ -21,6 +21,7 @@ export default {
     if (pathname === PART_PATH) return handlePart(req, env, req.body);
     if (pathname === FILE_PATH && req.method === "GET") return handleFile(req, env);
     if (pathname === AUDIO_PATH && req.method === "GET") return handleKitAudio(req, env);
+    if (pathname === PICTURE_PATH && req.method === "GET") return handleKitPicture(req, env);
     if (pathname === DL_PATH && req.method === "GET") return handleDownload(req, env, env.WORKER_SELF_REFERENCE ?? null);
     if (pathname === ZIP_PART_PATH && req.method === "GET") return handleZipPart(req, env);
     return app.fetch(req, env, ctx);

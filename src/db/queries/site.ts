@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 import { characterSlug, FALLBACK_POSTER, L4_TEAM, type Catalog, type Creator, type Category, type CategoryId, type CharacterEntry, type Pack, type SiteNav, type Source } from "@/lib/catalog";
 import { withCounts, type KitAudio, type KitData, type KitTutorial } from "@/lib/kit-pages";
 import { youtubeId, type KitKind } from "@/lib/kit-rules";
-import { AUDIO_PATH } from "@/lib/upload-rules";
+import { AUDIO_PATH, PICTURE_PATH } from "@/lib/upload-rules";
 import type { Clip } from "@/lib/clips";
 import { formatLength } from "@/lib/pack-rules";
 import { addDays, statsDay } from "@/lib/stats-rules";
@@ -391,6 +391,7 @@ type KitRow = {
   image: string | null;
   host: string;
   url: string | null;
+  fileKey: string | null;
   publishedAt: string | null;
   createdAt: string;
   uploader: string | null;
@@ -404,7 +405,7 @@ const loadKit = unstable_cache(
       db.prepare(
         `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.level, r.width, r.height,
                 r.source_id AS sourceId, r.character_id AS characterId, r.duration_seconds AS seconds, r.peaks, r.size_bytes AS size,
-                r.credit, r.image_url AS image, r.host, r.external_url AS url, r.published_at AS publishedAt, r.created_at AS createdAt,
+                r.credit, r.image_url AS image, r.host, r.external_url AS url, r.file_key AS fileKey, r.published_at AS publishedAt, r.created_at AS createdAt,
                 u.name AS uploader, coalesce(d.downloads, 0) AS downloads
          FROM resources r
          LEFT JOIN users u ON u.id = r.uploaded_by
@@ -416,7 +417,7 @@ const loadKit = unstable_cache(
     ]);
     return { rows: rows.results as KitRow[], groups: groups.results as { kind: "music" | "sfx" | "picture" | "tutorial"; id: string; label: string }[] };
   },
-  ["site-kit-v2"],
+  ["site-kit-v3"],
   { tags: [CATALOG_TAG], revalidate: 3600 },
 );
 
@@ -500,6 +501,7 @@ export const getKit = cache(async (): Promise<KitData> => {
         people: s ? peopleCats.has(s.category) : false,
         ratio: r.width && r.height ? r.width / r.height : 16 / 9,
         image: r.image,
+        animated: r.host === "r2" && r.fileKey?.toLowerCase().endsWith(".gif") ? `${PICTURE_PATH}?id=${r.id}` : null,
         resolution: r.width && r.height ? `${r.width} × ${r.height}` : "",
         size: mb(r.size),
         ago,

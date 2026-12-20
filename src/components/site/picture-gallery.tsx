@@ -96,6 +96,14 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit }: { pi
                 sizes={tall(p) ? "(min-width: 1024px) 20vw, 50vw" : "(min-width: 1024px) 25vw, 50vw"}
                 className={cn("object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105", p.people && "object-top")}
               />
+              {p.animated && (
+                <>
+                  {/* Still WebP neeche placeholder; asli GIF lazy (paas aane pe hi utarti hai). Reduced motion = sirf still */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.animated} alt="" loading="lazy" decoding="async" className={cn("absolute inset-0 size-full object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105 motion-reduce:hidden", p.people && "object-top")} />
+                  <span className="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white/85 backdrop-blur-sm">GIF</span>
+                </>
+              )}
               <span className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/10 to-transparent p-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 max-md:opacity-100 max-md:from-black/70">
                 <span className="truncate text-[13px] font-semibold text-white">{p.title}</span>
                 <span className="mt-0.5 font-mono text-[10px] text-white/60 max-sm:hidden">{[p.groupLabel, p.resolution].filter(Boolean).join(" · ")}</span>
@@ -171,6 +179,9 @@ function PictureDialog({ picture, onClose, onStep, position }: { picture: Pictur
         <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0e0f10]">
           <div key={p.id} className={cn("cfs-swap relative mx-auto bg-black", tall(p) ? "h-[min(70svh,780px)] max-w-full" : "max-h-[70svh] w-full")} style={{ aspectRatio: tileRatio(p) }}>
             <Image src={p.image} alt={p.title} fill sizes="(min-width: 1100px) 1100px, 100vw" className={cn("object-contain", p.people && "object-top")} />
+            {/* GIF: popup mein hamesha chalti asli file (still upar se dhak jaati hai jab load ho jaaye) */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {p.animated && <img src={p.animated} alt="" decoding="async" className={cn("absolute inset-0 size-full object-contain", p.people && "object-top")} />}
             <button type="button" onClick={onClose} aria-label="Close" className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-black/60 text-white/80 backdrop-blur-sm hover:text-white">
               <X className="size-4" />
             </button>

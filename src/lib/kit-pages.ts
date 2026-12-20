@@ -78,6 +78,8 @@ export type KitPicture = {
   /** width / height: gallery tile isi shape ki (bahut lambi / chaudi ho toh had mein) */
   ratio: number;
   image: string;
+  /** GIF: chalti asli file (image sirf pehla frame hai). Baaki pictures: null */
+  animated: string | null;
   /** "3840 × 2160" */
   resolution: string;
   size: string;
