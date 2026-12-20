@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 20 Dec 2026): Phases 1–5 LIVE → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 20 Dec 2026): Phases 1–5 LIVE, Phase 6 built (not deployed) → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -608,10 +608,34 @@
   - TMDB: token works (search movie / tv / person, credits, aggregate_credits, image CORS `*`). Live form test after deploy.
   - Dev gotcha: `next dev` keeps `unstable_cache` in `.next/dev/cache/fetch-cache` (not `.next/cache`): delete it after
     changing D1 rows for a QA run.
+- **20 Dec: fix batch LIVE + client update sent.** Then Phase 6 started.
+- **20 Dec: Phase 6 steps 1-4 done (committed, NOT deployed). ⚠️ Migrations `0023`, `0024`, `0025` only on local D1 →
+  `npm run db:migrate:remote`, then `npm run deploy`.**
+  - Step 1 requests (`cae6f6f`): `0023` rebuilds `requests` + `request_votes` (one vote per user). `/api/requests`
+    (login to submit / +1, limits in `lib/request-rules.ts`); `RequestComposer` + `RequestDesk` are real.
+    `/admin/requests` (`request.manage`): queued / cutting / done / rejected (reason), link a pack, delete.
+  - Step 2 reports (`6615f2a`): `0024` table `reports` (kind problem / copyright). `ReportPack` dialog is real (guests
+    too, 5 per hour per IP hash, one open report per sender + item). DMCA page has a real notice form
+    (`site/copyright-notice.tsx`, `#form`; needs an l4packs.com link, both statements, signature; emailed to the client).
+    `/admin/reports` (`report.manage`; copyright notices owner only), `?pack=` history. Audit `report.status` / `.delete`.
+  - Step 3 sponsors (`4963992`): `0025` adds `site_promos` (side cards: sponsor / L4 banner, places, dates, lime look),
+    `gateway_sponsors` (image or video, unlock = video end or timer 3-60 s, weight, dates), `promo_stats` (views +
+    clicks per day), upload kind `sponsor-video` (mp4 / webm, 200 MB, max 120 s, owner). Seeds 3 L4 banners + "L4 house
+    ad". `/admin/sponsors` (owner). The server picks the gateway sponsor in the pass (`chooseGateway`); no live sponsor =
+    no gateway (packs and kit). Video via `/api/promo/video` (enabled only). Beacon `/api/promo` (bots skipped).
+    `mock-promos.ts` deleted.
+  - Step 4 settings (`4154f65`, no migration): `/admin/settings` (`content.manage` = announcement; owner = maintenance
+    + links). D1 `settings` key 'site' (`lib/site-settings.ts`). Announcement bar under the header (closed per text,
+    hidden before paint), maintenance page (download / request / report APIs return 503), Discord / Instagram / YouTube
+    / TikTok / X + emails come from settings (removed from `site-nav.ts`). Audit `settings.site`.
+  - QA on a production build (temp qa users): every step passed, incl. a video sponsor pass (wait = video length, early
+    redeem refused). **Not tested yet: a real sponsor video upload + playback on Cloudflare.** Local QA rows removed.
 - **▶ NEXT (20 Dec):**
-  1. Ravish deploys (`npm run deploy`, no migration), quick live check, then one client update (fixes + Discord answer).
-  2. Phase 6 (requests, reports, sponsors incl. gateway video sponsors, settings) per `docs/roadmap.md`.
-  3. Patreon (Phase 8) later. Discord D1 + D2 were due after Phases 1–3 and haven't started.
+  1. Ravish: `npm run db:migrate:remote` → `npm run deploy` → live check (requests, report, DMCA form, admin pages,
+     a real video sponsor, announcement, gateway). Discord invite field in `/admin/settings` stays empty until the
+     client OKs showing his server link.
+  2. One client update: Phase 6 + how to test.
+  3. Then Phase 7 per `docs/roadmap.md`. Patreon (Phase 8) later. Discord D1 + D2 not started.
   - **Client reply owed:** he asked for a Discord roadmap update + a start date. Ravish decides the timing.
   - Never put the TMDB token in a doc, memory or commit.
 
