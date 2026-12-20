@@ -1,25 +1,25 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CornerDownLeft, MessageSquarePlus, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CornerDownLeft, LoaderCircle, MessageSquarePlus, Search } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import type { RequestListItem } from "@/db/queries/requests";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { CategoryId, CharacterEntry } from "@/lib/catalog";
+import { REQUEST_DETAILS_MAX, REQUEST_SOURCE_MAX, REQUEST_TITLE_MAX, requestKinds, type RequestKind } from "@/lib/request-rules";
 import { cn, formatCount, countOf } from "@/lib/utils";
 import { useSearchIndex } from "./search-index";
 import { useSiteData } from "./site-data";
 import { KitChip } from "./kit";
 import { Avatar } from "./pack-bits";
 
-type Kind = "either" | "scenepack" | "clippack";
-const kinds: [Kind, string][] = [
-  ["either", "Either"],
-  ["scenepack", "Scenepack"],
-  ["clippack", "Clip pack"],
-];
+type Kind = RequestKind;
+const kinds = requestKinds;
+// Login ke liye Discord pe gaye toh likha hua wapas aaye
+const DRAFT_KEY = "l4-request-draft";
+type Draft = { query: string; title: string; category: CategoryId | null; kind: Kind; note: string };
 
 
 /**
@@ -27,9 +27,17 @@ const kinds: [Kind, string][] = [
  * 1. "Who do you need?" likho → turant dikhta hai ki woh L4 pe pehle se hai, ya kisi ne already
  *    maanga hai (+1 karo). Isse duplicate requests kam hoti hain.
  * 2. Nahi mila → card khulta hai: title, category, pack type, note.
- * 3. Bhej diya → queue mein. Save abhi browser tak (D1 insert + Turnstile + login Phase E mein).
+ * 3. Bhej diya → queue mein (/api/requests, Discord login; same request ho toh +1 lagta hai).
  */
-export function RequestComposer({ requests, onPlusOne }: { requests: RequestListItem[]; onPlusOne: (id: number) => void }) {
+export function RequestComposer({
+  requests,
+  onPlusOne,
+  onAdded,
+}: {
+  requests: RequestListItem[];
+  onPlusOne: (id: number) => void;
+  onAdded: (item: RequestListItem, merged: boolean) => void;
+}) {
   const prefill = useSearchParams().get("q") ?? "";
   const [query, setQuery] = useState(prefill);
   const [step, setStep] = useState<"find" | "details" | "sent">("find");
@@ -37,7 +45,63 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
   const [category, setCategory] = useState<CategoryId | null>(null);
   const [kind, setKind] = useState<Kind>("either");
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [merged, setMerged] = useState(false);
   const { data: session } = authClient.useSession();
+
+  // Login se wapas aaye: draft bharo, details card khula
+  useEffect(() => {
+    let d: Draft | null = null;
+    try {
+      d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") as Draft | null;
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    if (!d?.query) return;
+    const restore = d;
+    queueMicrotask(() => {
+      setQuery(restore.query);
+      setTitle(restore.title);
+      setCategory(restore.category);
+      setKind(restore.kind);
+      setNote(restore.note);
+      setStep("details");
+    });
+  }, []);
+
+  const send = async () => {
+    if (!title.trim() || busy) return;
+    if (!session) {
+      try {
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ query, title, category, kind, note } satisfies Draft));
+      } catch {}
+      return signInWithDiscord();
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/requests", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "add", title: query, source: title, category, kind, details: note }),
+      });
+      const body = (await res.json()) as { ok: boolean; id?: number; merged?: boolean; votes?: number; message?: string };
+      if (!body.ok || !body.id) throw new Error(body.message);
+      const label = categories.find((c) => c.id === category)?.label ?? null;
+      const known = requests.find((r) => r.id === body.id);
+      onAdded(
+        known
+          ? { ...known, votes: body.votes ?? known.votes }
+          : { id: body.id, title: query.trim(), source_name: title.trim(), category_label: label, kind, votes: body.votes ?? 1, status: "open", priority: 0, pack_id: null, ago: "just now" },
+        !!body.merged,
+      );
+      setMerged(!!body.merged);
+      setStep("sent");
+    } catch (e) {
+      setError((e as Error).message || "Couldn't send it. Check your connection and try again.");
+    }
+    setBusy(false);
+  };
   const { categories } = useSiteData();
   // "Already on L4" ke liye site ka search index (likhna shuru karte hi aata hai)
   const index = useSearchIndex(query !== "" || step === "details");
@@ -64,6 +128,8 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
     setCategory(null);
     setKind("either");
     setNote("");
+    setError(null);
+    setMerged(false);
     setStep("find");
   };
 
@@ -85,6 +151,7 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Who do you need? e.g. Toji Fushiguro"
+              maxLength={REQUEST_TITLE_MAX}
               autoComplete="off"
               className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/35 sm:text-[17px]"
             />
@@ -149,7 +216,7 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (title.trim()) setStep("sent");
+            send();
           }}
           className="cfs-swap rounded-3xl border border-white/10 bg-[#0e0f10] p-5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] sm:p-6"
         >
@@ -174,6 +241,7 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
                   if (s) setCategory(s.category);
                 }}
                 placeholder="e.g. Jujutsu Kaisen"
+                maxLength={REQUEST_SOURCE_MAX}
                 required
                 autoFocus
                 className="h-11 w-full rounded-xl bg-white/[0.04] px-4 text-[14px] text-white ring-1 ring-white/[0.08] outline-none placeholder:text-white/30 focus:ring-accent-400/50 [&::-webkit-calendar-picker-indicator]:hidden"
@@ -213,22 +281,37 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
+                maxLength={REQUEST_DETAILS_MAX}
                 placeholder="e.g. Hidden Inventory arc, the fight with Gojo"
                 className="w-full resize-none rounded-xl bg-white/[0.04] px-4 py-3 text-[14px] text-white ring-1 ring-white/[0.08] outline-none placeholder:text-white/30 focus:ring-accent-400/50"
               />
             </Row>
           </div>
 
+          {error && (
+            <p role="alert" className="mt-5 rounded-xl bg-rose-400/10 px-3.5 py-2.5 text-[13px] text-rose-200">
+              {error}
+            </p>
+          )}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
             <p className="text-[12.5px] text-white/45">
-              {session ? `We'll ping @${session.user.name} on Discord when it drops.` : "Log in with Discord to get a ping when it drops."}
+              {session ? "Requests are free. You can send 5 a day." : "Log in with Discord to send it. One click, we only get your name and avatar."}
             </p>
-            <button
-              disabled={!title.trim()}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent-400 px-5 text-[14px] font-semibold text-on-accent transition-opacity disabled:opacity-40"
-            >
-              <MessageSquarePlus className="size-4" /> Send request
-            </button>
+            {session ? (
+              <button
+                disabled={!title.trim() || busy}
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent-400 px-5 text-[14px] font-semibold text-on-accent transition-opacity disabled:opacity-40"
+              >
+                {busy ? <LoaderCircle className="size-4 animate-spin" /> : <MessageSquarePlus className="size-4" />} {busy ? "Sending…" : "Send request"}
+              </button>
+            ) : (
+              <button
+                disabled={!title.trim()}
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#5865f2] px-5 text-[14px] font-semibold text-white transition-opacity hover:bg-[#4752c4] disabled:opacity-40"
+              >
+                <DiscordIcon className="size-4" /> Log in and send
+              </button>
+            )}
           </div>
         </form>
       )}
@@ -238,16 +321,15 @@ export function RequestComposer({ requests, onPlusOne }: { requests: RequestList
           <span className="mx-auto grid size-12 place-items-center rounded-full bg-accent-400 text-on-accent">
             <Check className="size-6" />
           </span>
-          <p className="mt-4 font-display text-[1.5rem] font-bold tracking-[-0.025em]">“{query.trim()}” is in the queue</p>
+          <p className="mt-4 font-display text-[1.5rem] font-bold tracking-[-0.025em]">
+            {merged ? `Someone already asked for “${query.trim()}”` : `“${query.trim()}” is in the queue`}
+          </p>
           <p className="mx-auto mt-2 max-w-md text-[14px] text-white/60">
-            {title.trim()} · {kind === "either" ? "any pack type" : kinds.find(([k]) => k === kind)?.[1]}. It moves to “Cutting now” once we start on it. The more +1s, the sooner.
+            {merged
+              ? "We added your +1 to that request instead. The more +1s, the sooner it gets cut."
+              : `${title.trim()} · ${kind === "either" ? "any pack type" : kinds.find(([k]) => k === kind)?.[1]}. It moves to “Cutting now” once we start on it. The more +1s, the sooner.`}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
-            {!session && (
-              <button type="button" onClick={() => signInWithDiscord()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#5865f2] px-4 text-[13px] font-semibold text-white hover:bg-[#4752c4]">
-                <DiscordIcon className="size-4" /> Get a ping on Discord
-              </button>
-            )}
             <button type="button" onClick={reset} className="inline-flex h-10 items-center rounded-xl border border-white/12 px-4 text-[13px] text-white/80 hover:border-white/25 hover:text-white">
               Request another
             </button>

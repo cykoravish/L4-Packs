@@ -41,7 +41,7 @@ type AuditRow = {
 };
 
 // Filter chips → action. Browser se sirf naam aata hai (isAuditType)
-const types = { all: null, access: "user.access", status: "user.status", logout: "user.logout", application: "application", content: "content" } as const;
+const types = { all: null, access: "user.access", status: "user.status", logout: "user.logout", application: "application", content: "content", requests: "requests" } as const;
 export type AuditType = keyof typeof types;
 export const isAuditType = (v: unknown): v is AuditType => typeof v === "string" && Object.hasOwn(types, v);
 
@@ -58,7 +58,7 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
       `SELECT id, actor_id, actor_name, action, target_type, target_id, target_label, details, created_at, count(*) OVER () AS total
        FROM audit_log
        WHERE (?1 IS NULL OR (target_type = 'user' AND target_id = ?1))
-         AND (?2 IS NULL OR action = ?2 OR (?2 = 'application' AND action IN ('application.approve', 'application.reject')) OR (?2 = 'content' AND (target_type IN ('source', 'category', 'pack', 'resource') OR target_id = 'homepage')))
+         AND (?2 IS NULL OR action = ?2 OR (?2 = 'application' AND action IN ('application.approve', 'application.reject')) OR (?2 = 'content' AND (target_type IN ('source', 'category', 'pack', 'resource') OR target_id = 'homepage')) OR (?2 = 'requests' AND target_type IN ('request', 'report')))
          AND (?3 = '' OR instr(lower(actor_name), lower(?3)) > 0 OR instr(lower(target_label), lower(?3)) > 0)
        ORDER BY id DESC LIMIT ?4 OFFSET ?5`,
     )
@@ -90,6 +90,7 @@ function targetHref(r: AuditRow) {
   if ((r.target_type === "pack" || r.target_type === "resource") && r.action !== "content.purge" && /^\d+$/.test(r.target_id)) return `/admin/content/${r.target_type === "pack" ? "pack" : "kit"}-${r.target_id}`;
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
   if (r.target_id === "downloads") return "/admin/gateway";
+  if (r.target_type === "request") return r.action === "request.delete" ? null : `/admin/requests?q=${encodeURIComponent(r.target_label.replace(/ \(.*\)$/, ""))}&status=all`;
   return r.target_type === "source" && r.action !== "source.delete" ? `/admin/sources/${r.target_id}` : null;
 }
 
@@ -171,5 +172,9 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "settings.downloads") return { text: "changed the", note: `Gateway ${d.gateway} · ${d.free}` };
   if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
   if (action === "category.order") return { text: "changed the order of", note: null };
+  // Requests (queries/requests.ts)
+  if (action === "request.status")
+    return { text: "moved the request", note: [`${d.before} to ${d.after}`, typeof d.reason === "string" && d.reason, d.pack && `Pack #${d.pack}`].filter(Boolean).join(". ") };
+  if (action === "request.delete") return { text: "deleted the request", note: null };
   return { text: action, note: null };
 }

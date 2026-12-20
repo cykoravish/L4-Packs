@@ -20,6 +20,7 @@ const typeLabels: [AuditType, string][] = [
   ["logout", "Log outs"],
   ["application", "Applications"],
   ["content", "Content"],
+  ["requests", "Requests and reports"],
 ];
 
 /** Kisne, kab, kya badla (client spec §18). Sirf padhne ke liye: yahan se kuch badalta ya mitta nahi. */

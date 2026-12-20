@@ -2,18 +2,7 @@
 // D1 (SQLite) mein: ids `number` aate hain, time `TEXT` UTC string ("2026-12-03 02:59:14"),
 // aur boolean columns 0 / 1.
 
-export type RequestStatus = "open" | "in-progress" | "done" | "rejected";
-
-/** Request board ki ek row: requests + category ka label (JOIN se) */
-export type RequestRow = {
-  id: number;
-  title: string;
-  source_name: string;
-  category_label: string | null;
-  votes: number;
-  status: RequestStatus;
-  created_at: string;
-};
+// Request types: lib/request-rules.ts
 
 /**
  * SQLite ka UTC text time → JS Date. Do format aate hain:

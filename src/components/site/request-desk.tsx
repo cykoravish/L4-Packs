@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { ArrowUpRight, Check, ChevronUp, Scissors } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { ArrowUpRight, Check, ChevronUp, Scissors, Star } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { RequestListItem } from "@/db/queries/requests";
-import type { RequestStatus } from "@/db/types";
+import { authClient, signInWithDiscord } from "@/lib/auth-client";
+import type { RequestStatus } from "@/lib/request-rules";
 import { cn, formatCount } from "@/lib/utils";
 import { CfHeading } from "./cf";
 import { RequestComposer } from "./request-composer";
@@ -20,29 +21,80 @@ const lanes: { id: Lane; label: string; text: string }[] = [
 /**
  * /request ka client hissa: upar composer, neeche queue ke teen lanes (Queued → Cutting now →
  * Just dropped), jaise ek production pipeline. "+1" dono jagah se chalta hai, isliye state yahan.
- * +1 abhi browser tak (ek user ek vote: request_votes table, Discord login ke saath Phase E).
+ * Phase 6: asli. Ek member ek vote (/api/requests, Discord login). Page cached hai, isliye member ke +1 aur nayi
+ * request browser yahan khud jodta hai.
  */
-export function RequestDesk({ requests }: { requests: RequestListItem[] }) {
+export function RequestDesk({ requests: initial }: { requests: RequestListItem[] }) {
+  const { data: session } = authClient.useSession();
+  const [added, setAdded] = useState<RequestListItem[]>([]);
   const [voted, setVoted] = useState<Set<number>>(new Set());
+  // Server ki taaza ginti (vote ke jawab se); baaki cached page wali
+  const [counts, setCounts] = useState<Record<number, number>>({});
+  const [error, setError] = useState<string | null>(null);
   const [lane, setLane] = useState<Lane>("open");
-  const toggle = (id: number) =>
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    fetch("/api/requests", { cache: "no-store" })
+      .then((r) => r.json() as Promise<{ voted: number[] }>)
+      .then((d) => alive && setVoted(new Set(d.voted)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  const requests = [...added.filter((a) => !initial.some((r) => r.id === a.id)), ...initial];
+  const votes = (r: RequestListItem) => counts[r.id] ?? r.votes;
+
+  const vote = async (id: number, on: boolean) => {
+    if (!session) return signInWithDiscord();
+    setError(null);
+    const before = { voted, counts };
+    const r = requests.find((x) => x.id === id);
+    // Turant dikhao, server mana kare toh wapas
     setVoted((v) => {
       const next = new Set(v);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (on) next.add(id);
+      else next.delete(id);
       return next;
     });
-  const votes = (r: RequestListItem) => r.votes + (voted.has(r.id) ? 1 : 0);
-  const byLane = (id: Lane) => requests.filter((r) => r.status === id).sort((a, b) => votes(b) - votes(a));
+    if (r) setCounts((c) => ({ ...c, [id]: Math.max(0, votes(r) + (on ? 1 : -1)) }));
+    try {
+      const res = await fetch("/api/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "vote", id, on }) });
+      const body = (await res.json()) as { ok: boolean; votes?: number; message?: string };
+      if (!body.ok) throw new Error(body.message);
+      setCounts((c) => ({ ...c, [id]: body.votes ?? 0 }));
+    } catch (e) {
+      setVoted(before.voted);
+      setCounts(before.counts);
+      setError((e as Error).message || "Couldn't save your vote. Try again.");
+    }
+  };
+  const toggle = (id: number) => vote(id, !voted.has(id));
+  const onAdded = (item: RequestListItem, merged: boolean) => {
+    setVoted((v) => new Set(v).add(item.id));
+    if (merged) setCounts((c) => ({ ...c, [item.id]: item.votes }));
+    else setAdded((a) => [item, ...a]);
+  };
+  // Priority pehle, phir votes (server bhi yahi order deta hai)
+  const byLane = (id: Lane) => requests.filter((r) => r.status === id).sort((a, b) => b.priority - a.priority || votes(b) - votes(a));
 
   return (
     <>
       <Suspense fallback={<Skeleton className="mx-auto h-16 max-w-3xl rounded-2xl" />}>
-        <RequestComposer requests={requests} onPlusOne={(id) => !voted.has(id) && toggle(id)} />
+        <RequestComposer requests={requests} onPlusOne={(id) => !voted.has(id) && vote(id, true)} onAdded={onAdded} />
       </Suspense>
 
       <section className="mt-20">
         <CfHeading id="queue" title="The queue" text="Every request, from your idea to a finished pack." />
+        {error && (
+          <p role="alert" className="mt-4 rounded-xl bg-rose-400/10 px-3.5 py-2.5 text-[13px] text-rose-200">
+            {error}
+          </p>
+        )}
 
         {/* Phone: ek lane dikhta hai, upar switch. lg+: teeno saath */}
         <div role="tablist" aria-label="Queue lane" className="mt-5 flex gap-1 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/70 p-1 lg:hidden">
@@ -131,9 +183,14 @@ function Card({ r, rank, votes, on, onVote }: { r: RequestListItem; rank: number
       )}
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-semibold text-white">
-          {r.status === "open" && <span className="mr-1.5 font-mono text-[11px] font-normal text-white/35">#{rank}</span>}
-          {name}
+        <p className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold text-white">
+          {r.status === "open" && <span className="font-mono text-[11px] font-normal text-white/35">#{rank}</span>}
+          <span className="truncate">{name}</span>
+          {r.priority === 1 && (
+            <span title="Priority request (Premium or server booster)" className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-amber-300/12 px-1.5 py-0.5 font-mono text-[9.5px] font-medium tracking-[0.08em] text-amber-200 uppercase">
+              <Star className="size-2.5" /> Priority
+            </span>
+          )}
         </p>
         {detail && <p className="truncate text-[12px] text-white/55">{detail}</p>}
         <p className="mt-0.5 truncate font-mono text-[10.5px] text-white/40">{meta}</p>
@@ -146,7 +203,7 @@ function Card({ r, rank, votes, on, onVote }: { r: RequestListItem; rank: number
 
       {r.status === "done" && (
         <Link
-          href={`/search?q=${encodeURIComponent(name)}`}
+          href={r.pack_id ? `/pack/${r.pack_id}` : `/search?q=${encodeURIComponent(name)}`}
           className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-white/[0.05] px-2.5 text-[12px] text-white/80 ring-1 ring-white/[0.08] hover:bg-accent-400 hover:text-on-accent"
         >
           Get it <ArrowUpRight className="size-3.5" />
