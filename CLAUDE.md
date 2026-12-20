@@ -595,15 +595,23 @@
     test in the admin "Add title" form (movie + series search, characters). AniList: one title at a time, no bulk import.
   - He tests later: ZIP > 4 GB, link expiry, limit reset, flagged approve / reject.
   - Still mock: sponsors = `mock-promos` (Phase 6).
-- **▶ NEXT (20 Dec), in this order:**
-  1. Bugs: ~~GIFs don't play~~ fixed 20 Dec (`06abc0a`, NOT deployed, no migration): previews are still WebP, so published
-     GIFs stream the original from `/api/kit/picture?id=` (`handleKitPicture`, worker.ts + dev route); gallery lazy-loads it
-     over the still + popup, "GIF" tag. Live GIFs to check: resources 86, 87. Next: recheck the free limit / quota counting
-     (no example given: ask him for one if we can't reproduce it).
-  2. Owner bypass (unlimited + no gateway); per-kit-type limit + gateway settings in `/admin/gateway`.
-  3. Test TMDB in the admin forms.
-  4. Phase 6 (requests, reports, sponsors incl. gateway video sponsors, settings) per `docs/roadmap.md`.
-  5. Patreon (Phase 8) later. Discord D1 + D2 were due after Phases 1–3 and haven't started.
+- **20 Dec: fix batch for his Phase 5 reply DONE (committed, NOT deployed, no migration).** Ravish deploys once per batch
+  (memory `batch-deploys`). Live check after the deploy: GIFs on /pictures, owner meter, `/admin/gateway` kit panel.
+  - GIFs (`06abc0a`): previews are still WebP, so published GIFs stream the original from `/api/kit/picture?id=`
+    (`handleKitPicture`, worker.ts + dev route); gallery lazy-loads it over the still + popup, "GIF" tag. Live GIFs: resources 86, 87.
+  - Quota (`d0704fa`): live data (7 events) matched the rules. Fixed: owner = unlimited + no gateway (`Meter.owner/unlimited`,
+    UI says "Owner"); free rows are inserted only while under the limit (same INSERT, `recordDownload` `limit` opt, returns
+    bool); header / account meter refreshes when shown + on tab focus (was once per page load = stale counts).
+  - Kit rules (`2be68d4`): `DownloadSettings.kit[type] = { counted, gateway }` (default off = free, unlimited). Admin panel
+    "Creator kit downloads". Counted = uses a free download. Gateway = kit button gets `code: "gateway"` → `/download/kit-<id>`
+    (same page + server pass as packs, `startKitPass` / `redeemKit`). Tested locally end to end (temp qa users).
+  - TMDB: token works (search movie / tv / person, credits, aggregate_credits, image CORS `*`). Live form test after deploy.
+  - Dev gotcha: `next dev` keeps `unstable_cache` in `.next/dev/cache/fetch-cache` (not `.next/cache`): delete it after
+    changing D1 rows for a QA run.
+- **▶ NEXT (20 Dec):**
+  1. Ravish deploys (`npm run deploy`, no migration), quick live check, then one client update (fixes + Discord answer).
+  2. Phase 6 (requests, reports, sponsors incl. gateway video sponsors, settings) per `docs/roadmap.md`.
+  3. Patreon (Phase 8) later. Discord D1 + D2 were due after Phases 1–3 and haven't started.
   - **Client reply owed:** he asked for a Discord roadmap update + a start date. Ravish decides the timing.
   - Never put the TMDB token in a doc, memory or commit.
 
