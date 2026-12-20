@@ -4,7 +4,22 @@
  * Client (12 Dec): 5 free downloads roz, limit + period + gateway + countdown sab admin se.
  */
 
+import type { FileKit } from "./kit-rules";
+
 export type FreePeriod = "day" | "week" | "month";
+
+/**
+ * Creator kit ki ek type (music / SFX / voice lines / pictures) ke rules. Client (19 Dec): abhi free + unlimited (login ke
+ * saath), par har type alag se admin se badal sake: free downloads mein gine, aur / ya gateway se guzre.
+ */
+export type KitRule = { counted: boolean; gateway: boolean };
+export const kitTypes: [FileKit, string][] = [
+  ["music", "Music"],
+  ["sfx", "SFX"],
+  ["voice-line", "Voice lines"],
+  ["picture", "Pictures"],
+];
+const freeKit: KitRule = { counted: false, gateway: false };
 
 export type DownloadSettings = {
   /** Band ho toh free member bhi seedha download karta hai (sponsor + countdown nahi) */
@@ -14,6 +29,7 @@ export type DownloadSettings = {
   /** Itne free downloads har period mein */
   freeLimit: number;
   freePeriod: FreePeriod;
+  kit: Record<FileKit, KitRule>;
 };
 
 export const defaultDownloadSettings: DownloadSettings = {
@@ -21,6 +37,7 @@ export const defaultDownloadSettings: DownloadSettings = {
   countdownSeconds: 8,
   freeLimit: 5,
   freePeriod: "day",
+  kit: { music: freeKit, sfx: freeKit, "voice-line": freeKit, picture: freeKit },
 };
 
 export const COUNTDOWN_MIN = 3;
@@ -47,7 +64,17 @@ export function parseDownloadSettings(raw: unknown): DownloadSettings | null {
   const freeLimit = whole(r.freeLimit, 1, FREE_LIMIT_MAX);
   const freePeriod = periodOptions.some(([p]) => p === r.freePeriod) ? (r.freePeriod as FreePeriod) : null;
   if (typeof r.gatewayEnabled !== "boolean" || countdownSeconds === null || freeLimit === null || !freePeriod) return null;
-  return { gatewayEnabled: r.gatewayEnabled, countdownSeconds, freeLimit, freePeriod };
+  // Kit rules: purani saved value mein nahi hote (ya koi type nahi) → free + unlimited (default)
+  const rawKit = r.kit && typeof r.kit === "object" ? (r.kit as Record<string, unknown>) : {};
+  const kit = {} as Record<FileKit, KitRule>;
+  for (const [k] of kitTypes) {
+    const v = rawKit[k];
+    if (v === undefined) kit[k] = freeKit;
+    else if (v && typeof v === "object" && typeof (v as KitRule).counted === "boolean" && typeof (v as KitRule).gateway === "boolean")
+      kit[k] = { counted: (v as KitRule).counted, gateway: (v as KitRule).gateway };
+    else return null;
+  }
+  return { gatewayEnabled: r.gatewayEnabled, countdownSeconds, freeLimit, freePeriod, kit };
 }
 
 /* ---------------- Period (IST) ---------------- */

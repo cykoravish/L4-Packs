@@ -126,7 +126,7 @@ export function useAccountData(enabled: boolean) {
 export type DownloadAnswer =
   | { ok: true; url: string; external: boolean; meter: Meter; pass?: undefined }
   | { ok: true; pass: string; wait: number; meter: Meter; url?: undefined }
-  | { ok: false; code: string; message: string; meter?: Meter };
+  | { ok: false; code: string; message: string; meter?: Meter; page?: string };
 
 export async function askDownload(body: Record<string, unknown>): Promise<DownloadAnswer> {
   try {
@@ -161,6 +161,11 @@ export async function downloadKit(id: number, loggedIn: boolean): Promise<string
     return null;
   }
   const a = await askDownload({ action: "kit", id });
+  // Admin ne is kit type pe gateway lagaya hai: download page (sponsor + countdown)
+  if (!a.ok && a.code === "gateway" && a.page) {
+    window.location.href = a.page;
+    return null;
+  }
   if (!a.ok) return a.message;
   if (a.url) startFile(a.url, a.external);
   return null;

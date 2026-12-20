@@ -8,17 +8,20 @@ import {
   COUNTDOWN_MAX,
   COUNTDOWN_MIN,
   FREE_LIMIT_MAX,
+  kitTypes,
   perPeriod,
   periodOptions,
   resetText,
   type DownloadSettings,
   type FreePeriod,
+  type KitRule,
 } from "@/lib/download-rules";
+import type { FileKit } from "@/lib/kit-rules";
 import { cn } from "@/lib/utils";
 import { Panel } from "./admin-bits";
 import { DoneNote } from "./user-controls";
 
-type Draft = { gatewayEnabled: boolean; countdown: string; limit: string; period: FreePeriod };
+type Draft = { gatewayEnabled: boolean; countdown: string; limit: string; period: FreePeriod; kit: Record<FileKit, KitRule> };
 
 function Switch({ on, label, text, onChange }: { on: boolean; label: string; text: string; onChange: (v: boolean) => void }) {
   return (
@@ -63,6 +66,7 @@ export function DownloadSettingsForm({ settings }: { settings: DownloadSettings 
     countdown: String(settings.countdownSeconds),
     limit: String(settings.freeLimit),
     period: settings.freePeriod,
+    kit: settings.kit,
   });
   const [state, setState] = useState<{ busy?: boolean; dirty?: boolean; error?: string; done?: string }>({});
   const edit = (patch: Partial<Draft>) => {
@@ -90,6 +94,7 @@ export function DownloadSettingsForm({ settings }: { settings: DownloadSettings 
         countdownSeconds: countdown >= COUNTDOWN_MIN && countdown <= COUNTDOWN_MAX ? countdown : settings.countdownSeconds,
         freeLimit: limit,
         freePeriod: draft.period,
+        kit: draft.kit,
       });
       setState(r.ok ? { done: r.message } : { dirty: true, error: r.message });
       if (r.ok) router.refresh();
@@ -134,6 +139,38 @@ export function DownloadSettingsForm({ settings }: { settings: DownloadSettings 
               <Segmented value={draft.period} options={periodOptions} onChange={(v) => edit({ period: v as FreePeriod })} />
               <p className="mt-2 text-[12.5px] text-white/50">{resetText[draft.period]}</p>
             </div>
+          </div>
+        </Panel>
+
+        <Panel title="Creator kit downloads" text="Music, SFX, voice lines and pictures. Members always need to log in. Off = free and unlimited, straight to the file. You and Premium members skip both.">
+          <div className="grid gap-1">
+            {kitTypes.map(([k, label]) => {
+              const rule = draft.kit[k];
+              const set = (patch: Partial<KitRule>) => edit({ kit: { ...draft.kit, [k]: { ...rule, ...patch } } });
+              return (
+                <div key={k} className="grid gap-3 border-t border-white/[0.06] py-3.5 first:border-t-0 first:pt-0 last:pb-0">
+                  <p className="font-mono text-[11px] tracking-[0.12em] text-white/45 uppercase">{label}</p>
+                  <Switch
+                    on={rule.counted}
+                    label="Counts toward free downloads"
+                    text={rule.counted ? "Each file uses 1 of the member's free downloads." : "Unlimited: doesn't use free downloads."}
+                    onChange={(v) => set({ counted: v })}
+                  />
+                  <Switch
+                    on={rule.gateway}
+                    label="Goes through the gateway"
+                    text={
+                      rule.gateway
+                        ? draft.gatewayEnabled
+                          ? "Opens the download page with the sponsor and countdown."
+                          : "Waits only while the gateway above is on."
+                        : "Downloads straight away from the list."
+                    }
+                    onChange={(v) => set({ gateway: v })}
+                  />
+                </div>
+              );
+            })}
           </div>
         </Panel>
 

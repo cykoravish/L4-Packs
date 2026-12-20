@@ -3,8 +3,10 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DownloadGateway, type GatewayPack } from "@/components/site/download-gateway";
 import { rowTitle } from "@/components/site/pack-bits";
-import { getCatalog, getDownloadSettings, getPackClips } from "@/db/queries/site";
+import { getCatalog, getDownloadSettings, getKit, getPackClips } from "@/db/queries/site";
 import { catalogIndex } from "@/lib/catalog";
+import { kitPages } from "@/lib/kit-pages";
+import type { FileKit } from "@/lib/kit-rules";
 import { promosFor } from "@/lib/mock-promos";
 import { hasClipLibrary } from "@/lib/pack-meta";
 import { DownloadSkeleton } from "@/components/ui/skeleton";
@@ -19,17 +21,64 @@ export function generateStaticParams() {
 
 const findPack = async (id: string) => catalogIndex(await getCatalog()).findPack(id);
 
+/** `kit-12`: creator kit file, jab admin ne us type pe gateway lagaya ho (lib/download-rules.ts KitRule) */
+async function findKitItem(id: string) {
+  const m = /^kit-(\d+)$/.exec(id);
+  if (!m) return null;
+  const kit = await getKit();
+  const lists: [FileKit, { id: string; title: string; subtitle?: string; size: string; image?: string | null }[]][] = [
+    ["music", kit.music],
+    ["sfx", kit.sfx],
+    ["voice-line", kit.voice],
+    ["picture", kit.pictures.map((p) => ({ ...p, subtitle: p.groupLabel }))],
+  ];
+  for (const [kind, list] of lists) {
+    const item = list.find((x) => x.id === m[1]);
+    if (item) return { kind, item, page: kitPages.find((k) => k.kind === kind)! };
+  }
+  return null;
+}
+
 export async function generateMetadata({ params }: PageProps<"/download/[id]">): Promise<Metadata> {
-  const pack = await findPack((await params).id);
+  const id = (await params).id;
+  const [pack, kit] = await Promise.all([findPack(id), findKitItem(id)]);
   return {
-    title: pack ? `Download ${pack.character} · ${rowTitle(pack)}` : "Download",
+    title: pack ? `Download ${pack.character} · ${rowTitle(pack)}` : kit ? `Download ${kit.item.title}` : "Download",
     // Download pages Google mein nahi chahiye
     robots: { index: false, follow: false },
   };
 }
 
 export default async function DownloadPage({ params }: PageProps<"/download/[id]">) {
-  const pack = await findPack((await params).id);
+  const id = (await params).id;
+  const kit = await findKitItem(id);
+  if (kit) {
+    const settings = await getDownloadSettings();
+    const info: GatewayPack = {
+      id,
+      kitId: Number(kit.item.id),
+      character: kit.item.title,
+      title: kit.item.subtitle || kit.page.label,
+      sourceTitle: kit.page.label,
+      image: kit.item.image ?? null,
+      thumb: "",
+      sizeGb: 0,
+      sizeText: kit.item.size,
+      quality: "Original",
+      kind: "video",
+      back: kit.page.href,
+      counts: settings.kit[kit.kind].counted,
+    };
+    return (
+      <div className="pt-14">
+        <Suspense fallback={<DownloadSkeleton />}>
+          <DownloadGateway pack={info} clips={[]} promo={promosFor("download-gateway")[0] ?? null} settings={settings} />
+        </Suspense>
+      </div>
+    );
+  }
+
+  const pack = await findPack(id);
   if (!pack) notFound();
 
   const library = hasClipLibrary(pack);

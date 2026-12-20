@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, FileArchive, Film, LoaderCircle, Lock, Pause } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, File as FileIcon, FileArchive, Film, LoaderCircle, Lock, Pause } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
@@ -28,7 +28,8 @@ export type GatewayPack = {
   character: string;
   title: string;
   sourceTitle: string;
-  image: string;
+  /** Kit file (music / SFX) ki koi image nahi hoti: tab icon */
+  image: string | null;
   thumb: string;
   sizeGb: number;
   quality: string;
@@ -36,6 +37,12 @@ export type GatewayPack = {
   /** Mega / Google Drive (sirf external) */
   hostName?: string;
   clipCount?: number;
+  /** Creator kit file (`/download/kit-<id>`): resource id, wapas jaane ka page, size text */
+  kitId?: number;
+  back?: string;
+  sizeText?: string;
+  /** false: is download se free downloads kam nahi hote (kit type ka admin rule) */
+  counts?: boolean;
 };
 
 export type GatewaySettings = DownloadSettings;
@@ -80,17 +87,19 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
       setLeft(a.wait);
     }
   }, []);
-  const requestPass = useCallback(() => askDownload({ action: "pass", pack: Number(pack.id), clips: clipParam }).then(applyPass), [pack.id, clipParam, applyPass]);
+  const passBody = useMemo(() => (pack.kitId ? { action: "pass", kit: pack.kitId } : { action: "pass", pack: Number(pack.id), clips: clipParam }), [pack.kitId, pack.id, clipParam]);
+  const requestPass = useCallback(() => askDownload(passBody).then(applyPass), [passBody, applyPass]);
 
   useEffect(() => {
     // Login pata chalte hi pass (guest ko login card)
     if (!loggedIn) return;
     let alive = true;
-    askDownload({ action: "pass", pack: Number(pack.id), clips: clipParam }).then((a) => alive && applyPass(a));
+    askDownload(passBody).then((a) => alive && applyPass(a));
     return () => {
       alive = false;
     };
-  }, [loggedIn, pack.id, clipParam, applyPass]);
+  }, [loggedIn, passBody, applyPass]);
+  const counts = pack.counts !== false;
 
   const access: "pending" | "guest" | "limit" | "blocked" | "error" | "loading" | "ok" = isPending
     ? "pending"
@@ -158,8 +167,8 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
   return (
     // --shell-max 1240px: client (12 Dec) chahta hai poora page desktop screen mein aaye, sponsor stage itna bada na ho
     <div className="shell pt-6 pb-10 [--shell-max:1240px] sm:pt-10">
-      <Link href={`/pack/${pack.id}`} className="inline-flex items-center gap-1.5 text-[12.5px] text-white/50 transition-colors hover:text-white">
-        <ArrowLeft className="size-3.5" /> Back to pack
+      <Link href={pack.back ?? `/pack/${pack.id}`} className="inline-flex items-center gap-1.5 text-[12.5px] text-white/50 transition-colors hover:text-white">
+        <ArrowLeft className="size-3.5" /> {pack.kitId ? `Back to ${pack.sourceTitle.toLowerCase()}` : "Back to pack"}
       </Link>
 
       <div className={cn("mt-5 grid gap-6 lg:gap-8", gateway && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
@@ -210,8 +219,8 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
             <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
             <p className="font-mono text-[10px] tracking-[0.16em] text-white/40 uppercase">You&apos;re downloading</p>
             <div className="mt-3 flex gap-3.5">
-              <span className="relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-lg bg-ink-800 ring-1 ring-white/10">
-                <Image src={pack.image} alt="" fill sizes="96px" className="object-cover object-top" />
+              <span className="relative grid aspect-[2/3] w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-ink-800 ring-1 ring-white/10">
+                {pack.image ? <Image src={pack.image} alt="" fill sizes="96px" className="object-cover object-top" /> : <FileIcon className="size-5 text-white/40" />}
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-semibold">{pack.character}</span>
@@ -230,7 +239,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
               {[
                 ["Size", what.size],
                 ["Quality", pack.quality],
-                ["Counts as", "1 download"],
+                ["Counts as", counts ? "1 download" : "Free"],
               ].map(([l, v]) => (
                 <div key={l} className="bg-[#0f1011] px-3 py-2.5">
                   <dt className="font-mono text-[9px] tracking-[0.14em] text-white/40 uppercase">{l}</dt>
@@ -368,8 +377,8 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
             )}
           </div>
 
-          {/* Free downloads (guest ko upar hi login dikhta hai, yahan nahi) */}
-          {access !== "guest" && (
+          {/* Free downloads (guest ko upar hi login dikhta hai, yahan nahi). Kit file jo gini nahi jaati: meter bekaar */}
+          {access !== "guest" && counts && (
             <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
               {access === "pending" ? (
                 <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
@@ -418,6 +427,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** Free limit kab bharega: "in 5h 12m" (din) / "on 1 Jan" (mahina). Mock: browser ka local time; asli reset server batayega */
 /** Kya download ho raha hai: label (chip), detail (clips list) aur size */
 function describe(pack: GatewayPack, picked: Clip[]) {
+  if (pack.kitId) return { icon: <FileIcon className="size-3" />, label: `${pack.sourceTitle} file`, detail: null, size: pack.sizeText ?? "—" };
   if (pack.kind === "external") {
     return { icon: <ExternalLink className="size-3" />, label: `${pack.hostName} link`, detail: null, size: `${pack.sizeGb} GB` };
   }

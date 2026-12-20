@@ -1,4 +1,4 @@
-import { kitDownload, redeemPass, startPass } from "@/db/queries/downloads";
+import { kitDownload, redeemPass, startKitPass, startPass } from "@/db/queries/downloads";
 import { getActor } from "@/lib/guard";
 import { isActive } from "@/lib/permissions";
 import { ipHash, json, readJson, sameOrigin } from "@/lib/site-api";
@@ -18,6 +18,7 @@ export async function POST(req: Request) {
 
   const body = await readJson(req);
   try {
+    if (body.action === "pass" && body.kit !== undefined) return json(await startKitPass(actor, body.kit));
     if (body.action === "pass") return json(await startPass(actor, Number(body.pack), body.clips));
     if (body.action === "redeem") return json(await redeemPass(actor, body.pass, await ipHash(req)));
     if (body.action === "kit") return json(await kitDownload(actor, body.id, await ipHash(req)));
