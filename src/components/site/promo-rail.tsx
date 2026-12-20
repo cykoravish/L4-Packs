@@ -1,15 +1,16 @@
 import Image from "next/image";
-import { ArrowUpRight, Crown, MessageCircle } from "lucide-react";
+import { ArrowUpRight, Crown, Megaphone, MessageCircle } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import type { Promo } from "@/lib/mock-promos";
+import type { SitePromo } from "@/lib/promo-rules";
 import { cn } from "@/lib/utils";
+import { PromoSlot } from "./promo-track";
 
 /**
  * Sponsor cards + promo banners (client, 8 Dec). Bade screens pe source page ki right column mein
  * sticky rail; chhote screens pe pack list ke neeche ek side-scroll strip.
- * Kaunsa card dikhe, kis order mein, yeh admin decide karega (abhi `mock-promos.ts`).
+ * Kaunsa card dikhe, kis order mein: admin panel → Sponsors & ads (site_promos, Phase 6). Views + clicks gine jaate hain.
  */
-export function PromoRail({ promos, layout }: { promos: Promo[]; layout: "rail" | "strip" }) {
+export function PromoRail({ promos, layout }: { promos: SitePromo[]; layout: "rail" | "strip" }) {
   if (!promos.length) return null;
   const strip = layout === "strip";
   return (
@@ -19,9 +20,9 @@ export function PromoRail({ promos, layout }: { promos: Promo[]; layout: "rail" 
       </p>
       <div className={cn(strip ? "no-scrollbar -mx-(--gutter) flex snap-x gap-3 overflow-x-auto px-(--gutter)" : "space-y-3")}>
         {promos.map((p, i) => (
-          <div key={p.id} className={cn("cfr-card", strip && "w-[78vw] max-w-[320px] shrink-0 snap-start")} style={{ ["--i" as string]: i }}>
+          <PromoSlot key={p.id} k="site" id={p.id} className={cn("cfr-card", strip && "w-[78vw] max-w-[320px] shrink-0 snap-start")} style={{ ["--i" as string]: i }}>
             {p.kind === "sponsor" ? <SponsorCard p={p} /> : <BannerCard p={p} />}
-          </div>
+          </PromoSlot>
         ))}
       </div>
       {!strip && <p className="px-0.5 pt-1 text-[11px] leading-snug text-white/30">Sponsors help keep every pack free.</p>}
@@ -30,18 +31,17 @@ export function PromoRail({ promos, layout }: { promos: Promo[]; layout: "rail" 
 }
 
 /** Bahar ka sponsor: badi image / video, label, CTA */
-function SponsorCard({ p }: { p: Promo }) {
-  const external = !p.href.startsWith("/");
+function SponsorCard({ p }: { p: SitePromo }) {
   return (
     <a
       href={p.href}
-      target={external && p.href.startsWith("http") ? "_blank" : undefined}
+      target={p.href.startsWith("http") ? "_blank" : undefined}
       rel="sponsored noopener"
       className="cfr-sponsor group relative block h-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e0f10]"
     >
       <span suppressHydrationWarning className="img-skeleton relative block aspect-[16/10] overflow-hidden">
         {p.video ? (
-          <video src={p.video} poster={p.image} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
+          <video src={p.video} poster={p.image ?? undefined} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
         ) : (
           p.image && <Image src={p.image} alt="" fill sizes="320px" className="cfr-img object-cover" />
         )}
@@ -61,13 +61,16 @@ function SponsorCard({ p }: { p: Promo }) {
   );
 }
 
-/** L4 ka apna promo: Premium lime gradient mein, baaki halka glass */
-function BannerCard({ p }: { p: Promo }) {
-  const premium = p.id === "premium";
-  const Icon = premium ? Crown : MessageCircle;
+/** L4 ka apna promo: "accent" wala (Premium) lime gradient mein, baaki halka glass */
+function BannerCard({ p }: { p: SitePromo }) {
+  const premium = p.accent;
+  const Icon = premium ? Crown : /discord/i.test(p.href) ? MessageCircle : Megaphone;
+  // Apna page = IntentLink (prefetch), bahar ka link = nayi tab
+  const Tag = p.href.startsWith("/") ? Link : "a";
   return (
-    <Link
+    <Tag
       href={p.href}
+      {...(Tag === "a" && p.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}
       className={cn(
         "cfr-banner group relative flex h-full flex-col overflow-hidden rounded-2xl border p-4",
         premium
@@ -92,6 +95,6 @@ function BannerCard({ p }: { p: Promo }) {
         {p.cta}
       </span>
       {premium && <span aria-hidden className="cfr-shine" />}
-    </Link>
+    </Tag>
   );
 }

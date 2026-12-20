@@ -118,7 +118,9 @@ async function finish(env: Env, t: Ticket, crc32: number | null) {
 /** Kisi pack / resource mein lagi file kabhi delete nahi hoti. `u` = uploads. Files wali nayi table bane toh yahan jodna. */
 export const UNUSED = `NOT EXISTS (SELECT 1 FROM packs p WHERE p.file_key = u.file_key)
   AND NOT EXISTS (SELECT 1 FROM pack_clips pc WHERE pc.file_key = u.file_key)
-  AND NOT EXISTS (SELECT 1 FROM resources r WHERE r.file_key = u.file_key)`;
+  AND NOT EXISTS (SELECT 1 FROM resources r WHERE r.file_key = u.file_key)
+  AND NOT EXISTS (SELECT 1 FROM site_promos sp WHERE sp.video_key = u.file_key)
+  AND NOT EXISTS (SELECT 1 FROM gateway_sponsors gs WHERE gs.video_key = u.file_key)`;
 
 /**
  * Ek file hatao. Pehle row "deleting", phir R2, phir row: beech mein kuch fail ho toh roz ka cleanup poora karta hai,
@@ -242,6 +244,22 @@ export async function handleKitPicture(req: Request, env: Env): Promise<Response
     .bind(id)
     .first<{ key: string }>();
   if (!row || !row.key.toLowerCase().endsWith(".gif")) return new Response("File not found.", { status: 404 });
+  return serveKey(req, env, row.key, { cache: "public, max-age=86400", download: null });
+}
+
+/**
+ * Sponsor ka video (?k=site|gateway&id=). Sirf chalu sponsor ka; band / delete hua toh 404. Edge pe ek din cache:
+ * URL mein `v` (file key ka hissa) hai, isliye naya video = naya URL.
+ */
+export async function handlePromoVideo(req: Request, env: Env): Promise<Response> {
+  const params = new URL(req.url).searchParams;
+  const id = Number(params.get("id"));
+  const table = params.get("k") === "gateway" ? "gateway_sponsors" : params.get("k") === "site" ? "site_promos" : null;
+  if (!table || !Number.isInteger(id) || id <= 0) return new Response("File not found.", { status: 404 });
+  const row = await env.DB.prepare(`SELECT video_key AS key FROM ${table} WHERE id = ?1 AND enabled = 1 AND video_key IS NOT NULL`)
+    .bind(id)
+    .first<{ key: string }>();
+  if (!row || !/\.(mp4|webm)$/.test(row.key)) return new Response("File not found.", { status: 404 });
   return serveKey(req, env, row.key, { cache: "public, max-age=86400", download: null });
 }
 

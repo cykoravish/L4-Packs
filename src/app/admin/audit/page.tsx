@@ -21,6 +21,7 @@ const typeLabels: [AuditType, string][] = [
   ["application", "Applications"],
   ["content", "Content"],
   ["requests", "Requests and reports"],
+  ["sponsors", "Sponsors"],
 ];
 
 /** Kisne, kab, kya badla (client spec §18). Sirf padhne ke liye: yahan se kuch badalta ya mitta nahi. */

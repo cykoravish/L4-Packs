@@ -23,7 +23,7 @@ import { DoneNote } from "./user-controls";
 
 type Draft = { gatewayEnabled: boolean; countdown: string; limit: string; period: FreePeriod; kit: Record<FileKit, KitRule> };
 
-function Switch({ on, label, text, onChange }: { on: boolean; label: string; text: string; onChange: (v: boolean) => void }) {
+export function Switch({ on, label, text, onChange }: { on: boolean; label: string; text: string; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-4 text-left">
       <span>

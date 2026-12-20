@@ -1,8 +1,8 @@
-import { can, canUploadAnyPack, type Access } from "./permissions";
+import { can, canUploadAnyPack, isOwner, type Access } from "./permissions";
 
 /** Upload ke rules, browser aur server dono ke liye. Asli rok server pe (db/queries/uploads.ts). */
 
-export type UploadKind = "pack-video" | "clip" | "music" | "sfx" | "voice-line" | "picture";
+export type UploadKind = "pack-video" | "clip" | "music" | "sfx" | "voice-line" | "picture" | "sponsor-video";
 
 const video = ["mp4", "mov", "mkv", "webm"];
 const audio = ["mp3", "wav", "flac", "m4a", "ogg"];
@@ -15,13 +15,15 @@ export const uploadKinds: Record<UploadKind, { label: string; types: readonly st
   "voice-line": { label: "Voice line", types: audio, maxMb: 20 },
   // GIF + AVIF bhi (client, 18 Dec: "any kind of picture")
   picture: { label: "Picture", types: ["jpg", "jpeg", "png", "webp", "gif", "avif"], maxMb: 30 },
+  // Sponsor ka video (owner, Phase 6): sirf woh formats jo har browser chala le
+  "sponsor-video": { label: "Sponsor video", types: ["mp4", "webm"], maxMb: 200 },
 };
 export const allKinds = Object.keys(uploadKinds) as UploadKind[];
 export const isUploadKind = (k: unknown): k is UploadKind => typeof k === "string" && Object.hasOwn(uploadKinds, k);
 
 /** Pack ki category pack form save karte waqt check hoti hai; file bhejne ke liye kisi ek category ka haq kaafi hai */
 export const canUploadKind = (u: Access, kind: UploadKind) =>
-  kind === "pack-video" || kind === "clip" ? canUploadAnyPack(u) : can(u, `upload.${kind}`);
+  kind === "sponsor-video" ? isOwner(u) : kind === "pack-video" || kind === "clip" ? canUploadAnyPack(u) : can(u, `upload.${kind}`);
 
 export const extensionOf = (name: string) => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1].toLowerCase() ?? "";
 

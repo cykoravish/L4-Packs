@@ -1,5 +1,7 @@
 "use client";
 
+
+import type { GatewaySponsor } from "@/lib/promo-rules";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { AccountData } from "@/lib/account-data";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
@@ -125,7 +127,7 @@ export function useAccountData(enabled: boolean) {
 
 export type DownloadAnswer =
   | { ok: true; url: string; external: boolean; meter: Meter; pass?: undefined }
-  | { ok: true; pass: string; wait: number; meter: Meter; url?: undefined }
+  | { ok: true; pass: string; wait: number; sponsor: GatewaySponsor | null; meter: Meter; url?: undefined }
   | { ok: false; code: string; message: string; meter?: Meter; page?: string };
 
 export async function askDownload(body: Record<string, unknown>): Promise<DownloadAnswer> {

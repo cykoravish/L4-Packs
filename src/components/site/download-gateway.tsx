@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, File as FileIcon, FileArchive, Film, LoaderCircle, Lock, Pause } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowUpRight, Check, Crown, Download, ExternalLink, File as FileIcon, FileArchive, Film, LoaderCircle, Lock, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { L4Mark } from "@/components/ui/l4-mark";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
@@ -11,14 +12,15 @@ import type { Clip } from "@/lib/clips";
 import { meterBars, packNumbers, unpackNumbers, perPeriod, resetIn, thisPeriod, type DownloadSettings } from "@/lib/download-rules";
 import { askDownload, startFile, type DownloadAnswer, type Meter } from "./downloads-client";
 import { formatMb } from "@/lib/clips";
-import type { Promo } from "@/lib/mock-promos";
+import type { GatewaySponsor } from "@/lib/promo-rules";
 import { cn, countOf } from "@/lib/utils";
+import { trackPromo, usePromoView } from "./promo-track";
 
 /**
  * Download page (client spec §6, docs/pack-system-spec.md):
  * - Har download request = 1 download, chahe poori video ho, ek clip, 10 clips ka ZIP ya Mega link.
- * - Sponsor gateway har request pe sirf ek baar: sponsor + countdown, phir Download.
- *   Tab chhupa ho toh countdown ruk jaata hai (asli version mein server bhi time check karega).
+ * - Sponsor gateway har request pe sirf ek baar: sponsor + countdown, phir Download. Sponsor server chunta hai (pass ke saath).
+ *   Timer: tab chhupa ho toh ruk jaata hai. Video sponsor (client, 19 Dec): countdown = video ki lambai, video khatam = unlock.
  * - Premium gateway aur free limit skip karta hai; admin gateway band kar sakta hai (settings).
  * - Mega / Drive packs: wahi flow, aakhir mein unka link khulta hai.
  * Phase 5: asli. Pass + ginti + link server pe (db/queries/downloads.ts), file / ZIP Worker se (lib/download-core.ts).
@@ -49,7 +51,7 @@ export type GatewaySettings = DownloadSettings;
 
 type Phase = "waiting" | "ready" | "starting" | "done";
 
-export function DownloadGateway({ pack, clips, promo, settings }: { pack: GatewayPack; clips: Clip[]; promo: Promo | null; settings: GatewaySettings }) {
+export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: GatewayPack; clips: Clip[]; sponsors: GatewaySponsor[]; settings: GatewaySettings }) {
   const params = useSearchParams();
   const { data: session, isPending } = authClient.useSession();
 
@@ -66,7 +68,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
   // Server tay karta hai (/api/download "pass"): limit, block, aur gateway ka start time. Countdown yahan sirf dikhta
   // hai; link tabhi milta hai jab server pe likhe time se itne second guzar jaayein (Phase 5).
   const clipParam = pack.kind === "library" && picked.length ? packNumbers(picked.map((c) => c.n)) : null;
-  const [pass, setPass] = useState<{ token: string; wait: number } | null>(null);
+  const [pass, setPass] = useState<{ token: string; wait: number; sponsor: GatewaySponsor | null } | null>(null);
   const [meter, setMeterState] = useState<Meter | null>(null);
   const [problem, setProblem] = useState<{ code: string; message: string } | null>(null);
   const [link, setLink] = useState<{ url: string; external: boolean } | null>(null);
@@ -83,7 +85,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
     setProblem(a.ok ? null : { code: a.code, message: a.message });
     if (!a.ok) return setPass(null);
     if (a.pass) {
-      setPass({ token: a.pass, wait: a.wait });
+      setPass({ token: a.pass, wait: a.wait, sponsor: a.sponsor ?? null });
       setLeft(a.wait);
     }
   }, []);
@@ -115,15 +117,20 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
               ? "ok"
               : "loading";
 
-  // Premium ko gateway nahi; baaki ko tab jab admin ne on kiya ho aur sponsor ho (server bhi yahi maanta hai)
-  const gateway = settings.gatewayEnabled && !!promo && !meter?.unlimited;
+  // Premium / owner ko gateway nahi; baaki ko tab jab admin ne on kiya ho aur sponsor ho. Pass aane ke baad wahi sponsor
+  // jo server ne chuna (uska time server pe likha hai); usse pehle (guest, loading) pehla chalu sponsor bas dikhane ko.
+  const sponsor = pass ? pass.sponsor : settings.gatewayEnabled ? (sponsors[0] ?? null) : null;
+  const gateway = !!sponsor && !meter?.unlimited;
   const phase: Phase = access !== "ok" ? "waiting" : left > 0 ? "waiting" : stage;
   const waiting = left > 0;
+  const [videoFailed, setVideoFailed] = useState(false);
+  // Video sponsor: ghadi video ke saath chalti hai (buffer / ruka = countdown bhi ruka). Video na chale toh timer.
+  const videoMode = !!pass?.sponsor && pass.sponsor.unlock === "video" && !!pass.sponsor.video && !videoFailed;
 
-  // Countdown: har second ek kam; tab chhupa ho toh ruk jaata hai (server ka time phir bhi chalta hai, koi nuksaan nahi)
+  // Countdown (timer): har second ek kam; tab chhupa ho toh ruk jaata hai (server ka time phir bhi chalta hai, koi nuksaan nahi)
   const canRun = access === "ok";
   useEffect(() => {
-    if (!waiting || !canRun) return;
+    if (!waiting || !canRun || videoMode) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
       setLeft((s) => Math.max(0, s - 1));
@@ -134,7 +141,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [waiting, canRun]);
+  }, [waiting, canRun, videoMode]);
 
   const start = async () => {
     if (phase !== "ready" || !pass) return;
@@ -158,7 +165,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
     setStage("ready");
   };
 
-  const total = pass?.wait || settings.countdownSeconds;
+  const total = pass?.wait || sponsor?.seconds || settings.countdownSeconds;
   const progress = gateway ? (pass ? (total - left) / total : 0) : 1;
   const limit = meter?.limit ?? settings.freeLimit;
   const remaining = meter ? Math.max(0, meter.limit - meter.used) : null;
@@ -173,39 +180,19 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
 
       <div className={cn("mt-5 grid gap-6 lg:gap-8", gateway && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
         {/* -------- Sponsor stage -------- */}
-        {gateway && promo && (
+        {gateway && sponsor && (
           <section aria-label="Sponsor" className="cfh-in min-w-0">
             <Steps phase={phase} />
-            <a
-              href={promo.href}
-              target="_blank"
-              rel="sponsored noopener"
-              className="group relative mt-4 block overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e] transition-colors hover:border-white/20"
-            >
-              <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden bg-ink-900 lg:max-h-[calc(100svh-300px)] lg:min-h-[300px]">
-                {promo.video ? (
-                  <video src={promo.video} poster={promo.image} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
-                ) : (
-                  promo.image && (
-                    <Image src={promo.image} alt="" fill preload sizes="(min-width: 1024px) 60vw, 100vw" className="cfs-player-img object-cover" />
-                  )
-                )}
-                <span className="absolute inset-0 hidden bg-gradient-to-t from-black/85 via-black/10 to-black/20 sm:block" />
-                <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[10px] tracking-[0.14em] text-white/80 uppercase backdrop-blur-sm">
-                  {promo.label}
-                </span>
-              </span>
-              {/* Phone: text image ke neeche; badi screen: image ke upar */}
-              <span className="relative block p-4 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-7">
-                <span className="block max-w-xl font-display text-[clamp(1.2rem,2.6vw,2rem)] leading-tight font-bold tracking-[-0.025em] text-white">
-                  {promo.title}
-                </span>
-                <span className="mt-2 hidden max-w-xl text-[13.5px] leading-relaxed text-white/70 sm:block">{promo.text}</span>
-                <span className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-[13px] font-semibold text-black transition-transform group-hover:-translate-y-0.5 sm:mt-4">
-                  {promo.cta} <ArrowUpRight className="size-3.5" />
-                </span>
-              </span>
-            </a>
+            <SponsorStage
+              key={`${pass?.token ?? "preview"}:${sponsor.id}`}
+              sponsor={sponsor}
+              videoMode={videoMode}
+              wait={pass?.wait ?? 0}
+              counted={!!pass}
+              onLeft={setLeft}
+              onPaused={setPaused}
+              onFail={() => setVideoFailed(true)}
+            />
             <p className="mt-3 text-center text-[12px] text-white/35">Sponsors keep every pack free. Thanks for waiting a few seconds.</p>
           </section>
         )}
@@ -464,5 +451,124 @@ function Steps({ phase }: { phase: Phase }) {
         <span className="max-sm:hidden">Your download</span>
       </li>
     </ol>
+  );
+}
+
+/**
+ * Sponsor ka bada hissa. Poora card sponsor ka link (nayi tab, click gina jaata hai). Video sponsor: loop nahi, controls
+ * nahi (aage nahi badha sakte), aawaz ka button; countdown video ke time se (`onLeft`). Autoplay ruk jaaye toh "Play".
+ * Image / video na ho (L4 ka apna "Advertise" card): L4 mark wala panel.
+ */
+function SponsorStage({
+  sponsor,
+  videoMode,
+  wait,
+  counted,
+  onLeft,
+  onPaused,
+  onFail,
+}: {
+  sponsor: GatewaySponsor;
+  videoMode: boolean;
+  wait: number;
+  /** View tabhi gina jaaye jab sach mein download ka intezaar ho (guest ka preview nahi) */
+  counted: boolean;
+  onLeft: (n: number) => void;
+  onPaused: (b: boolean) => void;
+  onFail: () => void;
+}) {
+  const view = usePromoView("gateway", counted ? sponsor.id : null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+  const [needsTap, setNeedsTap] = useState(false);
+
+  useEffect(() => {
+    const v = video.current;
+    if (!videoMode || !v) return;
+    // Muted autoplay aksar chal jaata hai; na chale (data saver, purana browser) toh user "Play" dabaye
+    v.play().catch(() => setNeedsTap(true));
+  }, [videoMode]);
+
+  const tick = (v: HTMLVideoElement) => {
+    const length = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : wait;
+    onLeft(v.ended ? 0 : Math.max(1, Math.ceil(length - v.currentTime)));
+  };
+
+  return (
+    <div ref={view} className="relative mt-4">
+      <a
+        href={sponsor.href}
+        target={sponsor.href.startsWith("/") ? undefined : "_blank"}
+        rel="sponsored noopener"
+        onClick={() => trackPromo("gateway", sponsor.id, "click")}
+        className="group relative block overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e] transition-colors hover:border-white/20"
+      >
+        <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden bg-ink-900 lg:max-h-[calc(100svh-300px)] lg:min-h-[300px]">
+          {sponsor.video && videoMode ? (
+            <video
+              ref={video}
+              src={sponsor.video}
+              poster={sponsor.image ?? undefined}
+              muted={muted}
+              playsInline
+              preload="auto"
+              disablePictureInPicture
+              onTimeUpdate={(e) => tick(e.currentTarget)}
+              onLoadedMetadata={(e) => tick(e.currentTarget)}
+              onEnded={() => onLeft(0)}
+              onPlay={() => {
+                setNeedsTap(false);
+                onPaused(false);
+              }}
+              onPause={(e) => !e.currentTarget.ended && onPaused(true)}
+              onError={onFail}
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : sponsor.video ? (
+            <video src={sponsor.video} poster={sponsor.image ?? undefined} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
+          ) : sponsor.image ? (
+            <Image src={sponsor.image} alt="" fill preload sizes="(min-width: 1024px) 60vw, 100vw" className="cfs-player-img object-cover" />
+          ) : (
+            <span className="absolute inset-0 grid place-items-center bg-[radial-gradient(90%_80%_at_80%_10%,rgb(195_239_46/0.16),transparent_60%),linear-gradient(160deg,#141708,#0b0c0d)]">
+              <L4Mark className="h-[38%] w-auto opacity-25" />
+            </span>
+          )}
+          <span className="absolute inset-0 hidden bg-gradient-to-t from-black/85 via-black/10 to-black/20 sm:block" />
+          <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[10px] tracking-[0.14em] text-white/80 uppercase backdrop-blur-sm">
+            {sponsor.label}
+          </span>
+        </span>
+        {/* Phone: text image ke neeche; badi screen: image ke upar */}
+        <span className="relative block p-4 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-7">
+          <span className="block max-w-xl font-display text-[clamp(1.2rem,2.6vw,2rem)] leading-tight font-bold tracking-[-0.025em] text-white">{sponsor.title}</span>
+          {sponsor.text && <span className="mt-2 hidden max-w-xl text-[13.5px] leading-relaxed text-white/70 sm:block">{sponsor.text}</span>}
+          <span className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-[13px] font-semibold text-black transition-transform group-hover:-translate-y-0.5 sm:mt-4">
+            {sponsor.cta} <ArrowUpRight className="size-3.5" />
+          </span>
+        </span>
+      </a>
+
+      {videoMode && (
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          aria-label={muted ? "Turn sound on" : "Turn sound off"}
+          className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-black/60 text-white/85 backdrop-blur-sm transition-colors hover:bg-black/80 hover:text-white"
+        >
+          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+        </button>
+      )}
+      {videoMode && needsTap && (
+        <button
+          type="button"
+          onClick={() => video.current?.play().catch(() => onFail())}
+          className="absolute inset-x-0 top-0 z-10 grid aspect-video place-items-center bg-black/40 lg:max-h-[calc(100svh-300px)] lg:min-h-[300px]"
+        >
+          <span className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-black">
+            <Play className="size-4 fill-current" /> Play to unlock your download
+          </span>
+        </button>
+      )}
+    </div>
   );
 }

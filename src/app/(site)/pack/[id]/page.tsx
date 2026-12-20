@@ -11,7 +11,8 @@ import { PackDownload, PackPreview } from "@/components/site/pack-download";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getCatalog, getPackClips } from "@/db/queries/site";
 import { catalogIndex, packLabel, type Pack } from "@/lib/catalog";
-import { promosFor } from "@/lib/mock-promos";
+import { getSitePromos } from "@/db/queries/promos";
+import { placesFor } from "@/lib/promo-rules";
 import { clipsLabel, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { ogImage, pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
@@ -73,7 +74,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   const portrait = entry?.portrait ? entry.image : null;
   const clips = hasClipLibrary(pack) ? await getPackClips(Number(pack.id)) : [];
   const specs = packSpecs(pack, { downloads: formatCount(pack.downloads) });
-  const promos = promosFor("source-rail");
+  const promos = placesFor(await getSitePromos(), "pack");
   const related = index.relatedSources(source, 6);
   const external = pack.host !== "r2" ? hostName[pack.host] : null;
 

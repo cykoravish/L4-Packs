@@ -5,10 +5,11 @@ import { isOwner } from "@/lib/permissions";
 import { DL_PATH, defaultDownloadSettings, fileSafe, kitTypes, LINK_MINUTES, packNumbers, parseDownloadSettings, PASS_HOURS, perPeriod, periodWindow, unpackNumbers, type DownloadSettings } from "@/lib/download-rules";
 import { isFileKit, type FileKit } from "@/lib/kit-rules";
 import { signDownload, type DownloadTicket } from "@/lib/download-core";
-import { promosFor } from "@/lib/mock-promos";
+import { pickWeighted, sponsorWait, type GatewaySponsor } from "@/lib/promo-rules";
 import { readToken, signToken } from "@/lib/upload-core";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
+import { getGatewaySponsors } from "./promos";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { recordDownload } from "./stats";
 
@@ -137,14 +138,21 @@ async function findPack(id: number) {
 const packFileName = (p: PackRow, extra = "") =>
   fileSafe(`${[p.character, p.source].filter(Boolean).join(" - ")}${p.season_label ? ` ${p.season_label}` : ""} [${p.quality}]${extra} - L4Packs`);
 
-/** Gateway ka intezaar: admin ne on kiya ho aur dikhane ko sponsor ho (warna browser bhi countdown nahi dikhata) */
-export const gatewaySeconds = (s: DownloadSettings) => (s.gatewayEnabled && promosFor("download-gateway").length > 0 ? s.countdownSeconds : 0);
+/**
+ * Gateway: admin ne on kiya ho aur koi chalu sponsor ho (warna countdown hi nahi). Kai sponsor hon toh har pass pe ek,
+ * weight ke hisaab se. Intezaar usi sponsor ka: video = video ki lambai, timer = uska apna ya settings ka (client, 19 Dec).
+ */
+async function chooseGateway(s: DownloadSettings): Promise<{ sponsor: GatewaySponsor | null; wait: number }> {
+  if (!s.gatewayEnabled) return { sponsor: null, wait: 0 };
+  const sponsor = pickWeighted(await getGatewaySponsors(), Math.random());
+  return sponsor ? { sponsor, wait: sponsorWait(sponsor, s.countdownSeconds) } : { sponsor: null, wait: 0 };
+}
 
 /** `r`: kit file (resources) ka pass, `p` tab resource id hai */
 type Pass = { u: string; p: number; c: string | null; at: number; w: number; id: string; r?: 1 };
 
 export type PassResult =
-  | { ok: true; pass: string; wait: number; meter: Meter }
+  | { ok: true; pass: string; wait: number; sponsor: GatewaySponsor | null; meter: Meter }
   | { ok: false; code: "not-found" | "blocked" | "limit" | "suspended"; message: string; meter?: Meter };
 
 /**
@@ -166,9 +174,9 @@ export async function startPass(actor: Actor, packId: number, rawClips: unknown)
   if (!canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
 
   const { env } = await getCloudflareContext({ async: true });
-  const wait = meter.unlimited ? 0 : gatewaySeconds(settings);
+  const { sponsor, wait } = meter.unlimited ? { sponsor: null, wait: 0 } : await chooseGateway(settings);
   const pass: Pass = { u: actor.id, p: pack.id, c: clips, at: Date.now(), w: wait, id: crypto.randomUUID() };
-  return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait, meter };
+  return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait, sponsor, meter };
 }
 
 export type RedeemResult =
@@ -248,10 +256,11 @@ async function findKit(id: unknown) {
 const kitGone = { ok: false, code: "not-found", message: "This file is not available any more." } as const;
 const kitPage = (id: number) => `/download/kit-${id}`;
 
-/** Is kit type ke rules, owner / Premium ke liye dono band */
-function kitRule(settings: DownloadSettings, kind: FileKit, meter: Meter) {
+/** Is kit type ke rules, owner / Premium ke liye dono band. `gateway`: chalu sponsor bhi chahiye (packs jaisa) */
+async function kitRule(settings: DownloadSettings, kind: FileKit, meter: Meter) {
   const rule = settings.kit[kind];
-  return { counted: rule.counted && !meter.unlimited, wait: rule.gateway && !meter.unlimited ? gatewaySeconds(settings) : 0 };
+  const gateway = rule.gateway && !meter.unlimited && settings.gatewayEnabled && (await getGatewaySponsors()).length > 0;
+  return { counted: rule.counted && !meter.unlimited, gateway };
 }
 
 /** Ginti (limit ke saath agar gini jaati hai) + link. false = isi pal limit bhar gayi. */
@@ -280,8 +289,8 @@ export async function kitDownload(actor: Actor, id: unknown, ipHash: string): Pr
   const settings = await getDownloadSettingsFresh();
   const meter = await getMeter(actor, settings);
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account.", meter };
-  const rule = kitRule(settings, row.kind, meter);
-  if (rule.wait > 0) return { ok: false, code: "gateway", message: "Opening the download page…", page: kitPage(row.id), meter };
+  const rule = await kitRule(settings, row.kind, meter);
+  if (rule.gateway) return { ok: false, code: "gateway", message: "Opening the download page…", page: kitPage(row.id), meter };
   if (rule.counted && !canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
   // Pass ke bina: har click ek download (packs ki tarah download page wala "dobara click = wahi" yahan nahi)
   return giveKit(actor, row, meter, rule.counted, settings, ipHash, null);
@@ -294,11 +303,12 @@ export async function startKitPass(actor: Actor, id: unknown): Promise<PassResul
   const settings = await getDownloadSettingsFresh();
   const meter = await getMeter(actor, settings);
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account. Contact us if you think this is a mistake.", meter };
-  const rule = kitRule(settings, row.kind, meter);
+  const rule = await kitRule(settings, row.kind, meter);
   if (rule.counted && !canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
   const { env } = await getCloudflareContext({ async: true });
-  const pass: Pass = { u: actor.id, p: row.id, c: null, at: Date.now(), w: rule.wait, id: crypto.randomUUID(), r: 1 };
-  return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait: rule.wait, meter };
+  const { sponsor, wait } = rule.gateway ? await chooseGateway(settings) : { sponsor: null, wait: 0 };
+  const pass: Pass = { u: actor.id, p: row.id, c: null, at: Date.now(), w: wait, id: crypto.randomUUID(), r: 1 };
+  return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait, sponsor, meter };
 }
 
 async function redeemKit(actor: Actor, pass: Pass, ipHash: string): Promise<RedeemResult> {
@@ -309,7 +319,7 @@ async function redeemKit(actor: Actor, pass: Pass, ipHash: string): Promise<Rede
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account.", meter };
   const db = await getDb();
   const already = await db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(pass.id).first();
-  const { counted } = kitRule(settings, row.kind, meter);
+  const { counted } = await kitRule(settings, row.kind, meter);
   if (!already && counted && !canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
   // Pehle hi gina ja chuka (wahi pass dobara): giveKit ka insert kuch nahi likhta, link phir milta hai
   return giveKit(actor, row, meter, counted, settings, ipHash, pass.id);

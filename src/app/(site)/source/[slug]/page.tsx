@@ -9,7 +9,8 @@ import { StatusBadge } from "@/components/ui/badges";
 import { CfHeading } from "@/components/site/cf";
 import { SourcePacks, type CharacterHead } from "@/components/site/source-packs";
 import { PromoRail } from "@/components/site/promo-rail";
-import { promosFor } from "@/lib/mock-promos";
+import { getSitePromos } from "@/db/queries/promos";
+import { placesFor } from "@/lib/promo-rules";
 import { getCatalog } from "@/db/queries/site";
 import { catalogIndex, describeSource } from "@/lib/catalog";
 import { ogImage, pageMeta } from "@/lib/seo";
@@ -66,7 +67,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
     })
     .filter((c) => c.count > 0);
   const qualities = [...new Set(packs.map((p) => p.quality))].join(" · ");
-  const promos = promosFor("source-rail");
+  const promos = placesFor(await getSitePromos(), "source");
   const related = index.relatedSources(source, 6);
   // Admin ka likha description, warna packs se bana ek line
   const blurb = source.description || describeSource(source);

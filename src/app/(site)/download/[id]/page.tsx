@@ -7,7 +7,7 @@ import { getCatalog, getDownloadSettings, getKit, getPackClips } from "@/db/quer
 import { catalogIndex } from "@/lib/catalog";
 import { kitPages } from "@/lib/kit-pages";
 import type { FileKit } from "@/lib/kit-rules";
-import { promosFor } from "@/lib/mock-promos";
+import { getGatewaySponsors } from "@/db/queries/promos";
 import { hasClipLibrary } from "@/lib/pack-meta";
 import { DownloadSkeleton } from "@/components/ui/skeleton";
 
@@ -53,7 +53,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
   const id = (await params).id;
   const kit = await findKitItem(id);
   if (kit) {
-    const settings = await getDownloadSettings();
+    const [settings, sponsors] = await Promise.all([getDownloadSettings(), getGatewaySponsors()]);
     const info: GatewayPack = {
       id,
       kitId: Number(kit.item.id),
@@ -72,7 +72,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
     return (
       <div className="pt-14">
         <Suspense fallback={<DownloadSkeleton />}>
-          <DownloadGateway pack={info} clips={[]} promo={promosFor("download-gateway")[0] ?? null} settings={settings} />
+          <DownloadGateway pack={info} clips={[]} sponsors={sponsors} settings={settings} />
         </Suspense>
       </div>
     );
@@ -82,7 +82,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
   if (!pack) notFound();
 
   const library = hasClipLibrary(pack);
-  const [clips, settings] = await Promise.all([library ? getPackClips(Number(pack.id)) : [], getDownloadSettings()]);
+  const [clips, settings, sponsors] = await Promise.all([library ? getPackClips(Number(pack.id)) : [], getDownloadSettings(), getGatewaySponsors()]);
   const info: GatewayPack = {
     id: pack.id,
     character: pack.character,
@@ -104,7 +104,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
         <DownloadGateway
           pack={info}
           clips={clips}
-          promo={promosFor("download-gateway")[0] ?? null}
+          sponsors={sponsors}
           settings={settings}
         />
       </Suspense>

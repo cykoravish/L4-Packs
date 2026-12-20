@@ -10,8 +10,9 @@
 // @ts-ignore: OpenNext build ke baad hi banti hai
 import next from "./.open-next/worker.js";
 import { DL_PATH, handleDownload, handleZipPart, ZIP_PART_PATH } from "./src/lib/download-core";
-import { cleanupUploads, handleFile, handleKitAudio, handleKitPicture, handlePart } from "./src/lib/upload-core";
+import { cleanupUploads, handleFile, handleKitAudio, handleKitPicture, handlePart, handlePromoVideo } from "./src/lib/upload-core";
 import { AUDIO_PATH, FILE_PATH, PART_PATH, PICTURE_PATH } from "./src/lib/upload-rules";
+import { PROMO_VIDEO_PATH } from "./src/lib/promo-rules";
 
 const app = next as Required<Pick<ExportedHandler<CloudflareEnv>, "fetch">>;
 
@@ -22,6 +23,7 @@ export default {
     if (pathname === FILE_PATH && req.method === "GET") return handleFile(req, env);
     if (pathname === AUDIO_PATH && req.method === "GET") return handleKitAudio(req, env);
     if (pathname === PICTURE_PATH && req.method === "GET") return handleKitPicture(req, env);
+    if (pathname === PROMO_VIDEO_PATH && req.method === "GET") return handlePromoVideo(req, env);
     if (pathname === DL_PATH && req.method === "GET") return handleDownload(req, env, env.WORKER_SELF_REFERENCE ?? null);
     if (pathname === ZIP_PART_PATH && req.method === "GET") return handleZipPart(req, env);
     return app.fetch(req, env, ctx);
