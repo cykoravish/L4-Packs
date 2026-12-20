@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 19 Dec 2026): Phases 1–4 LIVE, Phase 5 built (not deployed) → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 20 Dec 2026): Phases 1–5 LIVE → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -583,8 +583,27 @@
     `/api/download/meter`, `/api/saved`, `/api/account/downloads` (30 days). Account pages + pack heart are real.
   - `/admin/downloads` (owner): totals, every download (counts / repeat / free tags), turn downloads off / on per member
     (reason, audit `download.block` / `download.unblock`). Overview has Downloads + Views cards.
-- **▶ NEXT:** Ravish deploys (migrate first), then a live test (scenepack, full ZIP, picked clips, Mega link, limit),
-  then a client update. Still mock: sponsors = `mock-promos` (later phase). Waiting on the client: TMDB choice, Patreon.
+- **19 Dec: Phase 5 LIVE** (Ravish migrated + deployed, client update sent 14:56). **Client tested it: "looks good
+  overall", proceed with Phase 6.** His reply (19 Dec 18:52) → end of `docs/roadmap-decisions.md` ("Client's Phase 5 reply").
+  - Kit downloads stay free + unlimited for logged-in users (not in the 5), but limit + gateway configurable **per kit type**.
+  - Owner = unlimited downloads + skips the gateway by default.
+  - Gateway gets **video sponsors** (countdown = video length, unlock when it ends; manual countdown stays as an option).
+    Gateway sponsors and site sponsor cards = two separate systems, each managed in the admin panel.
+  - **Patreon approved** (Razorpay on hold): Discord stays the only login + "Connect Patreon"; Premium, expiry and Discord
+    roles sync automatically. Keep `isPremium()` as the single check.
+  - **TMDB = his decision, use it.** `TMDB_TOKEN` set 20 Dec (live secret + `.dev.vars`, token tested: HTTP 200). Still to
+    test in the admin "Add title" form (movie + series search, characters). AniList: one title at a time, no bulk import.
+  - He tests later: ZIP > 4 GB, link expiry, limit reset, flagged approve / reject.
+  - Still mock: sponsors = `mock-promos` (Phase 6).
+- **▶ NEXT (20 Dec), in this order:**
+  1. Bugs: GIFs don't play on the site (check the `image-tools` resize, it probably saves a still WebP); recheck the free
+     limit / quota counting (no example given: ask him for one if we can't reproduce it).
+  2. Owner bypass (unlimited + no gateway); per-kit-type limit + gateway settings in `/admin/gateway`.
+  3. Test TMDB in the admin forms.
+  4. Phase 6 (requests, reports, sponsors incl. gateway video sponsors, settings) per `docs/roadmap.md`.
+  5. Patreon (Phase 8) later. Discord D1 + D2 were due after Phases 1–3 and haven't started.
+  - **Client reply owed:** he asked for a Discord roadmap update + a start date. Ravish decides the timing.
+  - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
 

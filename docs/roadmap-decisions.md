@@ -226,3 +226,35 @@ Ravish's rule: every claim to the client must be checked first (the client wants
     property rights of any third party"; Patreon may remove any benefit "for any reason". That is a real risk for a clips
     site, so the client should confirm with Patreon.
   - Not verified (support.patreon.com blocks us): renaming a page, several pages under one login. Left out of the reply.
+
+## Client's Phase 5 reply (19 Dec 2026, 18:52, Discord DM; read 20 Dec)
+
+Our message (19 Dec, 14:56): Phase 5 live + how to test + one question (should kit files skip the gateway and the limit?).
+His reply: "finished testing phase 5 and everything looks good overall", "you can proceed with phase 6", "please keep our
+previous requirements and roadmap in mind so we don't miss anything", "great work so far bro".
+
+1. **Issues to check**
+   - GIF images upload but don't play properly on the website.
+   - "Recheck the download limit and quota counting system as it doesn't seem to be working correctly in some cases."
+     (No example given: ask him for one if we can't reproduce it.)
+2. **Download gateway + sponsors**
+   - The gateway must support **video sponsors**. The countdown follows the real length of the sponsor video, and the
+     download button unlocks only once the video has finished.
+   - Keep the current manual countdown as an alternative.
+   - Sponsor cards on source pages / other pages stay **separate** from gateway sponsors.
+   - Both sponsor systems are managed independently in the admin panel.
+3. **Creator kit downloads** (answer to our question)
+   - Music, SFX, voice lines, pictures stay **unlimited and free for logged-in users**, not counted in the 5 free downloads.
+   - But their download limit + gateway setting must be **configurable per kit type** in the admin panel for later.
+4. **Premium + Patreon**
+   - "Proceed with Patreon for now, subject to their eligibility and content policies." Razorpay stays on hold.
+   - Discord stays the only website login; Patreon is a separate **"Connect Patreon"** option.
+   - Premium membership, expiry and Discord roles sync automatically.
+   - **The owner account gets unlimited downloads and skips the gateway by default.**
+5. **TMDB + AniList**
+   - "I would still prefer TMDB for movies and series. A lot of people use it free." His decision: use TMDB.
+     He sent the API Read Access Token (19 Dec, 21:25). It is set as the `TMDB_TOKEN` secret, never written in the repo.
+   - Keep AniList within its licensing conditions (one title at a time, no bulk import).
+6. **Tests he will do later:** ZIP > 4 GB, download link expiry, automatic limit reset, flagged download approve / reject.
+7. **Discord:** he wants a progress update on the Discord roadmap and when the remaining server + bot features start.
+   (D1 was planned after Phase 1 and D2 after Phase 2-3; neither has started yet.)
