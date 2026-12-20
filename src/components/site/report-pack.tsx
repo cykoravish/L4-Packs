@@ -3,30 +3,45 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Flag, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
+import { reportReasons, type ReportReason } from "@/lib/report-rules";
 import { cn } from "@/lib/utils";
 import { input, primaryBtn } from "./form-bits";
 
 /**
- * Pack page ka "Report a problem" (13 Dec, hamara review): kharab file, galat character, quality, mara hua Mega / Drive link.
- * Copyright wala reason DMCA page pe bhejta hai (wahan proper notice chahiye). Guest bhi report kar sakta hai.
- * Abhi demo: kuch nahi bhejta. Asli: server action → `pack_reports` (admin panel mein list) + Turnstile + rate limit.
+ * Pack page ka "Report a problem": kharab file, galat character, quality, mara hua Mega / Drive link.
+ * Copyright wala reason DMCA form pe bhejta hai (wahan proper notice chahiye). Guest bhi report kar sakta hai.
+ * POST /api/reports → admin panel ki Reports list (Phase 6).
  */
-const reasons = [
-  ["broken", "The file is broken or will not download"],
-  ["wrong", "Wrong character, title or season"],
-  ["quality", "Quality or fps is not what it says"],
-  ["link", "The Mega or Drive link is dead"],
-  ["copyright", "Copyright: this is my content"],
-  ["other", "Something else"],
-] as const;
-type Reason = (typeof reasons)[number][0];
-
-export function ReportPack({ label, external }: { label: string; external: boolean }) {
+export function ReportPack({ packId, label, external }: { packId: number; label: string; external: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<Reason | null>(null);
+  const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Chhupa field: insaan isse nahi bharta, bot bhar deta hai
+  const [company, setCompany] = useState("");
+
+  const send = async () => {
+    if (!reason || reason === "copyright" || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "problem", pack: packId, reason, details: note, company }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      if (!data.ok) setError(data.message ?? "Your report didn't go through. Try again in a moment.");
+      else setSent(true);
+    } catch {
+      setError("Couldn't reach l4packs.com. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     const d = ref.current;
@@ -42,6 +57,7 @@ export function ReportPack({ label, external }: { label: string; external: boole
       setSent(false);
       setReason(null);
       setNote("");
+      setError(null);
     }, 300);
   };
 
@@ -75,7 +91,6 @@ export function ReportPack({ label, external }: { label: string; external: boole
                 <Check className="mt-0.5 size-4 shrink-0 text-accent-300" />
                 The L4 team checks every report. If the pack needs fixing, it gets fixed or re-uploaded.
               </p>
-              <p className="mt-2 text-[12px] text-white/35">Design preview: nothing was sent.</p>
               <button type="button" onClick={close} className={cn(primaryBtn, "mt-5 h-10 w-full")}>
                 Done
               </button>
@@ -84,12 +99,12 @@ export function ReportPack({ label, external }: { label: string; external: boole
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (reason && reason !== "copyright") setSent(true);
+                void send();
               }}
               className="mt-5"
             >
               <div role="radiogroup" aria-label="What is wrong?" className="space-y-1.5">
-                {reasons
+                {reportReasons
                   .filter(([id]) => id !== "link" || external)
                   .map(([id, text]) => (
                     <button
@@ -115,8 +130,8 @@ export function ReportPack({ label, external }: { label: string; external: boole
                 // Copyright: proper notice DMCA page se (naam, kaam, link, statement chahiye)
                 <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
                   <p className="text-[12.5px] leading-relaxed text-white/60">Copyright claims need a few details from you, so they go through our DMCA page. We act on every valid notice.</p>
-                  <Link href="/dmca" className={cn(primaryBtn, "mt-3 h-10")}>
-                    Open the DMCA page <ArrowRight className="size-4" />
+                  <Link href="/dmca#form" className={cn(primaryBtn, "mt-3 h-10")}>
+                    Send a copyright notice <ArrowRight className="size-4" />
                   </Link>
                 </div>
               ) : (
@@ -125,8 +140,14 @@ export function ReportPack({ label, external }: { label: string; external: boole
                     <span className="mb-1.5 block text-[12.5px] font-medium text-white/75">Details {reason !== "other" && <span className="font-normal text-white/40">(optional)</span>}</span>
                     <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} placeholder="Like: the download stops at 80%, or clip 14 has no sound." className={cn(input, "h-auto resize-none py-3")} />
                   </label>
-                  <button type="submit" disabled={!reason || (reason === "other" && note.trim().length < 4)} className={cn(primaryBtn, "mt-4 h-11 w-full")}>
-                    Send report
+                  <input type="text" name="company" value={company} onChange={(e) => setCompany(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] size-px opacity-0" />
+                  {error && (
+                    <p role="alert" className="mt-3 text-[12.5px] text-rose-200">
+                      {error}
+                    </p>
+                  )}
+                  <button type="submit" disabled={busy || !reason || (reason === "other" && note.trim().length < 4)} className={cn(primaryBtn, "mt-4 h-11 w-full")}>
+                    {busy ? "Sending…" : "Send report"}
                   </button>
                 </>
               )}

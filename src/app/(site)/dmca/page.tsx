@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CopyEmail } from "@/components/site/copy-email";
+import { CopyrightNotice } from "@/components/site/copyright-notice";
 import { LegalPage } from "@/components/site/info";
 import { operatorLine, PolicyLink } from "@/components/site/policy-bits";
 import { emails } from "@/components/site/site-nav";
@@ -11,7 +12,7 @@ export const metadata: Metadata = pageMeta({
   path: "/dmca",
 });
 
-/** Notice dmca@ pe aata hai (Email Routing, client ke Gmail pe forward) */
+/** Notice form (admin Reports + email) ya dmca@ pe email (Email Routing, client ke Gmail pe forward) */
 export default function DmcaPage() {
   return (
     <LegalPage
@@ -25,11 +26,13 @@ export default function DmcaPage() {
       }
       sections={[
         {
-          id: "send",
-          title: "Where to send a notice",
+          id: "form",
+          title: "Send a notice",
           body: (
             <>
-              <p>Email us with the subject “Copyright removal”:</p>
+              <p>Fill in the form below. It goes straight to our team.</p>
+              <CopyrightNotice />
+              <p>Or email us with the subject “Copyright removal” and the details listed in the next section:</p>
               <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
                 <CopyEmail email={emails.dmca} />
               </div>

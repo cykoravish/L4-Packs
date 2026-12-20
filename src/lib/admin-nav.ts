@@ -22,7 +22,7 @@ const groups = [
       { key: "sources", label: "Sources & categories", href: "/admin/sources", access: "content.manage", ready: true },
       { key: "approvals", label: "Upload approvals", href: "/admin/approvals", access: "owner", ready: true },
       { key: "requests", label: "Requests", href: "/admin/requests", access: "request.manage", ready: true },
-      { key: "reports", label: "Reports", href: "/admin/reports", access: "report.manage" },
+      { key: "reports", label: "Reports", href: "/admin/reports", access: "report.manage", ready: true },
     ],
   },
   {

@@ -163,7 +163,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       </div>
       {/* Kharab file / galat pack: chhota sa link, panel ke neeche */}
       <div className="mt-4 border-t border-white/[0.06] pt-3">
-        <ReportPack label={`${pack.character} · ${rowTitle(pack)}`} external={!!external} />
+        <ReportPack packId={Number(pack.id)} label={`${pack.character} · ${rowTitle(pack)}`} external={!!external} />
       </div>
     </div>
   );

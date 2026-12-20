@@ -90,6 +90,7 @@ function targetHref(r: AuditRow) {
   if ((r.target_type === "pack" || r.target_type === "resource") && r.action !== "content.purge" && /^\d+$/.test(r.target_id)) return `/admin/content/${r.target_type === "pack" ? "pack" : "kit"}-${r.target_id}`;
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
   if (r.target_id === "downloads") return "/admin/gateway";
+  if (r.target_type === "report") return r.action === "report.delete" ? null : `/admin/reports?q=${encodeURIComponent(r.target_label.replace(/ \(.*\)$/, ""))}&status=all`;
   if (r.target_type === "request") return r.action === "request.delete" ? null : `/admin/requests?q=${encodeURIComponent(r.target_label.replace(/ \(.*\)$/, ""))}&status=all`;
   return r.target_type === "source" && r.action !== "source.delete" ? `/admin/sources/${r.target_id}` : null;
 }
@@ -176,5 +177,8 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "request.status")
     return { text: "moved the request", note: [`${d.before} to ${d.after}`, typeof d.reason === "string" && d.reason, d.pack && `Pack #${d.pack}`].filter(Boolean).join(". ") };
   if (action === "request.delete") return { text: "deleted the request", note: null };
+  // Reports (queries/reports.ts)
+  if (action === "report.status") return { text: "moved the report on", note: [`${d.before} to ${d.after}`, typeof d.note === "string" && d.note].filter(Boolean).join(". ") };
+  if (action === "report.delete") return { text: "deleted the report on", note: null };
   return { text: action, note: null };
 }

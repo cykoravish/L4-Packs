@@ -8,6 +8,8 @@ import { latestMembers, userTotals } from "@/db/queries/admin";
 import { waitingApplications } from "@/db/queries/applications";
 import { flaggedCount } from "@/db/queries/flagged";
 import { listAudit } from "@/db/queries/audit";
+import { openReportCount } from "@/db/queries/reports";
+import { openRequestCount } from "@/db/queries/requests";
 import { uploadTotals } from "@/db/queries/packs";
 import { waitingTitles } from "@/db/queries/sources";
 import { getCreatorStats, listItemStats, STATS_PAGE } from "@/db/queries/stats";
@@ -29,7 +31,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
   if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
-  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
@@ -40,6 +42,8 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
     owner ? flaggedCount() : 0,
     owner ? downloadTotals() : null,
     owner ? viewTotals() : null,
+    openReportCount(actor),
+    can(actor, "request.manage") ? openRequestCount() : 0,
   ]);
 
   return (
@@ -74,6 +78,21 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
           <Link href="/admin/creators/flagged" className="font-medium underline underline-offset-2">
             Review them
           </Link>
+        </p>
+      )}
+
+      {(reports > 0 || requests > 0) && (
+        <p className="mt-6 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-white/[0.04] px-4 py-3 text-[13.5px] leading-relaxed text-white/80">
+          {reports > 0 && (
+            <Link href="/admin/reports" className="font-medium hover:text-white">
+              {reports === 1 ? "1 open report" : `${reports} open reports`} <span className="text-accent-200 underline underline-offset-2">Open Reports</span>
+            </Link>
+          )}
+          {requests > 0 && (
+            <Link href="/admin/requests" className="font-medium hover:text-white">
+              {requests === 1 ? "1 request in the queue" : `${requests} requests in the queue`} <span className="text-accent-200 underline underline-offset-2">Open Requests</span>
+            </Link>
+          )}
         </p>
       )}
 
