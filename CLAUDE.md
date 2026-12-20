@@ -596,8 +596,10 @@
   - He tests later: ZIP > 4 GB, link expiry, limit reset, flagged approve / reject.
   - Still mock: sponsors = `mock-promos` (Phase 6).
 - **▶ NEXT (20 Dec), in this order:**
-  1. Bugs: GIFs don't play on the site (check the `image-tools` resize, it probably saves a still WebP); recheck the free
-     limit / quota counting (no example given: ask him for one if we can't reproduce it).
+  1. Bugs: ~~GIFs don't play~~ fixed 20 Dec (`06abc0a`, NOT deployed, no migration): previews are still WebP, so published
+     GIFs stream the original from `/api/kit/picture?id=` (`handleKitPicture`, worker.ts + dev route); gallery lazy-loads it
+     over the still + popup, "GIF" tag. Live GIFs to check: resources 86, 87. Next: recheck the free limit / quota counting
+     (no example given: ask him for one if we can't reproduce it).
   2. Owner bypass (unlimited + no gateway); per-kit-type limit + gateway settings in `/admin/gateway`.
   3. Test TMDB in the admin forms.
   4. Phase 6 (requests, reports, sponsors incl. gateway video sponsors, settings) per `docs/roadmap.md`.
