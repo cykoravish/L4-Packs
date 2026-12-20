@@ -169,8 +169,8 @@ function AccountMenu({ user, refresh }: { user: SessionUser; refresh: () => void
 function FreeMeter() {
   const meter = useMeter(true);
   if (!meter) return <div className="mx-1 mt-1 h-[86px] animate-pulse rounded-xl bg-white/[0.03]" />;
-  if (meter.premium) {
-    return <div className="mx-1 mt-1 rounded-xl border border-accent-400/25 bg-accent-400/[0.06] p-2.5 text-[12px] text-accent-200">Premium · unlimited downloads</div>;
+  if (meter.unlimited) {
+    return <div className="mx-1 mt-1 rounded-xl border border-accent-400/25 bg-accent-400/[0.06] p-2.5 text-[12px] text-accent-200">{meter.owner ? "Owner · unlimited downloads, no wait" : "Premium · unlimited downloads"}</div>;
   }
   const freeLimit = meter.limit;
   const left = Math.max(0, freeLimit - meter.used);

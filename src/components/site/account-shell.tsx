@@ -108,7 +108,7 @@ function AccountHeader({ user }: { user: SessionUser }) {
         <div className="min-w-0">
           <h1 className="truncate font-display text-[1.6rem] leading-tight font-bold tracking-[-0.025em]">{user.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-white/45">
-            <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-white/60 uppercase">{m.premium ? "Premium" : "Free plan"}</span>
+            <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-white/60 uppercase">{m.owner ? "Owner" : m.premium ? "Premium" : "Free plan"}</span>
             {role !== "user" && (
               <span className="inline-flex items-center gap-1 rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-accent-300 uppercase">
                 <ShieldCheck className="size-3" />
@@ -124,11 +124,11 @@ function AccountHeader({ user }: { user: SessionUser }) {
           <p className="flex items-baseline justify-between text-[12px] text-white/50">
             Free downloads
             <span className="font-mono text-[11px] text-white/85">
-              {m.premium ? "Unlimited" : `${m.left ?? "…"}/${m.limit} ${thisPeriod[m.period]}`}
+              {m.unlimited ? "Unlimited" : `${m.left ?? "…"}/${m.limit} ${thisPeriod[m.period]}`}
             </span>
           </p>
           <div className="mt-2 flex gap-1" aria-hidden>
-            {meterBars(m.limit, m.premium ? m.limit : (m.left ?? 0)).map((on, i) => (
+            {meterBars(m.limit, m.unlimited ? m.limit : (m.left ?? 0)).map((on, i) => (
               <span key={i} className={cn("h-1.5 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
             ))}
           </div>

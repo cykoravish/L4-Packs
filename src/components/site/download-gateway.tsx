@@ -107,7 +107,7 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
               : "loading";
 
   // Premium ko gateway nahi; baaki ko tab jab admin ne on kiya ho aur sponsor ho (server bhi yahi maanta hai)
-  const gateway = settings.gatewayEnabled && !!promo && !meter?.premium;
+  const gateway = settings.gatewayEnabled && !!promo && !meter?.unlimited;
   const phase: Phase = access !== "ok" ? "waiting" : left > 0 ? "waiting" : stage;
   const waiting = left > 0;
 
@@ -378,15 +378,15 @@ export function DownloadGateway({ pack, clips, promo, settings }: { pack: Gatewa
                   <div className="flex items-baseline justify-between gap-3 text-[13px]">
                     <span className="text-white/70">Free downloads{period}</span>
                     <span className="font-mono text-white">
-                      {meter?.premium ? "Unlimited" : (remaining ?? "…")} {!meter?.premium && <span className="text-white/40">/ {limit} left</span>}
+                      {meter?.unlimited ? "Unlimited" : (remaining ?? "…")} {!meter?.unlimited && <span className="text-white/40">/ {limit} left</span>}
                     </span>
                   </div>
                   <div className="mt-2.5 flex gap-1">
-                    {meterBars(limit, meter?.premium ? limit : (remaining ?? 0)).map((on, i) => (
+                    {meterBars(limit, meter?.unlimited ? limit : (remaining ?? 0)).map((on, i) => (
                       <span key={i} className={cn("h-1.5 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
                     ))}
                   </div>
-                  <p className="mt-2 text-[11.5px] text-white/40">{access === "limit" ? "Premium has no limit." : "This one uses 1, however many clips it has."}</p>
+                  <p className="mt-2 text-[11.5px] text-white/40">{meter?.owner ? "Owner account: no limit, no wait." : access === "limit" ? "Premium has no limit." : "This one uses 1, however many clips it has."}</p>
                 </>
               )}
             </div>

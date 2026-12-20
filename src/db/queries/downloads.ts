@@ -65,6 +65,10 @@ export async function isPremium(_userId: string): Promise<boolean> {
 
 export type Meter = {
   premium: boolean;
+  /** Owner (client, 19 Dec): koi limit nahi, gateway nahi */
+  owner: boolean;
+  /** premium ya owner: na limit, na gateway */
+  unlimited: boolean;
   blocked: boolean;
   used: number;
   limit: number;
@@ -91,10 +95,11 @@ async function isBlocked(userId: string) {
 export async function getMeter(actor: Actor, settings?: DownloadSettings): Promise<Meter> {
   const s = settings ?? (await getDownloadSettingsFresh());
   const [premium, blocked, used] = await Promise.all([isPremium(actor.id), isBlocked(actor.id), freeUsed(actor.id, s)]);
-  return { premium, blocked, used, limit: s.freeLimit, period: s.freePeriod, resetAt: periodWindow(s.freePeriod).reset.toISOString() };
+  const owner = isOwner(actor);
+  return { premium, owner, unlimited: premium || owner, blocked, used, limit: s.freeLimit, period: s.freePeriod, resetAt: periodWindow(s.freePeriod).reset.toISOString() };
 }
 
-const canStill = (m: Meter) => m.premium || m.used < m.limit;
+const canStill = (m: Meter) => m.unlimited || m.used < m.limit;
 
 /* ---------------- Pack download: pass → link ---------------- */
 
@@ -158,7 +163,7 @@ export async function startPass(actor: Actor, packId: number, rawClips: unknown)
   if (!canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
 
   const { env } = await getCloudflareContext({ async: true });
-  const wait = meter.premium ? 0 : gatewaySeconds(settings);
+  const wait = meter.unlimited ? 0 : gatewaySeconds(settings);
   const pass: Pass = { u: actor.id, p: pack.id, c: clips, at: Date.now(), w: wait, id: crypto.randomUUID() };
   return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait, meter };
 }
@@ -190,8 +195,15 @@ export async function redeemPass(actor: Actor, token: unknown, ipHash: string): 
     // Pass milne aur click ke beech doosre tab se limit bhar gayi ho
     if (!canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
     const clipCount = pass.c ? (unpackNumbers(pass.c)?.length ?? null) : null;
-    await recordDownload({ kind: "pack", id: pack.id }, actor.id, ipHash, { clips: clipCount, clipList: pass.c, passId: pass.id, free: !meter.premium });
-    if (!meter.premium) meter.used += 1;
+    const free = !meter.unlimited;
+    const limit = free ? { max: meter.limit, from: periodWindow(settings.freePeriod).from } : null;
+    const added = await recordDownload({ kind: "pack", id: pack.id }, actor.id, ipHash, { clips: clipCount, clipList: pass.c, passId: pass.id, free, limit });
+    if (added) {
+      if (free) meter.used += 1;
+    } else if (!(await db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(pass.id).first())) {
+      // Doosre tab ne isi pal aakhri free download le liya (wahi pass dobara dabaya ho toh row mil jaati, link de do)
+      return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter: { ...meter, used: Math.max(meter.used, meter.limit) } };
+    }
   }
 
   if (pack.host !== "r2") return { ok: true, url: pack.external_url!, external: true, meter };

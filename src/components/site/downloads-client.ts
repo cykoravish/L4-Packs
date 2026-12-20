@@ -10,7 +10,7 @@ import { useSiteData } from "./site-data";
  * Pages static hain, isliye yeh sab login ke baad browser khud laata hai. Ek hi baar fetch, sab components share karte.
  */
 
-export type Meter = { premium: boolean; blocked: boolean; used: number; limit: number; period: "day" | "week" | "month"; resetAt: string };
+export type Meter = { premium: boolean; owner: boolean; unlimited: boolean; blocked: boolean; used: number; limit: number; period: "day" | "week" | "month"; resetAt: string };
 
 /* ---------------- Chhota store ---------------- */
 
@@ -38,6 +38,8 @@ function store<T>(load: () => Promise<T>) {
       emit();
     },
     refresh,
+    /** Taaza laao, par ek saath kai components bulaayein toh ek hi request */
+    fresh: () => loading ?? refresh(),
     ensure: () => (value === undefined && !loading ? refresh() : loading),
     subscribe(f: () => void) {
       subs.add(f);
@@ -55,11 +57,19 @@ const getJson = async <T>(url: string): Promise<T> => {
 
 const meterStore = store(async () => (await getJson<{ meter: Meter | null }>("/api/download/meter")).meter);
 
-/** Login ho toh meter (null = abhi aa raha / guest). `enabled`: session pata chalne ke baad hi fetch. */
+/**
+ * Login ho toh meter (null = abhi aa raha / guest). `enabled`: session pata chalne ke baad hi fetch.
+ * Har baar dikhne pe taaza (menu khula, account page, tab pe wapas aaye): doosre tab ka download ya raat ka refill
+ * purani ginti na dikhaye. Pehle sirf page load pe ek baar aata tha (client, 19 Dec: "counting galat lagti hai").
+ */
 export function useMeter(enabled: boolean) {
   const meter = useSyncExternalStore(meterStore.subscribe, meterStore.get, () => undefined);
   useEffect(() => {
-    if (enabled) meterStore.ensure();
+    if (!enabled) return;
+    meterStore.fresh();
+    const onVis = () => document.visibilityState === "visible" && meterStore.fresh();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, [enabled]);
   return enabled ? (meter ?? null) : null;
 }
@@ -163,6 +173,8 @@ export function useMeterView(enabled: boolean) {
   return {
     loading: !meter,
     premium: !!meter?.premium,
+    owner: !!meter?.owner,
+    unlimited: !!meter?.unlimited,
     blocked: !!meter?.blocked,
     limit: meter?.limit ?? freeLimit,
     period: meter?.period ?? freePeriod,

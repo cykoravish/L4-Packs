@@ -20,11 +20,20 @@ export type StatItem = { kind: "pack" | "resource"; id: number };
  * poora pack ho, chune clips ka ZIP ya ek clip (client). `ipHash`: IP ka HMAC, asli IP nahi.
  * `passId`: wahi pass dobara aaye (download ruka, phir click) toh kuch nahi likhta. `free`: free limit mein gina jaaye.
  */
-export async function recordDownload(item: StatItem, userId: string, ipHash: string, opts: { clips?: number | null; clipList?: string | null; passId?: string | null; free?: boolean } = {}) {
+/**
+ * `limit`: free download tabhi likho jab is period mein (`from` ke baad) `max` se kam free downloads hon. Check aur likhna
+ * ek hi SQL mein, isliye do tab ek saath dabayein toh bhi limit paar nahi hoti. Jawab: row likhi gayi ya nahi.
+ */
+export async function recordDownload(
+  item: StatItem,
+  userId: string,
+  ipHash: string,
+  opts: { clips?: number | null; clipList?: string | null; passId?: string | null; free?: boolean; limit?: { max: number; from: string } | null } = {},
+): Promise<boolean> {
   const clips = opts.clips ?? null;
   const db = await getDb();
   const table = item.kind === "pack" ? "pack_downloads (pack_id" : "resource_downloads (resource_id";
-  await db.batch([
+  const [inserted] = await db.batch([
     db
       .prepare(
         `INSERT INTO download_events (item_kind, item_id, creator_id, user_id, clips, ip_hash, valid, reason, flagged, day, pass_id, free, clip_list)
@@ -40,10 +49,11 @@ export async function recordDownload(item: StatItem, userId: string, ipHash: str
            FROM (SELECT uploaded_by FROM packs WHERE ?1 = 'pack' AND id = ?2
                  UNION ALL SELECT uploaded_by FROM resources WHERE ?1 = 'resource' AND id = ?2) AS i
            LEFT JOIN users u ON u.id = ?3) AS x
-         -- "WHERE true": INSERT … SELECT ke saath ON CONFLICT ho toh SQLite ko yeh chahiye
-         WHERE true ON CONFLICT (pass_id) WHERE pass_id IS NOT NULL DO NOTHING`,
+         -- WHERE zaroori bhi hai: INSERT … SELECT ke saath ON CONFLICT ho toh SQLite ko WHERE chahiye
+         WHERE ?11 IS NULL OR (SELECT count(*) FROM download_events f WHERE f.user_id = ?3 AND f.free = 1 AND f.created_at >= ?12) < ?11
+         ON CONFLICT (pass_id) WHERE pass_id IS NOT NULL DO NOTHING`,
       )
-      .bind(item.kind, item.id, userId, clips, ipHash, statsDay(), IP_LIMIT, opts.passId ?? null, opts.free ? 1 : 0, opts.clipList ?? null),
+      .bind(item.kind, item.id, userId, clips, ipHash, statsDay(), IP_LIMIT, opts.passId ?? null, opts.free ? 1 : 0, opts.clipList ?? null, opts.limit?.max ?? null, opts.limit?.from ?? null),
     // Upar wali row hi (last_insert_rowid: batch ek hi connection pe chalta hai). Item na mila ya pass pehle gina ja chuka:
     // upar kuch nahi likha (changes() = 0), toh yahan bhi nahi (warna last_insert_rowid purani row ki hoti).
     db.prepare(
@@ -52,6 +62,7 @@ export async function recordDownload(item: StatItem, userId: string, ipHash: str
        ON CONFLICT DO UPDATE SET downloads = downloads + 1, valid = valid + excluded.valid`,
     ).bind(item.kind),
   ]);
+  return (inserted.meta.changes ?? 0) > 0;
 }
 
 /** Ek view gino. Bots aur ek hi browser ke baar-baar khol ne ko bulane wala (Phase 4) chhaante. */

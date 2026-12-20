@@ -133,8 +133,8 @@ export function ProfileView() {
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3">
-        {m.premium ? (
-          <Stat label="Downloads" value="Unlimited" note="Premium" />
+        {m.unlimited ? (
+          <Stat label="Downloads" value="Unlimited" note={m.owner ? "Owner account" : "Premium"} />
         ) : (
           <Stat label={`Free downloads left ${thisPeriod[m.period]}`} value={`${m.left ?? "…"} of ${m.limit}`} note={resetText[m.period].replace(" IST", "")} />
         )}
@@ -327,7 +327,7 @@ export function SubscriptionView() {
     <div className="space-y-5">
       <PageTitle title="Subscription" text="Your plan, your limits and your payments." />
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Current plan: Free" text="Everything you need to start editing.">
+        <Panel title={m.owner ? "Current plan: Owner" : "Current plan: Free"} text={m.owner ? "As the owner you have no limit and no wait." : "Everything you need to start editing."}>
           <div className="flex gap-1" aria-hidden>
             {meterBars(freeLimit, left).map((on, i) => (
               <span key={i} className={cn("h-2 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
