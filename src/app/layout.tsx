@@ -73,6 +73,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // Announcement patti ka inline script paint se pehle data-announce-off laga sakta hai (site/announcement.tsx)
+      suppressHydrationWarning
       className={`${bricolage.variable} ${geist.variable} ${geistMono.variable} antialiased`}
     >
       <head>

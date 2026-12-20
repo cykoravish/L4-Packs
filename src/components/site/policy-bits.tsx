@@ -1,6 +1,7 @@
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { operator } from "@/lib/business";
-import { emails } from "./site-nav";
+import { getSiteSettings } from "@/db/queries/site-settings";
+import type { EmailKey } from "@/lib/site-settings";
 
 // Policy pages ke text ke andar ke links
 
@@ -12,7 +13,9 @@ export function PolicyLink({ href, children }: { href: string; children: React.R
   );
 }
 
-export function Email({ to }: { to: keyof typeof emails }) {
+/** Policy text ka email (admin → Settings). Server component */
+export async function Email({ to }: { to: EmailKey }) {
+  const { emails } = await getSiteSettings();
   return (
     <a href={`mailto:${emails[to]}`} className="text-white underline underline-offset-2 hover:text-accent-200">
       {emails[to]}

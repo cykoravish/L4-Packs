@@ -11,6 +11,7 @@ import { addDays, statsDay } from "@/lib/stats-rules";
 import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
 import { getDownloadSettingsFresh } from "./downloads";
+import { getSiteSettings } from "./site-settings";
 import { parseDbTime } from "../types";
 
 /**
@@ -345,8 +346,8 @@ export const getHomeFeatured = unstable_cache(
 export const getDownloadSettings = unstable_cache(getDownloadSettingsFresh, ["download-settings-v1"], { tags: [CATALOG_TAG], revalidate: 3600 });
 
 export async function getSiteNav(): Promise<SiteNav> {
-  const [{ categories, kits }, downloads] = await Promise.all([getCatalog(), getDownloadSettings()]);
-  return { categories, kits, downloads };
+  const [{ categories, kits }, downloads, site] = await Promise.all([getCatalog(), getDownloadSettings(), getSiteSettings()]);
+  return { categories, kits, downloads, site, today: statsDay() };
 }
 
 /** Separate clip pack ke clips (clip library + download page). Pack ke saath hi cache, admin change pe naye */

@@ -3,7 +3,7 @@ import { CopyEmail } from "@/components/site/copy-email";
 import { CopyrightNotice } from "@/components/site/copyright-notice";
 import { LegalPage } from "@/components/site/info";
 import { operatorLine, PolicyLink } from "@/components/site/policy-bits";
-import { emails } from "@/components/site/site-nav";
+import { getSiteSettings } from "@/db/queries/site-settings";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -13,7 +13,8 @@ export const metadata: Metadata = pageMeta({
 });
 
 /** Notice form (admin Reports + email) ya dmca@ pe email (Email Routing, client ke Gmail pe forward) */
-export default function DmcaPage() {
+export default async function DmcaPage() {
+  const { emails } = await getSiteSettings();
   return (
     <LegalPage
       title="DMCA and Copyright Policy"

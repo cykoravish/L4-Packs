@@ -1,4 +1,5 @@
 import type { DownloadSettings } from "./download-rules";
+import type { SiteSettings } from "./site-settings";
 import type { Resource } from "./kit-pages";
 
 /**
@@ -166,7 +167,8 @@ export type Catalog = {
 
 /** Header / footer / mobile menu ko jitna chahiye (har page ke HTML mein jaata hai, isliye chhota) */
 /** Header / footer / cards + download settings (free meter, Premium texts): SiteShell se har client component tak */
-export type SiteNav = { categories: Category[]; kits: Resource[]; downloads: DownloadSettings };
+/** `site`: announcement, social links, emails (admin → Settings). `today`: IST din (announcement ki end date ke liye) */
+export type SiteNav = { categories: Category[]; kits: Resource[]; downloads: DownloadSettings; site: SiteSettings; today: string };
 
 export const characterSlug = (name: string) =>
   name

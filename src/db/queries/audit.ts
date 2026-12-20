@@ -90,6 +90,7 @@ function targetHref(r: AuditRow) {
   if ((r.target_type === "pack" || r.target_type === "resource") && r.action !== "content.purge" && /^\d+$/.test(r.target_id)) return `/admin/content/${r.target_type === "pack" ? "pack" : "kit"}-${r.target_id}`;
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
   if (r.target_id === "downloads") return "/admin/gateway";
+  if (r.target_type === "settings") return r.target_id === "site" ? "/admin/settings" : r.target_id === "downloads" ? "/admin/gateway" : null;
   if (r.target_type === "sponsor") return r.action === "sponsor.delete" || r.target_id.endsWith("-new") ? "/admin/sponsors" : `/admin/sponsors/${r.target_id}`;
   if (r.target_type === "report") return r.action === "report.delete" ? null : `/admin/reports?q=${encodeURIComponent(r.target_label.replace(/ \(.*\)$/, ""))}&status=all`;
   if (r.target_type === "request") return r.action === "request.delete" ? null : `/admin/requests?q=${encodeURIComponent(r.target_label.replace(/ \(.*\)$/, ""))}&status=all`;
@@ -171,6 +172,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };
   if (action === "download.block") return { text: "turned off downloads for", note: typeof d.reason === "string" ? d.reason : null };
   if (action === "download.unblock") return { text: "turned downloads back on for", note: null };
+  if (action === "settings.site") return { text: "changed the site settings:", note: [String(d.section), d.on === true ? "On" : d.on === false ? "Off" : null].filter(Boolean).join(". ") };
   if (action === "settings.downloads") return { text: "changed the", note: `Gateway ${d.gateway} · ${d.free}` };
   if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
   if (action === "category.order") return { text: "changed the order of", note: null };

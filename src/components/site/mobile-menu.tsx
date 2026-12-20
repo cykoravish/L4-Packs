@@ -1,14 +1,15 @@
 "use client";
 
-import { useSiteData } from "./site-data";
+import { useSiteData, useSocial } from "./site-data";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ChevronRight, Gem, Menu, Search, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
-import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";
+import { DiscordIcon } from "@/components/ui/brand-icons";
 import { cn, openSearch } from "@/lib/utils";
-import { companyLinks, discordExternal, discordHref, discoverLinks, social } from "./site-nav";
+import { companyLinks, discoverLinks } from "./site-nav";
+import { SocialLinks } from "./social-links";
 
 /**
  * lg se neeche ka menu: header ke neeche poori height ki sheet (search, Premium, categories,
@@ -19,7 +20,8 @@ import { companyLinks, discordExternal, discordHref, discoverLinks, social } fro
  */
 export function MobileMenu({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
-  const { categories, kits: resources } = useSiteData();
+  const { categories, kits: resources, site } = useSiteData();
+  const { discordLink } = useSocial();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -124,22 +126,14 @@ export function MobileMenu({ pathname }: { pathname: string }) {
 
         <div className="flex gap-2">
           <Link
-            href={discordHref}
-            {...(discordExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+            href={discordLink.href}
+            {...(discordLink.external ? { target: "_blank", rel: "noreferrer" } : {})}
             className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#5865f2] text-[13.5px] font-semibold text-white"
           >
             <DiscordIcon className="size-4" />
             Join the Discord
           </Link>
-          <a
-            href={social.instagram}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="L4 on Instagram"
-            className="grid size-11 place-items-center rounded-xl border border-white/10 text-white/70"
-          >
-            <InstagramIcon className="size-4" />
-          </a>
+          <SocialLinks social={site.social} className="size-11 shrink-0 rounded-xl border border-white/10 text-white/70" />
         </div>
 
         <nav aria-label="About L4" className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-white/50">

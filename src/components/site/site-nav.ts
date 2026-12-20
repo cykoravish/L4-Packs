@@ -7,13 +7,7 @@ import { Gem, History, Settings, Upload, UserRound } from "lucide-react";
 
 export type NavLink = { label: string; href: string; note?: string };
 
-/** Official links. Discord invite abhi client se lena hai: tab tak Support page ka Discord section. */
-export const social = {
-  instagram: "https://www.instagram.com/l4scenepacks/",
-  discord: null as string | null,
-};
-export const discordHref = social.discord ?? "/support#discord";
-export const discordExternal = social.discord !== null;
+// Social links, Discord invite aur emails: admin → Settings (lib/site-settings.ts, useSocial / getSiteSettings)
 
 /** Browse dropdown ka "Discover" hissa */
 export const discoverLinks: NavLink[] = [
@@ -52,10 +46,3 @@ export const accountLinks: (NavLink & { key: "profile" | "downloads" | "uploads"
 /** Account links ke icons (user menu + account pages ka nav) */
 export const accountIcons = { profile: UserRound, downloads: History, uploads: Upload, subscription: Gem, settings: Settings };
 
-/** Official emails (Cloudflare Email Routing → client ka Gmail, 3 Dec) */
-export const emails = {
-  support: "support@l4packs.com",
-  contact: "contact@l4packs.com",
-  // 13 Dec: copyright notices ke liye alag address (client point 18)
-  dmca: "dmca@l4packs.com",
-};

@@ -509,6 +509,12 @@ html:has(.cfm-sheet) { overflow: hidden; }
 .legal-body li::marker { color: rgb(195 239 46 / 0.7); }
 .legal-body strong { color: rgb(255 255 255 / 0.85); font-weight: 600; }
 
+/* ---------- Announcement patti (Phase 6, admin → Settings) ---------- */
+/* Fixed header ke theek neeche, page ke saath scroll (sticky toolbars top-14 pe hi rehte hain). main utna neeche khisakta hai. */
+.cf-announce { position: absolute; top: 3.5rem; inset-inline: 0; z-index: 40; height: 2.25rem; }
+html:not([data-announce-off]) body:has(.cf-announce) main.site-main { padding-top: 2.25rem; }
+html[data-announce-off] .cf-announce { display: none; }
+
 /* ---------- Admin panel (Phase 1) ---------- */
 /* Phone / tablet ka menu: native <dialog>, left se slide */
 .adm-drawer {

@@ -3,7 +3,7 @@ import { ArrowRight, BarChart3, Check, Megaphone, MousePointerClick, Power } fro
 import { PageHeader } from "@/components/site/page-header";
 import { InfoSection } from "@/components/site/info";
 import { AdInquiry } from "@/components/site/ad-inquiry";
-import { emails } from "@/components/site/site-nav";
+import { getSiteSettings } from "@/db/queries/site-settings";
 import { audienceStats } from "@/lib/site-stats";
 import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
@@ -23,6 +23,7 @@ export const metadata: Metadata = pageMeta({
 export const revalidate = 3600;
 
 export default async function AdvertisePage() {
+  const { emails } = await getSiteSettings();
   const stats = audienceStats(await getCatalog());
 
   return (

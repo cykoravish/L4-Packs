@@ -7,7 +7,8 @@ import { ContactForm } from "@/components/site/contact-form";
 import { InfoSection } from "@/components/site/info";
 import { operatorLine } from "@/components/site/policy-bits";
 import { CopyEmail } from "@/components/site/copy-email";
-import { discordExternal, discordHref, emails } from "@/components/site/site-nav";
+import { getSiteSettings } from "@/db/queries/site-settings";
+import { discordLink } from "@/lib/site-settings";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -21,7 +22,9 @@ export const metadata: Metadata = pageMeta({
  * Anchors (#message, #support, #business, #partnerships, #creators) doosre pages se link hote hain.
  * 17 Dec: asli contact form + kaun chalata hai (client: phone aur ghar ka address public nahi).
  */
-export default function ContactPage() {
+export default async function ContactPage() {
+  const { emails, social } = await getSiteSettings();
+  const discord = discordLink(social);
   return (
     <div className="pt-14">
       <PageHeader
@@ -87,12 +90,12 @@ export default function ContactPage() {
               Requests, drop pings and quick help from the team and other editors.
             </p>
             <Link
-              href={discordHref}
-              {...(discordExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+              href={discord.href}
+              {...(discord.external ? { target: "_blank", rel: "noreferrer" } : {})}
               className="mt-auto inline-flex h-9 w-fit items-center gap-2 rounded-xl bg-[#5865f2] px-3.5 text-[12.5px] font-semibold text-white"
             >
               <DiscordIcon className="size-4" />
-              {discordExternal ? "Join the Discord" : "Invite link coming soon"}
+              {discord.external ? "Join the Discord" : "Invite link coming soon"}
             </Link>
           </article>
         </div>

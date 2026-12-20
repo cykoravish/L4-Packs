@@ -1,8 +1,10 @@
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Logo } from "@/components/ui/logo";
-import { DiscordIcon, InstagramIcon } from "@/components/ui/brand-icons";
+import { DiscordIcon } from "@/components/ui/brand-icons";
+import { discordLink } from "@/lib/site-settings";
 import { getSiteNav } from "@/db/queries/site";
-import { companyLinks, discordExternal, discordHref, discoverLinks, legalLinks, social, type NavLink } from "./site-nav";
+import { companyLinks, discoverLinks, legalLinks, type NavLink } from "./site-nav";
+import { SocialLinks } from "./social-links";
 
 /**
  * Site footer (12 Dec, client point 11: "organised, not too big").
@@ -11,7 +13,8 @@ import { companyLinks, discordExternal, discordHref, discoverLinks, legalLinks, 
  * Pack page ka download dock neeche fixed hota hai, isliye footer ke neeche thodi jagah (pb-16).
  */
 export async function SiteFooter() {
-  const { categories, kits: resources } = await getSiteNav();
+  const { categories, kits: resources, site } = await getSiteNav();
+  const discord = discordLink(site.social);
   const packs: NavLink[] = categories.map((c) => ({ label: c.plural, href: c.href }));
   const kit: NavLink[] = [{ label: "Overview", href: "/resources" }, ...resources.map((r) => ({ label: r.label, href: r.href }))];
   const discover: NavLink[] = [...discoverLinks, { label: "Request a pack", href: "/request" }];
@@ -26,22 +29,14 @@ export async function SiteFooter() {
           </p>
           <div className="mt-5 flex items-center gap-2">
             <Link
-              href={discordHref}
-              {...(discordExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+              href={discord.href}
+              {...(discord.external ? { target: "_blank", rel: "noreferrer" } : {})}
               className="flex h-9 items-center gap-2 rounded-xl border border-[#5865f2]/40 bg-[#5865f2]/12 px-3.5 text-[12.5px] font-medium text-[#c3c8ff] transition-colors hover:bg-[#5865f2]/25 hover:text-white"
             >
               <DiscordIcon className="size-4" />
               Join the Discord
             </Link>
-            <a
-              href={social.instagram}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="L4 on Instagram"
-              className="grid size-9 place-items-center rounded-xl border border-white/10 text-white/55 transition-colors hover:border-white/25 hover:text-white"
-            >
-              <InstagramIcon className="size-4" />
-            </a>
+            <SocialLinks social={site.social} className="size-9 rounded-xl border border-white/10 text-white/55 transition-colors hover:border-white/25 hover:text-white" />
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 import { kitDownload, redeemPass, startKitPass, startPass } from "@/db/queries/downloads";
 import { getActor } from "@/lib/guard";
 import { isActive } from "@/lib/permissions";
-import { ipHash, json, readJson, sameOrigin } from "@/lib/site-api";
+import { ipHash, json, maintenanceBlock, readJson, sameOrigin } from "@/lib/site-api";
 
 /**
  * Download page aur kit buttons yahan aate hain (Phase 5):
@@ -12,6 +12,8 @@ import { ipHash, json, readJson, sameOrigin } from "@/lib/site-api";
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ ok: false, code: "forbidden", message: "Open the download from l4packs.com." }, 403);
+  const paused = await maintenanceBlock();
+  if (paused) return paused;
   const actor = await getActor();
   if (!actor) return json({ ok: false, code: "login", message: "Log in with Discord to download." }, 401);
   if (!isActive(actor)) return json({ ok: false, code: "suspended", message: "Your account is suspended, so downloads are off for now." }, 403);

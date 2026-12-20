@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/site/page-header";
 import { Faq, InfoSection } from "@/components/site/info";
 import { PolicyLink } from "@/components/site/policy-bits";
 import { CompareTable, DownloadPaths, type PlanRow } from "@/components/site/premium-bits";
-import { discordExternal, discordHref } from "@/components/site/site-nav";
+import { getSiteSettings } from "@/db/queries/site-settings";
+import { discordLink } from "@/lib/site-settings";
 import { premiumPlan } from "@/lib/business";
 import { getDownloadSettings } from "@/db/queries/site";
 import { perPeriod } from "@/lib/download-rules";
@@ -26,6 +27,7 @@ export const metadata: Metadata = pageMeta({
 export const revalidate = 3600;
 
 export default async function PremiumPage() {
+  const discord = discordLink((await getSiteSettings()).social);
   const { freeLimit, countdownSeconds, freePeriod, gatewayEnabled } = await getDownloadSettings();
   const per = perPeriod[freePeriod];
 
@@ -75,8 +77,8 @@ export default async function PremiumPage() {
               Compare plans <ArrowRight className="size-4" />
             </a>
             <Link
-              href={discordHref}
-              {...(discordExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+              href={discord.href}
+              {...(discord.external ? { target: "_blank", rel: "noreferrer" } : {})}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-[13.5px] text-white/80 hover:border-white/25 hover:text-white"
             >
               <DiscordIcon className="size-4" />

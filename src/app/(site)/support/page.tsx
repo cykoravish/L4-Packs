@@ -5,7 +5,8 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { PageHeader } from "@/components/site/page-header";
 import { InfoSection } from "@/components/site/info";
 import { ShareSite } from "@/components/site/share-site";
-import { discordExternal, discordHref } from "@/components/site/site-nav";
+import { getSiteSettings } from "@/db/queries/site-settings";
+import { discordLink } from "@/lib/site-settings";
 import { pageMeta } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,8 @@ export const metadata: Metadata = pageMeta({
  * /support (12 Dec, client point 7): L4 ki madad ke tareeke. Donations / payments NAHI (client).
  * `#discord` anchor zaroori hai: Discord invite milne tak saare Discord buttons yahin aate hain.
  */
-export default function SupportPage() {
+export default async function SupportPage() {
+  const discord = discordLink((await getSiteSettings()).social);
   return (
     <div className="pt-14">
       <PageHeader
@@ -47,12 +49,12 @@ export default function SupportPage() {
           </Way>
           <Way n={4} id="discord" icon={<DiscordIcon />} title="Join the Discord" text="Request packs, get pinged when they drop, share your edits and help shape what we cut next." highlight className="xl:col-span-2">
             <Link
-              href={discordHref}
-              {...(discordExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+              href={discord.href}
+              {...(discord.external ? { target: "_blank", rel: "noreferrer" } : {})}
               className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#5865f2] px-3.5 text-[12.5px] font-semibold text-white"
             >
               <DiscordIcon className="size-4" />
-              {discordExternal ? "Join the Discord" : "Invite link coming soon"}
+              {discord.external ? "Join the Discord" : "Invite link coming soon"}
             </Link>
           </Way>
           <Way n={5} className="md:col-span-2 xl:col-span-1" icon={<Megaphone />} title="Promotions and partnerships" text="Run a brand, an app or a channel editors would love? Sponsorships keep L4 free for everyone.">

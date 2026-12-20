@@ -2,7 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { addCopyrightNotice, addProblemReport, type NoticeSaved } from "@/db/queries/reports";
 import { ActionError, getActor } from "@/lib/guard";
 import { isActive } from "@/lib/permissions";
-import { ipHash, json, readJson, sameOrigin } from "@/lib/site-api";
+import { ipHash, json, maintenanceBlock, readJson, sameOrigin } from "@/lib/site-api";
 
 /**
  * POST { kind: "problem" } = pack page ka "Report a problem", { kind: "copyright" } = /dmca ka notice.
@@ -10,6 +10,8 @@ import { ipHash, json, readJson, sameOrigin } from "@/lib/site-api";
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ ok: false, message: "Open this from l4packs.com." }, 403);
+  const paused = await maintenanceBlock();
+  if (paused) return paused;
   const body = await readJson(req);
   // Bot ko bhi "ok": use pata na chale ki pakda gaya
   if (body.company) return json({ ok: true });

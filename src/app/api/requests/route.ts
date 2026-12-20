@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import { addRequest, myRequestState, REQUESTS_TAG, setVote } from "@/db/queries/requests";
 import { ActionError, getActor } from "@/lib/guard";
 import { isActive } from "@/lib/permissions";
-import { json, readJson, sameOrigin } from "@/lib/site-api";
+import { json, maintenanceBlock, readJson, sameOrigin } from "@/lib/site-api";
 
 /**
  * /request page (Phase 6): GET = member ke +1 aur apni requests, POST { action: "add" | "vote" }.
@@ -15,6 +15,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ ok: false, message: "Open this from l4packs.com." }, 403);
+  const paused = await maintenanceBlock();
+  if (paused) return paused;
   const actor = await getActor();
   if (!actor) return json({ ok: false, code: "login", message: "Log in with Discord to request or vote." }, 401);
   if (!isActive(actor)) return json({ ok: false, code: "suspended", message: "Your account is suspended right now." }, 403);

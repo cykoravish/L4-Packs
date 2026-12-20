@@ -8,9 +8,8 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserMenu } from "@/components/layout/user-menu";
 import { cn, openSearch } from "@/lib/utils";
 import { MobileMenu } from "./mobile-menu";
-import { useSiteData } from "./site-data";
+import { useSiteData, useSocial } from "./site-data";
 import { BrowsePanel, KitPanel, NavDropdown } from "./nav-menus";
-import { discordExternal, discordHref } from "./site-nav";
 
 const browsePaths = ["/trending", "/new", "/packs", "/creators", "/source/", "/pack/"];
 const kitPaths = ["/resources", "/music", "/sfx", "/voice-lines", "/pictures", "/tutorials"];
@@ -23,6 +22,7 @@ const kitPaths = ["/resources", "/music", "/sfx", "/voice-lines", "/pictures", "
 export function SiteHeader() {
   const pathname = usePathname();
   const { categories } = useSiteData();
+  const { discordLink } = useSocial();
   const inBrowse =
     categories.some((c) => pathname === c.href) || browsePaths.some((p) => pathname.startsWith(p) && p !== "/new");
 
@@ -64,8 +64,8 @@ export function SiteHeader() {
             </kbd>
           </button>
           <Link
-            href={discordHref}
-            {...(discordExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+            href={discordLink.href}
+            {...(discordLink.external ? { target: "_blank", rel: "noreferrer" } : {})}
             aria-label="L4 Discord community"
             title="Discord community"
             className="hidden size-9 place-items-center rounded-xl text-white/65 transition-colors hover:bg-[#5865f2]/15 hover:text-[#8f98ff] sm:grid"
