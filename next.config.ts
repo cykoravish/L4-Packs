@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // cacheComponents band hai: Cloudflare (OpenNext) pe abhi hang hota hai (opennextjs-cloudflare PR #1318).
   // Iski jagah purana model: unstable_cache + `revalidate` (ISR). partialPrefetching bhi isi pe depend karta tha.
   reactCompiler: true,
+  // Build mein static pages sirf 2 workers banayein: har worker apna workerd (local D1) chalata hai,
+  // 7 workers pe 8 GB laptop ki RAM khatam ho gayi thi (21 Dec deploy, out of memory).
+  experimental: { cpus: 2 },
   // /lab (redesign concepts) 11 Dec ko hat gaya, naya design ab asli pages pe hai.
   // Client ko bheje gaye purane links naye pages pe jaayein.
   async redirects() {
