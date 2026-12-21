@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { pickServer, toggleStaffLog } from "@/app/admin/discord/actions";
+import { pickServer, toggleDiscord, toggleStaffLog } from "@/app/admin/discord/actions";
+import type { DiscordSwitch as SwitchKey } from "@/db/queries/discord";
 import { input } from "@/components/site/form-bits";
 import { primaryBtn } from "@/components/site/button-styles";
 import type { ActionResult } from "@/lib/admin-action";
@@ -77,7 +78,16 @@ export function ServerPicker({ guilds, current }: { guilds: { id: string; name: 
   );
 }
 
-export function StaffLogSwitch({ on, disabled }: { on: boolean; disabled?: boolean }) {
+export const StaffLogSwitch = ({ on, disabled }: { on: boolean; disabled?: boolean }) => (
+  <SwitchRow label="Post admin panel changes to #staff-log" on={on} disabled={disabled} toggle={(next) => toggleStaffLog(next)} />
+);
+
+/** D2 ke switches: join on login, roles from the website, new title posts */
+export const DiscordSwitch = ({ name, label, on, disabled }: { name: SwitchKey; label: string; on: boolean; disabled?: boolean }) => (
+  <SwitchRow label={label} on={on} disabled={disabled} toggle={(next) => toggleDiscord(name, next)} />
+);
+
+function SwitchRow({ label, on, disabled, toggle }: { label: string; on: boolean; disabled?: boolean; toggle: (next: boolean) => Promise<ActionResult> }) {
   const { state, run } = useRun();
   return (
     <div className="grid gap-2">
@@ -86,10 +96,10 @@ export function StaffLogSwitch({ on, disabled }: { on: boolean; disabled?: boole
         role="switch"
         aria-checked={on}
         disabled={disabled || state.busy}
-        onClick={() => run(() => toggleStaffLog(!on))}
+        onClick={() => run(() => toggle(!on))}
         className="flex min-h-11 w-full items-center justify-between gap-4 text-left text-[13.5px] text-white/85 disabled:opacity-50"
       >
-        <span>Post admin panel changes to #staff-log</span>
+        <span>{label}</span>
         <span aria-hidden className={cn("relative h-6 w-10 shrink-0 rounded-full transition-colors", on ? "bg-accent-400" : "bg-white/15")}>
           <span className={cn("absolute top-0.5 left-0.5 size-5 rounded-full transition-transform duration-200", on ? "translate-x-4 bg-[#0b0c0d]" : "bg-white")} />
         </span>

@@ -14,9 +14,17 @@ export type DiscordSettings = {
   logCursor: number;
   /** #welcome mein ping picker wala message */
   pingMessage: { channelId: string; messageId: string } | null;
+  /** D2: website login pe server join (member ki marzi se, login card ka checkbox + Discord ki screen) */
+  autoJoin: boolean;
+  /** D2: website ke role / permissions se Discord roles (Member, Creator, Staff, Premium, category creator) */
+  roleSync: boolean;
+  /** D2: naya title site pe aaye toh #new-sources mein post */
+  announce: boolean;
+  /** Category creator roles ("Anime creator"…): category id → role id. Khaali = nahi banaye */
+  categoryRoles: Record<string, string>;
 };
 
-export const defaultDiscordSettings: DiscordSettings = { guildId: null, guildName: null, roles: {}, channels: {}, staffLog: false, logCursor: 0, pingMessage: null };
+export const defaultDiscordSettings: DiscordSettings = { guildId: null, guildName: null, roles: {}, channels: {}, staffLog: false, logCursor: 0, pingMessage: null, autoJoin: false, roleSync: false, announce: false, categoryRoles: {} };
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,22}$/.test(v) ? v : null);
 
@@ -42,6 +50,10 @@ export function parseDiscordSettings(raw: unknown): DiscordSettings {
     staffLog: r.staffLog === true,
     logCursor: Number.isSafeInteger(r.logCursor) ? (r.logCursor as number) : 0,
     pingMessage: ping,
+    autoJoin: r.autoJoin === true,
+    roleSync: r.roleSync === true,
+    announce: r.announce === true,
+    categoryRoles: <Record<string, string>>pickIds(r.categoryRoles, Object.keys((r.categoryRoles && typeof r.categoryRoles === "object" ? r.categoryRoles : {}) as object).filter((k) => /^[a-z0-9-]{1,30}$/.test(k))),
   };
 }
 

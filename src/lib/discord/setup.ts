@@ -5,6 +5,7 @@
 import { bits, ZERO, CHANNEL_CATEGORY, CHANNEL_TEXT, discordApi, P, type DAutoModRule, type DChannel, type DGuild, type DiscordEnv, type DRole } from "./api";
 import { blueprintChannels, blueprintRoles, type Access, type ChannelKey, type RoleKey } from "./blueprint";
 import { commandList } from "./commands";
+import { categoryRoleNames } from "./roles";
 import type { DiscordSettings } from "./settings";
 
 type Overwrite = { id: string; type: 0 | 1; allow: string; deny: string };
@@ -87,6 +88,27 @@ export async function setupServer(env: DiscordEnv & { DISCORD_CLIENT_ID: string 
   return { roles: roleIds, channels: channelIds, created, found };
 }
 
+/**
+ * Category creator roles (D2): "Anime creator", "Movies creator"… Website pe jis category ki upload permission hai, wahi role.
+ * Jo hai (saved id ya same naam) use rakho, baaki banao: 1 + max 10 calls.
+ */
+export async function setupCategoryRoles(env: DiscordEnv, guildId: string, saved: Record<string, string>) {
+  const roles = await getRoles(env, guildId);
+  const ids: Record<string, string> = {};
+  const created: string[] = [];
+  for (const c of categoryRoleNames) {
+    const have = roles.find((x) => x.id === saved[c.id]) ?? roles.find((x) => !x.managed && x.name.toLowerCase() === c.name.toLowerCase());
+    if (have) {
+      ids[c.id] = have.id;
+      continue;
+    }
+    const made = await discordApi<DRole>(env, "POST", `/guilds/${guildId}/roles`, { name: c.name, color: 0, hoist: false, mentionable: false, permissions: "0" }, "L4Packs: category creator roles");
+    ids[c.id] = made.id;
+    created.push(`@${c.name}`);
+  }
+  return { ids, created };
+}
+
 // ---------- AutoMod (Discord ka apna, bot ke bina bhi chalta hai) ----------
 const AUTOMOD = {
   spam: "L4: Block spam",
@@ -132,7 +154,8 @@ export function pingPickerMessage() {
     embeds: [
       {
         title: "Pick your pings",
-        description: "Choose what you want to be pinged for. Press a button again to turn it off.\n\n🎬 **New titles**: every new anime, movie, series or game on l4packs.com\n📣 **Site news**: updates and big announcements",
+        description:
+          "Choose what you want to be pinged for. Press a button again to turn it off.\n\n🎬 **New titles**: every new anime, movie, series or game on l4packs.com\n📣 **Site news**: updates and big announcements\n\n🔗 **Get my roles**: log in on l4packs.com with this Discord account first, then press it to get your Member / Creator roles.",
         color: 0xc3ef2e,
       },
     ],
@@ -142,6 +165,7 @@ export function pingPickerMessage() {
         components: [
           { type: 2, style: 2, custom_id: "ping:drops", label: "New titles", emoji: { name: "🎬" } },
           { type: 2, style: 2, custom_id: "ping:updates", label: "Site news", emoji: { name: "📣" } },
+          { type: 2, style: 1, custom_id: "roles:sync", label: "Get my roles", emoji: { name: "🔗" } },
           { type: 2, style: 5, url: "https://l4packs.com", label: "Open L4Packs" },
         ],
       },
@@ -181,6 +205,10 @@ export async function serverStatus(env: DiscordEnv, guildId: string, saved: Disc
     roles: blueprintRoles.map((r) => {
       const have = roles.find((x) => x.id === saved.roles[r.key]);
       return { key: r.key, name: have?.name ?? r.name, text: r.text, exists: Boolean(have), belowBot: have ? belowBot(have) : true };
+    }),
+    categoryRoles: categoryRoleNames.map((c) => {
+      const have = roles.find((x) => x.id === saved.categoryRoles[c.id]);
+      return { id: c.id, name: have?.name ?? c.name, exists: Boolean(have), belowBot: have ? belowBot(have) : true };
     }),
     channels: blueprintChannels.map((c) => {
       const have = channels.find((x) => x.id === saved.channels[c.key]);

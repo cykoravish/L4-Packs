@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, use } from "react";
+import { createContext, use, useEffect } from "react";
+import { setDiscordJoinOffered } from "@/lib/auth-client";
 import type { Category, CategoryId, SiteNav } from "@/lib/catalog";
 import { defaultDownloadSettings } from "@/lib/download-rules";
 import { defaultSiteSettings, discordLink } from "@/lib/site-settings";
@@ -10,9 +11,11 @@ import { defaultSiteSettings, discordLink } from "@/lib/site-settings";
  * server pe ek baar laata hai (getSiteNav), yahan se har client component padhta hai. Poora catalog nahi: woh
  * har page ke HTML mein chala jaata.
  */
-const SiteData = createContext<SiteNav>({ categories: [], kits: [], downloads: defaultDownloadSettings, site: defaultSiteSettings, today: "" });
+const SiteData = createContext<SiteNav>({ categories: [], kits: [], downloads: defaultDownloadSettings, site: defaultSiteSettings, today: "", discordJoin: false });
 
 export function SiteDataProvider({ value, children }: { value: SiteNav; children: React.ReactNode }) {
+  // Login button (auth-client) context ke bahar chalta hai: use yahin se pata chalta hai ki server join maangna hai
+  useEffect(() => setDiscordJoinOffered(value.discordJoin), [value.discordJoin]);
   return <SiteData value={value}>{children}</SiteData>;
 }
 

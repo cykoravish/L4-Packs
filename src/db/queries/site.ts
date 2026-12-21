@@ -13,6 +13,7 @@ import { getDb } from "../d1";
 import { getDownloadSettingsFresh } from "./downloads";
 import { getSiteSettings } from "./site-settings";
 import { parseDbTime } from "../types";
+import { parseDiscordSettings } from "@/lib/discord/settings";
 
 /**
  * Public site ka saara data (Phase 4). Ek hi cached load (titles + characters + packs + download totals): pages
@@ -345,9 +346,25 @@ export const getHomeFeatured = unstable_cache(
  */
 export const getDownloadSettings = unstable_cache(getDownloadSettingsFresh, ["download-settings-v1"], { tags: [CATALOG_TAG], revalidate: 3600 });
 
+/** Login card pe "Join the L4Packs Discord" dikhana hai? (admin → Discord, D2). Catalog tag ke saath cache */
+const getDiscordJoin = unstable_cache(
+  async () => {
+    const db = await getDb();
+    const row = await db.prepare("SELECT value FROM settings WHERE key = 'discord'").first<{ value: string }>();
+    try {
+      const s = parseDiscordSettings(row ? JSON.parse(row.value) : null);
+      return s.autoJoin && Boolean(s.guildId);
+    } catch {
+      return false;
+    }
+  },
+  ["discord-join-v1"],
+  { tags: [CATALOG_TAG], revalidate: 3600 },
+);
+
 export async function getSiteNav(): Promise<SiteNav> {
-  const [{ categories, kits }, downloads, site] = await Promise.all([getCatalog(), getDownloadSettings(), getSiteSettings()]);
-  return { categories, kits, downloads, site, today: statsDay() };
+  const [{ categories, kits }, downloads, site, discordJoin] = await Promise.all([getCatalog(), getDownloadSettings(), getSiteSettings(), getDiscordJoin()]);
+  return { categories, kits, downloads, site, today: statsDay(), discordJoin };
 }
 
 /** Separate clip pack ke clips (clip library + download page). Pack ke saath hi cache, admin change pe naye */

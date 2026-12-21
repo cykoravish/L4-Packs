@@ -5,6 +5,7 @@ import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
+import { queueSync } from "@/lib/discord/sync";
 
 // Roles, permissions, suspend / ban. Actor hamesha guard.ts se aata hai (requireOwner / requirePermission),
 // par rules yahan dobara check hote hain: koi action guard lagana bhool jaaye tab bhi kuch na bigde.
@@ -43,6 +44,8 @@ export async function setUserAccess(actor: Actor, userId: string, next: { role: 
       targetLabel: target.name,
       details: { before: { role: target.role, permissions: target.permissions }, after: { role: next.role, permissions } },
     }),
+    // Discord roles (D2) bhi badlenge
+    queueSync(db, userId),
   ]);
   if (updated.meta.changes !== 1) throw new ActionError("invalid", "User changed meanwhile, try again.");
 }
@@ -76,6 +79,8 @@ export async function setUserStatus(
     }),
     // Ban = har device se turant logout
     db.prepare("DELETE FROM sessions WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND status = 'banned')").bind(userId),
+    // Ban / suspend = Discord pe hamare roles hatte hain, wapas active = wapas milte hain (D2)
+    queueSync(db, userId),
   ]);
   if (updated.meta.changes !== 1) throw new ActionError("invalid", "User changed meanwhile, try again.");
 }

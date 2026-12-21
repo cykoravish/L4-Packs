@@ -6,7 +6,8 @@ import { Check, Gem, ShieldCheck } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar, type SessionUser } from "@/components/layout/user-menu";
-import { authClient, signInWithDiscord } from "@/lib/auth-client";
+import { authClient, setWantsDiscordJoin, signInWithDiscord, wantsDiscordJoin } from "@/lib/auth-client";
+import { useSiteData } from "./site-data";
 import { uploadSections } from "@/lib/admin-nav";
 import { useMeterView } from "./downloads-client";
 import { meterBars, thisPeriod } from "@/lib/download-rules";
@@ -144,6 +145,9 @@ function AccountHeader({ user }: { user: SessionUser }) {
 
 function LoginGate() {
   const [busy, setBusy] = useState(false);
+  // Discord D2: server join ki tick (admin ne chalu kiya ho tab). Pasand browser mein yaad rehti hai
+  const joinOffered = useSiteData().discordJoin;
+  const [join, setJoin] = useState(wantsDiscordJoin); // login card browser mein session check ke baad hi dikhta hai
   return (
     <div className="shell grid min-h-[70svh] place-items-center py-16">
       <div className="cfh-in w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#0c0d0e]/85 p-7 text-center backdrop-blur-xl">
@@ -163,6 +167,20 @@ function LoginGate() {
         <Suspense>
           <LoginError />
         </Suspense>
+        {joinOffered && (
+          <label className="mx-auto mt-6 flex w-fit cursor-pointer items-center gap-2.5 text-left text-[13px] text-white/70">
+            <input
+              type="checkbox"
+              checked={join}
+              onChange={(e) => {
+                setJoin(e.target.checked);
+                setWantsDiscordJoin(e.target.checked);
+              }}
+              className="size-4 accent-[#c3ef2e]"
+            />
+            Also join the L4Packs Discord server
+          </label>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -172,7 +190,10 @@ function LoginGate() {
             const fromAdmin = new URLSearchParams(window.location.search).get("from") === "admin";
             signInWithDiscord(fromAdmin ? "/admin" : undefined).catch(() => setBusy(false));
           }}
-          className="mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#5865f2] text-[14px] font-semibold text-white transition-opacity disabled:opacity-60"
+          className={cn(
+            joinOffered ? "mt-4" : "mt-7",
+            "flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#5865f2] text-[14px] font-semibold text-white transition-opacity disabled:opacity-60",
+          )}
         >
           <DiscordIcon className="size-4" />
           {busy ? "Opening Discord…" : "Log in with Discord"}

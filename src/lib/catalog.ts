@@ -168,7 +168,7 @@ export type Catalog = {
 /** Header / footer / mobile menu ko jitna chahiye (har page ke HTML mein jaata hai, isliye chhota) */
 /** Header / footer / cards + download settings (free meter, Premium texts): SiteShell se har client component tak */
 /** `site`: announcement, social links, emails (admin → Settings). `today`: IST din (announcement ki end date ke liye) */
-export type SiteNav = { categories: Category[]; kits: Resource[]; downloads: DownloadSettings; site: SiteSettings; today: string };
+export type SiteNav = { categories: Category[]; kits: Resource[]; downloads: DownloadSettings; site: SiteSettings; today: string; /** Login pe Discord server join chalu (D2) */ discordJoin: boolean };
 
 export const characterSlug = (name: string) =>
   name

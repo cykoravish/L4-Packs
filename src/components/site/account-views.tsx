@@ -6,7 +6,7 @@ import { ArrowRight, Bell, Check, Download, Gem, LogOut, Receipt, Trash2, Upload
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar } from "@/components/layout/user-menu";
-import { authClient } from "@/lib/auth-client";
+import { authClient, setWantsDiscordJoin, signInWithDiscord, wantsDiscordJoin } from "@/lib/auth-client";
 import { ageLabel, hoursSince, type DownloadEntry } from "@/lib/account-data";
 import { useSiteData } from "./site-data";
 import { useAccountData, useMeterView } from "./downloads-client";
@@ -394,8 +394,46 @@ export function SubscriptionView() {
 
 /* ---------------- Settings ---------------- */
 
+/**
+ * Discord D2: L4Packs server. "Join now" = Discord se ek aur login, is baar "Join servers for you" ke saath; wapas aate hi
+ * bot server mein jod deta hai, roles ke saath (auth.ts → discord/sync.ts). Tick = agle login pe bhi join maango ya nahi.
+ */
+function DiscordServer() {
+  const [auto, setAuto] = useState(wantsDiscordJoin); // page session aane ke baad browser mein hi banta hai (SSR nahi)
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/20 px-4 py-1">
+      <Toggle
+        on={auto}
+        onChange={() => {
+          setAuto(!auto);
+          setWantsDiscordJoin(!auto);
+        }}
+        title="Join the L4Packs Discord when I log in"
+        text="You get the Member role (and Creator if you upload). Leave the server any time in Discord."
+      />
+      <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.06] py-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            signInWithDiscord("/account/settings", { join: true }).catch(() => setBusy(false));
+          }}
+          className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#5865f2] px-3.5 text-[13px] font-semibold text-white transition-opacity disabled:opacity-60"
+        >
+          <DiscordIcon className="size-3.5" />
+          {busy ? "Opening Discord…" : "Join the server now"}
+        </button>
+        <span className="text-[12px] text-white/45">Discord asks you once, then you&apos;re in.</span>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsView() {
   const user = useAccount();
+  const joinOffered = useSiteData().discordJoin;
   const [prefs, setPrefs] = useState({ discordPing: true, emailDrop: false, news: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -428,6 +466,7 @@ export function SettingsView() {
             <Check className="size-3" /> Connected
           </span>
         </div>
+        {joinOffered && <DiscordServer />}
       </Panel>
 
       <Panel title="Notifications" text="When we should tell you about new packs.">

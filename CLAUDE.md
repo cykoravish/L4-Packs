@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–6 LIVE, Phase 7 built → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1 LIVE, D2 built → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -668,11 +668,35 @@
     Gotcha: `/users/@me/guilds` rate-limits fast → cached 2 min. Same-position roles: older (lower id) is higher.
   - After deploy: Developer Portal → General Information → Interactions Endpoint URL =
     `https://l4packs.com/api/discord/interactions` (Discord pings it on save), then live /admin/discord → connect test server.
+- **21 Dec: Discord D1 LIVE** (Interactions URL saved, live /admin/discord connected to the test server, ping button +
+  /help checked in Discord).
+- **21 Dec: Discord D2 built (committed, NOT deployed). ⚠️ Migration `0026_discord_sync.sql` only on local D1 →
+  `npm run db:migrate:remote`, then `npm run deploy`.** New cron `*/10 * * * *` (prod + staging, 4 of 5 free crons).
+  - `0026`: `discord_members` (per user: sync pending / done / failed / away, attempts, next_try, claim, roles, joined_at)
+    = the role queue; `discord_announcements` (one row per title: skipped / posting / posted / failed).
+  - Rules `lib/discord/roles.ts` (`wantedKeys`: Member = every active account, Staff = owner + staff, Creator = any upload
+    flag, "<Category> creator" per pack category, Premium = Phase 8; banned / suspended = none). Only our roles are touched.
+  - Engine `lib/discord/sync.ts` (no next imports): `queueSync()` goes into the batch of `setUserAccess`, `setUserStatus`,
+    `approveApplication`; `processSyncQueue` (2 calls per member, 15 per run, backoff 10m/1h/6h/24h, 5 tries → failed);
+    `afterLogin` (auth.ts `session.create.after` → waitUntil: PUT guild member with the decrypted OAuth token if it has
+    `guilds.join`, else role sync); `announceNewTitles` (#new-sources embed + @Drops ping, og.jpg image, 3 per run).
+  - Runs: login, every admin action (`discordAfterAction` in runAction, 5 members), the 10-min cron, "Get my roles" button
+    (`roles:sync` on the ping picker; deferred reply type 5, worker passes `ctx`). Nightly cron skips Discord (50 call limit).
+  - Consent: admin switch "Add members to the server when they log in" → `SiteNav.discordJoin` → `signInWithDiscord` adds
+    scope `guilds.join` unless the member unticked "Also join the L4Packs Discord server" (login card, localStorage
+    `l4-discord-join`). Account → Settings: same toggle + "Join the server now". Discord shows "Join servers for you".
+  - Admin /admin/discord: "Members and roles" (2 switches, counts, failed list, Sync everyone, Retry failed, Category
+    creator roles) + "New title posts" (switch; turning it on marks every title already on the site as skipped; recent
+    posts + Try again). Audit `discord.switch/.sync/.categories/.announce`.
+  - Tested locally against the test server: Ravish got Member + Staff (Drops ping kept), title post with image + ping +
+    button (posted once, re-run posted 0), 10 category roles created on the test server, admin page + login tick + OAuth
+    scope `identify email guilds.join`. Test post + local QA rows deleted.
+  - Not testable locally: a real join (needs a Discord account that is not in the server; Ravish owns the test server)
+    and the "Get my roles" button (needs the live endpoint). Test both on live.
+  - After deploy: re-post the ping picker (new button), turn the switches on, "Check again" on category roles.
 - **▶ NEXT (21 Dec):**
-  1. Ravish deploys the Phase 7 batch (`npm run deploy`, no migration) → live check (analytics, usage, backups: press
-     "Back up now", next day the nightly copy; cache bucket shrinks after the first cron).
-  2. Client update: Phase 7 + Discord order (no Workers Paid ask until launch).
-  3. Discord D1 → D2 (both overdue) → D3-D5. Patreon (Phase 8) later.
+  1. Ravish deploys D2 (`npm run db:migrate:remote` → `npm run deploy`) → live test on the test server.
+  2. Then D3 (search commands) → D4 → D5. Patreon (Phase 8) later.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN

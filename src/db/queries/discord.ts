@@ -5,7 +5,8 @@ import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
 import { botInviteUrl, botReady, discordApi, DiscordError, type DiscordEnv } from "@/lib/discord/api";
 import { defaultDiscordSettings, parseDiscordSettings, type DiscordSettings } from "@/lib/discord/settings";
-import { getGuild, listBotGuilds, postPingPicker, registerCommands, serverStatus, setupAutoMod, setupServer } from "@/lib/discord/setup";
+import { getGuild, listBotGuilds, postPingPicker, registerCommands, serverStatus, setupAutoMod, setupCategoryRoles, setupServer } from "@/lib/discord/setup";
+import { announceNewTitles, processSyncQueue, runDiscordJobs, skipListedTitles } from "@/lib/discord/sync";
 import { getDb } from "../d1";
 import { auditAfterChange, lastAuditId, listAuditAfter } from "./audit";
 
@@ -200,3 +201,140 @@ export async function forwardStaffLog() {
     .catch((e) => console.error("[discord] staff log", e instanceof DiscordError ? `${e.status} ${e.message}` : e));
 }
 
+
+// ---------- D2: members, roles, announcements ----------
+
+/** runAction ke baad (waitUntil): #staff-log + roles ki queue (5 member) + naye titles. Action ki apni calls ke saath 50 ki had mein */
+export async function discordAfterAction() {
+  await forwardStaffLog();
+  await runDiscordJobs(await getEnv(), { members: 5 });
+}
+
+/** Login kiye hue sab (Discord account wale) queue mein: role sync chalu karte waqt + "Sync everyone" */
+const queueEveryone = (db: D1Database) =>
+  db.prepare(
+    `INSERT INTO discord_members (user_id) SELECT DISTINCT user_id FROM accounts WHERE provider_id = 'discord'
+     ON CONFLICT (user_id) DO UPDATE SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP`,
+  );
+
+export type DiscordSwitch = "autoJoin" | "roleSync" | "announce";
+const switchNames: Record<DiscordSwitch, string> = { autoJoin: "joining on login", roleSync: "roles from the website", announce: "new title posts" };
+
+export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boolean) {
+  ownerOnly(actor);
+  if (!(key in switchNames)) throw new ActionError("invalid", "Unknown setting.");
+  const s = await needServer();
+  if (on && key === "announce" && !s.channels.newSources) throw new ActionError("invalid", "Set up the channels first (#new-sources).");
+  if (on && (key === "roleSync" || key === "autoJoin") && !s.roles.member) throw new ActionError("invalid", "Set up the roles first.");
+  if (s[key] === on) return;
+  const db = await getDb();
+  const next = { ...s, [key]: on };
+  await db.batch([
+    db.prepare("INSERT INTO settings (key, value) VALUES ('discord', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP").bind(JSON.stringify(next)),
+    auditAfterChange(db, actor, { action: "discord.switch", targetType: "discord", targetId: s.guildId!, targetLabel: s.guildName ?? "Discord", details: { what: switchNames[key], on } }),
+    // Chalu karte waqt: jo titles pehle se site pe hain woh post nahi honge (warna 100+ purane titles ek saath)
+    ...(on && key === "announce" ? [skipListedTitles(db)] : []),
+    // Chalu karte waqt: sabke roles ek baar (har 10 min ~15 member, ya "Sync everyone")
+    ...(on && key === "roleSync" ? [queueEveryone(db)] : []),
+  ]);
+}
+
+/** Sab members dobara queue mein + pehle 10 abhi. Baaki har 10 min cron */
+export async function syncEveryone(actor: Actor) {
+  ownerOnly(actor);
+  const s = await needServer();
+  if (!s.roleSync) throw new ActionError("invalid", "Turn on roles from the website first.");
+  const db = await getDb();
+  const [queued] = await db.batch([
+    queueEveryone(db),
+    db
+      .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, 'discord.sync', 'discord', ?3, ?4, ?5)")
+      .bind(actor.id, actor.name, s.guildId, s.guildName ?? "Discord", JSON.stringify({ note: "Everyone" })),
+  ]);
+  const env = await getEnv();
+  const r = await processSyncQueue(env, s, { limit: 10 });
+  return { queued: queued.meta.changes, ...r };
+}
+
+/** 'failed' wale (5 baar fail) dobara */
+export async function retryFailedMembers(actor: Actor) {
+  ownerOnly(actor);
+  const s = await needServer();
+  if (!s.roleSync) throw new ActionError("invalid", "Turn on roles from the website first.");
+  const db = await getDb();
+  const [moved] = await db.batch([
+    db.prepare("UPDATE discord_members SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP WHERE sync = 'failed'"),
+    db
+      .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, 'discord.sync', 'discord', ?3, ?4, ?5)")
+      .bind(actor.id, actor.name, s.guildId, s.guildName ?? "Discord", JSON.stringify({ note: "Retried failed" })),
+  ]);
+  const r = await processSyncQueue(await getEnv(), s, { limit: 10 });
+  return { retried: moved.meta.changes, ...r };
+}
+
+/** "Anime creator", "Movies creator"…: jo nahi hai woh banao (same naam wala pehle se ho toh wahi) */
+export async function runCategoryRoles(actor: Actor) {
+  ownerOnly(actor);
+  const env = await setupEnv();
+  const s = await needServer();
+  const r = await setupCategoryRoles(env, s.guildId!, s.categoryRoles).catch(friendly);
+  const db = await getDb();
+  const next = { ...s, categoryRoles: r.ids };
+  await db.batch([
+    db.prepare("INSERT INTO settings (key, value) VALUES ('discord', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP").bind(JSON.stringify(next)),
+    db
+      .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, 'discord.categories', 'discord', ?3, ?4, ?5)")
+      .bind(actor.id, actor.name, s.guildId, s.guildName ?? "Discord", JSON.stringify({ note: r.created.length ? `Created ${r.created.join(", ")}` : "All were there" })),
+    // Naye roles creators tak pahunchein
+    ...(s.roleSync && r.created.length ? [queueEveryone(db)] : []),
+  ]);
+  return r;
+}
+
+/** Fail hua title post: dobara (abhi) */
+export async function retryAnnouncement(actor: Actor, sourceId: number) {
+  ownerOnly(actor);
+  const s = await needServer();
+  if (!s.announce) throw new ActionError("invalid", "Turn on new title posts first.");
+  const db = await getDb();
+  const [row] = await db.batch([
+    db
+      .prepare("UPDATE discord_announcements SET status = 'failed', attempts = 0, updated_at = datetime('now', '-11 minutes') WHERE source_id = ?1 AND status IN ('failed', 'posting')")
+      .bind(sourceId),
+    db
+      .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) SELECT ?1, ?2, 'discord.announce', 'discord', ?3, ?4, json_object('note', title) FROM sources WHERE id = ?5 AND changes() > 0")
+      .bind(actor.id, actor.name, s.guildId, s.guildName ?? "Discord", sourceId),
+  ]);
+  if (!row.meta.changes) throw new ActionError("invalid", "That post isn't waiting for a retry.");
+  await announceNewTitles(await getEnv(), s, 3);
+}
+
+export type MemberStats = Awaited<ReturnType<typeof getMemberSync>>;
+
+/** Admin page: kitne members kis halat mein, fail wale, aakhri title posts */
+export async function getMemberSync() {
+  const db = await getDb();
+  const [counts, failed, posts, linked] = await db.batch([
+    db.prepare("SELECT sync, count(*) AS n, count(joined_at) AS joined FROM discord_members GROUP BY sync"),
+    db.prepare(
+      `SELECT m.user_id AS id, u.name, m.error, m.updated_at AS at FROM discord_members m JOIN users u ON u.id = m.user_id
+       WHERE m.sync = 'failed' OR (m.sync = 'pending' AND m.attempts > 0) ORDER BY m.updated_at DESC LIMIT 10`,
+    ),
+    db.prepare(
+      `SELECT a.source_id AS id, s.title, s.slug, a.status, a.error, a.attempts, a.updated_at AS at FROM discord_announcements a JOIN sources s ON s.id = a.source_id
+       WHERE a.status <> 'skipped' ORDER BY a.updated_at DESC LIMIT 8`,
+    ),
+    db.prepare("SELECT count(DISTINCT user_id) AS n FROM accounts WHERE provider_id = 'discord'"),
+  ]);
+  const by = Object.fromEntries((counts.results as { sync: string; n: number }[]).map((r) => [r.sync, r.n]));
+  return {
+    linked: (linked.results[0] as { n: number } | undefined)?.n ?? 0,
+    done: by.done ?? 0,
+    pending: by.pending ?? 0,
+    failed: by.failed ?? 0,
+    away: by.away ?? 0,
+    joined: (counts.results as { joined: number }[]).reduce((a, r) => a + r.joined, 0),
+    problems: failed.results as { id: string; name: string; error: string | null; at: string }[],
+    posts: posts.results as { id: number; title: string; slug: string; status: "posting" | "posted" | "failed"; error: string | null; attempts: number; at: string }[],
+  };
+}

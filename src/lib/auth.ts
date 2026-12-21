@@ -1,11 +1,13 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { decryptOAuthToken } from "better-auth/oauth2";
 import { nextCookies } from "better-auth/next-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { toAccess } from "./permissions";
+import { afterLogin } from "./discord/sync";
 
 /**
  * Login (Phase C): Better Auth + sirf Discord, data D1 mein (migration 0008_auth.sql).
@@ -16,6 +18,21 @@ import { toAccess } from "./permissions";
  * badalta, toh instance ek baar banta hai.
  */
 function createAuth(env: CloudflareEnv) {
+  /**
+   * Discord D2: login ke baad server join (member ne "join" chuna tha toh token mein guilds.join hota hai) + roles.
+   * Jawab ke baad chalta hai (waitUntil), login ko rokta nahi. Token yahin decrypt, D1 mein encrypted hi rehta hai.
+   */
+  async function discordAfterLogin(userId: string, context: Parameters<typeof decryptOAuthToken>[1] | undefined) {
+    try {
+      const acc = await env.DB.prepare("SELECT access_token AS token FROM accounts WHERE user_id = ?1 AND provider_id = 'discord'").bind(userId).first<{ token: string | null }>();
+      const token = acc?.token && context ? await decryptOAuthToken(acc.token, context) : null;
+      const { ctx } = await getCloudflareContext({ async: true });
+      ctx.waitUntil(afterLogin(env, userId, token).catch((e) => console.error("[discord] after login", e)));
+    } catch (e) {
+      console.error("[discord] after login", e);
+    }
+  }
+
   const ownerIds = env.OWNER_DISCORD_IDS.split(",").map((s) => s.trim()).filter(Boolean);
 
   return betterAuth({
@@ -92,8 +109,8 @@ function createAuth(env: CloudflareEnv) {
           // confirm pe ek extra "device" judta jaata aur purani cookie 30 din tak chalti rehti
           after: async (session, ctx) => {
             const old = await ctx?.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
-            if (!old || old === session.token) return;
-            await env.DB.prepare("DELETE FROM sessions WHERE token = ?1 AND user_id = ?2").bind(old, session.userId).run();
+            if (old && old !== session.token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?1 AND user_id = ?2").bind(old, session.userId).run();
+            await discordAfterLogin(session.userId, ctx?.context);
           },
         },
       },

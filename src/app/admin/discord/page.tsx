@@ -1,23 +1,38 @@
 import type { Metadata } from "next";
 import { Check, CircleAlert, ExternalLink } from "lucide-react";
 import { AdminHeading, Panel } from "@/components/admin/admin-bits";
-import { DiscordAction, ServerPicker, StaffLogSwitch } from "@/components/admin/discord-controls";
-import { getDiscordOverview } from "@/db/queries/discord";
+import { DiscordAction, DiscordSwitch, ServerPicker, StaffLogSwitch } from "@/components/admin/discord-controls";
+import { getDiscordOverview, getMemberSync } from "@/db/queries/discord";
+import { parseDbTime } from "@/db/types";
 import { requireAdmin } from "@/lib/guard";
-import { cn } from "@/lib/utils";
-import { postPings, setUpAutoMod, setUpServer, updateCommands } from "./actions";
+import { cn, formatDay, formatTime } from "@/lib/utils";
+import { addCategoryRoles, postPings, retryMembers, retryTitlePost, setUpAutoMod, setUpServer, syncAllMembers, updateCommands } from "./actions";
 
 export const metadata: Metadata = { title: "Discord" };
 
 const note = "rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 text-[13px] leading-relaxed text-amber-100";
 
 const comingNext: [string, string][] = [
-  ["Roles and auto-join", "Creator, Staff, Member and Premium roles follow the website. Joining the server when logging in (with permission)."],
-  ["New title posts", "Every new title on the site is posted in #new-sources with its poster and a button."],
   ["Search", "/search, /music, /sfx, /voiceline, /pictures, /tutorials, plus /trending, /new and /profile."],
   ["Requests and applications", "/request and /apply, in the same lists as the website. DMs when the status changes."],
   ["Support tickets", "A ticket panel with topics, private ticket channels, transcripts in the admin panel."],
 ];
+
+const when = (at: string) => {
+  const iso = parseDbTime(at).toISOString();
+  return `${formatDay(iso)}, ${formatTime(iso)}`;
+};
+
+function Stat({ n, label, tone }: { n: number; label: string; tone?: "warn" | "bad" }) {
+  return (
+    <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2.5">
+      <p className={cn("text-[18px] font-semibold tabular-nums", tone === "bad" && n ? "text-rose-300" : tone === "warn" && n ? "text-amber-200" : "text-white")}>{n}</p>
+      <p className="text-[11.5px] leading-snug text-white/50">{label}</p>
+    </div>
+  );
+}
+
+const postState = { posting: "Posting", posted: "Posted", failed: "Failed" } as const;
 
 function Item({ ok, name, text, warn }: { ok: boolean; name: string; text: string; warn?: string }) {
   return (
@@ -39,11 +54,12 @@ function Item({ ok, name, text, warn }: { ok: boolean; name: string; text: strin
 /** Discord D1: bot kis server pe, server ka setup, AutoMod, ping picker, commands, staff log (owner only) */
 export default async function DiscordPage() {
   await requireAdmin("owner");
-  const o = await getDiscordOverview();
+  const [o, m] = await Promise.all([getDiscordOverview(), getMemberSync()]);
   const s = o.settings;
   const st = o.status;
   const set = Boolean(st && st.channels.every((c) => c.exists) && st.roles.every((r) => r.exists));
-  const roleProblem = st?.roles.filter((r) => r.exists && !r.belowBot && ["staff", "creator", "premium", "member", "drops", "updates"].includes(r.key)) ?? [];
+  const roleProblem = [...(st?.roles ?? []), ...(st?.categoryRoles ?? [])].filter((r) => r.exists && !r.belowBot);
+  const catRoles = st?.categoryRoles.filter((r) => r.exists).length ?? 0;
 
   return (
     <>
@@ -100,9 +116,92 @@ export default async function DiscordPage() {
               </div>
             </Panel>
           )}
+
+          {st && (
+            <Panel title="Members and roles" text="The website gives and removes these roles by itself. Ping roles and Discord's own roles are never touched.">
+              <div className="grid gap-1">
+                <DiscordSwitch name="roleSync" label="Give roles from the website" on={s.roleSync} disabled={!set} />
+                <p className="text-[12.5px] leading-relaxed text-white/55">
+                  Member: everyone who logged in on l4packs.com. Creator: can upload anything. Staff: owner and staff. Premium: comes with L4 Premium. Banned or
+                  suspended accounts lose them. Changes reach Discord within a few minutes, and failed ones are tried again automatically.
+                </p>
+              </div>
+              <div className="mt-4 grid gap-1">
+                <DiscordSwitch name="autoJoin" label="Add members to the server when they log in" on={s.autoJoin} disabled={!set} />
+                <p className="text-[12.5px] leading-relaxed text-white/55">
+                  Only with their permission: the login card has a &quot;Join the L4Packs Discord&quot; tick, and Discord shows &quot;Join servers for you&quot; before
+                  they agree. Members already on the server can press &quot;Get my roles&quot; in #welcome.
+                </p>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <Stat n={m.linked} label="Logged in with Discord" />
+                <Stat n={m.done} label="Have their roles" />
+                <Stat n={m.away} label="Not in the server" />
+                <Stat n={m.joined} label="Joined from the website" />
+                <Stat n={m.pending} label="Waiting" tone="warn" />
+                <Stat n={m.failed} label="Failed" tone="bad" />
+              </div>
+
+              {m.problems.length > 0 && (
+                <ul className="mt-4 divide-y divide-white/[0.06] rounded-xl border border-rose-300/15 bg-rose-300/[0.04] px-3">
+                  {m.problems.map((p) => (
+                    <li key={p.id} className="py-2 text-[12.5px]">
+                      <span className="text-white/85">{p.name}</span> <span className="text-white/40">· {when(p.at)}</span>
+                      {p.error && <span className="block leading-snug text-rose-200/80">{p.error}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="mt-4 flex flex-wrap gap-3">
+                <DiscordAction label="Sync everyone now" busyLabel="Syncing…" action={syncAllMembers} disabled={!s.roleSync} />
+                {m.failed > 0 && <DiscordAction label="Retry failed" busyLabel="Retrying…" action={retryMembers} />}
+              </div>
+
+              <div className="mt-5 border-t border-white/[0.06] pt-4">
+                <p className="text-[13.5px] font-medium">Category creator roles</p>
+                <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">
+                  Optional: &quot;Anime creator&quot;, &quot;Movies creator&quot;… for each pack category a creator can upload to.{" "}
+                  {catRoles ? `${catRoles} of ${st.categoryRoles.length} are on the server.` : "Not created yet."}
+                </p>
+                <DiscordAction
+                  label={catRoles === st.categoryRoles.length ? "Check again" : "Create category roles"}
+                  busyLabel="Creating…"
+                  action={addCategoryRoles}
+                  disabled={!set}
+                />
+              </div>
+            </Panel>
+          )}
         </div>
 
         <div className="grid min-w-0 gap-4">
+          {st && (
+            <Panel
+              title="New title posts"
+              text="When a title gets its first pack on the site, the bot posts it in #new-sources with its picture, a ping for @Drops ping and a button to the title page."
+            >
+              <DiscordSwitch name="announce" label="Post new titles automatically" on={s.announce} disabled={!s.channels.newSources} />
+              <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
+                Titles already on the site when this is turned on are not posted. Other news is posted by hand in #announcements.
+              </p>
+              {m.posts.length > 0 && (
+                <ul className="mt-3 divide-y divide-white/[0.06]">
+                  {m.posts.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[12.5px]">
+                      <span className="min-w-0 flex-1 truncate text-white/85">{p.title}</span>
+                      <span className={cn(p.status === "failed" ? "text-rose-300" : p.status === "posting" ? "text-amber-200" : "text-accent-300")}>{postState[p.status]}</span>
+                      <span className="text-white/40">{when(p.at)}</span>
+                      {p.status !== "posted" && <DiscordAction label="Try again" busyLabel="Posting…" action={retryTitlePost.bind(null, p.id)} />}
+                      {p.error && <span className="basis-full leading-snug text-rose-200/80">{p.error}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
+
           {st && (
             <Panel title="Protection and extras">
               <div className="grid gap-5">
@@ -116,7 +215,7 @@ export default async function DiscordPage() {
                 <div>
                   <p className="text-[13.5px] font-medium">Ping picker</p>
                   <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">
-                    A message in #welcome with buttons: members choose pings for new titles and site news. Pressing it again updates the same message.
+                    A message in #welcome with buttons: members choose pings for new titles and site news, and get their website roles. Pressing it again updates the same message.
                   </p>
                   <DiscordAction label={s.pingMessage ? "Update the ping picker" : "Post the ping picker"} busyLabel="Posting…" action={postPings} disabled={!set} />
                 </div>

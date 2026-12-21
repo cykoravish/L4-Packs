@@ -1,6 +1,19 @@
 "use server";
 
-import { chooseServer, runAutoModSetup, runPingPicker, runRegisterCommands, runServerSetup, setStaffLog } from "@/db/queries/discord";
+import {
+  chooseServer,
+  retryAnnouncement,
+  retryFailedMembers,
+  runAutoModSetup,
+  runCategoryRoles,
+  runPingPicker,
+  runRegisterCommands,
+  runServerSetup,
+  setDiscordSwitch,
+  setStaffLog,
+  syncEveryone,
+  type DiscordSwitch,
+} from "@/db/queries/discord";
 import { runAction, type ActionResult } from "@/lib/admin-action";
 import { countOf } from "@/lib/utils";
 
@@ -45,5 +58,43 @@ export async function toggleStaffLog(on: boolean): Promise<ActionResult> {
   return runAction("discord", { fresh: false }, async (actor) => {
     await setStaffLog(actor, on === true);
     return on ? "Staff log is on" : "Staff log is off";
+  });
+}
+
+// ---------- D2 ----------
+export async function toggleDiscord(key: DiscordSwitch, on: boolean): Promise<ActionResult> {
+  return runAction("discord", { fresh: false }, async (actor) => {
+    await setDiscordSwitch(actor, key, on === true);
+    return on ? "Turned on" : "Turned off";
+  });
+}
+
+export async function syncAllMembers(): Promise<ActionResult> {
+  return runAction("discord", { fresh: false }, async (actor) => {
+    const r = await syncEveryone(actor);
+    const left = Math.max(0, r.queued - r.done - r.away - r.errors);
+    return `Synced ${countOf(r.done, "member")} now${left ? `, ${left} more in the next minutes` : ""}`;
+  });
+}
+
+export async function retryMembers(): Promise<ActionResult> {
+  return runAction("discord", { fresh: false }, async (actor) => {
+    const r = await retryFailedMembers(actor);
+    if (!r.retried) return "Nothing to retry";
+    return r.errors ? `Retried ${countOf(r.retried, "member")}, ${r.errors} still failing` : `Retried ${countOf(r.retried, "member")}`;
+  });
+}
+
+export async function addCategoryRoles(): Promise<ActionResult> {
+  return runAction("discord", { fresh: true }, async (actor) => {
+    const r = await runCategoryRoles(actor);
+    return r.created.length ? `Created ${countOf(r.created.length, "role")}` : "All category roles were already there";
+  });
+}
+
+export async function retryTitlePost(sourceId: number): Promise<ActionResult> {
+  return runAction("discord", { fresh: false }, async (actor) => {
+    await retryAnnouncement(actor, Number(sourceId));
+    return "Tried again";
   });
 }

@@ -1,0 +1,303 @@
+// Discord D2 ka kaam: login pe server join, website ke roles → Discord roles, naye title ka #new-sources post.
+// Next import nahi: worker.ts (cron + bot buttons) aur Next (login, admin actions) dono yahi chalate hain.
+//
+// Kab chalta hai:
+// - Login (auth.ts): join + us member ke roles turant
+// - Admin ka koi bhi action (runAction → waitUntil): queue ke pehle kuch member + naye titles
+// - Har 10 min cron (worker.ts): queue + retry + naye titles
+// - Discord mein "Get my roles" button (interactions.ts)
+// Workers Free: ek request mein max 50 bahar ki calls. Ek member = 2 calls (padho + badlo), isliye ek run mein 15 tak.
+
+import { botReady, discordApi, DiscordError, type DiscordEnv } from "./api";
+import { managedRoleIds, nextRoles, roleIdFor, wantedKeys, type WantedKey } from "./roles";
+import { parseDiscordSettings, type DiscordSettings } from "./settings";
+import { toAccess } from "../permissions";
+
+export type SyncEnv = DiscordEnv & { DB: D1Database };
+
+const SITE = "https://l4packs.com";
+const MEDIA = "https://media.l4packs.com";
+/** Itni baar fail → 'failed' (admin panel pe "Retry"). Beech ka intezaar minutes mein */
+const MAX_TRIES = 5;
+const BACKOFF = [10, 60, 360, 1440];
+
+export async function readDiscordSettings(db: D1Database): Promise<DiscordSettings> {
+  const row = await db.prepare("SELECT value FROM settings WHERE key = 'discord'").first<{ value: string }>();
+  try {
+    return parseDiscordSettings(row ? JSON.parse(row.value) : null);
+  } catch {
+    return parseDiscordSettings(null);
+  }
+}
+
+/**
+ * Is member ke roles dobara theek karo (role / permission / ban badla). Kisi bhi db.batch mein jodo.
+ * Discord ka setup na ho tab bhi row banti hai: baad mein role sync chalu ho toh sab sahi.
+ */
+export const queueSync = (db: D1Database, userId: string) =>
+  db
+    .prepare(
+      `INSERT INTO discord_members (user_id) VALUES (?1)
+       ON CONFLICT (user_id) DO UPDATE SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP`,
+    )
+    .bind(userId);
+
+type UserRow = { id: string; name: string; role: string; permissions: string; status: string; suspendedUntil: string | null; discordId: string | null };
+
+const USER_SQL = `SELECT u.id, u.name, u.role, u.permissions, u.status, u.suspended_until AS suspendedUntil, a.account_id AS discordId
+  FROM users u LEFT JOIN accounts a ON a.user_id = u.id AND a.provider_id = 'discord'`;
+
+/** Phase 8 (Patreon) tak Premium kisi ke paas nahi. Tab yahan asli check aayega (downloads.ts isPremium jaisa) */
+const premiumOf: (u: UserRow) => boolean = () => false;
+
+function wantedFor(u: UserRow, s: DiscordSettings) {
+  const keys = wantedKeys(toAccess(u), premiumOf(u));
+  const ids = keys.map((k) => roleIdFor(k, s)).filter((x): x is string => Boolean(x));
+  // Sirf woh keys jinka role server mein bana hai (admin page yahi dikhata hai)
+  return { keys: keys.filter((k) => roleIdFor(k, s)), ids };
+}
+
+type Outcome = { state: "done"; keys: WantedKey[] } | { state: "away" };
+
+/** Ek member: Discord se uske roles padho, hamare wale theek karo. 404 = server mein nahi */
+async function applyRoles(env: SyncEnv, s: DiscordSettings, u: UserRow): Promise<Outcome> {
+  if (!u.discordId) return { state: "away" };
+  const { keys, ids } = wantedFor(u, s);
+  let member: { roles: string[] };
+  try {
+    member = await discordApi<{ roles: string[] }>(env, "GET", `/guilds/${s.guildId}/members/${u.discordId}`);
+  } catch (e) {
+    if (e instanceof DiscordError && e.status === 404) return { state: "away" };
+    throw e;
+  }
+  const next = nextRoles(member.roles, ids, managedRoleIds(s));
+  if (next) await discordApi(env, "PATCH", `/guilds/${s.guildId}/members/${u.discordId}`, { roles: next }, "L4Packs: roles from the website");
+  return { state: "done", keys };
+}
+
+const errorText = (e: unknown) => {
+  if (e instanceof DiscordError) {
+    if (e.code === 50013 || e.code === 50001) return "Missing permission: move the L4Packs role above the roles it gives.";
+    return `Discord ${e.status}: ${e.message}`.slice(0, 300);
+  }
+  return (e instanceof Error ? e.message : String(e)).slice(0, 300);
+};
+
+/** Result likho, par sirf agar beech mein kisi ne row dobara queue nahi ki (claim wahi hai) */
+async function saveOutcome(db: D1Database, userId: string, claim: string, attempts: number, r: Outcome | { state: "error"; error: string }) {
+  if (r.state === "error") {
+    const tries = attempts + 1;
+    const failed = tries >= MAX_TRIES;
+    const wait = BACKOFF[Math.min(tries - 1, BACKOFF.length - 1)];
+    await db
+      .prepare(
+        `UPDATE discord_members SET sync = ?3, attempts = ?4, error = ?5, next_try = datetime('now', ?6), claim = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE user_id = ?1 AND claim = ?2`,
+      )
+      .bind(userId, claim, failed ? "failed" : "pending", tries, r.error, `+${wait} minutes`)
+      .run();
+    return;
+  }
+  await db
+    .prepare(
+      `UPDATE discord_members SET sync = ?3, attempts = 0, error = NULL, roles = ?4, synced_at = CASE WHEN ?3 = 'done' THEN CURRENT_TIMESTAMP ELSE synced_at END,
+              claim = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE user_id = ?1 AND claim = ?2`,
+    )
+    .bind(userId, claim, r.state, JSON.stringify(r.state === "done" ? r.keys : []))
+    .run();
+}
+
+const canSync = (env: SyncEnv, s: DiscordSettings) => s.roleSync && Boolean(s.guildId) && botReady(env);
+
+/**
+ * Queue ke members (pending + waqt aa gaya). `only`: sirf yeh member (login, "Get my roles"), waqt dekhe bina.
+ * Do run saath chalein toh claim ki wajah se ek member ek hi run karta hai.
+ */
+export async function processSyncQueue(env: SyncEnv, s: DiscordSettings, { limit = 15, only }: { limit?: number; only?: string } = {}) {
+  if (!canSync(env, s)) return { done: 0, away: 0, errors: 0 };
+  const db = env.DB;
+  const claim = crypto.randomUUID();
+  // Pehle claim: 5 min tak koi aur run ise nahi uthata (run beech mein mar jaaye toh 5 min baad dobara)
+  const claimed = only
+    ? await db
+        .prepare(
+          `UPDATE discord_members SET claim = ?1, next_try = datetime('now', '+5 minutes')
+           WHERE user_id = ?2 AND sync IN ('pending', 'away', 'done') RETURNING user_id AS id, attempts`,
+        )
+        .bind(claim, only)
+        .all<{ id: string; attempts: number }>()
+    : await db
+        .prepare(
+          `UPDATE discord_members SET claim = ?1, next_try = datetime('now', '+5 minutes')
+           WHERE user_id IN (SELECT user_id FROM discord_members WHERE sync = 'pending' AND next_try <= CURRENT_TIMESTAMP ORDER BY next_try LIMIT ?2)
+           RETURNING user_id AS id, attempts`,
+        )
+        .bind(claim, limit)
+        .all<{ id: string; attempts: number }>();
+  const rows = claimed.results;
+  if (!rows.length) return { done: 0, away: 0, errors: 0 };
+
+  const users = await db
+    .prepare(`${USER_SQL} WHERE u.id IN (SELECT value FROM json_each(?1))`)
+    .bind(JSON.stringify(rows.map((r) => r.id)))
+    .all<UserRow>();
+  const byId = new Map(users.results.map((u) => [u.id, u]));
+  const count = { done: 0, away: 0, errors: 0 };
+  for (const r of rows) {
+    const u = byId.get(r.id);
+    let out: Outcome | { state: "error"; error: string };
+    try {
+      out = u ? await applyRoles(env, s, u) : { state: "away" };
+    } catch (e) {
+      console.error("[discord] role sync", r.id, errorText(e));
+      out = { state: "error", error: errorText(e) };
+    }
+    await saveOutcome(db, r.id, claim, r.attempts, out);
+    if (out.state === "done") count.done++;
+    else if (out.state === "away") count.away++;
+    else count.errors++;
+  }
+  return count;
+}
+
+/** Ek member ke roles abhi (login, "Get my roles"). Row na ho toh bana ke */
+export async function syncNow(env: SyncEnv, s: DiscordSettings, userId: string) {
+  await queueSync(env.DB, userId).run();
+  await processSyncQueue(env, s, { only: userId });
+  return env.DB.prepare("SELECT sync, roles, error FROM discord_members WHERE user_id = ?1").bind(userId).first<{ sync: string; roles: string; error: string | null }>();
+}
+
+/**
+ * Login ke baad (auth.ts): member ne "join the server" chuna tha (token mein guilds.join) toh server mein jodo, roles ke saath.
+ * Pehle se member hai = Discord kuch nahi badalta, tab roles alag se. Token mein guilds.join nahi = sirf roles.
+ */
+export async function afterLogin(env: SyncEnv, userId: string, accessToken: string | null) {
+  const s = await readDiscordSettings(env.DB);
+  if (!s.guildId || !botReady(env)) return;
+  const u = await env.DB.prepare(`${USER_SQL} WHERE u.id = ?1`).bind(userId).first<UserRow>();
+  if (!u?.discordId) return;
+
+  if (s.autoJoin && accessToken) {
+    const { keys, ids } = wantedFor(u, s);
+    try {
+      const made = await discordApi<{ roles?: string[] } | undefined>(
+        env,
+        "PUT",
+        `/guilds/${s.guildId}/members/${u.discordId}`,
+        { access_token: accessToken, ...(s.roleSync && { roles: ids }) },
+        "L4Packs: joined from the website",
+      );
+      // 201 = naya member (body milti hai), 204 = pehle se tha
+      if (made) {
+        await env.DB.prepare(
+          `INSERT INTO discord_members (user_id, sync, roles, joined_at, synced_at) VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+           ON CONFLICT (user_id) DO UPDATE SET sync = excluded.sync, roles = excluded.roles, attempts = 0, error = NULL, claim = NULL,
+             joined_at = CURRENT_TIMESTAMP, synced_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP`,
+        )
+          .bind(userId, s.roleSync ? "done" : "pending", JSON.stringify(s.roleSync ? keys : []))
+          .run();
+        return;
+      }
+    } catch (e) {
+      // 403 = token mein guilds.join nahi (member ne checkbox hataya) ya ban hai server se: roles wala rasta
+      if (!(e instanceof DiscordError && (e.status === 403 || e.status === 401))) console.error("[discord] join", errorText(e));
+    }
+  }
+  if (s.roleSync) await syncNow(env, s, userId);
+}
+
+// ---------- #new-sources ----------
+type TitleRow = { id: number; slug: string; title: string; year: number | null; poster: string | null; backdrop: string | null; category: string; packs: number; names: string | null };
+
+/** Site pe dikhne wala title: published, approve ho chuka, kam se kam ek published pack (site.ts listed() jaisa) */
+const LISTED = `s.published = 1 AND s.pending = 0
+  AND EXISTS (SELECT 1 FROM packs p WHERE p.source_id = s.id AND p.status = 'published' AND p.deleted_at IS NULL)`;
+
+/** Announcements chalu karte waqt: jo titles pehle se site pe hain woh kabhi post nahi honge, sirf ab ke baad wale */
+export const skipListedTitles = (db: D1Database) =>
+  db.prepare(`INSERT INTO discord_announcements (source_id, status) SELECT s.id, 'skipped' FROM sources s WHERE ${LISTED} ON CONFLICT (source_id) DO NOTHING`);
+
+/** Embed ki badi image: upload hui image ka 1200×630 og.jpg (L4 mark ke saath), warna seedha URL */
+function imageFor(src: string | null) {
+  if (!src) return null;
+  const own = src.match(/^\/media\/(img\/[\w-]+)$/);
+  if (own) return `${MEDIA}/${own[1]}/og.jpg`;
+  return /^https:\/\//.test(src) ? src : null;
+}
+
+function titleMessage(t: TitleRow, pingRole: string | undefined) {
+  const url = `${SITE}/source/${t.slug}`;
+  const image = imageFor(t.backdrop) ?? imageFor(t.poster);
+  const lines = [`${t.category}${t.year ? ` · ${t.year}` : ""} · ${t.packs} ${t.packs === 1 ? "pack" : "packs"}`];
+  if (t.names) lines.push(`**Characters:** ${t.names}`);
+  return {
+    content: `${pingRole ? `<@&${pingRole}> ` : ""}New on L4Packs: **${t.title}**`,
+    embeds: [{ title: t.title, url, color: 0xc3ef2e, description: lines.join("\n"), ...(image && { image: { url: image } }), footer: { text: "l4packs.com" }, timestamp: new Date().toISOString() }],
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open on L4Packs", url }] }],
+    allowed_mentions: { parse: [], roles: pingRole ? [pingRole] : [] },
+  };
+}
+
+/**
+ * Naye titles post karo (ek run mein 3 tak). Har title ek hi baar: pehle row "claim" (INSERT / UPDATE), phir post.
+ * Fail → 10 min baad dobara, 5 baar tak. Beech mein mara hua 'posting' bhi 10 min baad dobara.
+ */
+export async function announceNewTitles(env: SyncEnv, s: DiscordSettings, limit = 3) {
+  const channel = s.channels.newSources;
+  if (!s.announce || !s.guildId || !channel || !botReady(env)) return 0;
+  const db = env.DB;
+  const { results } = await db
+    .prepare(
+      `SELECT s.id, s.slug, s.title, s.year, s.poster_url AS poster, s.backdrop_url AS backdrop, c.label AS category,
+              (SELECT count(*) FROM packs p WHERE p.source_id = s.id AND p.status = 'published' AND p.deleted_at IS NULL) AS packs,
+              (SELECT group_concat(name, ', ') FROM (SELECT ch.name FROM characters ch WHERE ch.source_id = s.id
+                 AND EXISTS (SELECT 1 FROM packs p WHERE p.character_id = ch.id AND p.status = 'published' AND p.deleted_at IS NULL)
+                 ORDER BY ch.sort_order, ch.id LIMIT 6)) AS names,
+              a.status AS state, a.attempts
+       FROM sources s
+       JOIN categories c ON c.id = s.category_id
+       LEFT JOIN discord_announcements a ON a.source_id = s.id
+       WHERE ${LISTED}
+         AND (a.source_id IS NULL OR (a.status IN ('failed', 'posting') AND a.attempts < ${MAX_TRIES} AND a.updated_at <= datetime('now', '-10 minutes')))
+       ORDER BY s.id
+       LIMIT ?1`,
+    )
+    .bind(limit)
+    .all<TitleRow & { state: string | null; attempts: number | null }>();
+
+  let posted = 0;
+  for (const t of results) {
+    const got = t.state
+      ? await db
+          .prepare("UPDATE discord_announcements SET status = 'posting', updated_at = CURRENT_TIMESTAMP WHERE source_id = ?1 AND status = ?2 AND attempts = ?3")
+          .bind(t.id, t.state, t.attempts ?? 0)
+          .run()
+      : await db.prepare("INSERT INTO discord_announcements (source_id, status) VALUES (?1, 'posting') ON CONFLICT (source_id) DO NOTHING").bind(t.id).run();
+    if (!got.meta.changes) continue; // koi aur run bhej raha hai
+    try {
+      const msg = await discordApi<{ id: string }>(env, "POST", `/channels/${channel}/messages`, titleMessage(t, s.roles.drops));
+      await db
+        .prepare("UPDATE discord_announcements SET status = 'posted', message_id = ?2, error = NULL, updated_at = CURRENT_TIMESTAMP WHERE source_id = ?1")
+        .bind(t.id, msg.id)
+        .run();
+      posted++;
+    } catch (e) {
+      console.error("[discord] announce", t.slug, errorText(e));
+      await db
+        .prepare("UPDATE discord_announcements SET status = 'failed', attempts = attempts + 1, error = ?2, updated_at = CURRENT_TIMESTAMP WHERE source_id = ?1")
+        .bind(t.id, errorText(e))
+        .run();
+    }
+  }
+  return posted;
+}
+
+/** Cron + admin actions: queue + naye titles. Kuch chalu nahi toh sirf ek D1 read */
+export async function runDiscordJobs(env: SyncEnv, { members = 15 }: { members?: number } = {}) {
+  const s = await readDiscordSettings(env.DB);
+  if (!s.guildId || !botReady(env)) return { synced: 0, posted: 0 };
+  const sync = await processSyncQueue(env, s, { limit: members });
+  const posted = await announceNewTitles(env, s);
+  return { synced: sync.done + sync.away + sync.errors, posted };
+}

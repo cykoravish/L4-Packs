@@ -19,6 +19,7 @@ import { isActive, isOwner, isPermission, parsePermissions, permissionLabels, to
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
+import { queueSync } from "@/lib/discord/sync";
 import { invalid, text } from "./clean";
 
 // Creator applications (Phase 3). Site se koi bhi logged-in user bhejta hai, sirf owner dekhta / decide karta hai.
@@ -250,6 +251,8 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
       targetLabel: app.user.name,
       details: { application: app.id, kind: app.kind, granted: [...picked].sort(), before, after: { role, permissions } },
     }),
+    // Discord pe Creator role (D2)
+    queueSync(db, app.user.id),
   ]);
   if (user.meta.changes !== 1 || application.meta.changes !== 1) throw invalid("Their account changed meanwhile. Reload the page and try again.");
   return { name: app.user.name, role };

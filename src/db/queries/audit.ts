@@ -205,6 +205,11 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
     if (action === "discord.pings") return { text: "posted the ping picker on", note };
     if (action === "discord.commands") return { text: "updated the bot commands on", note };
     if (action === "discord.log") return { text: d.on ? "turned on the staff log on" : "turned off the staff log on", note };
+    // D2
+    if (action === "discord.switch") return { text: `turned ${d.on ? "on" : "off"} ${typeof d.what === "string" ? d.what : "a setting"} on`, note };
+    if (action === "discord.sync") return { text: "synced member roles on", note };
+    if (action === "discord.categories") return { text: "added category creator roles on", note };
+    if (action === "discord.announce") return { text: "retried a title announcement on", note };
   }
   if (action === "category.order") return { text: "changed the order of", note: null };
   // Requests (queries/requests.ts)
