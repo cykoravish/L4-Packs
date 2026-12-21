@@ -643,20 +643,21 @@
     (Ravish's user token, "Account Analytics: Read", L4 account only). Overview warns at 80% / CPU failures > 1%.
   - Daily cron also deletes old OpenNext page-cache builds (`lib/cache-cleanup.ts`): `l4packs-cache` was 9.8 GB, R2 total
     10.51 GB (over the 10 GB free). Takes effect after the next deploy.
-  - **Live finding:** 2.9% of requests (725 / 7 days) fail with 1102 (CPU limit). Fix = Workers Paid $5/month →
-    **client must decide** (his rule). Not asked yet.
+  - **Live finding:** 2.9% of requests (725 / 7 days) fail with 1102 (CPU limit). Fix = Workers Paid $5/month.
+    **Ravish (21 Dec): don't ask the client before launch** (value first); raise it in the launch checklist.
   - Step 4 backups: nightly D1 export → `l4packs-files` `backups/db/` (`lib/db-backup.ts`, cron in `worker.ts`), 30 days +
     monthly for 12 months, `/admin/backups` (Back up now, download = fresh login, audit `backup.create/.download`),
     Overview warns if > 36 h old. Secret **`CF_D1_TOKEN`** (user token "D1: Edit", L4 account only) + var `D1_DATABASE_ID`.
     **Restore: `docs/backup-restore.md`.** Gotcha: Cloudflare's export is NOT importable as is (`no such table: main.users`),
     `npm run db:restore-test` reorders it → `.wrangler/restore/*.restore.sql`. Local restore test passed 21 Dec.
     D1 Time Travel (7 days) works too. Not tested on real Cloudflare: import into a throwaway remote DB.
-  - Step 5 left: nothing else in the Phase 7 roadmap; after the deploy check live and send the client the update.
+  - Phase 7 LIVE 21 Dec (Ravish deployed; live backup made, analytics + usage checked).
+  - Launch checklist: client makes 2 ACCOUNT tokens (analytics read, D1 edit) to replace Ravish's user tokens; Workers Paid ask.
   - Tokens: never in chat, docs, memory or commits (same rule as TMDB).
 - **▶ NEXT (21 Dec):**
   1. Ravish deploys the Phase 7 batch (`npm run deploy`, no migration) → live check (analytics, usage, backups: press
      "Back up now", next day the nightly copy; cache bucket shrinks after the first cron).
-  2. Client update: Phase 7 + the Workers Paid question (1102 errors) + Discord order.
+  2. Client update: Phase 7 + Discord order (no Workers Paid ask until launch).
   3. Discord D1 → D2 (both overdue) → D3-D5. Patreon (Phase 8) later.
   - Never put the TMDB token in a doc, memory or commit.
 
