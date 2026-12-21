@@ -4,6 +4,7 @@ import { AdminHeading, Panel } from "@/components/admin/admin-bits";
 import { DiscordAction, DiscordSwitch, ServerPicker, StaffLogSwitch } from "@/components/admin/discord-controls";
 import { getDiscordOverview, getMemberSync } from "@/db/queries/discord";
 import { parseDbTime } from "@/db/types";
+import { commandList } from "@/lib/discord/commands";
 import { requireAdmin } from "@/lib/guard";
 import { cn, formatDay, formatTime } from "@/lib/utils";
 import { addCategoryRoles, postPings, retryMembers, retryTitlePost, setUpAutoMod, setUpServer, syncAllMembers, updateCommands } from "./actions";
@@ -13,7 +14,6 @@ export const metadata: Metadata = { title: "Discord" };
 const note = "rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 text-[13px] leading-relaxed text-amber-100";
 
 const comingNext: [string, string][] = [
-  ["Search", "/search, /music, /sfx, /voiceline, /pictures, /tutorials, plus /trending, /new and /profile."],
   ["Requests and applications", "/request and /apply, in the same lists as the website. DMs when the status changes."],
   ["Support tickets", "A ticket panel with topics, private ticket channels, transcripts in the admin panel."],
 ];
@@ -221,7 +221,7 @@ export default async function DiscordPage() {
                 </div>
                 <div>
                   <p className="text-[13.5px] font-medium">Slash commands</p>
-                  <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">Now: /help and /pings. New commands are added here as they are built.</p>
+                  <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">{commandList.map((c) => `/${c.name}`).join(", ")}. Press this after a deploy that adds commands.</p>
                   <DiscordAction label="Update commands" busyLabel="Updating…" action={updateCommands} disabled={!o.ready} />
                 </div>
                 <div>

@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D2 LIVE → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D2 LIVE (D3 built) → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -698,8 +698,17 @@
     linked. **Join on login is OFF on purpose** while the bot is on the test server (live members would be asked to join it):
     turn it on once the bot is on the real server. Still untested on live: a real join (needs an account outside the server)
     and the first automatic title post (next new title).
+- **21 Dec: Discord D3 built (committed, NOT deployed; no migration).**
+  - Commands (`lib/discord/commands.ts` `commandList`): /search, /music, /sfx, /voiceline, /pictures, /tutorials (query with
+    autocomplete), /trending, /new, /profile. Answers in `lib/discord/search.ts` (reads D1 directly, no next imports),
+    links + buttons in `lib/discord/links.ts`. Autocomplete values: `s:<id>` title, `c:<id>` character, `k:<id>` kit item;
+    typed text = exact match, else a list, else "Nothing found" + Request button.
+  - Replies are public, /profile is private (flags 64). Kit cards link to `/<kit page>?q=<title>`: the kit pages now read
+    `?q=` (`site/use-url-query.ts`).
+  - Tested locally through `handleInteraction` with signed requests (11-90 ms each). After deploy: /admin/discord →
+    "Update commands", then try them in the test server.
 - **▶ NEXT (21 Dec):**
-  1. D3 (search commands) → D4 → D5. Patreon (Phase 8) later.
+  1. Deploy D3 + register commands + test in Discord → D4 → D5. Patreon (Phase 8) later.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN

@@ -8,6 +8,8 @@ import { isPingRole, type PingRole } from "./settings";
 import { readDiscordSettings, syncNow } from "./sync";
 import type { WantedKey } from "./roles";
 import { categoryRoleNames } from "./roles";
+import { kitCommands } from "./commands";
+import { kitResult, kitSuggestions, newest, profile, searchResult, searchSuggestions, trending, type Message } from "./search";
 
 export const INTERACTIONS_PATH = "/api/discord/interactions";
 
@@ -19,7 +21,7 @@ type Interaction = {
   token: string;
   guild_id?: string;
   member?: { user: { id: string; username: string }; roles: string[] };
-  data?: { name?: string; custom_id?: string };
+  data?: { name?: string; custom_id?: string; options?: { name: string; value?: unknown; focused?: boolean }[] };
 };
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -37,8 +39,13 @@ function help() {
         description: [
           "Free scenepacks and clip packs for video editors. Every download happens on the website.",
           "",
+          "**/search**: scenepacks and clip packs by title or character",
+          "**/music**, **/sfx**, **/voiceline**, **/pictures**, **/tutorials**: the creator kit",
+          "**/trending**, **/new**: this week's top titles and the newest packs",
+          "**/profile**: your free downloads left (only you see it)",
           "**/pings**: choose which pings you get",
-          "More commands are coming: pack search, music, SFX, requests, creator applications and support tickets.",
+          "",
+          "Coming next: requests, creator applications and support tickets.",
         ].join("\n"),
       },
     ],
@@ -112,6 +119,22 @@ async function syncRoles(env: Env, it: Interaction, ctx: Pick<ExecutionContext, 
   return json({ type: 5, data: { flags: 64 } });
 }
 
+/** D3 ke commands. Jawab sabko dikhta hai (search result channel mein share ho), /profile sirf use */
+async function runSearch(db: D1Database, name: string, query: unknown, userId: string | undefined) {
+  const send = (m: Message) => json({ type: 4, data: { allowed_mentions: { parse: [] }, ...m } });
+  try {
+    if (name === "search") return send(await searchResult(db, query));
+    if (kitCommands.some((k) => k.name === name)) return send(await kitResult(db, name, query));
+    if (name === "trending") return send(await trending(db));
+    if (name === "new") return send(await newest(db));
+    if (name === "profile") return userId ? send(await profile(db, userId)) : privateReply("Use this inside the L4Packs server.");
+  } catch (e) {
+    console.error("[discord] command", name, e);
+    return privateReply("Search isn't working right now. Try again in a minute, or use l4packs.com.");
+  }
+  return null;
+}
+
 export async function handleInteraction(req: Request, env: Env, verify: (req: Request, key: string) => Promise<string | null>, ctx: Pick<ExecutionContext, "waitUntil">) {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   if (!env.DISCORD_PUBLIC_KEY) return new Response("Not configured", { status: 503 });
@@ -128,7 +151,24 @@ export async function handleInteraction(req: Request, env: Env, verify: (req: Re
   // 1 = PING: Discord endpoint URL save karte waqt check karta hai
   if (it.type === 1) return json({ type: 1 });
 
+  // 4 = type karte waqt suggestions (Discord ko 3 s mein chahiye, sirf ek D1 query)
+  if (it.type === 4) {
+    const name = it.data?.name ?? "";
+    const typed = it.data?.options?.find((o) => o.focused)?.value;
+    try {
+      const choices = name === "search" ? await searchSuggestions(env.DB, typed) : await kitSuggestions(env.DB, name, typed);
+      return json({ type: 8, data: { choices } });
+    } catch (e) {
+      console.error("[discord] suggest", name, e);
+      return json({ type: 8, data: { choices: [] } });
+    }
+  }
+
   if (it.type === 2) {
+    const name = it.data?.name ?? "";
+    const query = it.data?.options?.find((o) => o.name === "query")?.value;
+    const search = await runSearch(env.DB, name, query, it.member?.user.id);
+    if (search) return search;
     if (it.data?.name === "help") return help();
     if (it.data?.name === "pings") return privateReply("", pingPickerMessage());
     return privateReply("This command isn't available yet.");

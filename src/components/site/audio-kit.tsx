@@ -44,6 +44,7 @@ function waveBars(item: AudioItem, bars: number) {
   return Array.from({ length: bars }, (_, i) => Math.max(0.08, p[Math.min(p.length - 1, Math.floor((i / bars) * p.length))] / max));
 }
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
+import { useUrlQuery } from "./use-url-query";
 
 /* ---------------- Ek audio row ---------------- */
 
@@ -209,7 +210,7 @@ const usedGroups = (groups: KitGroup[], items: AudioItem[]) => groups.filter((g)
 /* ---------------- /music ---------------- */
 
 export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; groups: KitGroup[] }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlQuery();
   const [kind, setKind] = useState("all");
   const musicKinds = usedGroups(groups, music);
   const [sort, setSort] = useState<Sort>("trending");
@@ -251,7 +252,7 @@ export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; gro
 /* ---------------- /sfx ---------------- */
 
 export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioItem[]; groups: KitGroup[] }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlQuery();
   const [folder, setFolder] = useState("all");
   const sfxFolders = usedGroups(allFolders, sfx);
   const q = query.trim().toLowerCase();
@@ -298,7 +299,7 @@ export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioIte
 /* ---------------- /voice-lines ---------------- */
 
 export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlQuery();
   const [category, setCategory] = useState<"all" | CategoryId>("all");
   const { categories } = useSiteData();
   const q = query.trim().toLowerCase();

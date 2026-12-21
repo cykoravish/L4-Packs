@@ -10,13 +10,14 @@ import { cn } from "@/lib/utils";
 import { countView } from "./view-beacon";
 import { KitChip, KitToolbar } from "./kit";
 import { ToolbarSearch } from "./toolbar";
+import { useUrlQuery } from "./use-url-query";
 
 /**
  * /tutorials: YouTube tutorials ke 16:9 cards (thumbnail + title + app + level). Admin link daalta hai,
  * title + thumbnail YouTube se aate hain (Phase D). Click = popup player (asli mein YouTube embed).
  */
 export function TutorialGrid({ tutorials, limit }: { tutorials: Tutorial[]; limit?: number }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlQuery();
   const [app, setApp] = useState("all");
   const [open, setOpen] = useState<Tutorial | null>(null);
 

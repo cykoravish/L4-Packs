@@ -14,6 +14,7 @@ type Picture = KitPicture;
 import { cn, formatCount } from "@/lib/utils";
 import { KitChip, KitToolbar } from "./kit";
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
+import { useUrlQuery } from "./use-url-query";
 
 /** Tile ki shape picture jaisi, bas had mein (bahut lambi / patli picture masonry bigaadti hai) */
 const tileRatio = (p: Picture) => Math.min(2, Math.max(0.56, p.ratio));
@@ -29,7 +30,7 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit }: { pi
   const pictureCategories = categories.filter((c) => pictures.some((p) => p.source?.category === c.id));
   // Sirf wahi picture categories jinme kuch hai, admin ke order mein
   const groups = allGroups.filter((g) => pictures.some((p) => p.group === g.id)).map((g) => [g.id, g.label] as const);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlQuery();
   const [kind, setKind] = useState("all");
   const [category, setCategory] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);

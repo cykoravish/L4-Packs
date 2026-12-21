@@ -12,11 +12,10 @@ import { botReady, discordApi, DiscordError, type DiscordEnv } from "./api";
 import { managedRoleIds, nextRoles, roleIdFor, wantedKeys, type WantedKey } from "./roles";
 import { parseDiscordSettings, type DiscordSettings } from "./settings";
 import { toAccess } from "../permissions";
+import { imageUrl, sourceUrl } from "./links";
 
 export type SyncEnv = DiscordEnv & { DB: D1Database };
 
-const SITE = "https://l4packs.com";
-const MEDIA = "https://media.l4packs.com";
 /** Itni baar fail → 'failed' (admin panel pe "Retry"). Beech ka intezaar minutes mein */
 const MAX_TRIES = 5;
 const BACKOFF = [10, 60, 360, 1440];
@@ -218,17 +217,10 @@ const LISTED = `s.published = 1 AND s.pending = 0
 export const skipListedTitles = (db: D1Database) =>
   db.prepare(`INSERT INTO discord_announcements (source_id, status) SELECT s.id, 'skipped' FROM sources s WHERE ${LISTED} ON CONFLICT (source_id) DO NOTHING`);
 
-/** Embed ki badi image: upload hui image ka 1200×630 og.jpg (L4 mark ke saath), warna seedha URL */
-function imageFor(src: string | null) {
-  if (!src) return null;
-  const own = src.match(/^\/media\/(img\/[\w-]+)$/);
-  if (own) return `${MEDIA}/${own[1]}/og.jpg`;
-  return /^https:\/\//.test(src) ? src : null;
-}
-
 function titleMessage(t: TitleRow, pingRole: string | undefined) {
-  const url = `${SITE}/source/${t.slug}`;
-  const image = imageFor(t.backdrop) ?? imageFor(t.poster);
+  const url = sourceUrl(t.slug);
+  // Badi image: upload hui ho toh 1200×630 og.jpg (L4 mark ke saath), warna seedha URL
+  const image = imageUrl(t.backdrop, "og") ?? imageUrl(t.poster, "og");
   const lines = [`${t.category}${t.year ? ` · ${t.year}` : ""} · ${t.packs} ${t.packs === 1 ? "pack" : "packs"}`];
   if (t.names) lines.push(`**Characters:** ${t.names}`);
   return {
