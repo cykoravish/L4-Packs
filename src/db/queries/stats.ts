@@ -136,28 +136,38 @@ const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateStrin
 const monthLabel = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
 
 /** Ek creator ke saare numbers. Din ke totals ek hi query mein aate hain (saalon mein bhi kuch sau rows), baaki JS mein. */
-export async function getCreatorStats(userId: string): Promise<CreatorStats> {
+export const getCreatorStats = (userId: string) => getStats(userId);
+/** Poori site ke numbers (Analytics page, owner): wahi hisaab, bas kisi ek creator tak seemit nahi */
+export const getSiteStats = () => getStats(null);
+
+/** `userId` null = poori site. Filter sirf humara apna SQL tukda hai, value hamesha bind hoti hai. */
+const byUploader = (userId: string | null, alias: string) => (userId ? `${alias}.uploaded_by = ?1` : "1");
+const bindIf = (stmt: D1PreparedStatement, userId: string | null) => (userId ? stmt.bind(userId) : stmt);
+
+async function getStats(userId: string | null): Promise<CreatorStats> {
   const db = await getDb();
   const [counts, days] = await db.batch([
-    db
-      .prepare(
+    bindIf(
+      db.prepare(
         `SELECT count(*) AS total, count(*) FILTER (WHERE status = 'published') AS published, count(*) FILTER (WHERE status = 'pending') AS pending,
                 count(*) FILTER (WHERE status = 'rejected') AS rejected, count(*) FILTER (WHERE status = 'hidden') AS hidden
-         FROM (SELECT status FROM packs WHERE uploaded_by = ?1 AND deleted_at IS NULL
-               UNION ALL SELECT status FROM resources WHERE uploaded_by = ?1 AND deleted_at IS NULL)`,
-      )
-      .bind(userId),
+         FROM (SELECT status FROM packs p WHERE ${byUploader(userId, "p")} AND deleted_at IS NULL
+               UNION ALL SELECT status FROM resources r WHERE ${byUploader(userId, "r")} AND deleted_at IS NULL)`,
+      ),
+      userId,
+    ),
     // Trash wale bhi gine jaate hain: unke downloads ho chuke hain
-    db
-      .prepare(
+    bindIf(
+      db.prepare(
         `SELECT day, sum(views) AS views, sum(downloads) AS downloads, sum(valid) AS valid FROM (
-           SELECT d.day, 0 AS views, d.downloads, d.valid FROM pack_downloads d JOIN packs p ON p.id = d.pack_id WHERE p.uploaded_by = ?1
-           UNION ALL SELECT d.day, 0, d.downloads, d.valid FROM resource_downloads d JOIN resources r ON r.id = d.resource_id WHERE r.uploaded_by = ?1
-           UNION ALL SELECT v.day, v.views, 0, 0 FROM pack_views v JOIN packs p ON p.id = v.pack_id WHERE p.uploaded_by = ?1
-           UNION ALL SELECT v.day, v.views, 0, 0 FROM resource_views v JOIN resources r ON r.id = v.resource_id WHERE r.uploaded_by = ?1)
+           SELECT d.day, 0 AS views, d.downloads, d.valid FROM pack_downloads d JOIN packs p ON p.id = d.pack_id WHERE ${byUploader(userId, "p")}
+           UNION ALL SELECT d.day, 0, d.downloads, d.valid FROM resource_downloads d JOIN resources r ON r.id = d.resource_id WHERE ${byUploader(userId, "r")}
+           UNION ALL SELECT v.day, v.views, 0, 0 FROM pack_views v JOIN packs p ON p.id = v.pack_id WHERE ${byUploader(userId, "p")}
+           UNION ALL SELECT v.day, v.views, 0, 0 FROM resource_views v JOIN resources r ON r.id = v.resource_id WHERE ${byUploader(userId, "r")})
          GROUP BY day`,
-      )
-      .bind(userId),
+      ),
+      userId,
+    ),
   ]);
   const byDay = new Map((days.results as (StatTotals & { day: string })[]).map((d) => [d.day, d]));
   const today = statsDay();
@@ -205,10 +215,21 @@ export type ItemStats = StatTotals & {
 
 type ItemRow = Omit<ItemStats, "ref" | "text"> & { id: number; place: string | null; kind: PackKind | null; spType: ScenepackType | null; custom: string | null; processing: Processing | null; total: number };
 
-/** Har upload ki performance, sabse zyada downloads pehle */
-export async function listItemStats(userId: string, page: number) {
+export type ItemSort = "valid" | "week" | "all";
+const itemOrder: Record<ItemSort, string> = {
+  valid: "valid DESC, downloads DESC, views DESC, id DESC",
+  week: "week DESC, downloads DESC, views DESC, id DESC",
+  all: "downloads DESC, views DESC, id DESC",
+};
+
+/**
+ * Har upload ki performance. `userId` null = poori site (Analytics: popular packs). `type` = sirf packs ya ek kit.
+ * Creator ke page pe sort "valid" (unka paisa), Analytics pe "week" ya "all".
+ */
+export async function listItemStats(userId: string | null, page: number, opts: { type?: UploadType | null; sort?: ItemSort } = {}) {
   const db = await getDb();
   const since = addDays(statsDay(), -6);
+  const type = opts.type ?? null;
   const { results } = await db
     .prepare(
       `SELECT *, count(*) OVER () AS total FROM (
@@ -219,7 +240,7 @@ export async function listItemStats(userId: string, page: number) {
                 coalesce((SELECT sum(valid) FROM pack_downloads WHERE pack_id = p.id), 0) AS valid,
                 coalesce((SELECT sum(downloads) FROM pack_downloads WHERE pack_id = p.id AND day >= ?2), 0) AS week
          FROM packs p JOIN sources s ON s.id = p.source_id LEFT JOIN characters c ON c.id = p.character_id
-         WHERE p.uploaded_by = ?1 AND p.deleted_at IS NULL
+         WHERE (?1 IS NULL OR p.uploaded_by = ?1) AND p.deleted_at IS NULL AND (?5 IS NULL OR ?5 = 'pack')
          UNION ALL
          SELECT r.kind, r.id, r.title, s.title, r.image_url, r.status, NULL, NULL, NULL, NULL,
                 coalesce((SELECT sum(views) FROM resource_views WHERE resource_id = r.id), 0),
@@ -227,11 +248,11 @@ export async function listItemStats(userId: string, page: number) {
                 coalesce((SELECT sum(valid) FROM resource_downloads WHERE resource_id = r.id), 0),
                 coalesce((SELECT sum(downloads) FROM resource_downloads WHERE resource_id = r.id AND day >= ?2), 0)
          FROM resources r LEFT JOIN sources s ON s.id = r.source_id
-         WHERE r.uploaded_by = ?1 AND r.deleted_at IS NULL)
-       ORDER BY valid DESC, downloads DESC, views DESC, id DESC
+         WHERE (?1 IS NULL OR r.uploaded_by = ?1) AND r.deleted_at IS NULL AND (?5 IS NULL OR ?5 = r.kind))
+       ORDER BY ${itemOrder[opts.sort ?? "valid"]}
        LIMIT ?3 OFFSET ?4`,
     )
-    .bind(userId, since, STATS_PAGE, (page - 1) * STATS_PAGE)
+    .bind(userId, since, STATS_PAGE, (page - 1) * STATS_PAGE, type)
     .all<ItemRow>();
 
   const items: ItemStats[] = results.map((r) => ({
@@ -256,4 +277,59 @@ export async function getCreatorHead(userId: string) {
   const db = await getDb();
   const row = await db.prepare("SELECT id, name, image, role, status FROM users WHERE id = ?1").bind(userId).first<{ id: string; name: string; image: string | null; role: string; status: UserStatus }>();
   return row && { ...row, role: isRole(row.role) ? row.role : ("user" as Role) };
+}
+
+/* ---------------- Poori site (Analytics page, owner) ---------------- */
+
+export type TopTitle = { slug: string; title: string; image: string | null; category: string; packs: number; views: number; downloads: number; week: number };
+
+/** Sabse zyada download hone wale titles (sirf packs ke downloads), is hafte pehle */
+export async function listTopTitles(limit = 8): Promise<TopTitle[]> {
+  const db = await getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT s.slug, s.title, s.poster_url AS image, c.label AS category,
+              (SELECT count(*) FROM packs p WHERE p.source_id = s.id AND p.status = 'published' AND p.deleted_at IS NULL) AS packs,
+              coalesce((SELECT sum(v.views) FROM pack_views v JOIN packs p ON p.id = v.pack_id WHERE p.source_id = s.id), 0) AS views,
+              t.downloads, t.week
+       FROM (SELECT p.source_id, sum(d.downloads) AS downloads, coalesce(sum(d.downloads) FILTER (WHERE d.day >= ?1), 0) AS week
+             FROM pack_downloads d JOIN packs p ON p.id = d.pack_id GROUP BY p.source_id) AS t
+       JOIN sources s ON s.id = t.source_id JOIN categories c ON c.id = s.category_id
+       ORDER BY t.week DESC, t.downloads DESC, s.title COLLATE NOCASE
+       LIMIT ?2`,
+    )
+    .bind(addDays(statsDay(), -6), limit)
+    .all<TopTitle>();
+  return results;
+}
+
+export type TypeTotals = { type: UploadType; items: number; views: number; downloads: number; week: number };
+
+/** Har type (packs, music, SFX, …) ke kitne items live hain aur kitne download hue */
+export async function listTypeTotals(): Promise<TypeTotals[]> {
+  const db = await getDb();
+  const since = addDays(statsDay(), -6);
+  const [packs, kit] = await db.batch([
+    db
+      .prepare(
+        `SELECT 'pack' AS type,
+                (SELECT count(*) FROM packs WHERE status = 'published' AND deleted_at IS NULL) AS items,
+                coalesce((SELECT sum(views) FROM pack_views), 0) AS views,
+                coalesce((SELECT sum(downloads) FROM pack_downloads), 0) AS downloads,
+                coalesce((SELECT sum(downloads) FROM pack_downloads WHERE day >= ?1), 0) AS week`,
+      )
+      .bind(since),
+    db
+      .prepare(
+        `SELECT r.kind AS type, count(*) FILTER (WHERE r.status = 'published' AND r.deleted_at IS NULL) AS items,
+                coalesce(sum((SELECT sum(views) FROM resource_views WHERE resource_id = r.id)), 0) AS views,
+                coalesce(sum((SELECT sum(downloads) FROM resource_downloads WHERE resource_id = r.id)), 0) AS downloads,
+                coalesce(sum((SELECT sum(downloads) FROM resource_downloads WHERE resource_id = r.id AND day >= ?1)), 0) AS week
+         FROM resources r GROUP BY r.kind`,
+      )
+      .bind(since),
+  ]);
+  const rows = [...packs.results, ...kit.results] as TypeTotals[];
+  const order: UploadType[] = ["pack", "music", "sfx", "voice-line", "picture", "tutorial"];
+  return order.map((type) => rows.find((r) => r.type === type) ?? { type, items: 0, views: 0, downloads: 0, week: 0 });
 }

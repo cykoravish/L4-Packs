@@ -48,7 +48,7 @@ const groups = [
   {
     title: "System",
     items: [
-      { key: "analytics", label: "Analytics", href: "/admin/analytics", access: "owner" },
+      { key: "analytics", label: "Analytics", href: "/admin/analytics", access: "owner", ready: true },
       { key: "storage", label: "Storage", href: "/admin/storage", access: "owner", ready: true },
       { key: "discord", label: "Discord", href: "/admin/discord", access: "owner" },
       { key: "audit", label: "Audit log", href: "/admin/audit", access: "owner", ready: true },

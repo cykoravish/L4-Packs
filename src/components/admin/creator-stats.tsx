@@ -71,7 +71,7 @@ export function CreatorStatsView({ stats, items, total, page, pages, pageHref, o
   );
 }
 
-function ItemLine({ item: r, href }: { item: ItemStats; href: string | null }) {
+export function ItemLine({ item: r, href }: { item: ItemStats; href: string | null }) {
   const numbers: [string, number][] = [
     ["Views", r.views],
     ["Downloads", r.downloads],
