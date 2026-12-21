@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D3 LIVE, D4 built → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D4 LIVE → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -729,8 +729,11 @@
   - Tested locally (signed interactions + local D1): autocomplete, modal, merge, vote toggle, apply rules, email, DM queue
     rules, a real DM to Ravish (still in his DMs), admin + account UI at 1440 / 390. QA rows removed.
   - After deploy: /admin/discord → "Update commands", "Post the request panel", DMs switch on, then test in the test server.
+  - **D4 LIVE 21 Dec** (0027 applied; build needed `experimental.cpus: 2`, 7 workers ran out of RAM). Live: commands updated, request
+    panel posted in #requests, DMs ON. Tested: panel button → form → public card, +1 toggle, "Become a creator" (owner refused),
+    admin "Start cutting" → real DM. Test request deleted (its old card stays in #requests). /apply as a non-owner not tried live.
 - **▶ NEXT (21 Dec):**
-  1. Deploy + live check D4 → D5 (tickets). Patreon (Phase 8) later.
+  1. D5 (tickets). Patreon (Phase 8) later.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
