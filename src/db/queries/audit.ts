@@ -64,25 +64,41 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
     )
     .bind(userId, types[type], q, limit, (page - 1) * limit)
     .all<AuditRow>();
-  const items = results.map((r) => {
-    const time = parseDbTime(r.created_at);
-    const self = r.target_type === "user" && r.actor_id === r.target_id;
-    return {
-      id: r.id,
-      actorId: r.actor_id,
-      actor: r.actor_name,
-      targetHref: targetHref(r),
-      // Khud pe kiya (apne devices logout): naam do baar nahi
-      target: self ? null : r.target_label,
-      at: time.toISOString(),
-      when: formatAgo(Date.now() - time.getTime()),
-      ...describe(r.action, JSON.parse(r.details), self),
-    };
-  });
-  return { items, total: results[0]?.total ?? 0 };
+  return { items: results.map(toItem), total: results[0]?.total ?? 0 };
 }
 
-function targetHref(r: AuditRow) {
+function toItem(r: Omit<AuditRow, "total">) {
+  const time = parseDbTime(r.created_at);
+  const self = r.target_type === "user" && r.actor_id === r.target_id;
+  return {
+    id: r.id,
+    actorId: r.actor_id,
+    actor: r.actor_name,
+    targetHref: targetHref(r),
+    // Khud pe kiya (apne devices logout): naam do baar nahi
+    target: self ? null : r.target_label,
+    at: time.toISOString(),
+    when: formatAgo(Date.now() - time.getTime()),
+    ...describe(r.action, JSON.parse(r.details), self),
+  };
+}
+
+/** Discord #staff-log ke liye: `afterId` ke baad wale, purane pehle */
+export async function listAuditAfter(afterId: number, limit: number) {
+  const db = await getDb();
+  const { results } = await db
+    .prepare("SELECT id, actor_id, actor_name, action, target_type, target_id, target_label, details, created_at FROM audit_log WHERE id > ?1 ORDER BY id LIMIT ?2")
+    .bind(afterId, limit)
+    .all<Omit<AuditRow, "total">>();
+  return results.map(toItem);
+}
+
+export async function lastAuditId() {
+  const db = await getDb();
+  return (await db.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM audit_log").first<{ id: number }>())?.id ?? 0;
+}
+
+function targetHref(r: Omit<AuditRow, "total">) {
   if (r.target_type === "user") return `/admin/users/${r.target_id}`;
   if (r.target_type === "category") return "/admin/sources/categories";
   if (r.target_id === "homepage") return "/admin/content/homepage";
@@ -90,6 +106,7 @@ function targetHref(r: AuditRow) {
   if ((r.target_type === "pack" || r.target_type === "resource") && r.action !== "content.purge" && /^\d+$/.test(r.target_id)) return `/admin/content/${r.target_type === "pack" ? "pack" : "kit"}-${r.target_id}`;
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
   if (r.target_type === "backup") return "/admin/backups";
+  if (r.target_type === "discord") return "/admin/discord";
   if (r.target_id === "downloads") return "/admin/gateway";
   if (r.target_type === "settings") return r.target_id === "site" ? "/admin/settings" : r.target_id === "downloads" ? "/admin/gateway" : null;
   if (r.target_type === "sponsor") return r.action === "sponsor.delete" || r.target_id.endsWith("-new") ? "/admin/sponsors" : `/admin/sponsors/${r.target_id}`;
@@ -179,6 +196,16 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   // DB backups (queries/backups.ts)
   if (action === "backup.create") return { text: "made a database backup", note: String(d.size) };
   if (action === "backup.download") return { text: "downloaded the database backup", note: String(d.size) };
+  // Discord (queries/discord.ts)
+  if (action.startsWith("discord.")) {
+    const note = typeof d.note === "string" ? d.note : null;
+    if (action === "discord.server") return { text: "connected the Discord server", note };
+    if (action === "discord.setup") return { text: "set up channels and roles on", note };
+    if (action === "discord.automod") return { text: "set up AutoMod on", note };
+    if (action === "discord.pings") return { text: "posted the ping picker on", note };
+    if (action === "discord.commands") return { text: "updated the bot commands on", note };
+    if (action === "discord.log") return { text: d.on ? "turned on the staff log on" : "turned off the staff log on", note };
+  }
   if (action === "category.order") return { text: "changed the order of", note: null };
   // Requests (queries/requests.ts)
   if (action === "request.status")

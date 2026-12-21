@@ -61,6 +61,8 @@
 		"BETTER_AUTH_URL": "https://l4packs.com",
 		// Client ki Discord app (team "L4Packs", 5 Dec). Ravish team mein developer hai.
 		"DISCORD_CLIENT_ID": "1578311832077205594",
+		// Bot (Discord D1, 21 Dec): interactions ka signature isi se check hota hai (secret nahi). Bot token = secret DISCORD_BOT_TOKEN.
+		"DISCORD_PUBLIC_KEY": "6401a8ddcbde3cedc37a05bd843b78737181cb56dec8b5a31150191821c5a729",
 		// In Discord user ids ka pehla login = role 'owner' (comma se alag). Prod pe sirf client (Vishesh).
 		"OWNER_DISCORD_IDS": "1581936504761098322",
 		// Roz ka DB backup (src/lib/db-backup.ts): D1 export API ko DB ki id chahiye (binding se nahi milti).
@@ -101,6 +103,7 @@
 			"vars": {
 				"BETTER_AUTH_URL": "https://l4packs-staging.l4packs-admin.workers.dev",
 				"DISCORD_CLIENT_ID": "1578311832077205594",
+				"DISCORD_PUBLIC_KEY": "6401a8ddcbde3cedc37a05bd843b78737181cb56dec8b5a31150191821c5a729",
 				// Staging pe client + Ravish dono owner (live pe sirf client)
 				"OWNER_DISCORD_IDS": "1581936504761098322,542347788248154112",
 				"D1_DATABASE_ID": "e7f1023a-e6c8-4c7a-9dc4-5427b7a1b877"

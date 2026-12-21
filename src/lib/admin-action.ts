@@ -1,5 +1,7 @@
 import "server-only";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { updateTag } from "next/cache";
+import { forwardStaffLog } from "@/db/queries/discord";
 import { CATALOG_TAG } from "@/db/queries/site";
 import { ActionError, requireFresh, requireUser, type Actor } from "./guard";
 
@@ -23,6 +25,11 @@ export async function runAction<T = undefined>(
     // Public site ka cache turant purana (Phase 4): approve, edit, hide, homepage picks… sab agli visit pe dikhe.
     // Har action pe, kyunki kaunsa action site badalta hai yeh yaad rakhna galti ka rasta hai; sasta hai.
     updateTag(CATALOG_TAG);
+    // Discord #staff-log (chalu ho toh): jawab ke baad, action ko rokta nahi
+    try {
+      const { ctx } = await getCloudflareContext({ async: true });
+      ctx.waitUntil(forwardStaffLog().catch((e) => console.error("[discord] staff log", e)));
+    } catch {}
     return typeof done === "string" ? { ok: true, message: done } : { ok: true, ...done };
   } catch (e) {
     if (e instanceof ActionError) return { ok: false, code: e.code, message: e.message };

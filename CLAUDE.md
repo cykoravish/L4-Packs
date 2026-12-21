@@ -654,6 +654,20 @@
   - Phase 7 LIVE 21 Dec (Ravish deployed; live backup made, analytics + usage checked).
   - Launch checklist: client makes 2 ACCOUNT tokens (analytics read, D1 edit) to replace Ravish's user tokens; Workers Paid ask.
   - Tokens: never in chat, docs, memory or commits (same rule as TMDB).
+- **21 Dec: Discord D1 built (committed, NOT deployed; no migration).**
+  - Bot = the client app "L4Packs" (team, Ravish is a member). Secret **`DISCORD_BOT_TOKEN`** (live + `.dev.vars`), var
+    `DISCORD_PUBLIC_KEY`. Public Bot OFF, Guild Install only, Install Link None. Test server "l4pack bot test" (Ravish owner,
+    id 1584417645783031871), bot added there. Real server = client adds the bot later (`botInviteUrl`, owner of server).
+  - Code `src/lib/discord/*` (no next imports): `api.ts` (REST, waits on rate-limit headers, `BOT_PERMISSIONS`, no Administrator),
+    `verify.ts` (Ed25519), `interactions.ts` (`/api/discord/interactions` in worker.ts: /help, /pings, ping buttons),
+    `blueprint.ts` (6 roles, 16 channels, names = our suggestion), `setup.ts` (setup, AutoMod x4, ping picker, commands).
+    Settings D1 `settings` key discord (`lib/discord/settings.ts`), queries `db/queries/discord.ts`.
+  - `/admin/discord` (owner): server picker, set up channels + roles (keeps existing ones), AutoMod, ping picker, commands,
+    #staff-log switch (runAction → `forwardStaffLog()` via waitUntil, cursor in settings). Audit `discord.*`.
+  - Tested on the test server via local dev: everything created, /help + /pings registered (global), role give/remove works.
+    Gotcha: `/users/@me/guilds` rate-limits fast → cached 2 min. Same-position roles: older (lower id) is higher.
+  - After deploy: Developer Portal → General Information → Interactions Endpoint URL =
+    `https://l4packs.com/api/discord/interactions` (Discord pings it on save), then live /admin/discord → connect test server.
 - **▶ NEXT (21 Dec):**
   1. Ravish deploys the Phase 7 batch (`npm run deploy`, no migration) → live check (analytics, usage, backups: press
      "Back up now", next day the nightly copy; cache bucket shrinks after the first cron).

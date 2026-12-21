@@ -3,7 +3,8 @@
 // 2. Private file ka preview: badi video R2 se seedha browser tak behti hai.
 // 3. Site ke player ka audio (music / SFX / voice lines) aur gallery ki chalti GIF, wahi seedha R2 se.
 // 4. Member ka download (file / clip ZIP, Phase 5): gateway + ginti Next mein, phir signed link se yahan seedha R2 se.
-// 5. Roz ka cleanup + DB backup (cron): Next ke paas `scheduled` hota hi nahi.
+// 5. Discord bot ke slash commands / buttons (Discord D1): Discord 3 second mein jawab maangta hai.
+// 6. Roz ka cleanup + DB backup (cron): Next ke paas `scheduled` hota hi nahi.
 // `next dev` / `next start` mein yeh file nahi chalti, wahan app/api/upload/{part,file}/route.ts, app/api/kit/{audio,picture} aur
 // app/api/download/get wahi kaam karte hain.
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -15,6 +16,8 @@ import { AUDIO_PATH, FILE_PATH, PART_PATH, PICTURE_PATH } from "./src/lib/upload
 import { PROMO_VIDEO_PATH } from "./src/lib/promo-rules";
 import { cleanupBuildCache } from "./src/lib/cache-cleanup";
 import { nightlyBackup } from "./src/lib/db-backup";
+import { handleInteraction, INTERACTIONS_PATH } from "./src/lib/discord/interactions";
+import { verifyInteraction } from "./src/lib/discord/verify";
 
 const app = next as Required<Pick<ExportedHandler<CloudflareEnv>, "fetch">>;
 
@@ -28,6 +31,7 @@ export default {
     if (pathname === PROMO_VIDEO_PATH && req.method === "GET") return handlePromoVideo(req, env);
     if (pathname === DL_PATH && req.method === "GET") return handleDownload(req, env, env.WORKER_SELF_REFERENCE ?? null);
     if (pathname === ZIP_PART_PATH && req.method === "GET") return handleZipPart(req, env);
+    if (pathname === INTERACTIONS_PATH) return handleInteraction(req, env, verifyInteraction);
     return app.fetch(req, env, ctx);
   },
   async scheduled(_event, env) {

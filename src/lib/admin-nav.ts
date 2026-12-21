@@ -52,7 +52,7 @@ const groups = [
       { key: "storage", label: "Storage", href: "/admin/storage", access: "owner", ready: true },
       { key: "usage", label: "Cloudflare usage", href: "/admin/usage", access: "owner", ready: true },
       { key: "backups", label: "Backups", href: "/admin/backups", access: "owner", ready: true },
-      { key: "discord", label: "Discord", href: "/admin/discord", access: "owner" },
+      { key: "discord", label: "Discord", href: "/admin/discord", access: "owner", ready: true },
       { key: "audit", label: "Audit log", href: "/admin/audit", access: "owner", ready: true },
       { key: "settings", label: "Settings", href: "/admin/settings", access: "content.manage", ready: true },
     ],
