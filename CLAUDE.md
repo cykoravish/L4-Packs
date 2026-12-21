@@ -732,8 +732,12 @@
   - **D4 LIVE 21 Dec** (0027 applied; build needed `experimental.cpus: 2`, 7 workers ran out of RAM). Live: commands updated, request
     panel posted in #requests, DMs ON. Tested: panel button → form → public card, +1 toggle, "Become a creator" (owner refused),
     admin "Start cutting" → real DM. Test request deleted (its old card stays in #requests). /apply as a non-owner not tried live.
-- **▶ NEXT (21 Dec):**
-  1. D5 (tickets). Patreon (Phase 8) later.
+- **▶ NEXT (resume 22 Dec):**
+  1. FIRST: the client sent a reply (21 Dec night) to our last update, incl. points about the Discord bot. Ravish will paste it.
+     Read it, save it at the end of `docs/roadmap-decisions.md`, handle his points first (same as earlier rounds).
+  2. Then D5 (tickets). Patreon (Phase 8) later.
+  - Open from D4: an old test request card sits in the test server #requests (request deleted; Ravish may delete the message).
+  - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
