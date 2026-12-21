@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 20 Dec 2026): Phases 1–5 LIVE, Phase 6 built (not deployed) → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 20 Dec 2026): Phases 1–6 LIVE → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -630,11 +630,11 @@
     / TikTok / X + emails come from settings (removed from `site-nav.ts`). Audit `settings.site`.
   - QA on a production build (temp qa users): every step passed, incl. a video sponsor pass (wait = video length, early
     redeem refused). **Not tested yet: a real sponsor video upload + playback on Cloudflare.** Local QA rows removed.
-- **▶ NEXT (20 Dec):**
-  1. Ravish: `npm run db:migrate:remote` → `npm run deploy` → live check (requests, report, DMCA form, admin pages,
-     a real video sponsor, announcement, gateway). Discord invite field in `/admin/settings` stays empty until the
-     client OKs showing his server link.
-  2. One client update: Phase 6 + how to test.
+- **20 Dec: Phase 6 LIVE** (migrations 0023-0025 + deploy by Ravish). Claude checked live in Chrome: all 4 admin pages,
+  seeded banners + house ad, pack page rail + Report dialog, DMCA form, banner views recorded. Client update drafted
+  in 2 parts (Discord 2000-char limit). Still to test on live: a real video sponsor upload, the gateway as a member.
+- **▶ NEXT (21 Dec):**
+  1. Wait for the client's Phase 6 feedback; handle his points first.
   3. Then Phase 7 per `docs/roadmap.md`. Patreon (Phase 8) later. Discord D1 + D2 not started.
   - **Client reply owed:** he asked for a Discord roadmap update + a start date. Ravish decides the timing.
   - Never put the TMDB token in a doc, memory or commit.
