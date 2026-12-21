@@ -13,6 +13,7 @@ import { DL_PATH, handleDownload, handleZipPart, ZIP_PART_PATH } from "./src/lib
 import { cleanupUploads, handleFile, handleKitAudio, handleKitPicture, handlePart, handlePromoVideo } from "./src/lib/upload-core";
 import { AUDIO_PATH, FILE_PATH, PART_PATH, PICTURE_PATH } from "./src/lib/upload-rules";
 import { PROMO_VIDEO_PATH } from "./src/lib/promo-rules";
+import { cleanupBuildCache } from "./src/lib/cache-cleanup";
 
 const app = next as Required<Pick<ExportedHandler<CloudflareEnv>, "fetch">>;
 
@@ -31,5 +32,8 @@ export default {
   async scheduled(_event, env) {
     const n = await cleanupUploads(env);
     if (n) console.log(`[upload] cleaned up ${n}`);
+    // Purane deploys ka page cache (R2 free 10 GB ke andar rehne ke liye)
+    const cache = await cleanupBuildCache(env);
+    if (cache.deleted) console.log(`[cache] deleted ${cache.deleted} old files, kept builds ${cache.kept.join(", ")}`);
   },
 } satisfies ExportedHandler<CloudflareEnv>;

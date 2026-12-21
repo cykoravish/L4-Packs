@@ -20,6 +20,8 @@ import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissio
 import { WARN_AT } from "@/lib/upload-rules";
 import { formatSize } from "@/lib/utils";
 import { downloadTotals, viewTotals } from "@/db/queries/downloads";
+import { readCloudflareReport } from "@/db/queries/cloudflare";
+import { freeLimits } from "@/lib/cloudflare-usage";
 
 /**
  * Overview (client spec §8). Creator panel (upload karne wala, owner nahi) mein yahi page "My analytics" hai (client, 18 Dec):
@@ -31,7 +33,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
   if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
-  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
@@ -44,7 +46,11 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
     owner ? viewTotals() : null,
     openReportCount(actor),
     can(actor, "request.manage") ? openRequestCount() : 0,
+    owner ? readCloudflareReport() : null,
   ]);
+  // Cloudflare ki free had ke paas (80%+) ya pichle 7 din mein CPU had se 1% se zyada pages fail
+  const cfLimits = cloudflare?.ok ? cloudflare.report.usage.meters.filter((m) => m.level !== "ok") : [];
+  const cfFailed = cloudflare?.ok && cloudflare.report.usage.failed > cloudflare.report.usage.requests * 0.01 ? cloudflare.report.usage.failed : 0;
 
   return (
     <>
@@ -59,6 +65,16 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
           {formatSize(storage.total)}).{" "}
           <Link href="/admin/storage" className="font-medium underline underline-offset-2">
             Open Storage
+          </Link>
+        </p>
+      )}
+
+      {(cfLimits.length > 0 || cfFailed > 0) && (
+        <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
+          {cfLimits.length > 0 && <>Cloudflare free plan: {cfLimits.map((m) => `${freeLimits[m.key].label.toLowerCase()} at ${Math.round((m.used / m.limit) * 100)}%`).join(", ")}. </>}
+          {cfFailed > 0 && <>{cfFailed.toLocaleString("en-US")} page loads failed on the CPU limit in the last 7 days. </>}
+          <Link href="/admin/usage" className="font-medium underline underline-offset-2">
+            Open Cloudflare usage
           </Link>
         </p>
       )}

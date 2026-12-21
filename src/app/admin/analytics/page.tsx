@@ -3,10 +3,12 @@ import Image from "next/image";
 import { BadgeCheck, Download, Eye, Film } from "lucide-react";
 import { AdminHeading, Panel, StatCard } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
+import { TrafficPanel } from "@/components/admin/cloudflare-bits";
 import { ItemLine } from "@/components/admin/creator-stats";
 import { FilterChips, listHref, Pager, parsePage } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { StatsChart } from "@/components/admin/stats-chart";
+import { readCloudflareReport } from "@/db/queries/cloudflare";
 import { getSiteStats, listItemStats, listTopTitles, listTypeTotals, STATS_PAGE, type ItemSort } from "@/db/queries/stats";
 import { requireAdmin } from "@/lib/guard";
 import { isUploadType, uploadTypes, type UploadType } from "@/lib/review-rules";
@@ -34,11 +36,12 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
   const sort: ItemSort = params.sort === "all" ? "all" : "week";
   const page = parsePage(params.page);
 
-  const [stats, types, titles, { items, total }] = await Promise.all([
+  const [stats, types, titles, { items, total }, cloudflare] = await Promise.all([
     getSiteStats(),
     listTypeTotals(),
     listTopTitles(),
     listItemStats(null, page, { type, sort }),
+    readCloudflareReport(),
   ]);
   const { lifetime, today, month } = stats;
   const href = (p: { type?: UploadType | null; sort?: ItemSort; page?: number }) =>
@@ -51,9 +54,14 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
 
   return (
     <>
-      <AdminHeading title="Analytics" text="Views and downloads of every pack and kit file, and what is popular right now. Days are India time." />
+      <AdminHeading title="Analytics" text="Who visits the site, and the views and downloads of every pack and kit file." />
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div className="mt-6">
+        <TrafficPanel result={cloudflare} />
+      </div>
+
+      <h2 className="mt-8 text-[15px] font-semibold">Packs and creator kit</h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <StatCard icon={<Eye />} label="Views" value={lifetime.views} note={periodNote(today, month, "views")} />
         <StatCard href="/admin/downloads" icon={<Download />} label="Downloads" value={lifetime.downloads} note={periodNote(today, month, "downloads")} />
         <StatCard href="/admin/creators" icon={<BadgeCheck />} label="Valid downloads" value={lifetime.valid} note={periodNote(today, month, "valid")} />
@@ -62,7 +70,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
       <div className="mt-4 space-y-4">
         <Panel
           title="Over time"
-          text={`Views = pack and kit pages opened (bots and repeat opens left out). Valid = counts for the creator: each member once per upload, no own or repeat downloads, more than ${IP_LIMIT} accounts on one network are flagged.`}
+          text={`Days are India time. Views = pack and kit pages opened (bots and repeat opens left out). Valid = counts for the creator: each member once per upload, no own or repeat downloads, more than ${IP_LIMIT} accounts on one network are flagged.`}
         >
           <StatsChart daily={stats.daily} monthly={stats.monthly} />
         </Panel>
