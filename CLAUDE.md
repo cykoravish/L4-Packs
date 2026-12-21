@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 20 Dec 2026): Phases 1–6 LIVE → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–6 LIVE, Phase 7 built → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -635,9 +635,29 @@
   in 2 parts (Discord 2000-char limit). Still to test on live: a real video sponsor upload, the gateway as a member.
 - **20 Dec: client approved Phase 5 fixes + Phase 6** (everything he tested works) → "proceed with phase 7 and the
   planned Discord integration". He'll do the advanced tests before launch. Reply at the end of `docs/roadmap-decisions.md`.
+- **21 Dec: Phase 7 steps 1-4 done (committed, NOT deployed; no migration).** Both secrets below are already set on live.
+  - Step 1 `/admin/analytics` (owner): views / downloads / valid per pack + kit, by type, top titles, popular uploads
+    (`getSiteStats`, `listItemStats(null, …)`, `listTopTitles`, `listTypeTotals` in `db/queries/stats.ts`).
+  - Step 2 website traffic (top of analytics) + step 3 `/admin/usage` "Cloudflare usage": one GraphQL call
+    (`db/queries/cloudflare.ts`, 15 min cache), limits in `lib/cloudflare-usage.ts`. Secret **`CF_ANALYTICS_TOKEN`**
+    (Ravish's user token, "Account Analytics: Read", L4 account only). Overview warns at 80% / CPU failures > 1%.
+  - Daily cron also deletes old OpenNext page-cache builds (`lib/cache-cleanup.ts`): `l4packs-cache` was 9.8 GB, R2 total
+    10.51 GB (over the 10 GB free). Takes effect after the next deploy.
+  - **Live finding:** 2.9% of requests (725 / 7 days) fail with 1102 (CPU limit). Fix = Workers Paid $5/month →
+    **client must decide** (his rule). Not asked yet.
+  - Step 4 backups: nightly D1 export → `l4packs-files` `backups/db/` (`lib/db-backup.ts`, cron in `worker.ts`), 30 days +
+    monthly for 12 months, `/admin/backups` (Back up now, download = fresh login, audit `backup.create/.download`),
+    Overview warns if > 36 h old. Secret **`CF_D1_TOKEN`** (user token "D1: Edit", L4 account only) + var `D1_DATABASE_ID`.
+    **Restore: `docs/backup-restore.md`.** Gotcha: Cloudflare's export is NOT importable as is (`no such table: main.users`),
+    `npm run db:restore-test` reorders it → `.wrangler/restore/*.restore.sql`. Local restore test passed 21 Dec.
+    D1 Time Travel (7 days) works too. Not tested on real Cloudflare: import into a throwaway remote DB.
+  - Step 5 left: nothing else in the Phase 7 roadmap; after the deploy check live and send the client the update.
+  - Tokens: never in chat, docs, memory or commits (same rule as TMDB).
 - **▶ NEXT (21 Dec):**
-  1. Phase 7 per `docs/roadmap.md`, then Discord D1 → D2 (both overdue) → D3-D5. Patreon (Phase 8) later.
-  - Discord start date: the client's go-ahead (20 Dec) covers it; tell him the order in the next update.
+  1. Ravish deploys the Phase 7 batch (`npm run deploy`, no migration) → live check (analytics, usage, backups: press
+     "Back up now", next day the nightly copy; cache bucket shrinks after the first cron).
+  2. Client update: Phase 7 + the Workers Paid question (1102 errors) + Discord order.
+  3. Discord D1 → D2 (both overdue) → D3-D5. Patreon (Phase 8) later.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN

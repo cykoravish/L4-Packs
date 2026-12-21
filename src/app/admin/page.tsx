@@ -21,6 +21,7 @@ import { WARN_AT } from "@/lib/upload-rules";
 import { formatSize } from "@/lib/utils";
 import { downloadTotals, viewTotals } from "@/db/queries/downloads";
 import { readCloudflareReport } from "@/db/queries/cloudflare";
+import { backupHealth } from "@/db/queries/backups";
 import { freeLimits } from "@/lib/cloudflare-usage";
 
 /**
@@ -33,7 +34,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
   if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
-  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare, backup] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
@@ -47,6 +48,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
     openReportCount(actor),
     can(actor, "request.manage") ? openRequestCount() : 0,
     owner ? readCloudflareReport() : null,
+    owner ? backupHealth().catch(() => null) : null,
   ]);
   // Cloudflare ki free had ke paas (80%+) ya pichle 7 din mein CPU had se 1% se zyada pages fail
   const cfLimits = cloudflare?.ok ? cloudflare.report.usage.meters.filter((m) => m.level !== "ok") : [];
@@ -75,6 +77,15 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
           {cfFailed > 0 && <>{cfFailed.toLocaleString("en-US")} page loads failed on the CPU limit in the last 7 days. </>}
           <Link href="/admin/usage" className="font-medium underline underline-offset-2">
             Open Cloudflare usage
+          </Link>
+        </p>
+      )}
+
+      {backup && (!backup.ready || backup.stale) && (
+        <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
+          {!backup.ready ? "Database backups are not connected." : backup.latest ? "The nightly database backup hasn't run for over a day." : "There is no database backup yet."}{" "}
+          <Link href="/admin/backups" className="font-medium underline underline-offset-2">
+            Open Backups
           </Link>
         </p>
       )}

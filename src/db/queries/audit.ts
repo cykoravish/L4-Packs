@@ -89,6 +89,7 @@ function targetHref(r: AuditRow) {
   // Ek hi upload ka record: uska page (trash mein ho tab bhi). Hamesha ke liye delete hua toh link nahi
   if ((r.target_type === "pack" || r.target_type === "resource") && r.action !== "content.purge" && /^\d+$/.test(r.target_id)) return `/admin/content/${r.target_type === "pack" ? "pack" : "kit"}-${r.target_id}`;
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
+  if (r.target_type === "backup") return "/admin/backups";
   if (r.target_id === "downloads") return "/admin/gateway";
   if (r.target_type === "settings") return r.target_id === "site" ? "/admin/settings" : r.target_id === "downloads" ? "/admin/gateway" : null;
   if (r.target_type === "sponsor") return r.action === "sponsor.delete" || r.target_id.endsWith("-new") ? "/admin/sponsors" : `/admin/sponsors/${r.target_id}`;
@@ -175,6 +176,9 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "settings.site") return { text: "changed the site settings:", note: [String(d.section), d.on === true ? "On" : d.on === false ? "Off" : null].filter(Boolean).join(". ") };
   if (action === "settings.downloads") return { text: "changed the", note: `Gateway ${d.gateway} · ${d.free}` };
   if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
+  // DB backups (queries/backups.ts)
+  if (action === "backup.create") return { text: "made a database backup", note: String(d.size) };
+  if (action === "backup.download") return { text: "downloaded the database backup", note: String(d.size) };
   if (action === "category.order") return { text: "changed the order of", note: null };
   // Requests (queries/requests.ts)
   if (action === "request.status")

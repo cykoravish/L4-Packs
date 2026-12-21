@@ -4,6 +4,9 @@
  * Hadein Cloudflare ke free plan ki hain (Dec 2026). Plan badle toh yahin badlo.
  */
 
+/** L4Packs ka Cloudflare account (client ka). Analytics + DB backup ki API calls isi ke naam pe. */
+export const CF_ACCOUNT_ID = "18c669a9f0c3796db6d5c5e26f1cbfa9";
+
 export type UsageKey = "requests" | "rowsRead" | "rowsWritten" | "d1Storage" | "r2Storage" | "r2ClassA" | "r2ClassB";
 
 /** `per`: kis waqt mein yeh had (Cloudflare din UTC mein ginta hai, mahina bhi) */

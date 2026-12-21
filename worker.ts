@@ -3,7 +3,7 @@
 // 2. Private file ka preview: badi video R2 se seedha browser tak behti hai.
 // 3. Site ke player ka audio (music / SFX / voice lines) aur gallery ki chalti GIF, wahi seedha R2 se.
 // 4. Member ka download (file / clip ZIP, Phase 5): gateway + ginti Next mein, phir signed link se yahan seedha R2 se.
-// 5. Roz ka cleanup (cron): Next ke paas `scheduled` hota hi nahi.
+// 5. Roz ka cleanup + DB backup (cron): Next ke paas `scheduled` hota hi nahi.
 // `next dev` / `next start` mein yeh file nahi chalti, wahan app/api/upload/{part,file}/route.ts, app/api/kit/{audio,picture} aur
 // app/api/download/get wahi kaam karte hain.
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -14,6 +14,7 @@ import { cleanupUploads, handleFile, handleKitAudio, handleKitPicture, handlePar
 import { AUDIO_PATH, FILE_PATH, PART_PATH, PICTURE_PATH } from "./src/lib/upload-rules";
 import { PROMO_VIDEO_PATH } from "./src/lib/promo-rules";
 import { cleanupBuildCache } from "./src/lib/cache-cleanup";
+import { nightlyBackup } from "./src/lib/db-backup";
 
 const app = next as Required<Pick<ExportedHandler<CloudflareEnv>, "fetch">>;
 
@@ -30,6 +31,13 @@ export default {
     return app.fetch(req, env, ctx);
   },
   async scheduled(_event, env) {
+    // Pehle DB backup: neeche wala cleanup fail ho tab bhi backup ban jaaye
+    try {
+      const b = await nightlyBackup(env);
+      console.log(b.file ? `[backup] saved ${b.file.key} (${b.file.size} bytes), removed ${b.dropped} old` : `[backup] skipped: ${b.skipped}`);
+    } catch (e) {
+      console.error("[backup] failed", e instanceof Error ? e.message : e);
+    }
     const n = await cleanupUploads(env);
     if (n) console.log(`[upload] cleaned up ${n}`);
     // Purane deploys ka page cache (R2 free 10 GB ke andar rehne ke liye)

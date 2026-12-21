@@ -33,7 +33,7 @@ export function Panel({ title, text, action, children }: PanelProps) {
   );
 }
 
-type StatCardProps = { icon: React.ReactNode; label: string; value?: number; note: string; href?: string; className?: string };
+type StatCardProps = { icon: React.ReactNode; label: string; value?: number | string; note: string; href?: string; className?: string };
 
 /** `value` na ho toh "—": abhi track nahi hota (0 likhna galat hota) */
 export function StatCard({ icon, label, value, note, href, className }: StatCardProps) {
@@ -50,7 +50,7 @@ export function StatCard({ icon, label, value, note, href, className }: StatCard
           value === undefined && "text-white/30",
         )}
       >
-        {value === undefined ? "—" : value.toLocaleString("en-US")}
+        {value === undefined ? "—" : typeof value === "number" ? value.toLocaleString("en-US") : value}
       </p>
       <p className="mt-auto pt-2.5 text-[12px] leading-snug text-white/50">{note}</p>
     </>

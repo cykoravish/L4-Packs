@@ -62,7 +62,10 @@
 		// Client ki Discord app (team "L4Packs", 5 Dec). Ravish team mein developer hai.
 		"DISCORD_CLIENT_ID": "1578311832077205594",
 		// In Discord user ids ka pehla login = role 'owner' (comma se alag). Prod pe sirf client (Vishesh).
-		"OWNER_DISCORD_IDS": "1581936504761098322"
+		"OWNER_DISCORD_IDS": "1581936504761098322",
+		// Roz ka DB backup (src/lib/db-backup.ts): D1 export API ko DB ki id chahiye (binding se nahi milti).
+		// Token secret CF_D1_TOKEN (sirf "D1: Edit"), `npx wrangler secret put CF_D1_TOKEN`.
+		"D1_DATABASE_ID": "f9b3e9ce-c60e-4347-a6b7-58121f70530a"
 	},
 
 	// ---------- STAGING (15 Dec): testing wali alag copy ----------
@@ -99,7 +102,8 @@
 				"BETTER_AUTH_URL": "https://l4packs-staging.l4packs-admin.workers.dev",
 				"DISCORD_CLIENT_ID": "1578311832077205594",
 				// Staging pe client + Ravish dono owner (live pe sirf client)
-				"OWNER_DISCORD_IDS": "1581936504761098322,542347788248154112"
+				"OWNER_DISCORD_IDS": "1581936504761098322,542347788248154112",
+				"D1_DATABASE_ID": "e7f1023a-e6c8-4c7a-9dc4-5427b7a1b877"
 			}
 		}
 	}

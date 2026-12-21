@@ -1,14 +1,13 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { unstable_cache } from "next/cache";
-import { freeLimits, r2Class, usageLevel, type CloudflareReport, type TrafficTop, type UsageKey } from "@/lib/cloudflare-usage";
+import { CF_ACCOUNT_ID, freeLimits, r2Class, usageLevel, type CloudflareReport, type TrafficTop, type UsageKey } from "@/lib/cloudflare-usage";
 
 // Website traffic (Cloudflare Web Analytics) + Cloudflare ka kharcha / hadein, ek hi GraphQL request mein.
 // Token: CF_ANALYTICS_TOKEN, sirf "Account Analytics: Read" (21 Dec, Ravish ke profile ka token, L4 account tak seemit).
 // Live: `npx wrangler secret put CF_ANALYTICS_TOKEN`, local: .dev.vars. Launch pe client ka account token isse badlega.
 // 15 min cache: admin page baar-baar khule toh bhi Cloudflare ko kam bulate hain (aur woh numbers waise bhi der se aate hain).
 
-const ACCOUNT_ID = "18c669a9f0c3796db6d5c5e26f1cbfa9";
 const WORKER = "l4packs";
 export const CF_TAG = "cf-usage";
 
@@ -53,7 +52,7 @@ async function fetchReport(): Promise<CloudflareResult> {
   if (!token) return { ok: false, reason: "no-token" };
   const now = new Date();
   const variables = {
-    acc: ACCOUNT_ID,
+    acc: CF_ACCOUNT_ID,
     d30: utcDay(29),
     d7: utcDay(6),
     d2: utcDay(1),
