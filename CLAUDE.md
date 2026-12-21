@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1 LIVE, D2 built → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D2 LIVE → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -693,10 +693,13 @@
     scope `identify email guilds.join`. Test post + local QA rows deleted.
   - Not testable locally: a real join (needs a Discord account that is not in the server; Ravish owns the test server)
     and the "Get my roles" button (needs the live endpoint). Test both on live.
-  - After deploy: re-post the ping picker (new button), turn the switches on, "Check again" on category roles.
+  - **D2 LIVE 21 Dec** (0026 applied). Live: ping picker re-posted (Get my roles button works: "Member, Staff"), role sync ON
+    (12 linked, Ravish synced, 11 not in the test server), new title posts ON (6 existing titles skipped), 10 category roles
+    linked. **Join on login is OFF on purpose** while the bot is on the test server (live members would be asked to join it):
+    turn it on once the bot is on the real server. Still untested on live: a real join (needs an account outside the server)
+    and the first automatic title post (next new title).
 - **▶ NEXT (21 Dec):**
-  1. Ravish deploys D2 (`npm run db:migrate:remote` → `npm run deploy`) → live test on the test server.
-  2. Then D3 (search commands) → D4 → D5. Patreon (Phase 8) later.
+  1. D3 (search commands) → D4 → D5. Patreon (Phase 8) later.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
