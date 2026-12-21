@@ -258,3 +258,12 @@ previous requirements and roadmap in mind so we don't miss anything", "great wor
 6. **Tests he will do later:** ZIP > 4 GB, download link expiry, automatic limit reset, flagged download approve / reject.
 7. **Discord:** he wants a progress update on the Discord roadmap and when the remaining server + bot features start.
    (D1 was planned after Phase 1 and D2 after Phase 2-3; neither has started yet.)
+
+## Client's Phase 6 reply (20 Dec 2026, 15:52, Discord)
+
+- He tested the Phase 5 fixes and Phase 6: "everything i've tested is working well". Listed as working: GIF fix, download
+  limits, owner access, creator kit settings, TMDB integration, requests, reports, DMCA emails, sponsor system,
+  announcement bar, maintenance mode, website settings.
+- **"you can proceed with phase 7 and the planned Discord integration."**
+- The remaining advanced tests + final review happen before launch (his side).
+- "let me know whenever you need anything from my side for the Patreon integration or Discord setup".

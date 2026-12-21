@@ -633,10 +633,11 @@
 - **20 Dec: Phase 6 LIVE** (migrations 0023-0025 + deploy by Ravish). Claude checked live in Chrome: all 4 admin pages,
   seeded banners + house ad, pack page rail + Report dialog, DMCA form, banner views recorded. Client update drafted
   in 2 parts (Discord 2000-char limit). Still to test on live: a real video sponsor upload, the gateway as a member.
+- **20 Dec: client approved Phase 5 fixes + Phase 6** (everything he tested works) → "proceed with phase 7 and the
+  planned Discord integration". He'll do the advanced tests before launch. Reply at the end of `docs/roadmap-decisions.md`.
 - **▶ NEXT (21 Dec):**
-  1. Wait for the client's Phase 6 feedback; handle his points first.
-  3. Then Phase 7 per `docs/roadmap.md`. Patreon (Phase 8) later. Discord D1 + D2 not started.
-  - **Client reply owed:** he asked for a Discord roadmap update + a start date. Ravish decides the timing.
+  1. Phase 7 per `docs/roadmap.md`, then Discord D1 → D2 (both overdue) → D3-D5. Patreon (Phase 8) later.
+  - Discord start date: the client's go-ahead (20 Dec) covers it; tell him the order in the next update.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
