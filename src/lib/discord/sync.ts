@@ -6,13 +6,15 @@
 // - Admin ka koi bhi action (runAction → waitUntil): queue ke pehle kuch member + naye titles
 // - Har 10 min cron (worker.ts): queue + retry + naye titles
 // - Discord mein "Get my roles" button (interactions.ts)
-// Workers Free: ek request mein max 50 bahar ki calls. Ek member = 2 calls (padho + badlo), isliye ek run mein 15 tak.
+// Workers Free: ek request mein max 50 bahar ki calls. Ek member = 2 calls (padho + badlo), isliye ek run mein 12 tak
+// (D4 ke DM bhi isi run mein, runDiscordJobs dekho).
 
 import { botReady, discordApi, DiscordError, type DiscordEnv } from "./api";
 import { managedRoleIds, nextRoles, roleIdFor, wantedKeys, type WantedKey } from "./roles";
 import { parseDiscordSettings, type DiscordSettings } from "./settings";
 import { toAccess } from "../permissions";
 import { imageUrl, sourceUrl } from "./links";
+import { processDmQueue } from "./notify";
 
 export type SyncEnv = DiscordEnv & { DB: D1Database };
 
@@ -286,10 +288,15 @@ export async function announceNewTitles(env: SyncEnv, s: DiscordSettings, limit 
 }
 
 /** Cron + admin actions: queue + naye titles. Kuch chalu nahi toh sirf ek D1 read */
-export async function runDiscordJobs(env: SyncEnv, { members = 15 }: { members?: number } = {}) {
+/**
+ * Cron + admin action ke baad. Workers Free ki 50 calls ki had: members x2 + DMs (1-2 har ek) + title posts (3)
+ * isi ke andar rehne chahiye (cron: 12x2 + 8x2 + 3 = 43).
+ */
+export async function runDiscordJobs(env: SyncEnv, { members = 12, dms = 8 }: { members?: number; dms?: number } = {}) {
   const s = await readDiscordSettings(env.DB);
-  if (!s.guildId || !botReady(env)) return { synced: 0, posted: 0 };
+  if (!s.guildId || !botReady(env)) return { synced: 0, posted: 0, dms: 0 };
   const sync = await processSyncQueue(env, s, { limit: members });
   const posted = await announceNewTitles(env, s);
-  return { synced: sync.done + sync.away + sync.errors, posted };
+  const sent = await processDmQueue(env, s, dms);
+  return { synced: sync.done + sync.away + sync.errors, posted, dms: sent.sent };
 }

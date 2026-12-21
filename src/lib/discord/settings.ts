@@ -22,9 +22,13 @@ export type DiscordSettings = {
   announce: boolean;
   /** Category creator roles ("Anime creator"…): category id → role id. Khaali = nahi banaye */
   categoryRoles: Record<string, string>;
+  /** D4: request / application ka status badle toh member ko DM */
+  dms: boolean;
+  /** D4: #requests mein "Request a pack" wala message */
+  requestMessage: { channelId: string; messageId: string } | null;
 };
 
-export const defaultDiscordSettings: DiscordSettings = { guildId: null, guildName: null, roles: {}, channels: {}, staffLog: false, logCursor: 0, pingMessage: null, autoJoin: false, roleSync: false, announce: false, categoryRoles: {} };
+export const defaultDiscordSettings: DiscordSettings = { guildId: null, guildName: null, roles: {}, channels: {}, staffLog: false, logCursor: 0, pingMessage: null, autoJoin: false, roleSync: false, announce: false, categoryRoles: {}, dms: false, requestMessage: null };
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,22}$/.test(v) ? v : null);
 
@@ -38,10 +42,15 @@ function pickIds<K extends string>(raw: unknown, keys: K[]) {
   return out;
 }
 
+/** Bot ka bheja hua message (channel + message id), warna null */
+function messageRef(v: unknown) {
+  const m = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return snowflake(m.channelId) && snowflake(m.messageId) ? { channelId: m.channelId as string, messageId: m.messageId as string } : null;
+}
+
 export function parseDiscordSettings(raw: unknown): DiscordSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const pm = (r.pingMessage && typeof r.pingMessage === "object" ? r.pingMessage : {}) as Record<string, unknown>;
-  const ping = snowflake(pm.channelId) && snowflake(pm.messageId) ? { channelId: pm.channelId as string, messageId: pm.messageId as string } : null;
+  const ping = messageRef(r.pingMessage);
   return {
     guildId: snowflake(r.guildId),
     guildName: typeof r.guildName === "string" ? r.guildName.slice(0, 100) : null,
@@ -54,6 +63,8 @@ export function parseDiscordSettings(raw: unknown): DiscordSettings {
     roleSync: r.roleSync === true,
     announce: r.announce === true,
     categoryRoles: <Record<string, string>>pickIds(r.categoryRoles, Object.keys((r.categoryRoles && typeof r.categoryRoles === "object" ? r.categoryRoles : {}) as object).filter((k) => /^[a-z0-9-]{1,30}$/.test(k))),
+    dms: r.dms === true,
+    requestMessage: messageRef(r.requestMessage),
   };
 }
 

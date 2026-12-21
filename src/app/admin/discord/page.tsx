@@ -7,14 +7,13 @@ import { parseDbTime } from "@/db/types";
 import { commandList } from "@/lib/discord/commands";
 import { requireAdmin } from "@/lib/guard";
 import { cn, formatDay, formatTime } from "@/lib/utils";
-import { addCategoryRoles, postPings, retryMembers, retryTitlePost, setUpAutoMod, setUpServer, syncAllMembers, updateCommands } from "./actions";
+import { addCategoryRoles, postPings, postRequestPanel, retryMembers, retryTitlePost, setUpAutoMod, setUpServer, syncAllMembers, updateCommands } from "./actions";
 
 export const metadata: Metadata = { title: "Discord" };
 
 const note = "rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 text-[13px] leading-relaxed text-amber-100";
 
 const comingNext: [string, string][] = [
-  ["Requests and applications", "/request and /apply, in the same lists as the website. DMs when the status changes."],
   ["Support tickets", "A ticket panel with topics, private ticket channels, transcripts in the admin panel."],
 ];
 
@@ -199,6 +198,51 @@ export default async function DiscordPage() {
                   ))}
                 </ul>
               )}
+            </Panel>
+          )}
+
+          {st && (
+            <Panel
+              title="Requests and applications"
+              text="/request and /apply open a short form in Discord. They land in the same lists as the website (Requests, Applications), marked as from Discord."
+            >
+              <div className="grid gap-5">
+                <div>
+                  <p className="text-[13.5px] font-medium">Request panel</p>
+                  <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">
+                    A message in #requests with &quot;Request a pack&quot; and &quot;Become a creator&quot; buttons. New requests are posted in the channel with a +1 button.
+                    Server boosters go to the top of the queue.
+                  </p>
+                  <DiscordAction
+                    label={s.requestMessage ? "Update the request panel" : "Post the request panel"}
+                    busyLabel="Posting…"
+                    action={postRequestPanel}
+                    disabled={!s.channels.requests}
+                  />
+                </div>
+                <div>
+                  <DiscordSwitch name="dms" label="DM members when their request or application changes" on={s.dms} disabled={!set} />
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
+                    Requests: when it is being cut, when it is up (people who pressed +1 too) and when it is rejected, with your reason. Applications: approved or
+                    rejected, with your reason. Members can turn DMs off (button in the DM, or Account → Settings). Sent within a few minutes.
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <Stat n={m.dms.sent} label="Sent (7 days)" />
+                    <Stat n={m.dms.waiting} label="Waiting" tone="warn" />
+                    <Stat n={m.dms.failed} label="Not delivered" tone="bad" />
+                  </div>
+                  {m.dms.problems.length > 0 && (
+                    <ul className="mt-3 divide-y divide-white/[0.06] rounded-xl border border-rose-300/15 bg-rose-300/[0.04] px-3">
+                      {m.dms.problems.map((p) => (
+                        <li key={p.id} className="py-2 text-[12.5px]">
+                          <span className="text-white/85">{p.name}</span> <span className="text-white/40">· {p.kind} · {when(p.at)}</span>
+                          {p.error && <span className="block leading-snug text-rose-200/80">{p.error}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
             </Panel>
           )}
 

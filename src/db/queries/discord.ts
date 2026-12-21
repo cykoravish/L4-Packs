@@ -5,7 +5,9 @@ import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
 import { botInviteUrl, botReady, discordApi, DiscordError, type DiscordEnv } from "@/lib/discord/api";
 import { defaultDiscordSettings, parseDiscordSettings, type DiscordSettings } from "@/lib/discord/settings";
-import { getGuild, listBotGuilds, postPingPicker, registerCommands, serverStatus, setupAutoMod, setupCategoryRoles, setupServer } from "@/lib/discord/setup";
+import { requestPanelMessage } from "@/lib/discord/forms";
+import { dmStats } from "@/lib/discord/notify";
+import { getGuild, listBotGuilds, postPanel, postPingPicker, registerCommands, serverStatus, setupAutoMod, setupCategoryRoles, setupServer } from "@/lib/discord/setup";
 import { announceNewTitles, processSyncQueue, runDiscordJobs, skipListedTitles } from "@/lib/discord/sync";
 import { getDb } from "../d1";
 import { auditAfterChange, lastAuditId, listAuditAfter } from "./audit";
@@ -146,6 +148,17 @@ export async function runPingPicker(actor: Actor) {
   return msg;
 }
 
+/** #requests mein "Request a pack" panel (D4): bhejo ya pehle wala update */
+export async function runRequestPanel(actor: Actor) {
+  ownerOnly(actor);
+  const env = await setupEnv();
+  const s = await needServer();
+  if (!s.channels.requests) throw new ActionError("invalid", "Set up the channels first (#requests).");
+  const msg = await postPanel(env, s.channels.requests, s.requestMessage, requestPanelMessage()).catch(friendly);
+  await save(actor, { ...s, requestMessage: { channelId: msg.channelId, messageId: msg.messageId } }, "discord.panel", { note: msg.updated ? "Updated the request panel" : "Posted the request panel in #requests" });
+  return msg;
+}
+
 export async function runRegisterCommands(actor: Actor) {
   ownerOnly(actor);
   const env = await setupEnv();
@@ -207,7 +220,7 @@ export async function forwardStaffLog() {
 /** runAction ke baad (waitUntil): #staff-log + roles ki queue (5 member) + naye titles. Action ki apni calls ke saath 50 ki had mein */
 export async function discordAfterAction() {
   await forwardStaffLog();
-  await runDiscordJobs(await getEnv(), { members: 5 });
+  await runDiscordJobs(await getEnv(), { members: 5, dms: 5 });
 }
 
 /** Login kiye hue sab (Discord account wale) queue mein: role sync chalu karte waqt + "Sync everyone" */
@@ -217,8 +230,13 @@ const queueEveryone = (db: D1Database) =>
      ON CONFLICT (user_id) DO UPDATE SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP`,
   );
 
-export type DiscordSwitch = "autoJoin" | "roleSync" | "announce";
-const switchNames: Record<DiscordSwitch, string> = { autoJoin: "joining on login", roleSync: "roles from the website", announce: "new title posts" };
+export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "dms";
+const switchNames: Record<DiscordSwitch, string> = {
+  autoJoin: "joining on login",
+  roleSync: "roles from the website",
+  announce: "new title posts",
+  dms: "DMs about requests and applications",
+};
 
 export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boolean) {
   ownerOnly(actor);
@@ -336,5 +354,6 @@ export async function getMemberSync() {
     joined: (counts.results as { joined: number }[]).reduce((a, r) => a + r.joined, 0),
     problems: failed.results as { id: string; name: string; error: string | null; at: string }[],
     posts: posts.results as { id: number; title: string; slug: string; status: "posting" | "posted" | "failed"; error: string | null; attempts: number; at: string }[],
+    dms: await dmStats(db),
   };
 }

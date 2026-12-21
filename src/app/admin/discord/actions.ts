@@ -8,6 +8,7 @@ import {
   runCategoryRoles,
   runPingPicker,
   runRegisterCommands,
+  runRequestPanel,
   runServerSetup,
   setDiscordSwitch,
   setStaffLog,
@@ -96,5 +97,13 @@ export async function retryTitlePost(sourceId: number): Promise<ActionResult> {
   return runAction("discord", { fresh: false }, async (actor) => {
     await retryAnnouncement(actor, Number(sourceId));
     return "Tried again";
+  });
+}
+
+// ---------- D4 ----------
+export async function postRequestPanel(): Promise<ActionResult> {
+  return runAction("discord", { fresh: false }, async (actor) => {
+    const r = await runRequestPanel(actor);
+    return r.updated ? "Request panel updated" : "Request panel posted in #requests";
   });
 }

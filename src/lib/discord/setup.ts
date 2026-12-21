@@ -174,19 +174,21 @@ export function pingPickerMessage() {
   };
 }
 
-/** Naya bhejo, ya pehle wala message edit karo (dobara dabane pe duplicate nahi) */
-export async function postPingPicker(env: DiscordEnv, channelId: string, existing: DiscordSettings["pingMessage"]) {
+/** Bot ka panel message: naya bhejo, ya pehle wala edit karo (dobara dabane pe duplicate nahi) */
+export async function postPanel(env: DiscordEnv, channelId: string, existing: DiscordSettings["pingMessage"], body: unknown) {
   if (existing?.channelId === channelId) {
     try {
-      await discordApi(env, "PATCH", `/channels/${channelId}/messages/${existing.messageId}`, pingPickerMessage());
+      await discordApi(env, "PATCH", `/channels/${channelId}/messages/${existing.messageId}`, body);
       return { channelId, messageId: existing.messageId, updated: true };
     } catch {
       // Message delete ho gaya: naya bhejo
     }
   }
-  const msg = await discordApi<{ id: string }>(env, "POST", `/channels/${channelId}/messages`, pingPickerMessage());
+  const msg = await discordApi<{ id: string }>(env, "POST", `/channels/${channelId}/messages`, body);
   return { channelId, messageId: msg.id, updated: false };
 }
+
+export const postPingPicker = (env: DiscordEnv, channelId: string, existing: DiscordSettings["pingMessage"]) => postPanel(env, channelId, existing, pingPickerMessage());
 
 // ---------- Slash commands ----------
 /** Saare global commands ek saath (PUT = jo list mein nahi woh hat jaata hai) */

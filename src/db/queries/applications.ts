@@ -1,94 +1,25 @@
 import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
-import {
-  ABOUT_MAX,
-  applicationKinds,
-  isApplicationKind,
-  isPackCategory,
-  isUrl,
-  MAX_LINKS,
-  REAPPLY_DAYS,
-  REASON_MAX,
-  type ApplicationInput,
-  type ApplicationKind,
-  type ApplicationPace,
-  type ApplicationStatus,
-  type MyApplication,
-} from "@/lib/application-rules";
-import { isActive, isOwner, isPermission, parsePermissions, permissionLabels, toAccess, uploadPermissions, type Permission, type Role } from "@/lib/permissions";
+import { applicationKinds, REAPPLY_DAYS, REASON_MAX, type ApplicationInput, type ApplicationKind, type ApplicationPace, type ApplicationStatus, type MyApplication } from "@/lib/application-rules";
+import { myApplicationCore, submitApplicationCore } from "@/lib/application-core";
+import { isActive, isOwner, isPermission, parsePermissions, toAccess, uploadPermissions, type Permission, type Role } from "@/lib/permissions";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { queueSync } from "@/lib/discord/sync";
+import { queueApplicationDm } from "@/lib/discord/notify";
 import { invalid, text } from "./clean";
 
 // Creator applications (Phase 3). Site se koi bhi logged-in user bhejta hai, sirf owner dekhta / decide karta hai.
 
-const DAY = 86_400_000;
-const PER_DAY = 100; // poori site pe ek din mein, spam se list na bhare
-
-const uploadsOf = (u: { role: Role; permissions: readonly Permission[] }) =>
-  permissionLabels(u.permissions.filter((p) => p in uploadPermissions)).map((l) => l.replace(/^Upload /, ""));
-
-/** Apply page ke liye: yeh banda abhi bhej sakta hai ya nahi, aur kyon */
+/** Apply page ke liye: yeh banda abhi bhej sakta hai ya nahi, aur kyon (asli kaam lib/application-core.ts) */
 export async function myApplication(actor: Actor): Promise<MyApplication> {
-  if (actor.role === "owner") return { state: "owner" };
-  const db = await getDb();
-  const last = await db
-    .prepare("SELECT kind, status, reason, created_at, decided_at FROM creator_applications WHERE user_id = ?1 ORDER BY id DESC LIMIT 1")
-    .bind(actor.id)
-    .first<{ kind: ApplicationKind; status: ApplicationStatus; reason: string | null; created_at: string; decided_at: string | null }>();
-  const uploads = uploadsOf(actor);
-  if (last?.status === "pending") return { state: "pending", kind: last.kind, at: parseDbTime(last.created_at).toISOString(), uploads };
-  if (last?.status === "rejected") {
-    const again = Date.parse(last.decided_at ?? "") + REAPPLY_DAYS * DAY;
-    if (again > Date.now()) return { state: "wait", reason: last.reason ?? "", again: new Date(again).toISOString(), uploads };
-    return { state: "open", uploads, rejected: { reason: last.reason ?? "" } };
-  }
-  return { state: "open", uploads, rejected: null };
-}
-
-function clean(raw: ApplicationInput) {
-  if (!raw || typeof raw !== "object") throw invalid("Fill in the form first.");
-  if (!isApplicationKind(raw.kind)) throw invalid("Choose what you make.");
-  const categories = raw.kind === "packs" ? [...new Set(Array.isArray(raw.categories) ? raw.categories : [])] : [];
-  if (raw.kind === "packs" && (!categories.length || !categories.every(isPackCategory))) throw invalid("Pick the categories you cut.");
-  const links = (Array.isArray(raw.links) ? raw.links : []).map((l) => text(l, "A link", 300, false)).filter(Boolean);
-  if (!links.length) throw invalid("Add at least one link to your work.");
-  if (links.length > MAX_LINKS || !links.every(isUrl)) throw invalid("One of your links doesn't look right.");
-  const sample = text(raw.sample, "The sample link", 300);
-  if (!isUrl(sample)) throw invalid("The sample link doesn't look right.");
-  if (typeof raw.pace !== "string" || !["weekly", "monthly", "sometimes"].includes(raw.pace)) throw invalid("Choose how often you can upload.");
-  const about = text(raw.about, "About you", ABOUT_MAX, false);
-  return { kind: raw.kind, categories, links, sample, pace: raw.pace as ApplicationPace, about };
+  return myApplicationCore(await getDb(), actor);
 }
 
 /** Site ka form. Login zaroori (application Discord account se judti hai). */
 export async function submitApplication(actor: Actor, raw: ApplicationInput) {
-  if (!isActive(actor)) throw new ActionError("forbidden", "Your account can't apply right now.");
-  const now = await myApplication(actor);
-  if (now.state === "owner") throw invalid("You're the owner, you can already upload everything.");
-  if (now.state === "pending") throw invalid("Your application is already waiting. You hear back soon.");
-  if (now.state === "wait") throw invalid(`You can apply again after ${REAPPLY_DAYS} days.`);
-  const a = clean(raw);
-
-  const db = await getDb();
-  try {
-    const saved = await db
-      .prepare(
-        `INSERT INTO creator_applications (user_id, kind, categories, links, sample, pace, about)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-         WHERE (SELECT count(*) FROM creator_applications WHERE created_at > datetime('now', '-1 day')) < ${PER_DAY}`,
-      )
-      .bind(actor.id, a.kind, JSON.stringify(a.categories), JSON.stringify(a.links), a.sample, a.pace, a.about)
-      .run();
-    if (!saved.meta.changes) throw invalid("Too many applications today. Please try again tomorrow.");
-  } catch (e) {
-    // Do tab se ek saath bheja: unique index (ek waiting application) ne roka
-    if (String((e as Error)?.message).includes("UNIQUE")) throw invalid("Your application is already waiting. You hear back soon.");
-    throw e;
-  }
-  return a;
+  return submitApplicationCore(await getDb(), actor, raw);
 }
 
 function ownerOnly(actor: Actor) {
@@ -253,6 +184,8 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
     }),
     // Discord pe Creator role (D2)
     queueSync(db, app.user.id),
+    // Discord DM (D4)
+    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel }, { approved: true }),
   ]);
   if (user.meta.changes !== 1 || application.meta.changes !== 1) throw invalid("Their account changed meanwhile. Reload the page and try again.");
   return { name: app.user.name, role };
@@ -276,6 +209,7 @@ export async function rejectApplication(actor: Actor, id: number, rawReason: str
       targetLabel: app.user.name,
       details: { application: app.id, kind: app.kind, reason },
     }),
+    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel }, { approved: false, reason, reapplyDays: REAPPLY_DAYS }),
   ]);
   if (done.meta.changes !== 1) throw invalid("This application was already decided.");
   return app.user.name;

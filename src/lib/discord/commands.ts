@@ -1,5 +1,5 @@
 // Bot ke slash commands ki list (Discord ko register hoti hai: Admin → Discord → "Update commands").
-// D1: /help, /pings. D3: /search + creator kit ke commands, /trending, /new, /profile. Aage: /request, /apply (D4), tickets (D5).
+// D1: /help, /pings. D3: /search + creator kit ke commands, /trending, /new, /profile. D4: /request, /apply. Aage: tickets (D5).
 // contexts [0] = sirf server mein (DM mein nahi), integration_types [0] = server install.
 
 import type { KitKind } from "../kit-rules";
@@ -28,5 +28,13 @@ export const commandList = [
   ...kitCommands.map((k) => ({ name: k.name, description: `Find ${k.label.toLowerCase().replace("sfx", "SFX")} on L4Packs`, type: 1, options: queryOption(`Name of the ${k.noun}`), ...inServer })),
   { name: "trending", description: "The most downloaded titles this week", type: 1, ...inServer },
   { name: "new", description: "The newest packs on L4Packs", type: 1, ...inServer },
+  {
+    name: "request",
+    description: "Ask for a scenepack or clip pack (same queue as the website)",
+    type: 1,
+    options: [{ type: 3, name: "query", description: "Who do you need? Pick a suggestion or just type", required: false, autocomplete: true, max_length: 100 }],
+    ...inServer,
+  },
+  { name: "apply", description: "Apply to become an L4 creator", type: 1, ...inServer },
   { name: "profile", description: "Your free downloads left and your L4Packs account (only you see it)", type: 1, ...inServer },
 ];

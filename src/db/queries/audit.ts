@@ -203,6 +203,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
     if (action === "discord.setup") return { text: "set up channels and roles on", note };
     if (action === "discord.automod") return { text: "set up AutoMod on", note };
     if (action === "discord.pings") return { text: "posted the ping picker on", note };
+    if (action === "discord.panel") return { text: "posted the request panel on", note };
     if (action === "discord.commands") return { text: "updated the bot commands on", note };
     if (action === "discord.log") return { text: d.on ? "turned on the staff log on" : "turned off the staff log on", note };
     // D2

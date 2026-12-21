@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D3 LIVE → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D3 LIVE, D4 built → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -709,8 +709,28 @@
     "Update commands", then try them in the test server.
   - **D3 LIVE 21 Dec** (commands registered; /trending, /search with autocomplete, /new, /profile, /music + its ?q= link checked in
     the test server with live data).
+- **21 Dec: Discord D4 built (committed, NOT deployed). ⚠️ Migration `0027_discord_dms.sql` only on local D1 →
+  `npm run db:migrate:remote`, then `npm run deploy`.**
+  - `0027`: `discord_dms` (DM queue: request / application, pending / sent / failed / skipped, backoff like the role queue) +
+    `discord_prefs` (per member: `dms` on/off, cached DM channel).
+  - Shared website + bot logic moved to no-next modules: `lib/action-error.ts` (`ActionError`, `text`, `invalid`; guard.ts
+    re-exports it), `lib/request-core.ts` (`addRequestCore`, `setVoteCore`), `lib/application-core.ts`
+    (`submitApplicationCore`, `myApplicationCore`, `applicationMail`). The website queries delegate to them.
+  - `/request` (autocomplete: "➕ Request x", characters already on L4, open requests) → modal (who, title, kind, note) →
+    public card in the channel with a `+1 (n)` button (same votes as the website, type 7 update). Same request = merged +1.
+    Booster (`premium_since`) = priority; Premium priority comes with Phase 8. "Request it" button on empty /search.
+  - `/apply` + "Apply as creator" button → modal (type, categories, pace, links, sample) → same `/admin/applications` list
+    (`from_discord` 1), same email, same rules (one waiting, 7 days after a reject, owner can't apply).
+  - Status DMs (`lib/discord/notify.ts`): queued in the same batch as `setRequestStatus` (requester; voters on "done") and
+    approve / reject application. Sent by `runDiscordJobs` (cron, admin actions, 8 / 5 per run). Admin switch "dms" (default
+    off), member opt-out = "Stop these DMs" button in each DM or Account → Settings toggle (`/api/account/discord`).
+  - `/admin/discord` "Requests and applications": post the request panel in #requests (`requestMessage`), DM switch, 7-day stats.
+  - Code: `lib/discord/forms.ts` (modals, cards, votes, apply), interactions.ts routes `req:*`, `app:*`, `dm:off`.
+  - Tested locally (signed interactions + local D1): autocomplete, modal, merge, vote toggle, apply rules, email, DM queue
+    rules, a real DM to Ravish (still in his DMs), admin + account UI at 1440 / 390. QA rows removed.
+  - After deploy: /admin/discord → "Update commands", "Post the request panel", DMs switch on, then test in the test server.
 - **▶ NEXT (21 Dec):**
-  1. D4 (requests + applications in Discord, status DMs) → D5 (tickets). Patreon (Phase 8) later.
+  1. Deploy + live check D4 → D5 (tickets). Patreon (Phase 8) later.
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN

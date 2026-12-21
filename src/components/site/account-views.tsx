@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { ArrowRight, Bell, Check, Download, Gem, LogOut, Receipt, Trash2, Upload } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
@@ -431,10 +431,48 @@ function DiscordServer() {
   );
 }
 
+/** Bot ke DM (D4): request cut / up / rejected, creator application ka faisla. Asli setting server pe */
+function DiscordDms() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/account/discord")
+      .then((r) => r.json() as Promise<{ ok: boolean; dms?: boolean }>)
+      .then((d) => live && setOn(d.dms ?? true))
+      .catch(() => live && setOn(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const flip = async () => {
+    if (on === null) return;
+    const next = !on;
+    setOn(next);
+    setError(false);
+    const res = await fetch("/api/account/discord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dms: next }) }).catch(() => null);
+    if (!res?.ok) {
+      setOn(!next);
+      setError(true);
+    }
+  };
+  return (
+    <div>
+      <Toggle
+        on={on ?? true}
+        onChange={flip}
+        title="Discord DMs about my requests and applications"
+        text="The L4 bot tells you when a pack you requested or +1'd is being cut or is up, and when your creator application is decided."
+      />
+      {error && <p className="pb-2 text-[12px] text-rose-300">Couldn&apos;t save that. Try again in a moment.</p>}
+    </div>
+  );
+}
+
 export function SettingsView() {
   const user = useAccount();
   const joinOffered = useSiteData().discordJoin;
-  const [prefs, setPrefs] = useState({ discordPing: true, emailDrop: false, news: false });
+  const [prefs, setPrefs] = useState({ emailDrop: false, news: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const toggle = (k: keyof typeof prefs) => setPrefs((p) => ({ ...p, [k]: !p[k] }));
@@ -471,7 +509,7 @@ export function SettingsView() {
 
       <Panel title="Notifications" text="When we should tell you about new packs.">
         <div className="divide-y divide-white/[0.06]">
-          <Toggle on={prefs.discordPing} onChange={() => toggle("discordPing")} title="Discord ping when my request drops" text="A DM from the L4 bot when a pack you requested or voted for is up." />
+          <DiscordDms />
           <Toggle on={prefs.emailDrop} onChange={() => toggle("emailDrop")} title="Email when my request drops" text="Same as above, by email." />
           <Toggle on={prefs.news} onChange={() => toggle("news")} title="L4 news" text="Big drops, Premium launch and new features. A few emails a month at most." />
         </div>

@@ -10,7 +10,7 @@ import { kitCommands } from "./commands";
 import { buttons, discordTime, imageUrl, linkButton, packUrl, SITE, sourceUrl } from "./links";
 
 type Db = D1Database;
-const LIME = 0xc3ef2e;
+export const LIME = 0xc3ef2e;
 const MAX_CHOICES = 25;
 
 /** Site pe dikhne wala title (site.ts listed() jaisa) */
@@ -21,7 +21,7 @@ const LIVE_KIT = `r.status = 'published' AND r.deleted_at IS NULL`;
 
 /** Search ka text: chhota, lowercase (D1 mein LIKE 50 byte tak hi chalta hai, isliye instr) */
 const clean = (q: unknown) => (typeof q === "string" ? q.trim().toLowerCase().slice(0, 100) : "");
-const cut = (s: string, n = 100) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+export const cut = (s: string, n = 100) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const plural = (n: number, one: string) => `${formatCount(n)} ${n === 1 ? one : `${one}s`}`;
 
 export type Choice = { name: string; value: string };
@@ -47,7 +47,7 @@ async function findTitles(db: Db, q: string, limit: number) {
   return results;
 }
 
-async function findCharacters(db: Db, q: string, limit: number) {
+export async function findCharacters(db: Db, q: string, limit: number) {
   if (!q) return [];
   const { results } = await db
     .prepare(
@@ -122,7 +122,7 @@ async function titleCard(db: Db, id: number): Promise<Message | null> {
   };
 }
 
-async function characterCard(db: Db, id: number): Promise<Message | null> {
+export async function characterCard(db: Db, id: number): Promise<Message | null> {
   const c = await db
     .prepare(
       `SELECT ch.name, ch.image_url AS image, s.slug, s.title, s.poster_url AS poster, cat.label AS category
@@ -152,9 +152,19 @@ async function characterCard(db: Db, id: number): Promise<Message | null> {
 }
 
 function nothingFound(text: string, label: string): Message {
+  // Packs na mile: yahin Discord mein request ka form (D4). Kit ke liye request nahi hoti, sirf site
+  const packs = label === "all packs";
   return {
-    embeds: [{ color: 0x2b2d31, description: `Nothing found for **${cut(text, 80)}** yet.\nAsk for it on the website and get pinged when it drops.` }],
-    components: buttons(linkButton("Request it", `${SITE}/request?q=${encodeURIComponent(text)}`), linkButton(`Browse ${label}`, SITE)),
+    embeds: [
+      {
+        color: 0x2b2d31,
+        description: packs ? `Nothing found for **${cut(text, 80)}** yet.\nRequest it and get a DM when it drops.` : `Nothing found for **${cut(text, 80)}** yet.`,
+      },
+    ],
+    components: buttons(
+      packs && { type: 2, style: 1, label: "Request it", custom_id: `req:form:t:${text.slice(0, 80)}` },
+      linkButton(`Browse ${label}`, SITE),
+    ),
   };
 }
 

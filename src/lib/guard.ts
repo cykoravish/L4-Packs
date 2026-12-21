@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { ActionError } from "./action-error";
 import { hasAdminAccess, type AdminAccess } from "./admin-nav";
 import { getAuth } from "./auth";
 import { can, canOpenAdmin, isActive, isOwner, toAccess, type Access, type Permission } from "./permissions";
@@ -13,19 +14,8 @@ import { can, canOpenAdmin, isActive, isOwner, toAccess, type Access, type Permi
 
 export type Actor = Access & { id: string; name: string; sessionId: string; loginAt: number };
 
-/** Iska `message` user ko dikhta hai. Baaki har Error ki jagah generic line jaati hai (admin actions). */
-export class ActionError extends Error {
-  constructor(
-    readonly code: "login-required" | "suspended" | "forbidden" | "fresh-login" | "invalid" | "duplicate",
-    message: string,
-  ) {
-    super(message);
-    this.name = "ActionError";
-  }
-  get status() {
-    return this.code === "login-required" ? 401 : this.code === "invalid" || this.code === "duplicate" ? 400 : 403;
-  }
-}
+// ActionError ab action-error.ts mein (Discord bot bhi use karta hai, wahan next import nahi chalta)
+export { ActionError };
 
 /**
  * Abhi ka user, seedha D1 se (koi cookie cache kabhi on ho jaye tab bhi):

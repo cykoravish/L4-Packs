@@ -26,7 +26,7 @@ export const packUrl = (id: number) => `${SITE}/pack/${id}`;
 
 /** Discord ka link button (style 5) */
 export const linkButton = (label: string, url: string) => ({ type: 2, style: 5, label: label.slice(0, 80), url });
-export const buttons = (...list: ({ type: number } | null | false)[]) => [{ type: 1, components: list.filter(Boolean).slice(0, 5) }];
+export const buttons = (...list: (Record<string, unknown> | null | false)[]) => [{ type: 1, components: list.filter(Boolean).slice(0, 5) }];
 
 /** "2026-12-21 05:16:15" / ISO → Discord ka relative time (<t:…:R> = "2 hours ago", member ki apni bhasha mein) */
 export function discordTime(dbTime: string | null) {
