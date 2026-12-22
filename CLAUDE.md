@@ -753,7 +753,7 @@
     "Update commands". Then delete the old text #requests channel in the test server (Ravish).
 - **22 Dec: layout 2 + D5 LIVE** (0028 applied). Live: new layout set up (reused the channels made by the local test), 8 panels posted,
   forum + tickets ON, commands updated. Tested: ticket open → private channel → claim → close → transcript on /admin/tickets.
-  Ravish still to delete the old text #requests channel (Community) in the test server.
+  Test server cleaned 22 Dec (old #requests, default general + voice, QA log notes + DMs deleted). Live ticket #1 = QA test row.
 - **▶ NEXT:** client reply (CPU + Discord layout), then Patreon (Phase 8).
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
