@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 22 Dec 2026): Phases 1–7 + Discord D1–D4 LIVE, layout 2 + D5 built → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 22 Dec 2026): Phases 1–7 + Discord D1–D5 LIVE → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -751,7 +751,10 @@
   - Tested locally against the test server (setup, panels, forum tags + close, vote, full ticket flow). QA posts deleted.
   - After deploy: /admin/discord → "Move to the new layout" → "Post all panels" → forum + tickets switches on →
     "Update commands". Then delete the old text #requests channel in the test server (Ravish).
-- **▶ NEXT:** deploy + live check of the above, client reply (CPU + Discord), then Patreon (Phase 8).
+- **22 Dec: layout 2 + D5 LIVE** (0028 applied). Live: new layout set up (reused the channels made by the local test), 8 panels posted,
+  forum + tickets ON, commands updated. Tested: ticket open → private channel → claim → close → transcript on /admin/tickets.
+  Ravish still to delete the old text #requests channel (Community) in the test server.
+- **▶ NEXT:** client reply (CPU + Discord layout), then Patreon (Phase 8).
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 
