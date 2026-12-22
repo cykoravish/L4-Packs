@@ -756,10 +756,11 @@
   Test server cleaned 22 Dec (old #requests, default general + voice, QA log notes + DMs deleted). Live ticket #1 = QA test row.
 - **22 Dec: client reply SENT** (CPU = Workers Paid before launch, Discord layout, asked him to add the bot to "L4Packs Website"
   via Admin → Discord → "Add the bot to a server"). Waiting on him.
-- **▶ NEXT:** when he has added the bot: /admin/discord → pick his server → Switch server → Set up → Post all panels → switches
-  (roles, title posts, forum, tickets, DMs, staff log) → Update commands → AutoMod → join on login ON. Then send the bot guide
-  (commands, automatic roles / posts / DMs, website options, 4 test steps; draft written 22 Dec, rewrite from this list if lost).
-  Then Patreon (Phase 8).
+- **22 Dec: bot LIVE on the client's real server "L4Packs Website"** (id 1581941612244901960). Fix first: the admin server list
+  used unstable_cache, which never refreshed on live → 60 s memory cache (`a281489`, deployed). Then: switched server, setup
+  (29 items), 8 panels, all 7 switches ON (incl. join on login), 10 category roles, commands, AutoMod (4 rules), Sync everyone.
+  Left alone: Discord's default "Text Channels" #general + voice "General" (they have the client's messages; his call).
+- **▶ NEXT:** send the client the bot guide (commands, automatic roles / posts / DMs, website options, 4 test steps). Then Patreon (Phase 8).
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 
