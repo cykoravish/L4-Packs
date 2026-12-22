@@ -9,11 +9,13 @@ import { applicationMail, myApplicationCore, submitApplicationCore, type Applica
 import { applicationKinds, applicationPaces, isPackCategory, MAX_LINKS, type ApplicationInput } from "../application-rules";
 import { isActive, toAccess } from "../permissions";
 import { addRequestCore, setVoteCore } from "../request-core";
-import { REQUEST_DETAILS_MAX, REQUEST_SOURCE_MAX, REQUEST_TITLE_MAX, requestKinds, statusLabel, type RequestKind, type RequestStatus } from "../request-rules";
+import { REQUEST_DETAILS_MAX, REQUEST_SOURCE_MAX, REQUEST_TITLE_MAX, requestKinds, type RequestStatus } from "../request-rules";
 import { discordApi, DiscordError, type DiscordEnv } from "./api";
 import { buttons, linkButton, SITE } from "./links";
 import { dmsOn, setDms } from "./notify";
-import { characterCard, cut, findCharacters, LIME, type Choice, type Message } from "./search";
+import { characterCard, cut, findCharacters, type Choice, type Message } from "./search";
+import { createRequestPost, getRequestRow, markSynced, postOf, requestCardOf } from "./forum";
+import { readDiscordSettings } from "./sync";
 
 type Env = DiscordEnv & { DB: D1Database; EMAIL?: { send(m: unknown): Promise<unknown> } };
 type Ctx = Pick<ExecutionContext, "waitUntil">;
@@ -23,7 +25,8 @@ export type Interaction = {
   application_id: string;
   token: string;
   guild_id?: string;
-  member?: { user: { id: string; username: string }; roles: string[]; premium_since?: string | null };
+  channel_id?: string;
+  member?: { user: { id: string; username: string; global_name?: string | null }; roles: string[]; premium_since?: string | null };
   /** DM mein `member` nahi aata, `user` aata hai */
   user?: { id: string; username: string };
   data?: {
@@ -106,43 +109,16 @@ const selectField = (label: string, id: string, options: { label: string; value:
 
 /* ================= Requests ================= */
 
-const kindLabel = Object.fromEntries(requestKinds) as Record<RequestKind, string>;
-
-/** Request ka card: public message (+1 button sab dabate hain, ginti isi message mein badalti hai) */
+/** Request ka card (+1 button sab dabate hain, ginti isi message mein badalti hai). Forum post ka bhi yahi */
 async function requestCard(db: D1Database, id: number): Promise<Message | null> {
-  const r = await db
-    .prepare(
-      `SELECT r.title, r.source_name AS source, r.kind, r.details, r.votes, r.status, r.priority, r.reject_reason AS reason, r.pack_id AS packId, c.label AS category
-       FROM requests r LEFT JOIN categories c ON c.id = r.category_id WHERE r.id = ?1`,
-    )
-    .bind(id)
-    .first<{ title: string; source: string; kind: RequestKind; details: string; votes: number; status: RequestStatus; priority: number; reason: string | null; packId: number | null; category: string | null }>();
-  if (!r) return null;
-  const open = r.status === "open";
-  const lines = [
-    [r.category, kindLabel[r.kind] === "Either" ? "Scenepack or clip pack" : kindLabel[r.kind], r.priority ? "⭐ Priority" : null].filter(Boolean).join(" · "),
-    r.details ? `> ${cut(r.details, 300)}` : null,
-    r.status === "rejected" && r.reason ? `**Why not:** ${cut(r.reason, 300)}` : null,
-  ].filter(Boolean);
-  return {
-    embeds: [
-      {
-        title: cut(`${r.title}${r.source ? ` · ${r.source}` : ""}`, 250),
-        url: `${SITE}/request`,
-        color: open ? LIME : 0x2b2d31,
-        description: lines.join("\n"),
-        fields: [
-          { name: "Status", value: statusLabel[r.status], inline: true },
-          { name: "Votes", value: String(r.votes), inline: true },
-        ],
-        footer: { text: open ? "Press +1 if you want it too. Most voted gets cut first." : "Votes are closed for this one." },
-      },
-    ],
-    components: buttons(
-      open && { type: 2, style: 1, label: `+1 (${r.votes})`, custom_id: `req:vote:${id}`, emoji: { name: "👍" } },
-      r.status === "done" && r.packId ? linkButton("Get it", `${SITE}/pack/${r.packId}`) : linkButton("See the queue", `${SITE}/request`),
-    ),
-  };
+  const r = await getRequestRow(db, id);
+  return r ? requestCardOf(r) : null;
+}
+
+/** Post ka link (forum chalu ho aur post ban chuka ho) */
+async function postLink(db: D1Database, id: number) {
+  const p = await postOf(db, id);
+  return p?.thread ? ` <#${p.thread}>` : "";
 }
 
 /** /request ke suggestions: jo likha woh nayi request, site pe maujood characters, queue ki requests */
@@ -174,7 +150,8 @@ export async function requestSuggestions(db: D1Database, raw: unknown): Promise<
 }
 
 /** Request ka pop-up form. `who` / `title` pehle se bhare ho sakte hain */
-function requestModal(prefill: { who?: string; title?: string } = {}) {
+async function requestModal(db: D1Database, prefill: { who?: string; title?: string } = {}) {
+  const { results: cats } = await db.prepare("SELECT id, label FROM categories ORDER BY sort_order, id").all<{ id: string; label: string }>();
   return json({
     type: 9,
     data: {
@@ -183,6 +160,12 @@ function requestModal(prefill: { who?: string; title?: string } = {}) {
       components: [
         textField("Who do you need?", "who", { max: REQUEST_TITLE_MAX, value: prefill.who, placeholder: "A character or a moment, like Toji Fushiguro" }),
         textField("From which title?", "title", { max: REQUEST_SOURCE_MAX, value: prefill.title, placeholder: "Anime, movie, series or game, like Jujutsu Kaisen" }),
+        selectField(
+          "Category",
+          "category",
+          cats.map((c) => ({ value: c.id, label: c.label })),
+          { required: false, description: "Adds the right tag to your post." },
+        ),
         selectField(
           "What kind of pack?",
           "kind",
@@ -209,9 +192,9 @@ export async function requestCommand(db: D1Database, it: Interaction) {
   }
   if (pick?.[1] === "r") {
     const card = await requestCard(db, Number(pick[2]));
-    if (card) return reply({ content: "Already in the queue. Press +1 if you want it too.", flags: 64, ...card });
+    if (card) return reply({ content: `Already in the queue.${await postLink(db, Number(pick[2]))} Press +1 if you want it too.`, flags: 64, ...card });
   }
-  return requestModal({ who: value.replace(/^new:/, "") });
+  return requestModal(db, { who: value.replace(/^new:/, "") });
 }
 
 /** "Request it" / "Request anyway" / panel ka button: form kholo (character se bhara hua) */
@@ -222,13 +205,17 @@ export async function requestFormButton(db: D1Database, arg: string) {
       .prepare("SELECT ch.name, s.title FROM characters ch JOIN sources s ON s.id = ch.source_id WHERE ch.id = ?1")
       .bind(Number(rest))
       .first<{ name: string; title: string }>();
-    return requestModal(c ? { who: c.name, title: c.title } : {});
+    return requestModal(db, c ? { who: c.name, title: c.title } : {});
   }
-  return requestModal({ who: type === "t" ? rest : "" });
+  return requestModal(db, { who: type === "t" ? rest : "" });
 }
 
-/** Form bheja */
-export async function submitRequest(db: D1Database, it: Interaction) {
+/**
+ * Form bheja. Forum chalu: request ka post #requests forum mein (sabke +1 ke liye), member ko sirf link.
+ * Forum band: purana tareeqa, card isi channel mein.
+ */
+export async function submitRequest(env: Env, it: Interaction) {
+  const db = env.DB;
   const user = await linkedUser(db, discordIdOf(it));
   if (!user) return needLogin("send a request");
   if (!isActive(user)) return privately("Your L4Packs account is suspended right now.");
@@ -236,10 +223,19 @@ export async function submitRequest(db: D1Database, it: Interaction) {
   // Premium (Phase 8 / D6) + server boosters: queue mein upar (client, 14 Dec)
   const booster = Boolean(it.member?.premium_since);
   try {
-    const r = await addRequestCore(db, user.id, { title: one(v.who), source: one(v.title), kind: one(v.kind), details: one(v.note) }, { priority: booster, fromDiscord: true });
+    const r = await addRequestCore(db, user.id, { title: one(v.who), source: one(v.title), category: one(v.category), kind: one(v.kind), details: one(v.note) }, { priority: booster, fromDiscord: true });
+    const s = await readDiscordSettings(db);
     const card = await requestCard(db, r.id);
-    if (r.merged) return privately(`Someone already asked for this, so we added your +1 instead. It has **${r.votes}** votes now.`, card ?? {});
-    // Naya: channel mein sabko dikhe, taaki baaki +1 kar sakein
+    if (r.merged) return privately(`Someone already asked for this, so we added your +1 instead.${await postLink(db, r.id)} It has **${r.votes}** votes now.`, card ?? {});
+    if (s.forum && s.channels.requests) {
+      const thread = await createRequestPost(env, s, r.id);
+      return privately(
+        thread
+          ? `Your request is posted: <#${thread}>.${booster ? " ⭐ Server booster: it's marked Priority." : ""} You'll get a DM when it's being cut and when it's up.`
+          : "Your request is in the queue. Its post shows up in the requests forum in a few minutes.",
+      );
+    }
+    // Forum band: channel mein sabko dikhe, taaki baaki +1 kar sakein
     return reply({
       content: `<@${discordIdOf(it)}> requested a pack.${booster ? " ⭐ Server booster: it goes to the top of the queue." : ""} You'll get a DM when it's being cut and when it's up.`,
       ...card,
@@ -263,7 +259,10 @@ export async function voteButton(env: Env, it: Interaction, id: number, ctx: Ctx
     if (e instanceof ActionError) return privately(e.message);
     throw e;
   }
-  const card = await requestCard(env.DB, id);
+  const r = await getRequestRow(env.DB, id);
+  if (!r) return privately("That request doesn't exist any more.");
+  // Forum post pe dabaya: post isi jawab se update, cron dobara na kare
+  await markSynced(env.DB, r, it.channel_id);
   // Jisne dabaya use alag se chhota jawab (followup, sirf use dikhe)
   ctx.waitUntil(
     discordApi(env, "POST", `/webhooks/${it.application_id}/${it.token}`, {
@@ -271,7 +270,7 @@ export async function voteButton(env: Env, it: Interaction, id: number, ctx: Ctx
       flags: 64,
     }).catch((e) => console.error("[discord] vote reply", e instanceof DiscordError ? `${e.status} ${e.message}` : e)),
   );
-  return json({ type: 7, data: { allowed_mentions: { parse: [] }, ...card } });
+  return json({ type: 7, data: { allowed_mentions: { parse: [] }, ...requestCardOf(r) } });
 }
 
 /* ================= Creator applications ================= */
@@ -359,33 +358,4 @@ export async function stopDms(db: D1Database, it: Interaction) {
   return privately("Done. L4Packs won't DM you about requests and applications anymore. Turn it back on any time in Account → Settings.", {
     components: buttons(linkButton("Account settings", `${SITE}/account/settings`)),
   });
-}
-
-/* ================= #requests ka panel ================= */
-
-export function requestPanelMessage() {
-  return {
-    embeds: [
-      {
-        title: "Request a pack",
-        color: LIME,
-        description: [
-          "Missing a character? Ask for it here. Same queue as l4packs.com/request.",
-          "",
-          "📝 **Request a pack**: a short form. Check `/search` first, it may already be on the site.",
-          "👍 **+1**: press it on any request you want too. The most voted ones get cut first.",
-          "📬 You get a **DM** when your request is being cut and when it's up.",
-          "⭐ **Server boosters** go to the top of the queue.",
-          "",
-          "Log in on l4packs.com once with your Discord account to request or vote.",
-        ].join("\n"),
-      },
-    ],
-    components: buttons(
-      { type: 2, style: 1, label: "Request a pack", custom_id: "req:form:t:", emoji: { name: "📝" } },
-      { type: 2, style: 2, label: "Become a creator", custom_id: "app:open", emoji: { name: "✍️" } },
-      linkButton("See the queue", `${SITE}/request`),
-    ),
-    allowed_mentions: { parse: [] },
-  };
 }

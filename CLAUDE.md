@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 21 Dec 2026): Phases 1–7 + Discord D1–D4 LIVE → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 22 Dec 2026): Phases 1–7 + Discord D1–D4 LIVE, layout 2 + D5 built → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -732,11 +732,26 @@
   - **D4 LIVE 21 Dec** (0027 applied; build needed `experimental.cpus: 2`, 7 workers ran out of RAM). Live: commands updated, request
     panel posted in #requests, DMs ON. Tested: panel button → form → public card, +1 toggle, "Become a creator" (owner refused),
     admin "Start cutting" → real DM. Test request deleted (its old card stays in #requests). /apply as a non-owner not tried live.
-- **▶ NEXT (resume 22 Dec):**
-  1. FIRST: the client sent a reply (21 Dec night) to our last update, incl. points about the Discord bot. Ravish will paste it.
-     Read it, save it at the end of `docs/roadmap-decisions.md`, handle his points first (same as earlier rounds).
-  2. Then D5 (tickets). Patreon (Phase 8) later.
-  - Open from D4: an old test request card sits in the test server #requests (request deleted; Ravish may delete the message).
+- **22 Dec: client's 21 Dec reply** (Phase 7 OK, CPU 1102 question, professional Discord server) → end of `docs/roadmap-decisions.md`.
+  - CPU finding: failures cluster right after deploys / admin saves (whole catalog re-renders, 200-900 ms each vs 10 ms).
+    Optimising cuts them, can't remove them → Workers Paid before launch. Client reply on this not sent yet (ask Ravish: now or with D5).
+- **22 Dec: Discord layout 2 + D5 tickets built (committed, NOT deployed). ⚠️ Migration `0028_discord_forum_tickets.sql`
+  only on local D1 → `npm run db:migrate:remote`, then `npm run deploy`.**
+  - `lib/discord/blueprint.ts` `LAYOUT = 2`: categories Start here / Library / Community / Support / Creators / Staff / Tickets,
+    emoji names (`bareName()` matches old ones), #requests = forum (moderated tags: status, kind, category, Priority).
+    Setup moves + renames existing channels once (`layout < LAYOUT`); the old text #requests is reported as a leftover.
+  - Branded embeds `lib/discord/brand.ts`. Panels `lib/discord/panels.ts` (welcome + pings, rules (owner text), pack / kit
+    search, request guide (pinned forum post), support (ticket topics), apply, upload guide), saved in settings `panels`.
+  - Requests forum `lib/discord/forum.ts` (`discord_request_posts`): one post per request, +1 on the post, status change =
+    tags + note, done / rejected = closed + locked. Synced from `runDiscordJobs` (4 per run).
+  - Tickets `lib/discord/tickets.ts` (`tickets` table): topic select → modal → private channel under Tickets, Claim / Close,
+    close = JSON transcript in R2 `tickets/<id>.json` + channel deleted + DM. One open per member, 5 a day.
+    `/admin/tickets` (`ticket.manage`) + detail with the saved chat. Audit `ticket.close`, `discord.panels`, `discord.rules`.
+  - Admin actions tagged discord / tickets only forward the staff log (50-call limit).
+  - Tested locally against the test server (setup, panels, forum tags + close, vote, full ticket flow). QA posts deleted.
+  - After deploy: /admin/discord → "Move to the new layout" → "Post all panels" → forum + tickets switches on →
+    "Update commands". Then delete the old text #requests channel in the test server (Ravish).
+- **▶ NEXT:** deploy + live check of the above, client reply (CPU + Discord), then Patreon (Phase 8).
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 

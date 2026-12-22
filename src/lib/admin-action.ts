@@ -1,7 +1,7 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { updateTag } from "next/cache";
-import { discordAfterAction } from "@/db/queries/discord";
+import { discordAfterAction, forwardStaffLog } from "@/db/queries/discord";
 import { CATALOG_TAG } from "@/db/queries/site";
 import { ActionError, requireFresh, requireUser, type Actor } from "./guard";
 
@@ -25,10 +25,13 @@ export async function runAction<T = undefined>(
     // Public site ka cache turant purana (Phase 4): approve, edit, hide, homepage picks… sab agli visit pe dikhe.
     // Har action pe, kyunki kaunsa action site badalta hai yeh yaad rakhna galti ka rasta hai; sasta hai.
     updateTag(CATALOG_TAG);
-    // Discord (chalu ho toh): #staff-log, roles ki queue, naye titles. Jawab ke baad, action ko rokta nahi
+    // Discord (chalu ho toh): #staff-log, roles ki queue, naye titles, request forum. Jawab ke baad, action ko rokta nahi.
+    // Discord ke apne bade kaam (setup, panels, ticket band) khud 15-35 calls lete hain: unke baad sirf staff log
+    // (Workers Free: ek request mein 50 calls), baaki agle cron (10 min) mein.
     try {
       const { ctx } = await getCloudflareContext({ async: true });
-      ctx.waitUntil(discordAfterAction().catch((e) => console.error("[discord] after action", e)));
+      const heavy = tag === "discord" || tag === "tickets";
+      ctx.waitUntil((heavy ? forwardStaffLog() : discordAfterAction()).catch((e) => console.error("[discord] after action", e)));
     } catch {}
     return typeof done === "string" ? { ok: true, message: done } : { ok: true, ...done };
   } catch (e) {

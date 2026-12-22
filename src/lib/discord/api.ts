@@ -103,8 +103,11 @@ export const botInviteUrl = (clientId: string, guildId?: string) =>
 // ---------- Types (sirf jo hum use karte hain) ----------
 export type DGuild = { id: string; name: string; icon: string | null; owner_id?: string; features?: string[]; approximate_member_count?: number };
 export type DRole = { id: string; name: string; position: number; managed: boolean; color: number; mentionable: boolean; tags?: { bot_id?: string } };
-export type DChannel = { id: string; name: string; type: number; parent_id: string | null; position: number };
+export type DTag = { id: string; name: string; moderated: boolean; emoji_id: string | null; emoji_name: string | null };
+export type DChannel = { id: string; name: string; type: number; parent_id: string | null; position: number; topic?: string | null; available_tags?: DTag[] };
 export type DAutoModRule = { id: string; name: string; trigger_type: number; enabled: boolean };
+export type DMessage = { id: string; content: string; timestamp: string; author: { id: string; username: string; global_name?: string | null; bot?: boolean }; embeds?: { title?: string; description?: string }[]; attachments?: { filename: string; url: string }[] };
 
 export const CHANNEL_TEXT = 0;
 export const CHANNEL_CATEGORY = 4;
+export const CHANNEL_FORUM = 15;

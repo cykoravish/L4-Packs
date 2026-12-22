@@ -33,7 +33,7 @@ const groups = [
       { key: "applications", label: "Applications", href: "/admin/applications", access: "owner", ready: true },
       { key: "roles", label: "Roles & permissions", href: "/admin/roles", access: "owner", ready: true },
       { key: "messages", label: "Messages", href: "/admin/messages", access: "owner", ready: true },
-      { key: "tickets", label: "Support tickets", href: "/admin/tickets", access: "ticket.manage" },
+      { key: "tickets", label: "Support tickets", href: "/admin/tickets", access: "ticket.manage", ready: true },
     ],
   },
   {

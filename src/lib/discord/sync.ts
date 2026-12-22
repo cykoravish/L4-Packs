@@ -15,6 +15,8 @@ import { parseDiscordSettings, type DiscordSettings } from "./settings";
 import { toAccess } from "../permissions";
 import { imageUrl, sourceUrl } from "./links";
 import { processDmQueue } from "./notify";
+import { syncRequestForum } from "./forum";
+import { brand } from "./brand";
 
 export type SyncEnv = DiscordEnv & { DB: D1Database };
 
@@ -227,7 +229,7 @@ function titleMessage(t: TitleRow, pingRole: string | undefined) {
   if (t.names) lines.push(`**Characters:** ${t.names}`);
   return {
     content: `${pingRole ? `<@&${pingRole}> ` : ""}New on L4Packs: **${t.title}**`,
-    embeds: [{ title: t.title, url, color: 0xc3ef2e, description: lines.join("\n"), ...(image && { image: { url: image } }), footer: { text: "l4packs.com" }, timestamp: new Date().toISOString() }],
+    embeds: [brand({ title: t.title, url, description: lines.join("\n"), ...(image && { image: { url: image } }), timestamp: new Date().toISOString() })],
     components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open on L4Packs", url }] }],
     allowed_mentions: { parse: [], roles: pingRole ? [pingRole] : [] },
   };
@@ -290,13 +292,14 @@ export async function announceNewTitles(env: SyncEnv, s: DiscordSettings, limit 
 /** Cron + admin actions: queue + naye titles. Kuch chalu nahi toh sirf ek D1 read */
 /**
  * Cron + admin action ke baad. Workers Free ki 50 calls ki had: members x2 + DMs (1-2 har ek) + title posts (3)
- * isi ke andar rehne chahiye (cron: 12x2 + 8x2 + 3 = 43).
+ * + request forum (har kaam 1-4) isi ke andar rehne chahiye (cron: 9x2 + 6x2 + 3 + 4x4 = 49, aam taur pe kaafi kam).
  */
-export async function runDiscordJobs(env: SyncEnv, { members = 12, dms = 8 }: { members?: number; dms?: number } = {}) {
+export async function runDiscordJobs(env: SyncEnv, { members = 9, dms = 6, forum = 4 }: { members?: number; dms?: number; forum?: number } = {}) {
   const s = await readDiscordSettings(env.DB);
-  if (!s.guildId || !botReady(env)) return { synced: 0, posted: 0, dms: 0 };
+  if (!s.guildId || !botReady(env)) return { synced: 0, posted: 0, dms: 0, forum: 0 };
   const sync = await processSyncQueue(env, s, { limit: members });
   const posted = await announceNewTitles(env, s);
   const sent = await processDmQueue(env, s, dms);
-  return { synced: sync.done + sync.away + sync.errors, posted, dms: sent.sent };
+  const f = await syncRequestForum(env, s, forum);
+  return { synced: sync.done + sync.away + sync.errors, posted, dms: sent.sent, forum: f.posted + f.updated + f.removed };
 }

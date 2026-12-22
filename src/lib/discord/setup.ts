@@ -1,29 +1,61 @@
-// Server ka setup (D1): roles + channels banana, AutoMod rules, ping picker, slash commands register karna.
+// Server ka setup: roles + channels banana (layout 2), #requests forum ke tags, AutoMod, slash commands register.
 // Admin → Discord ke buttons inhe chalate hain (db/queries/discord.ts owner check karta hai). Next import nahi.
-// Workers Free: ek request mein max 50 bahar ki calls. Poora setup ~25 calls, AutoMod ~6.
+// Workers Free: ek request mein max 50 bahar ki calls. Khaali server pe setup ~32 calls, upgrade ~25.
 
-import { bits, ZERO, CHANNEL_CATEGORY, CHANNEL_TEXT, discordApi, P, type DAutoModRule, type DChannel, type DGuild, type DiscordEnv, type DRole } from "./api";
-import { blueprintChannels, blueprintRoles, type Access, type ChannelKey, type RoleKey } from "./blueprint";
+import { bits, ZERO, CHANNEL_CATEGORY, CHANNEL_FORUM, CHANNEL_TEXT, discordApi, P, type DAutoModRule, type DChannel, type DGuild, type DiscordEnv, type DRole, type DTag } from "./api";
+import {
+  bareName,
+  blueprintChannels,
+  blueprintRoles,
+  categoryTag,
+  kindTags,
+  LAYOUT,
+  priorityTag,
+  statusTags,
+  type Access,
+  type ChannelKey,
+  type ChannelKind,
+  type ForumTag,
+  type RoleKey,
+} from "./blueprint";
 import { commandList } from "./commands";
 import { categoryRoleNames } from "./roles";
-import type { DiscordSettings } from "./settings";
+import type { DiscordSettings, MessageRef } from "./settings";
 
 type Overwrite = { id: string; type: 0 | 1; allow: string; deny: string };
 
-const BOT_IN_CHANNEL = bits(P.VIEW_CHANNEL, P.SEND_MESSAGES, P.EMBED_LINKS, P.ATTACH_FILES, P.READ_HISTORY, P.MENTION_EVERYONE, P.MANAGE_CHANNELS, P.MANAGE_MESSAGES);
+const BOT_IN_CHANNEL = bits(
+  P.VIEW_CHANNEL,
+  P.SEND_MESSAGES,
+  P.EMBED_LINKS,
+  P.ATTACH_FILES,
+  P.READ_HISTORY,
+  P.MENTION_EVERYONE,
+  P.MANAGE_CHANNELS,
+  P.MANAGE_MESSAGES,
+  P.MANAGE_THREADS,
+  P.SEND_IN_THREADS,
+);
+const typeOf: Record<ChannelKind, number> = { category: CHANNEL_CATEGORY, text: CHANNEL_TEXT, forum: CHANNEL_FORUM };
+const NO_CHAT = bits(P.SEND_MESSAGES, P.CREATE_PUBLIC_THREADS, P.CREATE_PRIVATE_THREADS, P.SEND_IN_THREADS);
 
 /** Channel ki permissions. @everyone ki id = server ki id, bot = member overwrite (type 1) app id se */
-function overwrites(access: Access, guildId: string, botId: string, roles: Partial<Record<RoleKey, string>>): Overwrite[] {
+export function overwrites(access: Access, guildId: string, botId: string, roles: Partial<Record<RoleKey, string>>): Overwrite[] {
   const ow = (id: string | undefined, type: 0 | 1, allow: bigint, deny = ZERO) => (id ? [{ id, type, allow: String(allow), deny: String(deny) }] : []);
   const bot = ow(botId, 1, BOT_IN_CHANNEL);
+  const staffWrite = ow(roles.staff, 0, bits(P.SEND_MESSAGES, P.SEND_IN_THREADS, P.MANAGE_THREADS));
   if (access === "public") return [];
-  if (access === "readonly")
+  if (access === "readonly") return [...ow(guildId, 0, bits(P.VIEW_CHANNEL, P.READ_HISTORY), NO_CHAT), ...staffWrite, ...bot];
+  // Sirf slash commands: chat band, par commands chalte hain (Discord "Use Application Commands" dekhta hai)
+  if (access === "commands") return [...ow(guildId, 0, bits(P.VIEW_CHANNEL, P.READ_HISTORY, P.USE_COMMANDS), NO_CHAT), ...staffWrite, ...bot];
+  // Forum: naya post (= SEND_MESSAGES) sirf bot / staff, reply sab (SEND_IN_THREADS)
+  if (access === "forum")
     return [
-      ...ow(guildId, 0, bits(P.VIEW_CHANNEL, P.READ_HISTORY), bits(P.SEND_MESSAGES, P.CREATE_PUBLIC_THREADS, P.CREATE_PRIVATE_THREADS, P.SEND_IN_THREADS)),
-      ...ow(roles.staff, 0, bits(P.SEND_MESSAGES)),
+      ...ow(guildId, 0, bits(P.VIEW_CHANNEL, P.READ_HISTORY, P.SEND_IN_THREADS, P.ADD_REACTIONS), bits(P.SEND_MESSAGES, P.CREATE_PUBLIC_THREADS, P.CREATE_PRIVATE_THREADS)),
+      ...staffWrite,
       ...bot,
     ];
-  const see = bits(P.VIEW_CHANNEL, P.SEND_MESSAGES, P.READ_HISTORY, P.EMBED_LINKS, P.ATTACH_FILES);
+  const see = bits(P.VIEW_CHANNEL, P.SEND_MESSAGES, P.READ_HISTORY, P.EMBED_LINKS, P.ATTACH_FILES, P.SEND_IN_THREADS);
   return [...ow(guildId, 0, ZERO, bits(P.VIEW_CHANNEL)), ...ow(roles.staff, 0, see), ...(access === "creators" ? ow(roles.creator, 0, see) : []), ...bot];
 }
 
@@ -32,24 +64,76 @@ export const getGuild = (env: DiscordEnv, id: string) => discordApi<DGuild>(env,
 export const getRoles = (env: DiscordEnv, id: string) => discordApi<DRole[]>(env, "GET", `/guilds/${id}/roles`);
 export const getChannels = (env: DiscordEnv, id: string) => discordApi<DChannel[]>(env, "GET", `/guilds/${id}/channels`);
 
-export type SetupResult = { roles: DiscordSettings["roles"]; channels: DiscordSettings["channels"]; created: string[]; found: string[] };
+/* ---------------- #requests forum ke tags ---------------- */
+
+/** Kaunse tags chahiye: 4 status + 2 type + Priority + categories (Discord ki had 20) */
+export function wantedTags(categories: { id: string; label: string }[]): ForumTag[] {
+  const fixed = [...Object.values(statusTags), ...Object.values(kindTags), priorityTag];
+  return [...fixed, ...categories.slice(0, 20 - fixed.length).map((c) => categoryTag(c.id, c.label))];
+}
 
 /**
- * Jo nahi hai woh banao. Pehle se bana (saved id, ya same naam + same type) chhod dete hain, uski permissions bhi
- * nahi chhoote: owner ne Discord mein kuch badla ho toh woh rehta hai.
+ * Forum ke tags pakke karo: jo naam se pehle hai woh rakho (owner ne emoji badla ho toh bhi), baaki jodo.
+ * Owner ke apne tags bhi rehte hain (jab tak 20 ki had na ho). Jawab: tag key → id.
  */
-export async function setupServer(env: DiscordEnv & { DISCORD_CLIENT_ID: string }, guildId: string, saved: Pick<DiscordSettings, "roles" | "channels">): Promise<SetupResult> {
+export async function ensureForumTags(env: DiscordEnv, forum: DChannel, categories: { id: string; label: string }[]) {
+  const wanted = wantedTags(categories);
+  const have = forum.available_tags ?? [];
+  const byName = (n: string) => have.find((t) => t.name.toLowerCase() === n.toLowerCase());
+  const missing = wanted.filter((w) => !byName(w.name));
+  let tags: DTag[] = have;
+  if (missing.length) {
+    const list = [
+      ...have.map((t) => ({ id: t.id, name: t.name, moderated: t.moderated, emoji_id: t.emoji_id, emoji_name: t.emoji_name })),
+      ...missing.map((w) => ({ name: w.name, moderated: w.moderated, ...(w.emoji && { emoji_name: w.emoji }) })),
+    ].slice(0, 20);
+    const saved = await discordApi<DChannel>(env, "PATCH", `/channels/${forum.id}`, { available_tags: list }, "L4Packs: request forum tags");
+    tags = saved.available_tags ?? [];
+  }
+  const ids: Record<string, string> = {};
+  for (const w of wanted) {
+    const t = tags.find((x) => x.name.toLowerCase() === w.name.toLowerCase());
+    if (t) ids[w.key] = t.id;
+  }
+  return ids;
+}
+
+/* ---------------- Server setup ---------------- */
+
+export type SetupResult = {
+  roles: DiscordSettings["roles"];
+  channels: DiscordSettings["channels"];
+  forumTags: Record<string, string>;
+  created: string[];
+  updated: string[];
+  /** Purane layout ke channel jo ab kaam ke nahi (owner Discord mein khud delete kare) */
+  leftovers: string[];
+};
+
+const label = (kind: ChannelKind, name: string) => (kind === "category" ? name : `#${name}`);
+
+/**
+ * Jo nahi hai woh banao. Pehle se bana (saved id, ya same naam + same type) rakho, uski permissions nahi chhedte.
+ * Layout purana ho (saved.layout < LAYOUT): naam, topic aur category ek baar naye wale, aur poora order theek.
+ */
+export async function setupServer(
+  env: DiscordEnv & { DISCORD_CLIENT_ID: string },
+  guildId: string,
+  saved: Pick<DiscordSettings, "roles" | "channels" | "layout">,
+  categories: { id: string; label: string }[],
+): Promise<SetupResult> {
   const [roles, channels] = await Promise.all([getRoles(env, guildId), getChannels(env, guildId)]);
   const created: string[] = [];
-  const found: string[] = [];
+  const updated: string[] = [];
+  const leftovers: string[] = [];
   const reason = "L4Packs: server setup from the admin panel";
+  const upgrade = saved.layout < LAYOUT;
 
   const roleIds: SetupResult["roles"] = {};
   for (const r of blueprintRoles) {
     const have = roles.find((x) => x.id === saved.roles[r.key]) ?? roles.find((x) => !x.managed && x.name.toLowerCase() === r.name.toLowerCase());
     if (have) {
       roleIds[r.key] = have.id;
-      found.push(`@${have.name}`);
       continue;
     }
     const made = await discordApi<DRole>(env, "POST", `/guilds/${guildId}/roles`, { name: r.name, color: r.color, hoist: r.hoist, mentionable: false, permissions: "0" }, reason);
@@ -58,15 +142,32 @@ export async function setupServer(env: DiscordEnv & { DISCORD_CLIENT_ID: string 
   }
 
   const channelIds: SetupResult["channels"] = {};
+  const used = new Set<string>();
+  let forum: DChannel | null = null;
   // Categories pehle (blueprint mein woh apne channels se pehle hain)
   for (const c of blueprintChannels) {
-    const type = c.category ? CHANNEL_CATEGORY : CHANNEL_TEXT;
+    const type = typeOf[c.kind];
+    const parentId = c.parent ? channelIds[c.parent] : undefined;
+    const savedOne = channels.find((x) => x.id === saved.channels[c.key]);
+    // Saved channel ka type badal gaya (D4 ka text #requests → ab forum): purana chhod do, naya banao
+    if (savedOne && savedOne.type !== type) leftovers.push(label(savedOne.type === CHANNEL_CATEGORY ? "category" : "text", savedOne.name));
     const have =
-      channels.find((x) => x.id === saved.channels[c.key] && x.type === type) ??
-      channels.find((x) => x.type === type && x.name.toLowerCase() === c.name.toLowerCase() && (c.category || !c.parent || x.parent_id === channelIds[c.parent]));
+      (savedOne?.type === type ? savedOne : undefined) ??
+      channels.find((x) => !used.has(x.id) && x.id !== savedOne?.id && x.type === type && bareName(x.name) === bareName(c.name) && (c.kind === "category" || !c.parent || x.parent_id === parentId));
     if (have) {
+      used.add(have.id);
       channelIds[c.key] = have.id;
-      found.push(c.category ? have.name : `#${have.name}`);
+      if (c.kind === "forum") forum = have;
+      if (upgrade) {
+        const patch: Record<string, unknown> = {};
+        if (have.name !== c.name) patch.name = c.name;
+        if (c.kind !== "category" && c.topic && have.topic !== c.topic) patch.topic = c.topic;
+        if (c.kind !== "category" && parentId && have.parent_id !== parentId) patch.parent_id = parentId;
+        if (Object.keys(patch).length) {
+          await discordApi(env, "PATCH", `/channels/${have.id}`, patch, reason);
+          updated.push(label(c.kind, c.name));
+        }
+      }
       continue;
     }
     const made = await discordApi<DChannel>(
@@ -77,15 +178,40 @@ export async function setupServer(env: DiscordEnv & { DISCORD_CLIENT_ID: string 
         name: c.name,
         type,
         ...(c.topic && { topic: c.topic }),
-        ...(c.parent && channelIds[c.parent] && { parent_id: channelIds[c.parent] }),
+        ...(parentId && { parent_id: parentId }),
         permission_overwrites: overwrites(c.access, guildId, env.DISCORD_CLIENT_ID, roleIds),
+        // Forum: list view, nayi activity upar, tags ke saath
+        ...(c.kind === "forum" && {
+          default_forum_layout: 1,
+          default_sort_order: 0,
+          available_tags: wantedTags(categories).map((t) => ({ name: t.name, moderated: t.moderated, ...(t.emoji && { emoji_name: t.emoji }) })),
+        }),
       },
       reason,
     );
+    used.add(made.id);
     channelIds[c.key] = made.id;
-    created.push(c.category ? c.name : `#${c.name}`);
+    if (c.kind === "forum") forum = made;
+    created.push(label(c.kind, c.name));
   }
-  return { roles: roleIds, channels: channelIds, created, found };
+
+  const forumTags = forum ? await ensureForumTags(env, forum, categories) : {};
+
+  // Order: blueprint jaisa (ek call). Sirf upgrade ya kuch naya bana ho tab, warna owner ka apna order rehta hai
+  if (upgrade || created.length) {
+    const counters = new Map<string, number>();
+    const positions = blueprintChannels
+      .filter((c) => channelIds[c.key])
+      .map((c) => {
+        const group = c.parent ?? "_top";
+        const n = counters.get(group) ?? 0;
+        counters.set(group, n + 1);
+        // parent_id yahan nahi: Discord ek call mein sirf ek channel ki category badalne deta hai (upar har channel pe ho chuki)
+        return { id: channelIds[c.key]!, position: n };
+      });
+    await discordApi(env, "PATCH", `/guilds/${guildId}/channels`, positions, reason);
+  }
+  return { roles: roleIds, channels: channelIds, forumTags, created, updated, leftovers };
 }
 
 /**
@@ -148,34 +274,8 @@ export async function setupAutoMod(env: DiscordEnv, guildId: string, alertChanne
   return { created, found };
 }
 
-// ---------- Ping picker (#welcome) ----------
-export function pingPickerMessage() {
-  return {
-    embeds: [
-      {
-        title: "Pick your pings",
-        description:
-          "Choose what you want to be pinged for. Press a button again to turn it off.\n\n🎬 **New titles**: every new anime, movie, series or game on l4packs.com\n📣 **Site news**: updates and big announcements\n\n🔗 **Get my roles**: log in on l4packs.com with this Discord account first, then press it to get your Member / Creator roles.",
-        color: 0xc3ef2e,
-      },
-    ],
-    components: [
-      {
-        type: 1,
-        components: [
-          { type: 2, style: 2, custom_id: "ping:drops", label: "New titles", emoji: { name: "🎬" } },
-          { type: 2, style: 2, custom_id: "ping:updates", label: "Site news", emoji: { name: "📣" } },
-          { type: 2, style: 1, custom_id: "roles:sync", label: "Get my roles", emoji: { name: "🔗" } },
-          { type: 2, style: 5, url: "https://l4packs.com", label: "Open L4Packs" },
-        ],
-      },
-    ],
-    allowed_mentions: { parse: [] },
-  };
-}
-
 /** Bot ka panel message: naya bhejo, ya pehle wala edit karo (dobara dabane pe duplicate nahi) */
-export async function postPanel(env: DiscordEnv, channelId: string, existing: DiscordSettings["pingMessage"], body: unknown) {
+export async function postPanel(env: DiscordEnv, channelId: string, existing: MessageRef | undefined | null, body: unknown) {
   if (existing?.channelId === channelId) {
     try {
       await discordApi(env, "PATCH", `/channels/${channelId}/messages/${existing.messageId}`, body);
@@ -187,8 +287,6 @@ export async function postPanel(env: DiscordEnv, channelId: string, existing: Di
   const msg = await discordApi<{ id: string }>(env, "POST", `/channels/${channelId}/messages`, body);
   return { channelId, messageId: msg.id, updated: false };
 }
-
-export const postPingPicker = (env: DiscordEnv, channelId: string, existing: DiscordSettings["pingMessage"]) => postPanel(env, channelId, existing, pingPickerMessage());
 
 // ---------- Slash commands ----------
 /** Saare global commands ek saath (PUT = jo list mein nahi woh hat jaata hai) */
@@ -213,8 +311,8 @@ export async function serverStatus(env: DiscordEnv, guildId: string, saved: Disc
       return { id: c.id, name: have?.name ?? c.name, exists: Boolean(have), belowBot: have ? belowBot(have) : true };
     }),
     channels: blueprintChannels.map((c) => {
-      const have = channels.find((x) => x.id === saved.channels[c.key]);
-      return { key: c.key as ChannelKey, name: have?.name ?? c.name, category: c.category, text: c.text, exists: Boolean(have) };
+      const have = channels.find((x) => x.id === saved.channels[c.key] && x.type === typeOf[c.kind]);
+      return { key: c.key as ChannelKey, name: have?.name ?? c.name, kind: c.kind, parent: c.parent, text: c.text, exists: Boolean(have) };
     }),
   };
 }

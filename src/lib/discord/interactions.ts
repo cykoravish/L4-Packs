@@ -3,7 +3,9 @@
 // Discord 3 second mein jawab maangta hai. Har request ka signature pehle check (verify.ts).
 
 import { discordApi, DiscordError, type DiscordEnv } from "./api";
-import { pingPickerMessage } from "./setup";
+import { pingPickerMessage } from "./panels";
+import { claimTicket, closeTicketAsk, closeTicketConfirmed, submitTicket, ticketTopicPicked } from "./tickets";
+import { brand } from "./brand";
 import { isPingRole, type PingRole } from "./settings";
 import { readDiscordSettings, syncNow } from "./sync";
 import type { WantedKey } from "./roles";
@@ -14,7 +16,7 @@ import { kitResult, kitSuggestions, newest, profile, searchResult, searchSuggest
 
 export const INTERACTIONS_PATH = "/api/discord/interactions";
 
-type Env = DiscordEnv & { DB: D1Database; EMAIL?: { send(m: unknown): Promise<unknown> } };
+type Env = DiscordEnv & { DB: D1Database; FILES?: R2Bucket; EMAIL?: { send(m: unknown): Promise<unknown> } };
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 /** Sirf dabane wale ko dikhe (flags 64 = ephemeral) */
@@ -25,9 +27,8 @@ const SITE = "https://l4packs.com";
 function help() {
   return privateReply("", {
     embeds: [
-      {
+      brand({
         title: "L4Packs bot",
-        color: 0xc3ef2e,
         description: [
           "Free scenepacks and clip packs for video editors. Every download happens on the website.",
           "",
@@ -38,8 +39,10 @@ function help() {
           "**/request**: ask for a pack, +1 other requests (you get a DM when it drops)",
           "**/apply**: apply to become an L4 creator",
           "**/pings**: choose which pings you get",
+          "",
+          "Need the team? Open a private ticket in the support channel.",
         ].join("\n"),
-      },
+      }),
     ],
     components: [
       {
@@ -164,7 +167,7 @@ export async function handleInteraction(req: Request, env: Env, verify: (req: Re
     if (search) return search;
     if (name === "request" || name === "apply") return guarded(name, () => (name === "request" ? requestCommand(env.DB, it) : applyCommand(env.DB, it)));
     if (it.data?.name === "help") return help();
-    if (it.data?.name === "pings") return privateReply("", pingPickerMessage());
+    if (it.data?.name === "pings") return privateReply("", pingPickerMessage(await readDiscordSettings(env.DB)));
     return privateReply("This command isn't available yet.");
   }
 
@@ -179,13 +182,23 @@ export async function handleInteraction(req: Request, env: Env, verify: (req: Re
     if (id.startsWith("req:form:")) return guarded("request form", () => requestFormButton(env.DB, id.slice(9)));
     if (id === "app:open") return guarded("apply", () => applyCommand(env.DB, it));
     if (id === "dm:off") return guarded("dm off", () => stopDms(env.DB, it));
+    // D5: tickets
+    if (id === "tk:open") return guarded("ticket topic", async () => ticketTopicPicked(env, await readDiscordSettings(env.DB), it));
+    const tk = id.match(/^tk:(claim|close|closeyes):(\d{1,9})$/);
+    if (tk)
+      return guarded("ticket", async () => {
+        const s = await readDiscordSettings(env.DB);
+        const n = Number(tk[2]);
+        return tk[1] === "claim" ? claimTicket(env, s, it, n) : tk[1] === "close" ? closeTicketAsk(env, s, it, n) : closeTicketConfirmed(env, s, it, n, ctx);
+      });
     return privateReply("This button doesn't work anymore.");
   }
 
   // 5 = pop-up form bheja
   if (it.type === 5) {
     const id = it.data?.custom_id ?? "";
-    if (id === "req:add") return guarded("request", () => submitRequest(env.DB, it));
+    if (id === "req:add") return guarded("request", () => submitRequest(env, it));
+    if (id.startsWith("tk:add:")) return guarded("ticket", async () => submitTicket(env, await readDiscordSettings(env.DB), it, ctx));
     if (id === "app:add") return guarded("application", () => submitApply(env, it, ctx));
     return privateReply("This form doesn't work anymore.");
   }

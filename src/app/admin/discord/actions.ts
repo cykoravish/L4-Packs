@@ -6,9 +6,9 @@ import {
   retryFailedMembers,
   runAutoModSetup,
   runCategoryRoles,
-  runPingPicker,
+  runPostPanels,
+  saveRules,
   runRegisterCommands,
-  runRequestPanel,
   runServerSetup,
   setDiscordSwitch,
   setStaffLog,
@@ -30,7 +30,9 @@ export async function pickServer(guildId: string): Promise<ActionResult> {
 export async function setUpServer(): Promise<ActionResult> {
   return runAction("discord", { fresh: true }, async (actor) => {
     const r = await runServerSetup(actor);
-    return r.created.length ? `Created ${countOf(r.created.length, "item")}` : "Everything was already there";
+    const parts = [r.created.length && `created ${countOf(r.created.length, "item")}`, r.updated.length && `updated ${countOf(r.updated.length, "channel")}`].filter(Boolean);
+    const msg = parts.length ? parts.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Everything was already there";
+    return r.leftovers.length ? `${msg}. Old channel you can delete in Discord: ${r.leftovers.join(", ")}` : msg;
   });
 }
 
@@ -38,13 +40,6 @@ export async function setUpAutoMod(): Promise<ActionResult> {
   return runAction("discord", { fresh: true }, async (actor) => {
     const r = await runAutoModSetup(actor);
     return r.created.length ? `Added ${countOf(r.created.length, "rule")}` : "All rules were already there";
-  });
-}
-
-export async function postPings(): Promise<ActionResult> {
-  return runAction("discord", { fresh: false }, async (actor) => {
-    const r = await runPingPicker(actor);
-    return r.updated ? "Ping picker updated" : "Ping picker posted in #welcome";
   });
 }
 
@@ -100,10 +95,17 @@ export async function retryTitlePost(sourceId: number): Promise<ActionResult> {
   });
 }
 
-// ---------- D4 ----------
-export async function postRequestPanel(): Promise<ActionResult> {
+// ---------- Layout 2: panels, rules ----------
+export async function postPanels(): Promise<ActionResult> {
   return runAction("discord", { fresh: false }, async (actor) => {
-    const r = await runRequestPanel(actor);
-    return r.updated ? "Request panel updated" : "Request panel posted in #requests";
+    const r = await runPostPanels(actor);
+    return [r.posted && `Posted ${countOf(r.posted, "panel")}`, r.updated && `updated ${countOf(r.updated, "panel")}`].filter(Boolean).join(", ") || "Nothing to post";
+  });
+}
+
+export async function updateRules(text: string): Promise<ActionResult> {
+  return runAction("discord", { fresh: false }, async (actor) => {
+    await saveRules(actor, String(text ?? ""));
+    return "Rules saved";
   });
 }

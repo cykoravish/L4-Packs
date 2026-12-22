@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { pickServer, toggleDiscord, toggleStaffLog } from "@/app/admin/discord/actions";
+import { pickServer, toggleDiscord, toggleStaffLog, updateRules } from "@/app/admin/discord/actions";
 import type { DiscordSwitch as SwitchKey } from "@/db/queries/discord";
 import { input } from "@/components/site/form-bits";
 import { primaryBtn } from "@/components/site/button-styles";
@@ -105,6 +105,33 @@ function SwitchRow({ label, on, disabled, toggle }: { label: string; on: boolean
         </span>
       </button>
       <Result state={state} />
+    </div>
+  );
+}
+
+/** #rules ka text: ek line = ek rule */
+export function RulesEditor({ value, placeholder, max }: { value: string; placeholder: string; max: number }) {
+  const [text, setText] = useState(value);
+  const { state, run } = useRun();
+  const lines = text.split("\n").filter((l) => l.trim()).length;
+  return (
+    <div className="grid gap-2.5">
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={max}
+        rows={8}
+        placeholder={placeholder}
+        aria-label="Server rules"
+        className={cn(input, "min-h-40 py-2.5 text-[16px] leading-relaxed sm:text-[13.5px]")}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" disabled={state.busy || text === value} onClick={() => run(() => updateRules(text))} className={outline}>
+          {state.busy ? "Saving…" : "Save rules"}
+        </button>
+        <span className="text-[12px] text-white/45 tabular-nums">{text.trim() ? `${lines} ${lines === 1 ? "rule" : "rules"}` : "Default rules"}</span>
+        <Result state={state} />
+      </div>
     </div>
   );
 }

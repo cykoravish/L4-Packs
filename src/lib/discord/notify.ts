@@ -8,11 +8,11 @@
 import { discordApi, DiscordError, type DiscordEnv } from "./api";
 import { buttons, linkButton, packUrl, SITE } from "./links";
 import type { DiscordSettings } from "./settings";
+import { brand } from "./brand";
 import type { RequestStatus } from "../request-rules";
 
 type Env = DiscordEnv & { DB: D1Database };
 
-const LIME = 0xc3ef2e;
 const MAX_TRIES = 5;
 const BACKOFF = [10, 60, 360, 1440];
 /** Ek request ke "done" pe +1 wale bhi DM paate hain, par itne tak (spam na lage, queue chhoti rahe) */
@@ -29,7 +29,7 @@ const footer = { text: "L4Packs · Turn these off any time: button below or Acco
 type Msg = { embeds: unknown[]; components: unknown[] };
 
 const msg = (title: string, description: string, link: [string, string]): Msg => ({
-  embeds: [{ title, description, color: LIME, footer }],
+  embeds: [brand({ title, description, footer: { ...footer, icon_url: "https://l4packs.com/apple-icon.png" } })],
   components: buttons(linkButton(link[0], link[1]), stopButton),
 });
 

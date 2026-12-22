@@ -267,3 +267,28 @@ previous requirements and roadmap in mind so we don't miss anything", "great wor
 - **"you can proceed with phase 7 and the planned Discord integration."**
 - The remaining advanced tests + final review happen before launch (his side).
 - "let me know whenever you need anything from my side for the Patreon integration or Discord setup".
+
+## Client's Phase 7 + Discord reply (21 Dec 2026, 17:24 + 17:32, Discord DM; read 22 Dec)
+
+Our message (21 Dec, 09:14): Phase 7 live (analytics, Cloudflare usage, backups, cache cleanup) + next = Discord bot.
+
+1. **Phase 7 tested:** analytics, Cloudflare usage monitoring, manual backups and Overview warnings "are working fine".
+2. **CPU limit:** "718 page loads failed due to the CPU limit in the last 7 days. please investigate this and let me know
+   whether we need further optimization or a Cloudflare plan upgrade before launch". (He asked himself, so answering about
+   Workers Paid is fine now.)
+3. **Discord server setup** (17:24): channels, roles, forum tags, requests and creator application forms must be "clean,
+   organized and easy to understand without making things unnecessarily complicated". Check the editpacks server as a
+   reference for how they organise things, "while keeping L4Packs unique".
+4. **Clarified** (17:32): "professional and well organized with proper channel categories, consistent channel names,
+   dedicated channels for each purpose, branded bot embeds, request forums with relevant tags, application forms and a
+   support ticket system with different options". Sent 8 editpacks screenshots "as a reference for the level of
+   organization and presentation". "Keep everything unique to L4Packs and avoid unnecessary channels or roles."
+   - What the screenshots show (editpacks): categories with prefixes ("! — INFORMATION", "$ — SPONSORS", "! — SEARCH",
+     "SUPPORT", "+ — PARTNERS", "@ — ACTIVITIES"), channels named "・chat"; mostly announcement channels; branded bot embeds
+     in about (what it is + rules list), resources (install steps), apply (one embed per role with an apply button), support
+     (ticket panel); joins channel ("@x just joined!"); priority-requests = forum (pinned "How to request", media-type tags);
+     pack-search channel (bot replies "use /search").
+   - Our current blueprint (D1): roles Staff / Creator / Premium / Member / Drops ping / Updates ping; categories Info
+     (welcome, rules, announcements, new-sources), Community (general, edit-showcase, requests, help), Creators
+     (creators-chat), Staff (staff-chat, staff-log), Tickets.
+5. "apart from that everything looks good and you can proceed with the Discord development as planned."

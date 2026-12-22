@@ -107,6 +107,7 @@ function targetHref(r: Omit<AuditRow, "total">) {
   if (r.target_id === "storage" || r.target_type === "file") return "/admin/storage";
   if (r.target_type === "backup") return "/admin/backups";
   if (r.target_type === "discord") return "/admin/discord";
+  if (r.target_type === "ticket") return `/admin/tickets/${r.target_id}`;
   if (r.target_id === "downloads") return "/admin/gateway";
   if (r.target_type === "settings") return r.target_id === "site" ? "/admin/settings" : r.target_id === "downloads" ? "/admin/gateway" : null;
   if (r.target_type === "sponsor") return r.action === "sponsor.delete" || r.target_id.endsWith("-new") ? "/admin/sponsors" : `/admin/sponsors/${r.target_id}`;
@@ -211,6 +212,8 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
     if (action === "discord.sync") return { text: "synced member roles on", note };
     if (action === "discord.categories") return { text: "added category creator roles on", note };
     if (action === "discord.announce") return { text: "retried a title announcement on", note };
+    if (action === "discord.panels") return { text: "posted the bot panels on", note };
+    if (action === "discord.rules") return { text: "changed the server rules on", note };
   }
   if (action === "category.order") return { text: "changed the order of", note: null };
   // Requests (queries/requests.ts)
@@ -226,6 +229,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
     if (action === "sponsor.delete") return { text: `deleted the ${where}`, note: null };
   }
   // Reports (queries/reports.ts)
+  if (action === "ticket.close") return { text: "closed a support ticket", note: typeof d.note === "string" ? d.note : null };
   if (action === "report.status") return { text: "moved the report on", note: [`${d.before} to ${d.after}`, typeof d.note === "string" && d.note].filter(Boolean).join(". ") };
   if (action === "report.delete") return { text: "deleted the report on", note: null };
   return { text: action, note: null };
