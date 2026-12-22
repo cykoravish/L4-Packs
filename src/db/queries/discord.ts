@@ -1,6 +1,5 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { unstable_cache } from "next/cache";
 import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
 import { botInviteUrl, botReady, discordApi, DiscordError, type DiscordEnv } from "@/lib/discord/api";
@@ -73,14 +72,17 @@ async function needServer() {
 export type DiscordOverview = Awaited<ReturnType<typeof getDiscordOverview>>;
 
 /**
- * Bot kin servers mein hai: Discord ka yeh route jaldi rate-limit karta hai, isliye 2 min cache.
- * Naya server add kiya toh list 2 min mein dikhti hai.
+ * Bot kin servers mein hai: Discord ka yeh route jaldi rate-limit karta hai, isliye 60 sec memory cache
+ * (har Worker isolate mein apna). unstable_cache live pe refresh nahi hota tha: naya server dikhta hi nahi tha.
  */
-const guildList = unstable_cache(
-  async () => (await listBotGuilds(await getEnv())).map((g) => ({ id: g.id, name: g.name })),
-  ["discord-guilds-v1"],
-  { revalidate: 120, tags: ["discord-guilds"] },
-);
+const GUILD_TTL = 60_000;
+let guildCache: { at: number; list: { id: string; name: string }[] } | null = null;
+async function guildList() {
+  if (guildCache && Date.now() - guildCache.at < GUILD_TTL) return guildCache.list;
+  const list = (await listBotGuilds(await getEnv())).map((g) => ({ id: g.id, name: g.name }));
+  guildCache = { at: Date.now(), list };
+  return list;
+}
 
 export async function getDiscordOverview() {
   const env = await getEnv();
