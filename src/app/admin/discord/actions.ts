@@ -5,7 +5,9 @@ import {
   retryAnnouncement,
   retryFailedMembers,
   runAutoModSetup,
-  runCategoryRoles,
+  runBotAvatar,
+  runOnboarding,
+  runRemoveOld,
   runPostPanels,
   saveRules,
   runRegisterCommands,
@@ -30,9 +32,10 @@ export async function pickServer(guildId: string): Promise<ActionResult> {
 export async function setUpServer(): Promise<ActionResult> {
   return runAction("discord", { fresh: true }, async (actor) => {
     const r = await runServerSetup(actor);
-    const parts = [r.created.length && `created ${countOf(r.created.length, "item")}`, r.updated.length && `updated ${countOf(r.updated.length, "channel")}`].filter(Boolean);
+    const parts = [r.created.length && `created ${countOf(r.created.length, "item")}`, r.updated.length && `updated ${countOf(r.updated.length, "item")}`].filter(Boolean);
     const msg = parts.length ? parts.join(", ").replace(/^./, (c) => c.toUpperCase()) : "Everything was already there";
-    return r.leftovers.length ? `${msg}. Old channel you can delete in Discord: ${r.leftovers.join(", ")}` : msg;
+    if (!r.done) return `${msg}. Discord's limit per click was reached: press Continue setup to finish.`;
+    return r.leftovers.length ? `${msg}. Old items you can remove below: ${r.leftovers.join(", ")}` : msg;
   });
 }
 
@@ -81,10 +84,24 @@ export async function retryMembers(): Promise<ActionResult> {
   });
 }
 
-export async function addCategoryRoles(): Promise<ActionResult> {
+export async function removeOld(): Promise<ActionResult> {
   return runAction("discord", { fresh: true }, async (actor) => {
-    const r = await runCategoryRoles(actor);
-    return r.created.length ? `Created ${countOf(r.created.length, "role")}` : "All category roles were already there";
+    const r = await runRemoveOld(actor);
+    return r.length ? `Removed ${r.join(", ")}` : "Nothing left to remove";
+  });
+}
+
+export async function setUpOnboarding(): Promise<ActionResult> {
+  return runAction("discord", { fresh: true }, async (actor) => {
+    await runOnboarding(actor);
+    return "Onboarding is set: software and ping questions";
+  });
+}
+
+export async function useLogoAvatar(): Promise<ActionResult> {
+  return runAction("discord", { fresh: false }, async (actor) => {
+    await runBotAvatar(actor);
+    return "The bot uses the L4 logo now";
   });
 }
 

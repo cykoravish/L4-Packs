@@ -1,6 +1,7 @@
 "use server";
 
-import { logoutUser, setUserAccess, setUserStatus } from "@/db/queries/users";
+import { logoutUser, setDiscordProfile, setUserAccess, setUserStatus } from "@/db/queries/users";
+import type { CreatorPlan, DiscordTitle } from "@/lib/discord/roles";
 import { runAction, type ActionResult } from "@/lib/admin-action";
 import { ActionError, type Actor } from "@/lib/guard";
 import type { Permission, Role } from "@/lib/permissions";
@@ -49,5 +50,13 @@ export async function logoutEverywhere(userId: string) {
   return run(async (actor) => {
     const n = await logoutUser(actor, userId);
     return n === 0 ? "No other devices were logged in" : n === 1 ? "Logged out 1 device" : `Logged out ${n} devices`;
+  });
+}
+
+/** Discord pe staff = Moderator / Creator Manager, creator = Paid / Volunteer (sirf owner) */
+export async function saveDiscordProfile(userId: string, next: { title: DiscordTitle; plan: CreatorPlan }) {
+  return run(async (actor) => {
+    await setDiscordProfile(actor, userId, next);
+    return "Discord roles saved";
   });
 }

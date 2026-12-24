@@ -6,6 +6,7 @@ import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { queueSync } from "@/lib/discord/sync";
+import { creatorPlans, discordTitles, type CreatorPlan, type DiscordTitle } from "@/lib/discord/roles";
 
 // Roles, permissions, suspend / ban. Actor hamesha guard.ts se aata hai (requireOwner / requirePermission),
 // par rules yahan dobara check hote hain: koi action guard lagana bhool jaaye tab bhi kuch na bigde.
@@ -48,6 +49,34 @@ export async function setUserAccess(actor: Actor, userId: string, next: { role: 
     queueSync(db, userId),
   ]);
   if (updated.meta.changes !== 1) throw new ActionError("invalid", "User changed meanwhile, try again.");
+}
+
+/**
+ * Discord pe kaunsa role (layout 3): staff = Moderator ya Creator Manager, creator = Paid ya Volunteer Creator.
+ * Sirf owner. Website ki permissions nahi badalti, sirf Discord ka label.
+ */
+export async function setDiscordProfile(actor: Actor, userId: string, next: { title: DiscordTitle; plan: CreatorPlan }) {
+  if (!isOwner(actor)) throw new ActionError("forbidden", "Only the owner can change this.");
+  if (!(next.title in discordTitles) || !(next.plan in creatorPlans)) throw new ActionError("invalid", "Invalid choice.");
+  const db = await getDb();
+  const before = await db
+    .prepare("SELECT name, role, discord_title AS title, creator_plan AS plan FROM users WHERE id = ?1")
+    .bind(userId)
+    .first<{ name: string; role: string; title: DiscordTitle; plan: CreatorPlan }>();
+  if (!before) throw new ActionError("invalid", "User not found.");
+  if (before.role === "owner") throw new ActionError("forbidden", "The owner's Discord roles are given by hand.");
+  if (before.title === next.title && before.plan === next.plan) return;
+  await db.batch([
+    db.prepare("UPDATE users SET discord_title = ?1, creator_plan = ?2, updated_at = ?3 WHERE id = ?4").bind(next.title, next.plan, new Date().toISOString(), userId),
+    auditAfterChange(db, actor, {
+      action: "user.discord",
+      targetType: "user",
+      targetId: userId,
+      targetLabel: before.name,
+      details: { before: { title: before.title, plan: before.plan }, after: next },
+    }),
+    queueSync(db, userId),
+  ]);
 }
 
 /** Suspend / ban / wapas active. Role aur publish ho chuka content waisa hi rehta hai. */
@@ -117,9 +146,9 @@ const views = {
 export type UserView = keyof typeof views;
 export const isUserView = (v: unknown): v is UserView => typeof v === "string" && Object.hasOwn(views, v);
 
-type UserRow = TargetRow & { email: string; image: string | null; createdAt: string; discordId: string | null };
+type UserRow = TargetRow & { email: string; image: string | null; createdAt: string; discordId: string | null; discordTitle: DiscordTitle; creatorPlan: CreatorPlan };
 const USER_COLUMNS = `u.id, u.name, u.email, u.image, u.role, u.permissions, u.status, u.suspended_until AS suspendedUntil,
-       u.created_at AS createdAt, a.account_id AS discordId`;
+       u.created_at AS createdAt, a.account_id AS discordId, u.discord_title AS discordTitle, u.creator_plan AS creatorPlan`;
 const USER_FROM = "FROM users u LEFT JOIN accounts a ON a.user_id = u.id AND a.provider_id = 'discord'";
 
 const toMember = (r: UserRow) => {
@@ -192,6 +221,8 @@ export async function getUserDetail(id: string) {
   return {
     ...toMember(row),
     statusReason: row.statusReason,
+    discordTitle: row.discordTitle,
+    creatorPlan: row.creatorPlan,
     devices: row.devices,
     lastSeen: row.lastSeen && formatAgo(Date.now() - parseDbTime(row.lastSeen).getTime()),
   };

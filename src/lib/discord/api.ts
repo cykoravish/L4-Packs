@@ -56,9 +56,13 @@ export const ZERO = BigInt(0);
 
 export const P = {
   CREATE_INVITE: bit(0),
+  KICK_MEMBERS: bit(1),
+  BAN_MEMBERS: bit(2),
+  ADMINISTRATOR: bit(3),
   MANAGE_CHANNELS: bit(4),
   MANAGE_GUILD: bit(5),
   ADD_REACTIONS: bit(6),
+  VIEW_AUDIT_LOG: bit(7),
   VIEW_CHANNEL: bit(10),
   SEND_MESSAGES: bit(11),
   MANAGE_MESSAGES: bit(13),
@@ -72,19 +76,29 @@ export const P = {
   CREATE_PUBLIC_THREADS: bit(35),
   CREATE_PRIVATE_THREADS: bit(36),
   SEND_IN_THREADS: bit(38),
+  MOVE_MEMBERS: bit(24),
+  MANAGE_EXPRESSIONS: bit(30),
+  MODERATE_MEMBERS: bit(40),
+  CREATE_EXPRESSIONS: bit(43),
 } as const;
 
 export const bits = (...p: bigint[]) => p.reduce((a, b) => a | b, ZERO);
 
 /**
- * Bot ko server mein jo chahiye (D1-D5): roles dena (sync), channels + tickets banana, AutoMod (Manage Server),
- * messages / embeds / threads. Administrator jaan-boojh ke nahi.
+ * Bot ko server mein jo chahiye: roles dena (sync), channels + tickets banana, AutoMod + onboarding (Manage Server),
+ * messages / embeds / threads, aur staff commands (kick, ban, timeout, audit log). Administrator jaan-boojh ke nahi.
+ * 23 Dec: invite (#our-ad), emoji (software logos), Move members (Join to Create voice, Batch B).
  */
 export const BOT_PERMISSIONS = bits(
+  P.CREATE_INVITE,
+  P.MANAGE_EXPRESSIONS,
+  P.CREATE_EXPRESSIONS,
+  P.MOVE_MEMBERS,
   P.MANAGE_CHANNELS,
   P.MANAGE_GUILD,
   P.VIEW_CHANNEL,
   P.SEND_MESSAGES,
+  P.ADD_REACTIONS,
   P.MANAGE_MESSAGES,
   P.EMBED_LINKS,
   P.ATTACH_FILES,
@@ -92,22 +106,60 @@ export const BOT_PERMISSIONS = bits(
   P.MENTION_EVERYONE,
   P.MANAGE_ROLES,
   P.MANAGE_THREADS,
+  P.CREATE_PUBLIC_THREADS,
   P.CREATE_PRIVATE_THREADS,
   P.SEND_IN_THREADS,
+  P.KICK_MEMBERS,
+  P.BAN_MEMBERS,
+  P.MODERATE_MEMBERS,
+  P.VIEW_AUDIT_LOG,
 );
+
+/**
+ * Is server mein bot ki apni permissions (uska integration role). Discord bot ko sirf wahi dene deta hai jo uske paas hai,
+ * isliye role / @everyone badalne se pehle isse mask karo. Administrator = sab.
+ */
+export function botPermissions(roles: DRole[], clientId: string | undefined) {
+  const p = BigInt(roles.find((r) => r.tags?.bot_id === clientId)?.permissions ?? "0");
+  return (p & P.ADMINISTRATOR) !== ZERO ? ~ZERO : p;
+}
 
 /** Bot ko kisi server mein add karne ka link (sirf team: app private hai) */
 export const botInviteUrl = (clientId: string, guildId?: string) =>
   `https://discord.com/oauth2/authorize?client_id=${clientId}&scope=bot+applications.commands&permissions=${BOT_PERMISSIONS}&integration_type=0${guildId ? `&guild_id=${guildId}&disable_guild_select=true` : ""}`;
 
 // ---------- Types (sirf jo hum use karte hain) ----------
-export type DGuild = { id: string; name: string; icon: string | null; owner_id?: string; features?: string[]; approximate_member_count?: number };
-export type DRole = { id: string; name: string; position: number; managed: boolean; color: number; mentionable: boolean; tags?: { bot_id?: string } };
+export type DGuild = {
+  id: string;
+  name: string;
+  icon: string | null;
+  owner_id?: string;
+  features?: string[];
+  approximate_member_count?: number;
+  system_channel_id?: string | null;
+  rules_channel_id?: string | null;
+  public_updates_channel_id?: string | null;
+  safety_alerts_channel_id?: string | null;
+  verification_level?: number;
+};
+export type DRole = { id: string; name: string; position: number; managed: boolean; color: number; mentionable: boolean; permissions?: string; tags?: { bot_id?: string; premium_subscriber?: null } };
 export type DTag = { id: string; name: string; moderated: boolean; emoji_id: string | null; emoji_name: string | null };
-export type DChannel = { id: string; name: string; type: number; parent_id: string | null; position: number; topic?: string | null; available_tags?: DTag[] };
+export type DChannel = {
+  id: string;
+  guild_id?: string;
+  name: string;
+  type: number;
+  parent_id: string | null;
+  position: number;
+  topic?: string | null;
+  available_tags?: DTag[];
+  rate_limit_per_user?: number;
+  permission_overwrites?: { id: string; type: 0 | 1; allow: string; deny: string }[];
+};
 export type DAutoModRule = { id: string; name: string; trigger_type: number; enabled: boolean };
 export type DMessage = { id: string; content: string; timestamp: string; author: { id: string; username: string; global_name?: string | null; bot?: boolean }; embeds?: { title?: string; description?: string }[]; attachments?: { filename: string; url: string }[] };
 
 export const CHANNEL_TEXT = 0;
+export const CHANNEL_VOICE = 2;
 export const CHANNEL_CATEGORY = 4;
 export const CHANNEL_FORUM = 15;

@@ -10,11 +10,12 @@ import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import {
   ABOUT_MAX,
   applicationKinds,
+  kindLabel,
   applicationPaces,
   isUrl,
   MAX_LINKS,
   REAPPLY_DAYS,
-  type ApplicationKind,
+  type CreatorKind,
   type ApplicationPace,
   type MyApplication,
 } from "@/lib/application-rules";
@@ -29,8 +30,8 @@ import { Field, input, primaryBtn, Segmented } from "./form-bits";
  * Page static hai: banda ka haal (waiting / rejected / owner) login ke baad server action se aata hai.
  * Server pe dobara check: db/queries/applications.ts. Owner /admin/applications mein decide karta hai.
  */
-const kinds = Object.entries(applicationKinds) as [ApplicationKind, (typeof applicationKinds)[ApplicationKind]][];
-const sampleHint: Record<ApplicationKind, [string, string]> = {
+const kinds = Object.entries(applicationKinds) as [CreatorKind, (typeof applicationKinds)[CreatorKind]][];
+const sampleHint: Record<CreatorKind, [string, string]> = {
   packs: ["A Mega or Google Drive link to one pack you cut. We check the quality, the cuts and the naming.", "https://mega.nz/folder/…"],
   music: ["A Mega or Google Drive link to a few tracks you'd upload.", "https://drive.google.com/…"],
   sfx: ["A Mega or Google Drive link to a few sounds you'd upload.", "https://drive.google.com/…"],
@@ -45,7 +46,7 @@ export function CreatorApply() {
   const userId = session?.user.id ?? null;
   // Kis user ka haal laaye the (logout / dusra account ho toh purana na dikhe). status undefined = abhi pata kar rahe hain
   const [mine, setMine] = useState<{ user: string; value: MyApplication | null } | null>(null);
-  const [kind, setKind] = useState<ApplicationKind | null>(null);
+  const [kind, setKind] = useState<CreatorKind | null>(null);
   const [cats, setCats] = useState<Set<CategoryId>>(new Set());
   const [links, setLinks] = useState<string[]>([""]);
   const [sample, setSample] = useState("");
@@ -107,7 +108,7 @@ export function CreatorApply() {
   if (status?.state === "pending") {
     return (
       <StateCard icon={<Clock className="size-6" />} title="Your application is waiting" muted>
-        You applied for {applicationKinds[status.kind].label.toLowerCase()} on {formatDay(status.at)}. The L4 team checks your work, then your
+        You applied for {kindLabel(status.kind).toLowerCase()} on {formatDay(status.at)}. The L4 team checks your work, then your
         upload access shows up in your account. Come back here to see the answer.
       </StateCard>
     );

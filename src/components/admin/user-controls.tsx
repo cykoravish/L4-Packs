@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
-import { banUser, logoutEverywhere, reactivateUser, suspendUser } from "@/app/admin/users/actions";
+import { banUser, logoutEverywhere, reactivateUser, saveDiscordProfile, suspendUser } from "@/app/admin/users/actions";
+import { creatorPlans, discordTitles, type CreatorPlan, type DiscordTitle } from "@/lib/discord/roles";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { signInWithDiscord } from "@/lib/auth-client";
 import type { UserStatus } from "@/lib/permissions";
@@ -189,5 +190,71 @@ function ReasonField({ value, onChange }: { value: string; onChange: (v: string)
       />
       <span className="mt-1.5 block text-[12px] text-white/50">Only your team sees this.</span>
     </label>
+  );
+}
+
+const select =
+  "h-10 w-full rounded-xl border border-white/12 bg-ink-900 px-3 text-[16px] text-white/90 outline-none focus-visible:border-accent-400/60 disabled:opacity-50 sm:text-[13.5px]";
+
+type DiscordProps = { userId: string; title: DiscordTitle; plan: CreatorPlan; staff: boolean; creator: boolean; audio: boolean; fresh: boolean };
+
+/**
+ * Discord pe kaunsa role (layout 3). Staff: Moderator / Creator Manager. Upload wale: Paid / Volunteer Creator
+ * (audio wale ko Audio Creator apne aap). Save ke baad sync queue → kuch minute mein Discord pe.
+ */
+export function DiscordRoleControls({ userId, title, plan, staff, creator, audio, fresh }: DiscordProps) {
+  const [t, setT] = useState(title);
+  const [p, setP] = useState(plan);
+  const [saved, setSaved] = useState({ title, plan });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, start] = useTransition();
+  const changed = t !== saved.title || p !== saved.plan;
+  return (
+    <Panel title="Discord roles" text="Which role they get on the L4Packs Discord. Website permissions stay the same.">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-[12.5px] text-white/60">
+          As staff
+          <select value={t} onChange={(e) => setT(e.target.value as DiscordTitle)} disabled={!fresh || busy} className={select}>
+            {Object.entries(discordTitles).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-[12.5px] text-white/60">
+          As a creator
+          <select value={p} onChange={(e) => setP(e.target.value as CreatorPlan)} disabled={!fresh || busy} className={select}>
+            {Object.entries(creatorPlans).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="mt-2 text-[12px] leading-relaxed text-white/45">
+        {staff ? "They get the staff role now." : "The staff role counts once they are staff."}{" "}
+        {creator ? "They get the creator role now." : "The creator role counts once they can upload packs, pictures or tutorials."}
+        {audio && " Music, SFX or voice lines also give Audio Creator."}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={!fresh || busy || !changed}
+          onClick={() =>
+            start(async () => {
+              const r = await saveDiscordProfile(userId, { title: t, plan: p });
+              setMsg({ ok: r.ok, text: r.message });
+              if (r.ok) setSaved({ title: t, plan: p });
+            })
+          }
+          className={outline}
+        >
+          {busy ? "Saving…" : "Save"}
+        </button>
+        {msg && (msg.ok ? <DoneNote text={msg.text} /> : <p role="alert" className="text-[13px] text-rose-300">{msg.text}</p>)}
+      </div>
+    </Panel>
   );
 }

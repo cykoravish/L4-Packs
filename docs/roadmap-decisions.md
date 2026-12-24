@@ -292,3 +292,70 @@ Our message (21 Dec, 09:14): Phase 7 live (analytics, Cloudflare usage, backups,
      (welcome, rules, announcements, new-sources), Community (general, edit-showcase, requests, help), Creators
      (creators-chat), Staff (staff-chat, staff-log), Tickets.
 5. "apart from that everything looks good and you can proceed with the Discord development as planned."
+
+## Client's Discord revision (22 Dec 2026, 20:17 + 20:25, Discord DM; read 23 Dec)
+
+Our message (22 Dec): bot live on "L4Packs Website" + bot guide / how to test.
+His full plan file: **`docs/client-discord-revision-plan.txt`** (read it before any Discord work).
+
+1. **Tested OK:** pack search, request submit, voting, status sync, automatic DMs, ticket create + admin sync,
+   application form, "Get my roles".
+2. **Revise the structure** before finalising: clean, professional, no unnecessary commands / emojis / channels / roles.
+   Keep all working functionality.
+3. **Two servers**, both connected to the website + admin panel: "L4Packs" (public) and "L4Packs Team" (private: approved
+   creators, staff, management). Website admin stays the source of truth for permissions.
+4. **Remove all public slash commands incl. /search** (20:25 message; the file still says "keep /search as an optional
+   alternative": the later message wins unless he says otherwise). Members search with the `l4` prefix or by mentioning the
+   bot in the search channels. Everything else = buttons, dropdowns, forms, native Community Onboarding, automatic systems.
+5. **Staff-only commands** (owner + authorised staff, role-based, private audit log, confirm sensitive actions):
+   - Moderation: ban / unban, kick, timeout / untimeout, warn / warnings / clearwarn, purge, lock / unlock, slowmode.
+   - Security: lockdown / unlockdown, antiraid, userinfo, modlogs.
+   - Management: syncroles, announce, health.
+6. **Anti-spam category at the very top** of the public server with a "don't type" channel to catch spam bots, a clear
+   warning, and safeguards against banning genuine members.
+7. Automatic protection against spam, malicious links, mass mentions and raids.
+8. Website permissions, creator approvals, Premium + payments stay in the website admin (no duplicate Discord commands).
+9. File highlights: public layout = 7 categories / 20 channels (no emojis, kit-search removed, Premium + Activities inactive
+   until ready); native onboarding roles (editing software, ping prefs); role list Owner, Server Manager, Administrator,
+   Moderator, Creator Manager, Paid Creator, Volunteer Creator, Audio Creator, L4 Premium, Server Booster, Member; no
+   per-category creator roles on the public server (they move to the team server); remove "Get my roles"; bot avatar = L4
+   logo; #priority-requests forum (Premium + boosters, same queue); team server = 5 categories / 16 channels.
+10. **New: Audio grabber** (`l4 <song>` = library search; `l4 -s <song>` = external sources, only where download +
+    redistribution is permitted, else a legitimate link; owner approval before adding to the library). He asks us to
+    confirm sources, feasibility, hosting and any extra cost **before** building it.
+11. He asks: feasibility + scope of the second server, native onboarding and the audio grabber; what he must do for the
+    team server; any extra services / costs / time. Goal: finish the core site + Patreon without delays. Frontend design
+    and upload revisions are handled separately after the core site.
+
+## Client's 23 Dec replies (Discord, 19:44 + 19:57)
+
+**Done on his side:** bot permissions updated (re-invite), role hierarchy arranged, Community enabled, **L4Packs Team
+server created with the bot added**. Workers Paid: his debit card is blocked for now, he activates the paid plan after
+it's fixed (next day).
+
+**Decisions:**
+1. **Audio grabber `-s` removed entirely.** Audio search stays limited to our own L4Packs library.
+2. **New logo** (sent as white-on-black + black-on-white PNG): replace the L4 mark everywhere in **our lime brand colour**:
+   website logo, favicon, bot icon, public server icon.
+3. Tested from another account: public server "much cleaner". Onboarding roles, priority request restriction and the
+   removal of public slash commands confirmed working.
+
+**Remaining changes he asked for:**
+- Onboarding: real editing software logos on the options, an option for people who don't edit, a ping option for new
+  audio uploads.
+- Library: `new-sources` → `new-scenepacks` (incl. the ping role), new `new-audios` channel with automatic posts for new
+  music uploads, `audio-grabber` → `audio-search`.
+- Support: separate creator and moderator application options in #apply; a simple suggestion form with voting.
+- Partners: `our-ad` channel with our official promo message + server invite.
+- Voice: General + Editing voice channels; a **Join to Create** system for temporary voice channels (needs the gateway
+  = Workers Paid, Batch B).
+- Anti-spam actions logged privately; authorised staff can reverse accidental timeouts.
+- Keep the public server clean: no unnecessary channels, roles or commands.
+- He tests the remaining functionality and the private team server once the setup is complete.
+
+**How we built it (Batch A, 24 Dec):** layout 4 (`blueprint.ts`), migration `0030_discord_batch_a.sql`. Our defaults
+(client not asked): moderator form = timezone, how active, experience, why, optional links; approve = Staff role +
+"Discord moderation"; suggestions = #suggestions forum, Up / Down buttons, 3 a day per member, no website login needed;
+new music = one post per run with up to 10 tracks; "I don't edit" gives no role (Discord needs something, so it points
+to #general); promo text written by us; "Remove timeout" = right-click → Apps on a member (works on AutoMod alerts in
+#mod-log). Software logos = official app icons (Wikimedia Commons / Google Play) as server emojis.

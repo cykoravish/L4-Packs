@@ -4,12 +4,15 @@
 import { ActionError, invalid, text } from "./action-error";
 import {
   ABOUT_MAX,
-  applicationKinds,
-  applicationPaces,
   isApplicationKind,
   isPackCategory,
   isUrl,
+  kindLabel,
   MAX_LINKS,
+  MOD_ANSWER_MAX,
+  moderatorPaces,
+  paceLabel,
+  type ModeratorAnswers,
   REAPPLY_DAYS,
   type ApplicationInput,
   type ApplicationKind,
@@ -18,7 +21,7 @@ import {
   type MyApplication,
 } from "./application-rules";
 import { parseDbTime } from "../db/types";
-import { isActive, packPermissions, permissionLabels, uploadPermissions, type Access } from "./permissions";
+import { can, isActive, packPermissions, permissionLabels, uploadPermissions, type Access } from "./permissions";
 
 const DAY = 86_400_000;
 const PER_DAY = 100; // poori site pe ek din mein, spam se list na bhare
@@ -85,18 +88,57 @@ export async function submitApplicationCore(db: D1Database, user: Applicant, raw
   return a;
 }
 
+/**
+ * Moderator application (sirf Discord ka form). Wahi rules: ek waiting application, reject ke 7 din baad. Jiske paas
+ * "Discord moderation" pehle se hai woh apply nahi karta.
+ */
+export async function submitModeratorApplicationCore(db: D1Database, user: Applicant, raw: { pace: string; links: string[] } & ModeratorAnswers) {
+  if (!isActive(user)) throw new ActionError("forbidden", "Your account can't apply right now.");
+  if (can(user, "discord.moderate")) throw invalid("You can already moderate the server.");
+  const now = await myApplicationCore(db, user);
+  if (now.state === "owner") throw invalid("You're the owner, you can already moderate.");
+  if (now.state === "pending") throw invalid("Your application is already waiting. You hear back soon.");
+  if (now.state === "wait") throw invalid(`You can apply again after ${REAPPLY_DAYS} days.`);
+  if (!Object.hasOwn(moderatorPaces, raw.pace)) throw invalid("Choose how active you can be.");
+  const answers: ModeratorAnswers = {
+    timezone: text(raw.timezone, "Your timezone", 100),
+    experience: text(raw.experience, "Your experience", MOD_ANSWER_MAX),
+    why: text(raw.why, "Why you", MOD_ANSWER_MAX),
+  };
+  const links = (raw.links ?? []).map((l) => l.trim()).filter(Boolean);
+  if (links.length > MAX_LINKS || !links.every(isUrl)) throw invalid("One of your links doesn't look right.");
+  try {
+    const saved = await db
+      .prepare(
+        `INSERT INTO creator_applications (user_id, kind, links, pace, answers, from_discord)
+         SELECT ?1, 'moderator', ?2, ?3, ?4, 1
+         WHERE (SELECT count(*) FROM creator_applications WHERE created_at > datetime('now', '-1 day')) < ${PER_DAY}`,
+      )
+      .bind(user.id, JSON.stringify(links), raw.pace, JSON.stringify(answers))
+      .run();
+    if (!saved.meta.changes) throw invalid("Too many applications today. Please try again tomorrow.");
+  } catch (e) {
+    if (String((e as Error)?.message).includes("UNIQUE")) throw invalid("Your application is already waiting. You hear back soon.");
+    throw e;
+  }
+  return { kind: "moderator" as const, categories: [] as string[], links, sample: "", pace: raw.pace as ApplicationPace, about: "", answers };
+}
+
+type MailApplication = { kind: ApplicationKind; categories: string[]; sample: string; pace: ApplicationPace; answers?: ModeratorAnswers };
+
 /** Client ke Gmail ki chhoti khabar (website + Discord dono). Asli list admin panel mein hai */
-export function applicationMail(name: string, a: Awaited<ReturnType<typeof submitApplicationCore>>, fromDiscord = false) {
+export function applicationMail(name: string, a: MailApplication, fromDiscord = false) {
   const cats = a.categories.map((c) => packPermissions[`upload.pack.${c}` as keyof typeof packPermissions]).join(", ");
+  const mod = a.kind === "moderator";
   return {
     to: "l4packs.admin@gmail.com",
     from: { name: "L4Packs website", email: "noreply@l4packs.com" },
-    subject: `New creator application: ${name}`,
+    subject: `New ${mod ? "moderator" : "creator"} application: ${name}`,
     text: [
-      `${name} applied as a creator${fromDiscord ? " (from Discord)" : ""}.`,
-      `Makes: ${applicationKinds[a.kind].label}${cats ? ` (${cats})` : ""}`,
-      `Uploads: ${applicationPaces[a.pace]}`,
-      `Sample: ${a.sample}`,
+      `${name} applied as a ${mod ? "moderator" : "creator"}${fromDiscord ? " (from Discord)" : ""}.`,
+      mod ? `Timezone: ${a.answers?.timezone ?? ""}` : `Makes: ${kindLabel(a.kind)}${cats ? ` (${cats})` : ""}`,
+      `${mod ? "Active" : "Uploads"}: ${paceLabel(a.kind, a.pace)}`,
+      mod ? `Why: ${(a.answers?.why ?? "").slice(0, 300)}` : `Sample: ${a.sample}`,
       "",
       "Approve or reject it at https://l4packs.com/admin/applications",
     ].join("\n"),

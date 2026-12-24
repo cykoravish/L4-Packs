@@ -1,4 +1,4 @@
-import { L4_MARK_PATH } from "@/components/ui/l4-mark";
+import { L4_LIME, L4_MARK_H, L4_MARK_PATH, L4_MARK_W } from "@/components/ui/l4-mark";
 import { MEDIA_WIDTHS } from "./media";
 
 /**
@@ -68,15 +68,11 @@ async function makeOg(img: ImageBitmap) {
   ctx.beginPath();
   ctx.roundRect(W - 120, H - 88, 92, 60, 16);
   ctx.fill();
-  const k = 34 / 295; // mark ka viewBox 380×295
-  ctx.translate(W - 74 - (380 * k) / 2, H - 58 - 17);
+  const k = 34 / L4_MARK_H; // mark 34 px uncha, badge ke beech
+  ctx.translate(W - 74 - (L4_MARK_W * k) / 2, H - 58 - 17);
   ctx.scale(k, k);
-  const g = ctx.createLinearGradient(266, 0, 114, 295);
-  g.addColorStop(0, "#d6fc05");
-  g.addColorStop(0.6, "#66f308");
-  g.addColorStop(1, "#05d42b");
-  ctx.fillStyle = g;
-  ctx.fill(new Path2D(L4_MARK_PATH), "evenodd");
+  ctx.fillStyle = L4_LIME;
+  ctx.fill(new Path2D(L4_MARK_PATH));
   return toBlob(c, "image/jpeg", 0.84);
 }
 

@@ -43,7 +43,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/admin/ti
           label="Topic"
           items={[
             { label: "All topics", href: listHref(PATH, keep), on: !topic },
-            ...ticketTopics.map((t) => ({ label: `${t.emoji} ${t.label}`, href: listHref(PATH, { ...keep, topic: t.id }), on: topic === t.id })),
+            ...ticketTopics.map((t) => ({ label: t.label, href: listHref(PATH, { ...keep, topic: t.id }), on: topic === t.id })),
           ]}
         />
       </div>

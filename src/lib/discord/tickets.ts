@@ -1,26 +1,27 @@
 // Support tickets (Discord D5, client 21 Dec: "a support ticket system with different options").
-// #support ka panel → topic chuno → chhota form → "Tickets" category mein private channel (member + Staff + bot).
-// Band karna: member ya Staff. Band hone pe saare messages ka transcript R2 (FILES, tickets/<id>.json) mein,
+// #support ka panel → topic chuno → chhota form → "Tickets" category mein private channel (member + staff roles + bot).
+// Band karna: member ya staff (Owner, Server Manager, Administrator, Moderator). Band hone pe saare messages ka transcript R2 (FILES, tickets/<id>.json) mein,
 // channel delete, member ko DM. Admin → Support tickets mein list + transcript. Next import nahi.
 
 import { discordApi, DiscordError, P, bits, ZERO, CHANNEL_TEXT, type DChannel, type DiscordEnv, type DMessage } from "./api";
 import { brand, DARK } from "./brand";
 import { buttons, linkButton, SITE } from "./links";
-import type { DiscordSettings } from "./settings";
+import { staffRoleIds, type DiscordSettings } from "./settings";
+import { refreshTrapExemptions } from "./setup";
 
 export type TicketEnv = DiscordEnv & { DB: D1Database; FILES?: R2Bucket };
 type Ctx = Pick<ExecutionContext, "waitUntil">;
 
-export type TicketTopic = { id: string; label: string; emoji: string; hint: string; link?: string };
+export type TicketTopic = { id: string; label: string; hint: string; link?: string };
 
 export const ticketTopics: TicketTopic[] = [
-  { id: "download", label: "Download problem", emoji: "📥", hint: "A file won't download, open or play.", link: "Pack link (optional)" },
-  { id: "account", label: "Account or login", emoji: "🔑", hint: "Logging in, your free downloads, roles." },
-  { id: "report", label: "Report a pack", emoji: "🚩", hint: "Wrong character, bad quality, missing clips.", link: "Pack link" },
-  { id: "premium", label: "Premium", emoji: "⭐", hint: "Questions about L4 Premium." },
-  { id: "creator", label: "Creator help", emoji: "🛠️", hint: "Uploading, your application, your packs." },
-  { id: "business", label: "Business or sponsorship", emoji: "🤝", hint: "Ads, sponsors and partnerships." },
-  { id: "other", label: "Something else", emoji: "💬", hint: "Anything that doesn't fit above." },
+  { id: "download", label: "Download problem", hint: "A file won't download, open or play.", link: "Pack link (optional)" },
+  { id: "account", label: "Account or login", hint: "Logging in, your free downloads, roles." },
+  { id: "report", label: "Report a pack", hint: "Wrong character, bad quality, missing clips.", link: "Pack link" },
+  { id: "premium", label: "Premium", hint: "Questions about L4 Premium." },
+  { id: "creator", label: "Creator help", hint: "Uploading, your application, your packs." },
+  { id: "business", label: "Business or sponsorship", hint: "Ads, sponsors and partnerships." },
+  { id: "other", label: "Something else", hint: "Anything that doesn't fit above." },
 ];
 export const topicOf = (id: string) => ticketTopics.find((t) => t.id === id);
 
@@ -62,13 +63,13 @@ export type TicketRow = {
 const json = (body: unknown) => Response.json(body);
 const privately = (content: string, extra: Record<string, unknown> = {}) => json({ type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] }, ...extra } });
 const nameOf = (it: Interaction) => it.member?.user.global_name || it.member?.user.username || "member";
-const isStaff = (it: Interaction, s: DiscordSettings) => Boolean(s.roles.staff && it.member?.roles.includes(s.roles.staff));
+const isStaff = (it: Interaction, s: DiscordSettings) => staffRoleIds(s).some((r) => it.member?.roles.includes(r));
 const errText = (e: unknown) => (e instanceof DiscordError ? `${e.status} ${e.code ?? ""} ${e.message}` : String((e as Error)?.message ?? e));
 
 const TICKET_COLS = "id, discord_user_id, discord_name, user_id, topic, subject, details, link, status, channel_id, claimed_by, closed_by, transcript_key, messages, created_at, closed_at";
 export const getTicket = (db: D1Database, id: number) => db.prepare(`SELECT ${TICKET_COLS} FROM tickets WHERE id = ?1`).bind(id).first<TicketRow>();
 
-/** #staff-log mein ek line (staff log chalu ho tabhi) */
+/** #mod-log mein ek line (staff log chalu ho tabhi) */
 async function staffNote(env: TicketEnv, s: DiscordSettings, text: string) {
   if (!s.staffLog || !s.channels.staffLog) return;
   await discordApi(env, "POST", `/channels/${s.channels.staffLog}/messages`, { embeds: [{ color: DARK, description: text.slice(0, 4000) }], allowed_mentions: { parse: [] } }).catch((e) =>
@@ -127,7 +128,7 @@ function ticketIntro(t: TicketRow, staffRole: string | undefined) {
     embeds: [
       brand(
         {
-          title: `${topic?.emoji ?? "🎫"} ${t.subject}`.slice(0, 256),
+          title: t.subject.slice(0, 256),
           description: t.details.slice(0, 3500),
           fields: [
             { name: "Topic", value: topic?.label ?? t.topic, inline: true },
@@ -139,8 +140,8 @@ function ticketIntro(t: TicketRow, staffRole: string | undefined) {
       ),
     ],
     components: buttons(
-      { type: 2, style: 2, label: "Claim (staff)", custom_id: `tk:claim:${t.id}`, emoji: { name: "🙋" } },
-      { type: 2, style: 4, label: "Close ticket", custom_id: `tk:close:${t.id}`, emoji: { name: "🔒" } },
+      { type: 2, style: 2, label: "Claim (staff)", custom_id: `tk:claim:${t.id}` },
+      { type: 2, style: 4, label: "Close ticket", custom_id: `tk:close:${t.id}` },
     ),
     allowed_mentions: { users: [t.discord_user_id], roles: staffRole ? [staffRole] : [] },
   };
@@ -189,7 +190,7 @@ export async function submitTicket(env: TicketEnv & { DISCORD_CLIENT_ID?: string
         permission_overwrites: [
           { id: s.guildId, type: 0, allow: "0", deny: String(bits(P.VIEW_CHANNEL)) },
           { id: user.id, type: 1, allow: String(see), deny: String(ZERO) },
-          ...(s.roles.staff ? [{ id: s.roles.staff, type: 0, allow: String(see | P.MANAGE_MESSAGES), deny: "0" }] : []),
+          ...staffRoleIds(s).map((id) => ({ id, type: 0, allow: String(see | P.MANAGE_MESSAGES), deny: "0" })),
           ...(env.DISCORD_CLIENT_ID ? [{ id: env.DISCORD_CLIENT_ID, type: 1, allow: String(see | P.MANAGE_CHANNELS | P.MANAGE_MESSAGES | P.MENTION_EVERYONE), deny: "0" }] : []),
         ],
       },
@@ -198,8 +199,10 @@ export async function submitTicket(env: TicketEnv & { DISCORD_CLIENT_ID?: string
     await db.prepare("UPDATE tickets SET channel_id = ?2 WHERE id = ?1").bind(id, channel.id).run();
     ctx.waitUntil(
       (async () => {
-        await discordApi(env, "POST", `/channels/${channel.id}/messages`, ticketIntro(t, s.roles.staff)).catch((e) => console.error("[discord] ticket intro", errText(e)));
-        await staffNote(env, s, `🎫 **New ticket #${id}** · ${topic.label} · by **${t.discord_name}** → <#${channel.id}>\n${subject}`);
+        await discordApi(env, "POST", `/channels/${channel.id}/messages`, ticketIntro(t, s.roles.moderator)).catch((e) => console.error("[discord] ticket intro", errText(e)));
+        await staffNote(env, s, `**New ticket #${id}** · ${topic.label} · by **${t.discord_name}** → <#${channel.id}>\n${subject}`);
+        // Trap rule ki chhoot mein naya channel (warna member ka pehla message trap ki tarah pakda jaaye)
+        if (s.guildId) await refreshTrapExemptions(env, s.guildId, s).catch((e) => console.error("[discord] trap exemptions", errText(e)));
       })(),
     );
     return privately(`Your ticket is open: <#${channel.id}>. The team will answer there.`);
@@ -218,7 +221,7 @@ export async function claimTicket(env: TicketEnv, s: DiscordSettings, it: Intera
   if (!t || t.status !== "open") return privately("This ticket is already closed.");
   const who = nameOf(it).slice(0, 100);
   await env.DB.prepare("UPDATE tickets SET claimed_by = ?2 WHERE id = ?1").bind(id, who).run();
-  return json({ type: 4, data: { content: `🙋 **${who}** is on it.`, allowed_mentions: { parse: [] } } });
+  return json({ type: 4, data: { content: `**${who}** is on it.`, allowed_mentions: { parse: [] } } });
 }
 
 /** Close dabaya: pehle poochho (galti se band na ho) */
@@ -237,7 +240,7 @@ export async function closeTicketConfirmed(env: TicketEnv, s: DiscordSettings, i
   if (!t || t.status !== "open") return privately("This ticket is already closed.");
   if (t.discord_user_id !== it.member?.user.id && !isStaff(it, s)) return privately("Only the person who opened it or staff can close this ticket.");
   ctx.waitUntil(closeTicketCore(env, s, t, nameOf(it)).catch((e) => console.error("[discord] ticket close", errText(e))));
-  return json({ type: 4, data: { content: "🔒 Closing this ticket and saving the chat…", allowed_mentions: { parse: [] } } });
+  return json({ type: 4, data: { content: "Closing this ticket and saving the chat…", allowed_mentions: { parse: [] } } });
 }
 
 export type TranscriptLine = { at: string; author: string; bot: boolean; text: string; files: string[] };
@@ -293,6 +296,6 @@ export async function closeTicketCore(env: TicketEnv, s: DiscordSettings, t: Tic
   } catch {
     // DM band
   }
-  await staffNote(env, s, `🔒 **Ticket #${t.id} closed** by ${by} · ${topicOf(t.topic)?.label ?? t.topic} · ${lines.length} messages saved`);
+  await staffNote(env, s, `**Ticket #${t.id} closed** by ${by} · ${topicOf(t.topic)?.label ?? t.topic} · ${lines.length} messages saved`);
   return true;
 }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AccessEditor } from "@/components/admin/access-editor";
 import { ActivityList, Panel, RoleTag } from "@/components/admin/admin-bits";
-import { FreshNotice, SessionControls, StatusControls } from "@/components/admin/user-controls";
+import { DiscordRoleControls, FreshNotice, SessionControls, StatusControls } from "@/components/admin/user-controls";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { listAudit } from "@/db/queries/audit";
@@ -11,6 +11,9 @@ import { getUserDetail } from "@/db/queries/users";
 import { isFresh, requireAdmin } from "@/lib/guard";
 import { canModerate, isOwner } from "@/lib/permissions";
 import { formatDay } from "@/lib/utils";
+
+// Discord pe inse sirf Audio Creator milta hai (lib/discord/roles.ts)
+const audioUploads: string[] = ["upload.music", "upload.sfx", "upload.voice-line"];
 
 export const metadata: Metadata = { title: "User" };
 
@@ -66,6 +69,17 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
               name={user.name}
               role={user.role}
               permissions={user.permissions}
+              fresh={fresh}
+            />
+          )}
+          {editAccess && (
+            <DiscordRoleControls
+              userId={user.id}
+              title={user.discordTitle}
+              plan={user.creatorPlan}
+              staff={user.role === "staff"}
+              creator={user.permissions.some((p) => p.startsWith("upload.") && !audioUploads.includes(p))}
+              audio={user.permissions.some((p) => audioUploads.includes(p))}
               fresh={fresh}
             />
           )}

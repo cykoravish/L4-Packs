@@ -1,18 +1,15 @@
 // Discord ka darwaza: POST /api/discord/interactions (worker.ts seedha yahan bhejta hai, Next ke bina = tez + kam CPU).
 // Developer Portal → General Information → "Interactions Endpoint URL" = https://l4packs.com/api/discord/interactions
 // Discord 3 second mein jawab maangta hai. Har request ka signature pehle check (verify.ts).
+// Layout 3 (client, 22 Dec): members ke liye sirf buttons / dropdowns / forms. Slash commands sirf staff ke (mod.ts).
 
-import { discordApi, DiscordError, type DiscordEnv } from "./api";
-import { pingPickerMessage } from "./panels";
+import { type DiscordEnv } from "./api";
 import { claimTicket, closeTicketAsk, closeTicketConfirmed, submitTicket, ticketTopicPicked } from "./tickets";
-import { brand } from "./brand";
-import { isPingRole, type PingRole } from "./settings";
-import { readDiscordSettings, syncNow } from "./sync";
-import type { WantedKey } from "./roles";
-import { categoryRoleNames } from "./roles";
-import { kitCommands } from "./commands";
-import { applyCommand, requestCommand, requestFormButton, requestSuggestions, stopDms, submitApply, submitRequest, voteButton, type Interaction } from "./forms";
-import { kitResult, kitSuggestions, newest, profile, searchResult, searchSuggestions, trending, type Message } from "./search";
+import { readDiscordSettings, syncIfAway } from "./sync";
+import { applyCommand, moderatorApplyButton, requestFormButton, stopDms, submitApply, submitModeratorApply, submitRequest, voteButton, type Interaction } from "./forms";
+import { submitSuggestion, suggestButton, suggestionVote } from "./suggestions";
+import { musicSearch, openHit, packSearch, searchModal, type Message } from "./search";
+import { handleAnnounceForm, handleStaffButton, handleStaffCommand, type StaffInteraction } from "./mod";
 
 export const INTERACTIONS_PATH = "/api/discord/interactions";
 
@@ -21,111 +18,30 @@ type Env = DiscordEnv & { DB: D1Database; FILES?: R2Bucket; EMAIL?: { send(m: un
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 /** Sirf dabane wale ko dikhe (flags 64 = ephemeral) */
 const privateReply = (content: string, extra: Record<string, unknown> = {}) => json({ type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] }, ...extra } });
+/** Search ke jawab sirf use dikhte hain (channel saaf rahe, client: "keep the public experience clean") */
+const privateMessage = (m: Message) => json({ type: 4, data: { allowed_mentions: { parse: [] }, ...m, flags: 64 } });
+/** Usi message ko badlo (Prev / Next) */
+const updateMessage = (m: Message) => json({ type: 7, data: { allowed_mentions: { parse: [] }, ...m } });
 
-const SITE = "https://l4packs.com";
+/** Modal ki ek text value */
+const modalText = (it: Interaction, id: string) => {
+  for (const part of it.data?.components ?? []) for (const f of part.component ? [part.component] : (part.components ?? [])) if (f.custom_id === id) return f.value ?? "";
+  return "";
+};
 
-function help() {
-  return privateReply("", {
-    embeds: [
-      brand({
-        title: "L4Packs bot",
-        description: [
-          "Free scenepacks and clip packs for video editors. Every download happens on the website.",
-          "",
-          "**/search**: scenepacks and clip packs by title or character",
-          "**/music**, **/sfx**, **/voiceline**, **/pictures**, **/tutorials**: the creator kit",
-          "**/trending**, **/new**: this week's top titles and the newest packs",
-          "**/profile**: your free downloads left (only you see it)",
-          "**/request**: ask for a pack, +1 other requests (you get a DM when it drops)",
-          "**/apply**: apply to become an L4 creator",
-          "**/pings**: choose which pings you get",
-          "",
-          "Need the team? Open a private ticket in the support channel.",
-        ].join("\n"),
-      }),
-    ],
-    components: [
-      {
-        type: 1,
-        components: [
-          { type: 2, style: 5, label: "Open L4Packs", url: SITE },
-          { type: 2, style: 1, label: "Request a pack", custom_id: "req:form:t:" },
-          { type: 2, style: 2, label: "Become a creator", custom_id: "app:open" },
-        ],
-      },
-    ],
-  });
-}
-
-/** Ping button: role hai toh hatao, nahi toh do */
-async function togglePing(env: Env, it: Interaction, key: PingRole) {
-  const s = await readDiscordSettings(env.DB);
-  const roleId = s.roles[key];
-  const member = it.member;
-  if (!member || !it.guild_id || it.guild_id !== s.guildId || !roleId) return privateReply("This button isn't set up on this server yet.");
-  const has = member.roles.includes(roleId);
-  try {
-    await discordApi(env, has ? "DELETE" : "PUT", `/guilds/${it.guild_id}/members/${member.user.id}/roles/${roleId}`, undefined, "L4Packs: ping picker");
-  } catch (e) {
-    console.error("[discord] ping role", e instanceof DiscordError ? `${e.status} ${e.code} ${e.message}` : e);
-    return privateReply("Couldn't change your pings right now. Please tell a staff member.");
-  }
-  const what = key === "drops" ? "new titles" : "site news";
-  return privateReply(has ? `Done. You won't be pinged for ${what} anymore.` : `Done. You'll be pinged for ${what}.`);
-}
-
-const roleLabel = (k: WantedKey) =>
-  k.startsWith("cat:") ? (categoryRoleNames.find((c) => c.id === k.slice(4))?.name ?? k) : ({ member: "Member", creator: "Creator", staff: "Staff", premium: "Premium" } as Record<string, string>)[k];
-
-/**
- * "Get my roles" (D2): Discord id → website account → roles abhi. Discord ko 3 s mein jawab chahiye aur roles mein 2 calls lagti hain,
- * isliye pehle "soch raha hoon" (type 5), phir wahi message edit.
- */
-async function syncRoles(env: Env, it: Interaction, ctx: Pick<ExecutionContext, "waitUntil">) {
-  const s = await readDiscordSettings(env.DB);
-  const userId = it.member?.user.id;
-  if (!userId || !it.guild_id || it.guild_id !== s.guildId) return privateReply("This button isn't set up on this server yet.");
-  if (!s.roleSync) return privateReply("Roles from the website are turned off right now.");
-  const acc = await env.DB.prepare("SELECT user_id AS id FROM accounts WHERE provider_id = 'discord' AND account_id = ?1").bind(userId).first<{ id: string }>();
-  if (!acc)
-    return privateReply("You don't have an L4Packs account yet. Log in on the website with this Discord account, then press the button again.", {
-      components: [{ type: 1, components: [{ type: 2, style: 5, label: "Log in on L4Packs", url: `${SITE}/account` }] }],
-    });
-
-  const reply = (content: string) =>
-    discordApi(env, "PATCH", `/webhooks/${it.application_id}/${it.token}/messages/@original`, { content, allowed_mentions: { parse: [] } }).catch((e) =>
-      console.error("[discord] roles reply", e instanceof DiscordError ? `${e.status} ${e.message}` : e),
-    );
-  ctx.waitUntil(
-    (async () => {
-      try {
-        const r = await syncNow(env, s, acc.id);
-        if (r?.sync === "done") {
-          const keys = JSON.parse(r.roles) as WantedKey[];
-          await reply(keys.length ? `Done. Your roles: ${keys.map(roleLabel).join(", ")}.` : "Done. Your account has no roles here right now.");
-        } else await reply("Couldn't update your roles right now. We'll try again automatically in a few minutes.");
-      } catch (e) {
-        console.error("[discord] roles button", e);
-        await reply("Couldn't update your roles right now. We'll try again automatically in a few minutes.");
-      }
-    })(),
-  );
-  // 5 = jawab baad mein, flags 64 = sirf use dikhe
-  return json({ type: 5, data: { flags: 64 } });
-}
-
-/** D3 ke commands. Jawab sabko dikhta hai (search result channel mein share ho), /profile sirf use */
-async function runSearch(db: D1Database, name: string, query: unknown, userId: string | undefined) {
-  const send = (m: Message) => json({ type: 4, data: { allowed_mentions: { parse: [] }, ...m } });
-  try {
-    if (name === "search") return send(await searchResult(db, query));
-    if (kitCommands.some((k) => k.name === name)) return send(await kitResult(db, name, query));
-    if (name === "trending") return send(await trending(db));
-    if (name === "new") return send(await newest(db));
-    if (name === "profile") return userId ? send(await profile(db, userId)) : privateReply("Use this inside the L4Packs server.");
-  } catch (e) {
-    console.error("[discord] command", name, e);
-    return privateReply("Search isn't working right now. Try again in a minute, or use l4packs.com.");
+/** Search: button → form, form → results, Prev / Next, dropdown → card */
+async function search(env: Env, it: Interaction): Promise<Response | null> {
+  const id = it.data?.custom_id ?? "";
+  if (id === "sr:open") return json(searchModal("packs"));
+  if (id === "mu:open") return json(searchModal("music"));
+  if (id === "sr:noop" || id === "mu:noop") return json({ type: 6 });
+  if (id === "sr:q") return privateMessage(await packSearch(env.DB, modalText(it, "q")));
+  if (id === "mu:q") return privateMessage(await musicSearch(env.DB, modalText(it, "q")));
+  const page = id.match(/^(sr|mu):p:(\d{1,3}):([\s\S]*)$/);
+  if (page) return updateMessage(page[1] === "sr" ? await packSearch(env.DB, page[3], Number(page[2])) : await musicSearch(env.DB, page[3], Number(page[2])));
+  if (id === "sr:pick" || id === "mu:pick") {
+    const card = await openHit(env.DB, it.data?.values?.[0] ?? "");
+    return card ? privateMessage(card) : privateReply("That isn't on L4Packs anymore.");
   }
   return null;
 }
@@ -145,44 +61,29 @@ export async function handleInteraction(req: Request, env: Env, verify: (req: Re
 
   // 1 = PING: Discord endpoint URL save karte waqt check karta hai
   if (it.type === 1) return json({ type: 1 });
+  // 4 = autocomplete: ab kisi command mein nahi
+  if (it.type === 4) return json({ type: 8, data: { choices: [] } });
 
-  // 4 = type karte waqt suggestions (Discord ko 3 s mein chahiye, sirf ek D1 query)
-  if (it.type === 4) {
-    const name = it.data?.name ?? "";
-    const typed = it.data?.options?.find((o) => o.focused)?.value;
-    try {
-      const choices =
-        name === "search" ? await searchSuggestions(env.DB, typed) : name === "request" ? await requestSuggestions(env.DB, typed) : await kitSuggestions(env.DB, name, typed);
-      return json({ type: 8, data: { choices } });
-    } catch (e) {
-      console.error("[discord] suggest", name, e);
-      return json({ type: 8, data: { choices: [] } });
-    }
-  }
+  // Member ne kuch dabaya aur hum use "server mein nahi" maan rahe the (khud join kiya): ab uske roles
+  if ((it.type === 3 || it.type === 5) && it.member?.user.id) ctx.waitUntil(syncIfAway(env, it.member.user.id).catch((e) => console.error("[discord] sync on click", e)));
 
-  if (it.type === 2) {
-    const name = it.data?.name ?? "";
-    const query = it.data?.options?.find((o) => o.name === "query")?.value;
-    const search = await runSearch(env.DB, name, query, it.member?.user.id);
-    if (search) return search;
-    if (name === "request" || name === "apply") return guarded(name, () => (name === "request" ? requestCommand(env.DB, it) : applyCommand(env.DB, it)));
-    if (it.data?.name === "help") return help();
-    if (it.data?.name === "pings") return privateReply("", pingPickerMessage(await readDiscordSettings(env.DB)));
-    return privateReply("This command isn't available yet.");
-  }
+  // 2 = slash command (sirf staff ke)
+  if (it.type === 2) return guarded("command", () => handleStaffCommand(env, it as StaffInteraction, ctx));
 
   if (it.type === 3) {
     const id = it.data?.custom_id ?? "";
-    const [kind, key] = id.split(":");
-    if (kind === "ping" && key && isPingRole(key)) return togglePing(env, it, key);
-    if (id === "roles:sync") return syncRoles(env, it, ctx);
-    // D4: +1, request form, creator form, DM band
+    const found = await guardedOrNull("search", () => search(env, it));
+    if (found) return found;
     const vote = id.match(/^req:vote:(\d{1,9})$/);
     if (vote) return guarded("vote", () => voteButton(env, it, Number(vote[1]), ctx));
-    if (id.startsWith("req:form:")) return guarded("request form", () => requestFormButton(env.DB, id.slice(9)));
+    if (id.startsWith("req:form:")) return guarded("request form", () => requestFormButton(env.DB, id.slice(9), it));
     if (id === "app:open") return guarded("apply", () => applyCommand(env.DB, it));
+    if (id === "app:mod") return guarded("moderator apply", () => moderatorApplyButton(env.DB, it));
+    if (id === "sg:open") return guarded("suggest", () => suggestButton(env, it));
+    const sv = id.match(/^sg:v:(\d{1,9}):(1|-1)$/);
+    if (sv) return guarded("suggestion vote", () => suggestionVote(env, it, Number(sv[1]), sv[2] === "1" ? 1 : -1));
     if (id === "dm:off") return guarded("dm off", () => stopDms(env.DB, it));
-    // D5: tickets
+    if (id.startsWith("mod:")) return guarded("staff button", () => handleStaffButton(env, it as StaffInteraction, ctx));
     if (id === "tk:open") return guarded("ticket topic", async () => ticketTopicPicked(env, await readDiscordSettings(env.DB), it));
     const tk = id.match(/^tk:(claim|close|closeyes):(\d{1,9})$/);
     if (tk)
@@ -191,15 +92,21 @@ export async function handleInteraction(req: Request, env: Env, verify: (req: Re
         const n = Number(tk[2]);
         return tk[1] === "claim" ? claimTicket(env, s, it, n) : tk[1] === "close" ? closeTicketAsk(env, s, it, n) : closeTicketConfirmed(env, s, it, n, ctx);
       });
-    return privateReply("This button doesn't work anymore.");
+    // Layout 2 ke purane buttons (ping picker, "Get my roles")
+    return privateReply("This button doesn't work anymore. Pings are picked in Channels & Roles, and roles update by themselves.");
   }
 
   // 5 = pop-up form bheja
   if (it.type === 5) {
     const id = it.data?.custom_id ?? "";
-    if (id === "req:add") return guarded("request", () => submitRequest(env, it));
+    const found = await guardedOrNull("search", () => search(env, it));
+    if (found) return found;
+    if (id === "req:add" || id === "req:add:p") return guarded("request", () => submitRequest(env, it));
     if (id.startsWith("tk:add:")) return guarded("ticket", async () => submitTicket(env, await readDiscordSettings(env.DB), it, ctx));
     if (id === "app:add") return guarded("application", () => submitApply(env, it, ctx));
+    if (id === "app:mod:add") return guarded("moderator application", () => submitModeratorApply(env, it, ctx));
+    if (id === "sg:add") return guarded("suggestion", () => submitSuggestion(env, it));
+    if (id.startsWith("mod:announce:")) return guarded("announce", () => handleAnnounceForm(env, it as StaffInteraction));
     return privateReply("This form doesn't work anymore.");
   }
 
@@ -213,5 +120,14 @@ async function guarded(what: string, fn: () => Promise<Response>) {
   } catch (e) {
     console.error("[discord]", what, e);
     return privateReply("Something went wrong on our side. Try again in a minute, or use l4packs.com.");
+  }
+}
+
+async function guardedOrNull(what: string, fn: () => Promise<Response | null>) {
+  try {
+    return await fn();
+  } catch (e) {
+    console.error("[discord]", what, e);
+    return privateReply("Search isn't working right now. Try again in a minute, or use l4packs.com.");
   }
 }

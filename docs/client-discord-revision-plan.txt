@@ -1,0 +1,346 @@
+L4PACKS — DISCORD INTEGRATION REVISION PLAN
+22 December 2026
+Prepared for Ravish
+
+1. CURRENT STATUS AND OBJECTIVE
+===============================
+
+The main Discord features tested so far are working: pack search, request
+submission, voting, request status synchronization, automatic DMs, support
+ticket creation and admin ticket synchronization. Creator application forms
+and the manual "Get my roles" button also respond correctly.
+
+Please preserve the existing working functionality. The goal of this revision
+is to make both Discord servers clean, professional, easy to navigate and
+closely integrated with L4Packs.com, without unnecessary roles, emojis,
+channels or commands.
+
+We will use two servers:
+- L4Packs: the public community and resource discovery server.
+- L4Packs Team: a separate private server for approved creators, staff and
+  management.
+
+The website admin panel should remain the source of truth for permissions.
+
+
+2. PUBLIC SERVER STRUCTURE
+==========================
+
+INFORMATION
+  #welcome
+  #about
+  #rules
+  #announcements
+
+LIBRARY
+  #pack-search
+  #audio-grabber
+  #new-sources
+  #requests
+
+COMMUNITY
+  #general
+  #edit-showcase
+  #help
+
+PREMIUM
+  #premium-info
+  #priority-requests
+
+SUPPORT
+  #support
+  #apply
+  #suggestions
+
+PARTNERS
+  #sponsors
+  #partners
+
+ACTIVITIES
+  #events
+  #winners
+
+Total: 7 categories, 20 planned public channels.
+Private ticket channels will remain separate and only accessible to the
+ticket owner and authorized support staff.
+
+Channel purposes:
+- welcome: simple automatic welcome messages when members join; no role
+  panels, commands or extra buttons.
+- about: L4Packs introduction, website link and short server guide.
+- rules: community rules.
+- announcements: important website and community updates.
+- pack-search: character and title search for scenepacks and clip packs.
+- audio-grabber: music library search and authorized audio retrieval.
+- new-sources: automatic notification when a new source gets its first
+  published pack; do not announce every individual pack or audio upload.
+- requests: normal pack request forum.
+- general: community conversation.
+- edit-showcase: members can share their edits.
+- help: community questions and editing help.
+- premium-info: membership information and website link.
+- priority-requests: a separate forum for eligible Premium members and
+  server boosters, using the same website request system.
+- support: existing private support ticket system.
+- apply: clear application options and forms linked to the admin panel.
+- suggestions: website and community feedback.
+- sponsors: sponsor promotions.
+- partners: community partnerships.
+- events: editing competitions, giveaways and other community events.
+- winners: event winner announcements.
+
+Keep Premium and activity functionality inactive until the relevant features
+are ready. Confirm any additional scope needed for staff applications or
+event management rather than expanding the project unnecessarily.
+
+Remove the existing kit-search channel. SFX, voice lines, pictures and
+tutorials should remain accessible directly through the website.
+
+Remove decorative emojis from channel names, categories, bot embeds and
+admin ticket filters. Use consistent plain names, clear descriptions and
+minimal, functional icons. Replace the bot's default avatar with the
+L4Packs logo. Use original L4Packs branding throughout.
+
+
+3. ROLE MANAGEMENT AND COMMUNITY ONBOARDING
+==========================================
+
+Please use Discord's native Community Onboarding / Channels & Roles for
+user-selectable roles. No separate roles channel is needed.
+
+Editing software preferences:
+- After Effects
+- Premiere Pro
+- CapCut
+- Alight Motion
+- DaVinci Resolve
+- Other
+
+Optional notification preferences:
+- New Sources
+- Announcements
+- Events
+
+Do not require age or gender roles. User-selectable preferences should not
+grant website permissions or privileged access.
+
+Proposed main public role hierarchy:
+- Owner
+- Server Manager
+- Administrator
+- Moderator
+- Creator Manager
+- Paid Creator
+- Volunteer Creator
+- Audio Creator
+- L4 Premium
+- Server Booster
+- Member
+
+Use the applicable roles for the approved staffing structure. Only grant
+privileges needed by each role. Avoid unnecessary public creator roles for
+every media category. Actual category and upload permissions are set on the
+website.
+
+Remove the Get my roles button from the public welcome panel. Linking a
+website account, application approval, permission changes and membership
+changes should trigger automatic Discord role synchronization.
+
+Creator, staff and Premium roles must never be self-assignable. Server
+booster eligibility should follow actual Discord boost status.
+
+
+4. BOT SEARCH AND COMMANDS
+==========================
+
+Minimize slash commands and rely on simple messages, buttons, dropdowns
+and forms wherever practical.
+
+Pack search:
+  l4 ada wong
+  @L4Packs ada wong
+
+Support the "l4" prefix regardless of capitalization and support bot
+mentions in the dedicated search channel. Keep /search as an optional
+alternative if useful. Confirm Discord message-content access needed for
+prefix search.
+
+Search results should show matching scenepacks or clip packs, useful
+details, thumbnails when available and links to their L4Packs pages.
+All pack downloads must continue through the website's existing download
+system. Include pagination when results are numerous and a clear no-results
+message.
+
+Remove unnecessary public commands for trending, new uploads, music, SFX,
+voice lines, pictures and tutorials. Profile information remains accessible
+on the website. Remove redundant /request, /apply and /pings commands when
+their replacement buttons, forms and native onboarding work correctly.
+Keep only genuinely necessary fallback or restricted staff commands.
+
+Update the bot panels and instructions to reflect the new search method.
+Avoid responding to unrelated conversation outside the search channels.
+
+Requests:
+- Preserve the existing request form, categorized forum posts and voting.
+- Synchronize normal and priority requests with the same website queue.
+- Prevent duplicate requests and votes.
+- Update forum tags and send optional status DMs when requests change.
+- When completed, show the pack link and close/lock the forum post.
+- Show the rejection reason when a request cannot be fulfilled.
+
+Applications:
+- Use clear buttons and forms.
+- Continue sending applications to the website admin panel.
+- Approval and rejection should trigger the appropriate notification.
+- Creator access and upload permissions require explicit owner approval.
+
+Support:
+- Retain the existing topic dropdown, private channels, staff claim,
+  close action, transcript storage and ticket-close notifications.
+- Tickets and transcripts must only be accessible to authorized users.
+
+
+5. AUDIO GRABBER — NEW REQUIREMENT
+=================================
+
+Create a dedicated #audio-grabber channel.
+
+Examples:
+  l4 song name
+  @L4Packs song name
+  l4 -s song name
+  @L4Packs -s song name
+
+Normal search should find existing tracks in the L4Packs music library and
+display matching results, artist, duration, file size and links when
+available.
+
+The -s option should search supported external audio sources when a track
+is not already in the library. Only retrieve files where the source permits
+downloading and redistribution. Where permitted, return a playable audio
+attachment with song name and artist. For other tracks, provide a legitimate
+source link instead.
+
+Avoid duplicate library entries and provide owner approval before adding
+eligible tracks to the website library. Respect source terms and licenses,
+Discord upload limits, website access controls and reasonable rate limits.
+
+Please confirm supported sources, feasibility, additional hosting/storage
+requirements and any extra cost before implementing this new feature.
+
+
+6. PRIVATE TEAM SERVER STRUCTURE
+================================
+
+Server name: L4Packs Team
+Access: approved creators, staff and management only.
+
+INFORMATION
+  #about
+  #team-rules
+  #updates
+  #upload-guide
+
+TEAM
+  #general
+  #creator-chat
+  #audio-chat
+
+CONTENT MANAGEMENT
+  #pack-assignments
+  #upload-confirmations
+  #content-discussion
+
+CREATOR PAYMENTS
+  #pay-rates
+  #payment-updates
+
+MANAGEMENT
+  #staff-chat
+  #applications
+  #activity-logs
+  #bot-logs
+
+Total: 5 categories, 16 planned channels.
+
+The team server should provide internal upload guidance, content
+coordination, creator discussion and management tools. The public server
+should no longer contain redundant creator and staff discussion channels.
+Keep a restricted public-server staff presence wherever required for
+moderation or ticket handling.
+
+Team creator category roles can reflect website-approved assignments:
+anime, movies, TV series, games and other permitted categories. These roles
+must not override actual website permissions.
+
+Management channels are restricted to authorized staff and management.
+Keep individual creator earnings and payment details private. Pay rates
+and general payment updates can be shared with eligible team members.
+This structure does not authorize a new automatic payout system.
+
+
+7. WEBSITE AND TWO-SERVER INTEGRATION
+===================================
+
+The website admin panel remains the source of truth for permissions.
+
+Website action                      Discord outcome
+----------------------------------------------------------------------
+Account linked                      Member role on public server
+Creator application approved        Appropriate creator role and eligible
+                                    private team access
+Creator permissions updated         Relevant team roles updated
+Staff appointed                     Authorized team/public staff roles
+Premium activated                   L4 Premium role on public server
+Premium expires or is revoked        L4 Premium role removed
+Creator/staff access revoked        Relevant roles and team access removed
+Account suspended/banned             Relevant permissions/access revoked
+
+Private team server invitations or automatic joining must respect user
+consent. Users should not need repeated manual role-sync actions. Role
+changes should be reconciled automatically and failures should be logged
+for administrators.
+
+Do not give the bot broad Administrator permissions unless specifically
+needed and approved. Restrict its role-management scope and keep protected
+roles above the bot. Test both authorized access and denial of access.
+
+Preserve the existing public request, support, creator application and
+new-source announcement integrations. Add private team functionality
+without weakening website authentication, upload approval or access
+controls.
+
+
+8. REMAINING VERIFICATION AND NEXT STEPS
+=======================================
+
+Confirmed in the owner tests so far:
+- Server categories and existing branded panels are visible.
+- Pack search responds.
+- Request submission, voting and status updates work.
+- Completing a request produces a link button, a DM and a closed forum post.
+- Creator application form works.
+- Private tickets can be created and claimed; ticket records appear in admin.
+- Manual role synchronization responds for linked accounts.
+
+Still to verify before final acceptance:
+- Automatic role assignment and removal without pressing a manual button.
+- Creator application approval/rejection and notification from a normal
+  member account.
+- Private ticket permissions and complete closed-ticket transcripts.
+- Opt-in notification selection, new-source announcements and DM preferences.
+- Website login auto-join with consent.
+- Request rejection, duplicate-vote prevention and priority eligibility.
+- Private team access and automatic revocation.
+- Prefix/mention search and new Audio Grabber behavior after implementation.
+- Premium/Patreon role synchronization in Phase 8.
+
+Please confirm the feasibility and scope of the additional requirements,
+especially the second server, native onboarding and Audio Grabber. Let me
+know what you need from my side to set up the private team server and
+whether any additional services, costs or development time are required.
+
+The goal is to finish the core site and Patreon integration without
+unnecessary delays. Final website frontend design and upload/content
+management revisions will be handled separately after the core site is
+complete.

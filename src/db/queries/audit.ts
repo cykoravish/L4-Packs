@@ -1,4 +1,5 @@
 import "server-only";
+import { creatorPlans, discordTitles, type CreatorPlan, type DiscordTitle } from "@/lib/discord/roles";
 import type { Actor } from "@/lib/guard";
 import { accessDiff, parsePermissions, permissionLabels, type Role } from "@/lib/permissions";
 import { formatAgo, formatDay } from "@/lib/utils";
@@ -58,7 +59,7 @@ export async function listAudit({ limit, page = 1, type = "all", q = "", userId 
       `SELECT id, actor_id, actor_name, action, target_type, target_id, target_label, details, created_at, count(*) OVER () AS total
        FROM audit_log
        WHERE (?1 IS NULL OR (target_type = 'user' AND target_id = ?1))
-         AND (?2 IS NULL OR action = ?2 OR (?2 = 'application' AND action IN ('application.approve', 'application.reject')) OR (?2 = 'content' AND (target_type IN ('source', 'category', 'pack', 'resource') OR target_id = 'homepage')) OR (?2 = 'requests' AND target_type IN ('request', 'report')) OR (?2 = 'sponsors' AND target_type = 'sponsor'))
+         AND (?2 IS NULL OR action = ?2 OR (?2 = 'user.access' AND action = 'user.discord') OR (?2 = 'application' AND action IN ('application.approve', 'application.reject')) OR (?2 = 'content' AND (target_type IN ('source', 'category', 'pack', 'resource') OR target_id = 'homepage')) OR (?2 = 'requests' AND target_type IN ('request', 'report')) OR (?2 = 'sponsors' AND target_type = 'sponsor'))
          AND (?3 = '' OR instr(lower(actor_name), lower(?3)) > 0 OR instr(lower(target_label), lower(?3)) > 0)
        ORDER BY id DESC LIMIT ?4 OFFSET ?5`,
     )
@@ -121,6 +122,14 @@ const roleName: Record<Role, string> = { user: "Member", creator: "Creator", sta
 
 /** Audit row → "{actor} {text} {target}" + neeche chhoti line (kya badla / wajah) */
 function describe(action: string, d: Record<string, unknown>, self: boolean): { text: string; note: string | null } {
+  if (action === "user.discord") {
+    const b = (d.before ?? {}) as { title?: DiscordTitle; plan?: CreatorPlan }, a = (d.after ?? {}) as { title?: DiscordTitle; plan?: CreatorPlan };
+    const notes = [
+      a.title && b.title !== a.title && `Staff: ${discordTitles[a.title] ?? a.title}`,
+      a.plan && b.plan !== a.plan && `Creator: ${creatorPlans[a.plan] ?? a.plan}`,
+    ].filter(Boolean);
+    return { text: "changed the Discord roles of", note: notes.join(" · ") || null };
+  }
   if (action === "user.access") {
     const side = (v: unknown) => {
       const { role = "user", permissions = [] } = (v ?? {}) as { role?: Role; permissions?: unknown };

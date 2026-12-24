@@ -1,19 +1,21 @@
-// Discord D4: /request, /apply, pop-up forms (modal), +1 button, "Stop these DMs". Next import nahi (worker.ts).
+// Discord: request + creator forms (modal), +1 button, "Stop these DMs". Next import nahi (worker.ts).
+// Layout 3 (client, 22 Dec): /request aur /apply commands nahi, sirf panels ke buttons. Priority request = #priority-requests
+// ka button (L4 Premium ya server booster).
 // Request + application wahi rules / table use karte hain jo website (request-core, application-core): admin panel
 // mein dono ek hi list mein aate hain (from_discord = 1).
 //
 // Discord ke modal mein ab dropdown bhi aata hai: Label (type 18) ke andar text input (4) ya select (3).
 
 import { ActionError } from "../action-error";
-import { applicationMail, myApplicationCore, submitApplicationCore, type Applicant } from "../application-core";
-import { applicationKinds, applicationPaces, isPackCategory, MAX_LINKS, type ApplicationInput } from "../application-rules";
-import { isActive, toAccess } from "../permissions";
+import { applicationMail, myApplicationCore, submitApplicationCore, submitModeratorApplicationCore, type Applicant } from "../application-core";
+import { applicationKinds, applicationPaces, isPackCategory, MAX_LINKS, MOD_ANSWER_MAX, moderatorPaces, type ApplicationInput } from "../application-rules";
+import { can, isActive, toAccess } from "../permissions";
 import { addRequestCore, setVoteCore } from "../request-core";
-import { REQUEST_DETAILS_MAX, REQUEST_SOURCE_MAX, REQUEST_TITLE_MAX, requestKinds, type RequestStatus } from "../request-rules";
+import { REQUEST_DETAILS_MAX, REQUEST_SOURCE_MAX, REQUEST_TITLE_MAX, requestKinds } from "../request-rules";
 import { discordApi, DiscordError, type DiscordEnv } from "./api";
 import { buttons, linkButton, SITE } from "./links";
 import { dmsOn, setDms } from "./notify";
-import { characterCard, cut, findCharacters, type Choice, type Message } from "./search";
+import { type Message } from "./search";
 import { createRequestPost, getRequestRow, markSynced, postOf, requestCardOf } from "./forum";
 import { readDiscordSettings } from "./sync";
 
@@ -47,10 +49,10 @@ const loginButton = buttons(linkButton("Log in on L4Packs", `${SITE}/account`));
 
 const discordIdOf = (it: Interaction) => it.member?.user.id ?? it.user?.id ?? null;
 
-type Linked = Applicant & { name: string };
+export type Linked = Applicant & { name: string };
 
 /** Discord id → website account (login ek baar website pe zaroori, wahi member ki pehchaan hai) */
-async function linkedUser(db: D1Database, discordId: string | null): Promise<Linked | null> {
+export async function linkedUser(db: D1Database, discordId: string | null): Promise<Linked | null> {
   if (!discordId) return null;
   const u = await db
     .prepare(
@@ -121,42 +123,14 @@ async function postLink(db: D1Database, id: number) {
   return p?.thread ? ` <#${p.thread}>` : "";
 }
 
-/** /request ke suggestions: jo likha woh nayi request, site pe maujood characters, queue ki requests */
-export async function requestSuggestions(db: D1Database, raw: unknown): Promise<Choice[]> {
-  const typed = typeof raw === "string" ? raw.trim().slice(0, REQUEST_TITLE_MAX) : "";
-  const q = typed.toLowerCase();
-  const out: Choice[] = [];
-  if (typed) out.push({ name: cut(`➕ Request "${typed}"`), value: `new:${typed}`.slice(0, 100) });
-  if (!q) {
-    const { results } = await db
-      .prepare("SELECT id, title, source_name AS source, votes FROM requests WHERE status = 'open' ORDER BY priority DESC, votes DESC, id DESC LIMIT 20")
-      .all<{ id: number; title: string; source: string; votes: number }>();
-    return results.map((r) => ({ name: cut(`👍 ${r.title}${r.source ? ` · ${r.source}` : ""} (${r.votes} votes)`), value: `r:${r.id}` }));
-  }
-  const [chars, { results: reqs }] = await Promise.all([
-    findCharacters(db, q, 8),
-    db
-      .prepare(
-        `SELECT id, title, source_name AS source, votes, status FROM requests
-         WHERE status IN ('open', 'in-progress') AND (instr(lower(title), ?1) > 0 OR instr(lower(source_name), ?1) > 0)
-         ORDER BY votes DESC LIMIT 12`,
-      )
-      .bind(q)
-      .all<{ id: number; title: string; source: string; votes: number; status: RequestStatus }>(),
-  ]);
-  for (const c of chars) out.push({ name: cut(`✅ Already on L4: ${c.name} · ${c.title}`), value: `c:${c.id}` });
-  for (const r of reqs) out.push({ name: cut(`${r.status === "open" ? "👍" : "✂️"} Requested: ${r.title}${r.source ? ` · ${r.source}` : ""} (${r.votes} votes)`), value: `r:${r.id}` });
-  return out.slice(0, 25);
-}
-
 /** Request ka pop-up form. `who` / `title` pehle se bhare ho sakte hain */
-async function requestModal(db: D1Database, prefill: { who?: string; title?: string } = {}) {
+async function requestModal(db: D1Database, prefill: { who?: string; title?: string } = {}, priority = false) {
   const { results: cats } = await db.prepare("SELECT id, label FROM categories ORDER BY sort_order, id").all<{ id: string; label: string }>();
   return json({
     type: 9,
     data: {
-      custom_id: "req:add",
-      title: "Request a pack",
+      custom_id: priority ? "req:add:p" : "req:add",
+      title: priority ? "Priority request" : "Request a pack",
       components: [
         textField("Who do you need?", "who", { max: REQUEST_TITLE_MAX, value: prefill.who, placeholder: "A character or a moment, like Toji Fushiguro" }),
         textField("From which title?", "title", { max: REQUEST_SOURCE_MAX, value: prefill.title, placeholder: "Anime, movie, series or game, like Jujutsu Kaisen" }),
@@ -177,29 +151,13 @@ async function requestModal(db: D1Database, prefill: { who?: string; title?: str
   });
 }
 
-/** /request [query] */
-export async function requestCommand(db: D1Database, it: Interaction) {
-  const raw = it.data?.options?.find((o) => o.name === "query")?.value;
-  const value = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
-  const pick = value.match(/^([cr]):(\d{1,9})$/);
-  if (pick?.[1] === "c") {
-    const card = await characterCard(db, Number(pick[2]));
-    if (card)
-      return privately("**Already on L4Packs.** Check these first. Need something different of them? Request it anyway.", {
-        embeds: card.embeds,
-        components: [...(card.components as unknown[]), ...buttons({ type: 2, style: 2, label: "Request anyway", custom_id: `req:form:c:${pick[2]}` })],
-      });
-  }
-  if (pick?.[1] === "r") {
-    const card = await requestCard(db, Number(pick[2]));
-    if (card) return reply({ content: `Already in the queue.${await postLink(db, Number(pick[2]))} Press +1 if you want it too.`, flags: 64, ...card });
-  }
-  return requestModal(db, { who: value.replace(/^new:/, "") });
-}
-
 /** "Request it" / "Request anyway" / panel ka button: form kholo (character se bhara hua) */
-export async function requestFormButton(db: D1Database, arg: string) {
+export async function requestFormButton(db: D1Database, arg: string, it?: Interaction) {
   const [type, rest] = [arg.slice(0, 1), arg.slice(2)];
+  if (type === "p") {
+    const why = await priorityBlocked(db, it);
+    return why ? privately(why, { components: buttons(linkButton("L4 Premium", `${SITE}/premium`)) }) : requestModal(db, {}, true);
+  }
   if (type === "c" && /^\d{1,9}$/.test(rest)) {
     const c = await db
       .prepare("SELECT ch.name, s.title FROM characters ch JOIN sources s ON s.id = ch.source_id WHERE ch.id = ?1")
@@ -209,6 +167,17 @@ export async function requestFormButton(db: D1Database, arg: string) {
   }
   return requestModal(db, { who: type === "t" ? rest : "" });
 }
+
+/** Priority request: server booster (Discord batata hai) ya L4 Premium (Phase 8, abhi kisi ke paas nahi). null = theek */
+async function priorityBlocked(db: D1Database, it?: Interaction) {
+  if (it?.member?.premium_since) return null;
+  const user = await linkedUser(db, it ? discordIdOf(it) : null);
+  if (user && (await isPremiumUser(db, user.id))) return null;
+  return "Priority requests are for server boosters and L4 Premium members. Use the normal requests forum, or boost the server.";
+}
+
+/** Phase 8 (Patreon) tak koi Premium nahi (downloads.ts isPremium jaisa). Tab yahan asli check */
+const isPremiumUser = async (_db: D1Database, _userId: string) => false;
 
 /**
  * Form bheja. Forum chalu: request ka post #requests forum mein (sabke +1 ke liye), member ko sirf link.
@@ -220,10 +189,10 @@ export async function submitRequest(env: Env, it: Interaction) {
   if (!user) return needLogin("send a request");
   if (!isActive(user)) return privately("Your L4Packs account is suspended right now.");
   const v = modalValues(it);
-  // Premium (Phase 8 / D6) + server boosters: queue mein upar (client, 14 Dec)
-  const booster = Boolean(it.member?.premium_since);
+  // Priority form (#priority-requests ka button): dobara check, form khulne ke baad boost hata ho toh normal
+  const priority = (it.data?.custom_id ?? "") === "req:add:p" && !(await priorityBlocked(db, it));
   try {
-    const r = await addRequestCore(db, user.id, { title: one(v.who), source: one(v.title), category: one(v.category), kind: one(v.kind), details: one(v.note) }, { priority: booster, fromDiscord: true });
+    const r = await addRequestCore(db, user.id, { title: one(v.who), source: one(v.title), category: one(v.category), kind: one(v.kind), details: one(v.note) }, { priority, fromDiscord: true });
     const s = await readDiscordSettings(db);
     const card = await requestCard(db, r.id);
     if (r.merged) return privately(`Someone already asked for this, so we added your +1 instead.${await postLink(db, r.id)} It has **${r.votes}** votes now.`, card ?? {});
@@ -231,13 +200,13 @@ export async function submitRequest(env: Env, it: Interaction) {
       const thread = await createRequestPost(env, s, r.id);
       return privately(
         thread
-          ? `Your request is posted: <#${thread}>.${booster ? " ⭐ Server booster: it's marked Priority." : ""} You'll get a DM when it's being cut and when it's up.`
+          ? `Your request is posted: <#${thread}>.${priority ? " It's marked Priority." : ""} You'll get a DM when it's being cut and when it's up.`
           : "Your request is in the queue. Its post shows up in the requests forum in a few minutes.",
       );
     }
     // Forum band: channel mein sabko dikhe, taaki baaki +1 kar sakein
     return reply({
-      content: `<@${discordIdOf(it)}> requested a pack.${booster ? " ⭐ Server booster: it goes to the top of the queue." : ""} You'll get a DM when it's being cut and when it's up.`,
+      content: `<@${discordIdOf(it)}> requested a pack.${priority ? " Priority: it goes to the top of the queue." : ""} You'll get a DM when it's being cut and when it's up.`,
       ...card,
     });
   } catch (e) {
@@ -275,7 +244,7 @@ export async function voteButton(env: Env, it: Interaction, id: number, ctx: Ctx
 
 /* ================= Creator applications ================= */
 
-/** /apply + "Become a creator" button: pehle check (login, pehle se waiting?), phir form */
+/** "Apply here" button: pehle check (login, pehle se waiting?), phir form */
 export async function applyCommand(db: D1Database, it: Interaction) {
   const user = await linkedUser(db, discordIdOf(it));
   if (!user) return needLogin("apply as a creator");
@@ -341,9 +310,61 @@ export async function submitApply(env: Env, it: Interaction, ctx: Ctx) {
   } catch (e) {
     if (e instanceof ActionError)
       return privately(
-        `${e.message}${e.message.startsWith("Pick the categories") ? "\nPick at least one category when you apply for scenepacks & clip packs." : ""}\n\nPress the button or use /apply to try again. You can also apply on the website.`,
+        `${e.message}${e.message.startsWith("Pick the categories") ? "\nPick at least one category when you apply for scenepacks & clip packs." : ""}\n\nPress the Apply button to try again. You can also apply on the website.`,
         { components: buttons(linkButton("Apply on the website", `${SITE}/creators/apply`)) },
       );
+    throw e;
+  }
+}
+
+/* ================= Moderator applications (client, 23 Dec) ================= */
+
+/** "Moderator application" button: login, pehle se moderator / waiting?, phir form */
+export async function moderatorApplyButton(db: D1Database, it: Interaction) {
+  const user = await linkedUser(db, discordIdOf(it));
+  if (!user) return needLogin("apply as a moderator");
+  if (!isActive(user)) return privately("Your L4Packs account can't apply right now.");
+  if (can(user, "discord.moderate")) return privately("You can already moderate this server.");
+  const now = await myApplicationCore(db, user);
+  if (now.state === "owner") return privately("You're the owner.");
+  if (now.state === "pending") return privately("Your application is already waiting. You'll get a DM when it's decided.");
+  if (now.state === "wait") return privately(`Your last application wasn't approved. You can apply again <t:${Math.floor(Date.parse(now.again) / 1000)}:R>.\n\n**Why:** ${now.reason}`);
+  return json({
+    type: 9,
+    data: {
+      custom_id: "app:mod:add",
+      title: "Apply as a moderator",
+      components: [
+        textField("Your timezone or country", "timezone", { max: 100, placeholder: "Like IST (India) or GMT+1" }),
+        selectField(
+          "How active can you be?",
+          "pace",
+          Object.entries(moderatorPaces).map(([value, label]) => ({ value, label })),
+        ),
+        textField("Moderation experience", "experience", { long: true, max: MOD_ANSWER_MAX, placeholder: "Servers you helped run, what you did there. None yet? Say so." }),
+        textField("Why do you want to help?", "why", { long: true, max: MOD_ANSWER_MAX }),
+        textField("Links (optional)", "links", { long: true, max: 600, required: false, placeholder: `Your socials or servers, one per line, up to ${MAX_LINKS}` }),
+      ],
+    },
+  });
+}
+
+export async function submitModeratorApply(env: Env, it: Interaction, ctx: Ctx) {
+  const user = await linkedUser(env.DB, discordIdOf(it));
+  if (!user) return needLogin("apply as a moderator");
+  const v = modalValues(it);
+  try {
+    const saved = await submitModeratorApplicationCore(env.DB, user, {
+      timezone: one(v.timezone),
+      pace: one(v.pace),
+      experience: one(v.experience),
+      why: one(v.why),
+      links: one(v.links).split(/\s+/).filter(Boolean),
+    });
+    if (env.EMAIL) ctx.waitUntil(env.EMAIL.send(applicationMail(user.name, saved, true)).catch((e) => console.error("[discord] mod apply email", (e as Error).message)));
+    return privately(`Application sent. The owner reviews every one by hand. You'll get a DM when it's decided${(await dmsOn(env.DB, user.id)) ? "" : " (turn DMs back on in Account → Settings)"}.`);
+  } catch (e) {
+    if (e instanceof ActionError) return privately(`${e.message}\n\nPress Moderator application to try again.`);
     throw e;
   }
 }

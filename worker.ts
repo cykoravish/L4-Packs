@@ -43,7 +43,7 @@ export default {
     // Raat wala alag event hai (22:00 pe dono chalte hain): backup ki calls ke saath 50 ki had na tute
     if (event.cron !== NIGHTLY) {
       try {
-        const d = await runDiscordJobs(env);
+        const d = await runDiscordJobs(env, { members: 8, reconcile: true });
         if (d.synced || d.posted) console.log(`[discord] synced ${d.synced} members, posted ${d.posted} titles`);
       } catch (e) {
         console.error("[discord] jobs failed", e instanceof Error ? e.message : e);

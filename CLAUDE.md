@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 22 Dec 2026): Phases 1–7 + Discord D1–D5 LIVE → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 24 Dec 2026): Phases 1–7 + Discord D1–D5 LIVE, Batch A built → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -760,7 +760,80 @@
   used unstable_cache, which never refreshed on live → 60 s memory cache (`a281489`, deployed). Then: switched server, setup
   (29 items), 8 panels, all 7 switches ON (incl. join on login), 10 category roles, commands, AutoMod (4 rules), Sync everyone.
   Left alone: Discord's default "Text Channels" #general + voice "General" (they have the client's messages; his call).
-- **▶ NEXT:** send the client the bot guide (commands, automatic roles / posts / DMs, website options, 4 test steps). Then Patreon (Phase 8).
+- **22 Dec: client's Discord revision** (two servers, no public slash commands, staff commands, honeypot, onboarding, no emojis,
+  role hierarchy, audio grabber) → end of `docs/roadmap-decisions.md` + `docs/client-discord-revision-plan.txt`. Ravish sent him
+  a short reply asking for: the Team server + bot added there, OK for Workers Paid (prefix search needs a gateway), OK on the `-s` approach.
+- **23 Dec: revision step 1 built (NOT committed, NOT deployed). ⚠️ Migration `0029_discord_moderation.sql` only on local D1.**
+  - `0029`: `users.discord_title` (moderator / creator-manager), `users.creator_plan` (volunteer / paid), table `mod_cases`.
+  - Layout 3 (`blueprint.ts`, `LAYOUT = 3`): Anti-spam (trap #dont-type) / Information / Library (pack-search, audio-grabber,
+    new-sources, requests forum) / Community / Premium (premium-info, priority-requests forum) / Support / Partners / Activities /
+    Staff (#mod-log) / Tickets. No emojis anywhere. Role kinds: manual (Owner, Server Manager, Administrator: never touched by
+    the bot), synced (Moderator, Creator Manager, Paid / Volunteer / Audio Creator, L4 Premium, Member), pick (onboarding pings +
+    software). Category creator roles, kit search, Creators category, staff chat = old items ("Remove old channels and roles").
+  - Setup uses a call `Budget` (42): an upgrade can take 2 clicks ("Continue setup"), progress is saved. Unchanged channels cost 0 calls.
+    Moderator permissions + lockdown + channel lock are masked with the bot's own permissions (`botPermissions()` in api.ts),
+    otherwise Discord answers 50013.
+  - No public slash commands: 20 staff commands (`commands.ts`, `mod.ts`; `default_member_permissions` = Timeout members).
+    Website permissions `discord.moderate` / `discord.manage`; actor = linked website user. Confirm buttons for ban, kick,
+    lockdown, antiraid, purge ≥ 25, clear all warnings, announce. Cases in `mod_cases`, log in #mod-log.
+  - Search = panel buttons → modal (`sr:*` packs, `mu:*` music). Priority requests: `req:form:p:` (boosters; Premium in Phase 8).
+  - Protection: 6 AutoMod rules incl. the trap (`.+` regex, all other channels exempt, 12 h timeout), verification Medium.
+    Trap exemptions refresh hourly (cron) + on every new ticket. Needs the bot's Timeout permission, else a clear error.
+  - Onboarding (Discord native) needs Community (owner turns it on). Members who join themselves get roles from the cron
+    (`reconcileMembers`, needs **Server Members Intent** in the Developer Portal) or on any button press.
+  - User page (owner): "Discord roles" panel (staff title + creator plan), audit `user.discord`.
+  - Tested locally against the test server: setup upgrade, panels, staff commands (health, userinfo, warn guards, slowmode,
+    lock / unlock, lockdown / unlockdown, modlogs, syncroles), search, admin + user page (1440 / 390), save action.
+    Test server side effects: @everyone lost Add Reactions + Create Public Threads (early lockdown bug, fixed); restore after
+    the re-invite. QA panels / mod-log posts are still in the test server.
+  - **Deploy order:** `npm run db:migrate:remote` → `npm run deploy` → Developer Portal → Bot → Server Members Intent ON →
+    live /admin/discord: "Update the bot's permissions" (client, re-invite) → "Continue setup" (until done) → "Update commands"
+    (removes the old public ones) → "Update all panels" → "Set up protection" → client enables Community → "Set up onboarding"
+    → "Remove old channels and roles" → "Use the L4 logo".
+  - Next: step 2 Team server (multi-guild), step 3 gateway (Durable Object) for `l4` prefix / mention search, step 4 audio `-s`.
+- **23 Dec: step 1 LIVE on the client's server "L4Packs Website"** (0029 migrated + deployed by Ravish; code still NOT committed).
+  Done by Claude in Ravish's Chrome: Server Members Intent ON (Developer Portal), Continue setup x2 (done), Update commands
+  (public commands gone), Update all panels, bot avatar = L4 logo, Remove old channels and roles (Ravish said yes).
+  Not done yet: "Set up protection" (bot lacks Timeout permission) and "Set up onboarding" (needs Community).
+  1 support ticket was open on live.
+- **23 Dec: client message SENT** asking him to: 1) Admin → Discord → "Update the bot's permissions" (re-invite),
+  2) give @Owner / @Server Manager / @Administrator their permissions and drag them above L4Packs (bot made them with none),
+  3) Enable Community (rules = #rules, updates = #mod-log). Also re-asked: Team server + bot, Workers Paid (prefix search),
+  audio grabber `-s` approach.
+- **23 Dec: client's reply** (end of `docs/roadmap-decisions.md`): re-invite + role order + Community done, Team server made
+  with the bot. **`-s` audio grabber dropped** (step 4 cancelled). New logo, lime. Workers Paid next day (card blocked).
+- **24 Dec: review fixes + Batch A built (NOT committed, NOT deployed). ⚠️ Migration `0030_discord_batch_a.sql` only on local D1.**
+  - 8 review fixes: setup never moves / renames manual roles or roles above the bot; trap exemptions = categories first;
+    admin `save()` keeps the DB `lockdown` (`SAVE_SQL`); failed lockdown clears itself; ban / kick check the role order
+    first and delete the DM if Discord refuses; confirm buttons check the case's guild; **Moderator role only for staff
+    with `discord.moderate`** (it has native ban / kick); request posts remember their forum (`forum_id`) for tags.
+  - Layout 4: `new-scenepacks` (+ role New Scenepacks), `audio-search`, `#new-audios` (+ New Audios ping, switch
+    `announceAudio`, `announceNewAudios()` = one post per run, up to 10 tracks), `#suggestions` = forum (`suggestions.ts`,
+    Up / Down, 3 a day), `#our-ad` (promo + permanent invite on #about), Voice category (General + Editing).
+    Type change text → forum leaves an orphan: `orphanChannels` in settings, "Remove old channels" deletes it.
+  - Onboarding: software logos = server emojis from `public/discord/emoji/*.png` (`ensureSoftwareEmojis`), "I don't edit"
+    (no role, points to #general), New Audios ping.
+  - #apply: Creator + **Moderator application** (`app:mod`, kind `moderator` in `creator_applications`, `answers` JSON,
+    pace `daily`). Approve = role Staff + chosen staff permissions + title Moderator.
+  - "Remove timeout" user context command (right-click → Apps). Trap panel text says staff can remove it.
+  - Bot permissions + Create Invite, Manage / Create Expressions, Move Members (Join to Create later) → **client must
+    press "Update the bot's permissions" once more.**
+  - **New logo:** `ui/l4-mark.tsx` traced from his PNG (solid lime `L4_LIME`, path split in short lines for the git guard),
+    `icon.png`, `apple-icon.png`, `public/og.jpg` (mark swapped), `public/discord/l4-logo.png`. "Use the L4 logo" sets the
+    bot avatar **and** the server icon. Old title og.jpg files in R2 keep the old badge (new uploads get the new one).
+  - Tested: tsc, eslint, local SQL (lockdown keep, votes, cascade), pure rules. **Not tested against Discord** (setup
+    layout 4, emojis, onboarding, suggestions, moderator form): check on live after deploy.
+  - Deploy order: `npm run db:migrate:remote` → `npm run deploy` → client: "Update the bot's permissions" → live
+    /admin/discord: Continue setup (until done) → Update commands → Update all panels → Set up protection → Set up
+    onboarding → Use the L4 logo → Remove old channels and roles → switch on "Post new music automatically".
+- **24 Dec: Batch A LIVE** (0030 applied). Claude pressed every /admin/discord step on live; client re-invited the bot.
+  Server checked via the bot API: layout 4 complete, 5 software emojis, onboarding logos, #our-ad invite, music posts ON,
+  bot avatar + server icon = new logo, old text #suggestions (empty) deleted. Client update sent.
+  - Fix (NOT deployed): onboarding PUT needs `emoji_id` / `emoji_name`, not an `emoji` object (Discord dropped the logos
+    silently). Live logos were added by a one-off script. Until the next deploy, don't press "Set it up again".
+  - Admin page lists the user command as "Remove timeout (right-click a member → Apps)" (NOT deployed).
+- **▶ NEXT:** client tests Batch A. Then Batch B after Workers Paid (gateway Durable Object:
+  Join to Create voice, `l4` prefix / mention search), then step 2 Team server, then Patreon (Phase 8).
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 

@@ -1,26 +1,34 @@
-import { useId } from "react";
-
 /**
- * Official L4 mark, SVG mein (client ke 380×295 PNG se trace kiya, 4 Dec; original se ~97% match).
- * PNG 82 KB tha aur navbar mein sirf 26 px dikhta tha — yeh ~0.6 KB hai aur har size pe sharp.
- * Rang bhi PNG se liye: upar chartreuse (#d6fc05), neeche green (#05d42b).
- * Gradient ka id useId() se: ek page pe kai marks hote hain (navbar, mobile menu, footer, splash).
+ * Official L4 mark, SVG mein. 23 Dec: client ka naya logo (solid, rounded corners), unke 1254 px PNG se trace kiya
+ * (~99.8% match). Rang = hamara lime brand colour (client: "use our lime green brand color"), accent-400.
+ * Image tools (og.jpg badge) bhi yahi path aur size use karte hain.
  */
-export const L4_MARK_PATH =
-  "M98 5L183 5L126 177L291 176L319 60.5L297 60L202 158L174 157.5L290.5 36.5L353.5 36.5L318 176L375.5 177L345 290L261.5 290L283 201.5L92.5 201.5L149 28.5L112.5 28.5L40 232L255.5 233L248.5 256.5L4.5 256L51.5 122ZM311 201.5L345 201.5L329 266L294.5 266Z";
+export const L4_MARK_PATH = [
+  "M173.5 4.5C165 7.5 157.3 12.7 151.5 19.4C143.8 28.1 146.9 20.8 99.3 143C80.9 190.3 67.3 225.5 60 244.5",
+  "C57.9 250 51.4 266.9 45.5 282C23.1 340 3.9 391.2 2.9 396.2C-1.2 415 7.5 433.9 23.6 441.5",
+  "C32.9 445.9 34.3 446 116.3 446L195.1 446 200.3 441.3C207.7 434.5 272.5 371.8 278.5 365.6",
+  "C294.3 349.3 298 334.6 287.7 329.9C283.8 328.2 280.5 328 236.3 328L189 328 190 325.8",
+  "C190.5 324.5 196.8 307.1 204.1 287C217 251.2 248.3 165.9 284.2 69C289.2 55.5 294.2 41.4 295.2 37.5",
+  "C298.4 25.7 295.8 15.4 287.7 8.5C280.3 2.1 278.9 2 227.1 2L180.5 2 173.5 4.5M566 154",
+  "C540.6 154.7 537.4 155.4 526.3 162.5C519.8 166.7 487.5 197.8 389.5 294C379 304.2 346.7 335.8 317.5 364.1",
+  "C288.4 392.4 257.6 422.3 249 430.7L233.5 445.9 291.1 446L348.8 446 391.6 402.8C442.8 351 500.3 294 501.1 294",
+  "C501.8 294 500.8 296.7 472.3 371C461 400.4 447.5 435.8 442.3 449.5C437.1 463.3 429 484.6 424.4 497",
+  "C419.7 509.3 415.2 521.9 414.4 525C411.5 536 415 545.6 423.5 549.9L428.4 552.5 468.4 552.8",
+  "C517.3 553.1 519.7 552.7 530.7 540.7C536.3 534.6 538 531 557 485.3L573.3 446 621.6 446",
+  "C691.8 446 688.3 447.9 713.5 396.3C730.1 362.4 730.3 361.8 729.8 353.4C729.4 346.4 727.5 343 722.1 339.3",
+  "C716.4 335.4 710.9 335 665.3 335C630.9 335 621.9 334.7 622.3 333.8C688.2 168.5 682 184.8 682 176.4",
+  "C682 166.6 678.3 160.4 669.5 155.7C665.6 153.6 664.5 153.5 627 153.4C605.8 153.4 578.4 153.6 566 154",
+].join("");
+
+/** Mark ka viewBox (width × height) */
+export const L4_MARK_W = 732;
+export const L4_MARK_H = 555;
+export const L4_LIME = "#c3ef2e";
 
 export function L4Mark({ className }: { className?: string }) {
-  const id = useId();
   return (
-    <svg viewBox="0 0 380 295" aria-hidden className={className}>
-      <defs>
-        <linearGradient id={id} x1="0.7" y1="0" x2="0.3" y2="1">
-          <stop offset="0" stopColor="#d6fc05" />
-          <stop offset="0.6" stopColor="#66f308" />
-          <stop offset="1" stopColor="#05d42b" />
-        </linearGradient>
-      </defs>
-      <path fill={`url(#${id})`} fillRule="evenodd" d={L4_MARK_PATH} />
+    <svg viewBox="0 0 732 555" aria-hidden className={className}>
+      <path fill={L4_LIME} d={L4_MARK_PATH} />
     </svg>
   );
 }

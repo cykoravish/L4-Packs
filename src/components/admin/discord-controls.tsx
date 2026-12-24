@@ -43,14 +43,45 @@ function Result({ state }: { state: State }) {
   return <DoneNote text={state.done ?? null} />;
 }
 
-/** Ek kaam ka button (setup, AutoMod, ping picker, commands) */
-export function DiscordAction({ label, busyLabel, action, primary, disabled }: { label: string; busyLabel: string; action: () => Promise<ActionResult>; primary?: boolean; disabled?: boolean }) {
+/**
+ * Ek kaam ka button (setup, AutoMod, commands…). `confirm`: pehla click sirf poochta hai (yeh text), doosra chalata hai
+ * (jaise purane channels delete karna).
+ */
+export function DiscordAction({
+  label,
+  busyLabel,
+  action,
+  primary,
+  disabled,
+  confirm,
+}: {
+  label: string;
+  busyLabel: string;
+  action: () => Promise<ActionResult>;
+  primary?: boolean;
+  disabled?: boolean;
+  confirm?: string;
+}) {
   const { state, run } = useRun();
+  const [armed, setArmed] = useState(false);
+  const click = () => {
+    if (confirm && !armed) return setArmed(true);
+    setArmed(false);
+    run(action);
+  };
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" disabled={disabled || state.busy} onClick={() => run(action)} className={primary ? cn(primaryBtn, "h-10") : outline}>
-        {state.busy ? busyLabel : label}
+      <button type="button" disabled={disabled || state.busy} onClick={click} className={primary || armed ? cn(primaryBtn, "h-10") : outline}>
+        {state.busy ? busyLabel : armed ? "Yes, do it" : label}
       </button>
+      {armed && (
+        <>
+          <span className="text-[13px] leading-relaxed text-amber-100">{confirm}</span>
+          <button type="button" onClick={() => setArmed(false)} className="text-[13px] text-white/55 hover:text-white">
+            Cancel
+          </button>
+        </>
+      )}
       <Result state={state} />
     </div>
   );
@@ -79,7 +110,7 @@ export function ServerPicker({ guilds, current }: { guilds: { id: string; name: 
 }
 
 export const StaffLogSwitch = ({ on, disabled }: { on: boolean; disabled?: boolean }) => (
-  <SwitchRow label="Post admin panel changes to #staff-log" on={on} disabled={disabled} toggle={(next) => toggleStaffLog(next)} />
+  <SwitchRow label="Post admin panel changes to #mod-log" on={on} disabled={disabled} toggle={(next) => toggleStaffLog(next)} />
 );
 
 /** D2 ke switches: join on login, roles from the website, new title posts */

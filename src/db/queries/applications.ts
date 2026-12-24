@@ -1,8 +1,8 @@
 import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
-import { applicationKinds, REAPPLY_DAYS, REASON_MAX, type ApplicationInput, type ApplicationKind, type ApplicationPace, type ApplicationStatus, type MyApplication } from "@/lib/application-rules";
+import { kindLabel, REAPPLY_DAYS, REASON_MAX, type ApplicationInput, type ApplicationKind, type ApplicationPace, type ApplicationStatus, type ModeratorAnswers, type MyApplication } from "@/lib/application-rules";
 import { myApplicationCore, submitApplicationCore } from "@/lib/application-core";
-import { isActive, isOwner, isPermission, parsePermissions, toAccess, uploadPermissions, type Permission, type Role } from "@/lib/permissions";
+import { isActive, isOwner, isPermission, parsePermissions, staffPermissions, toAccess, uploadPermissions, type Permission, type Role } from "@/lib/permissions";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
@@ -41,6 +41,7 @@ type Row = {
   sample: string;
   pace: ApplicationPace;
   about: string;
+  answers: string;
   from_discord: number;
   status: ApplicationStatus;
   reason: string | null;
@@ -51,7 +52,7 @@ type Row = {
 };
 
 const COLUMNS = `ap.id, ap.user_id, u.name, u.image, u.role, u.permissions, u.status AS status_user, u.suspended_until,
-  ap.kind, ap.categories, ap.links, ap.sample, ap.pace, ap.about, ap.from_discord, ap.status, ap.reason, ap.granted,
+  ap.kind, ap.categories, ap.links, ap.sample, ap.pace, ap.about, ap.answers, ap.from_discord, ap.status, ap.reason, ap.granted,
   d.name AS decided_name, ap.decided_at, ap.created_at`;
 const FROM = `FROM creator_applications ap JOIN users u ON u.id = ap.user_id LEFT JOIN users d ON d.id = ap.decided_by`;
 
@@ -64,18 +65,28 @@ const parseList = (v: string | null) => {
   }
 };
 
+function parseAnswers(v: string | null): ModeratorAnswers | null {
+  try {
+    const a = JSON.parse(v ?? "{}") as Partial<ModeratorAnswers>;
+    return typeof a.why === "string" ? { timezone: String(a.timezone ?? ""), experience: String(a.experience ?? ""), why: a.why } : null;
+  } catch {
+    return null;
+  }
+}
+
 function toApplication(r: Row) {
   const access = toAccess({ role: r.role, permissions: r.permissions, status: r.status_user, suspendedUntil: r.suspended_until });
   return {
     id: r.id,
     user: { id: r.user_id, name: r.name, image: r.image, role: access.role, permissions: access.permissions, active: isActive(access), status: access.status },
     kind: r.kind,
-    kindLabel: applicationKinds[r.kind].label,
+    kindLabel: kindLabel(r.kind),
     categories: parseList(r.categories),
     links: parseList(r.links),
     sample: r.sample,
     pace: r.pace,
     about: r.about,
+    answers: parseAnswers(r.answers),
     fromDiscord: r.from_discord === 1,
     status: r.status,
     reason: r.reason,
@@ -133,7 +144,7 @@ export async function getApplication(actor: Actor, id: number) {
     ...toApplication(row),
     earlier: (earlier.results as { id: number; kind: ApplicationKind; status: ApplicationStatus; created_at: string }[]).map((e) => ({
       id: e.id,
-      kindLabel: applicationKinds[e.kind].label,
+      kindLabel: kindLabel(e.kind),
       status: e.status,
       at: parseDbTime(e.created_at).toISOString(),
     })),
@@ -141,15 +152,18 @@ export async function getApplication(actor: Actor, id: number) {
 }
 
 /**
- * Approve: chuni hui upload permissions user ki purani permissions mein JUD jaati hain (kuch hatta nahi).
+ * Approve: chuni hui permissions (creator = upload, moderator = staff wali) user ki purani permissions mein JUD jaati hain (kuch hatta nahi).
  * Member → Creator; staff / creator ka role waisa hi. Sab ek batch mein: user badla, application approved, audit.
  */
 export async function approveApplication(actor: Actor, id: number, picked: readonly Permission[]) {
   ownerOnly(actor);
-  if (!Array.isArray(picked) || !picked.every(isPermission) || !picked.every((p) => p in uploadPermissions)) throw invalid("Invalid permission.");
-  if (!picked.length) throw invalid("Turn on at least one upload permission, or reject the application.");
   const app = await getApplication(actor, Number(id));
   if (!app) throw invalid("Application not found.");
+  const mod = app.kind === "moderator";
+  // Moderator application = staff permissions, creator = upload permissions (galti se ulta na ho)
+  const allowed: Record<string, string> = mod ? staffPermissions : uploadPermissions;
+  if (!Array.isArray(picked) || !picked.every(isPermission) || !picked.every((p) => p in allowed)) throw invalid("Invalid permission.");
+  if (!picked.length) throw invalid(`Turn on at least one ${mod ? "" : "upload "}permission, or reject the application.`);
   if (app.status !== "pending") throw invalid("This application was already decided.");
   if (app.user.role === "owner") throw invalid("The owner can already upload everything.");
   if (app.user.status === "banned") throw invalid("This account is banned. Unban it first.");
@@ -161,17 +175,18 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
   const current = toAccess(raw);
   const before = { role: current.role, permissions: current.permissions };
   const permissions = [...new Set([...before.permissions, ...picked])].sort();
-  const role: Role = before.role === "user" ? "creator" : before.role;
+  // Moderator → staff (creator ke uploads rehte hain). Creator: member → creator, baaki waisa
+  const role: Role = mod ? (before.role === "owner" ? "owner" : "staff") : before.role === "user" ? "creator" : before.role;
   const at = new Date().toISOString();
   const [user, application] = await db.batch([
     // Permissions beech mein kisi ne badli ho toh kuch nahi hota (purani value se match)
     db
       .prepare(
-        `UPDATE users SET role = ?2, permissions = ?3, updated_at = ?4
+        `UPDATE users SET role = ?2, permissions = ?3, updated_at = ?4, discord_title = CASE WHEN ?8 = 1 THEN 'moderator' ELSE discord_title END
          WHERE id = ?1 AND role <> 'owner' AND role = ?5 AND permissions = ?6
            AND EXISTS (SELECT 1 FROM creator_applications WHERE id = ?7 AND status = 'pending')`,
       )
-      .bind(app.user.id, role, JSON.stringify(permissions), at, raw.role, raw.permissions, app.id),
+      .bind(app.user.id, role, JSON.stringify(permissions), at, raw.role, raw.permissions, app.id, mod ? 1 : 0),
     db
       .prepare("UPDATE creator_applications SET status = 'approved', granted = ?2, decided_by = ?3, decided_at = ?4 WHERE id = ?1 AND status = 'pending' AND changes() > 0")
       .bind(app.id, JSON.stringify([...picked].sort()), actor.id, at),

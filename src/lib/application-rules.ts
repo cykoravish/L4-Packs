@@ -13,11 +13,26 @@ export const applicationKinds = {
   picture: { label: "Pictures", text: "Stills and wallpapers", permission: "upload.picture" },
   tutorial: { label: "Tutorials", text: "Editing videos on YouTube", permission: "upload.tutorial" },
 } as const satisfies Record<string, { label: string; text: string; permission: Permission | null }>;
-export type ApplicationKind = keyof typeof applicationKinds;
-export const isApplicationKind = (v: unknown): v is ApplicationKind => typeof v === "string" && Object.hasOwn(applicationKinds, v);
+/** Creator ki main types (website form + Discord ka creator form) */
+export type CreatorKind = keyof typeof applicationKinds;
+/**
+ * Moderator application (client, 23 Dec: Discord #apply ka alag button). Usi table mein, approve = staff role +
+ * "Discord moderation". Sirf Discord se aati hai.
+ */
+export type ApplicationKind = CreatorKind | "moderator";
+export const isApplicationKind = (v: unknown): v is CreatorKind => typeof v === "string" && Object.hasOwn(applicationKinds, v);
+export const kindLabel = (k: ApplicationKind) => (k === "moderator" ? "Moderator" : (applicationKinds[k]?.label ?? k));
 
 export const applicationPaces = { weekly: "Every week", monthly: "A few a month", sometimes: "Now and then" } as const;
-export type ApplicationPace = keyof typeof applicationPaces;
+/** Moderator: kitna active (wahi `pace` column) */
+export const moderatorPaces = { daily: "Most days", weekly: "A few times a week", sometimes: "Weekends or now and then" } as const;
+export type ApplicationPace = keyof typeof applicationPaces | keyof typeof moderatorPaces;
+export const paceLabel = (kind: ApplicationKind, pace: ApplicationPace) =>
+  (kind === "moderator" ? (moderatorPaces as Record<string, string>)[pace] : (applicationPaces as Record<string, string>)[pace]) ?? pace;
+
+/** Moderator form ke jawab (`answers` JSON) */
+export type ModeratorAnswers = { timezone: string; experience: string; why: string };
+export const MOD_ANSWER_MAX = 1000;
 
 export type ApplicationStatus = "pending" | "approved" | "rejected";
 
@@ -32,6 +47,7 @@ export const isPackCategory = (id: unknown): id is string => typeof id === "stri
 
 /** Jo maanga hai woh permissions: packs → chuni hui categories, baaki → us type ki ek permission */
 export function suggestedPermissions(kind: ApplicationKind, categories: readonly string[]): Permission[] {
+  if (kind === "moderator") return ["discord.moderate"];
   const p = applicationKinds[kind].permission;
   return p ? [p] : categories.filter(isPackCategory).map(categoryPermission);
 }
@@ -39,7 +55,7 @@ export function suggestedPermissions(kind: ApplicationKind, categories: readonly
 export const isUrl = (u: string) => /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u.trim());
 
 export type ApplicationInput = {
-  kind: ApplicationKind;
+  kind: CreatorKind;
   categories: string[];
   links: string[];
   sample: string;

@@ -43,6 +43,10 @@ export const staffPermissions = {
   "report.manage": "Manage reports",
   "ticket.manage": "Handle support tickets",
   "user.manage": "Manage users",
+  // Discord staff commands (client, 22 Dec). Moderate = ban, kick, timeout, warn, purge, lock, lockdown, antiraid…
+  // Manage = syncroles, announce, health. Owner ko sab.
+  "discord.moderate": "Discord moderation",
+  "discord.manage": "Discord management",
 } as const;
 
 export type PackPermission = keyof typeof packPermissions;

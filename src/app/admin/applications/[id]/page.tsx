@@ -8,9 +8,9 @@ import { FreshNotice } from "@/components/admin/user-controls";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { getApplication } from "@/db/queries/applications";
 import { getUserDetail } from "@/db/queries/users";
-import { applicationPaces, suggestedPermissions } from "@/lib/application-rules";
+import { paceLabel, suggestedPermissions } from "@/lib/application-rules";
 import { isFresh, requireAdmin } from "@/lib/guard";
-import { packPermissions, permissionLabels, uploadPermissions } from "@/lib/permissions";
+import { packPermissions, permissionLabels, staffPermissions, uploadPermissions } from "@/lib/permissions";
 import { cn, formatDay } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Application" };
@@ -26,13 +26,15 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
   const app = /^\d+$/.test(id) ? await getApplication(actor, Number(id)) : null;
   if (!app) notFound();
   const user = await getUserDetail(app.user.id);
-  const has = app.user.permissions.filter((p) => p in uploadPermissions);
+  const mod = app.kind === "moderator";
+  const has = app.user.permissions.filter((p) => p in (mod ? staffPermissions : uploadPermissions));
   const fresh = isFresh(actor);
 
   const facts: [string, React.ReactNode][] = [
-    ["Makes", app.kindLabel],
+    [mod ? "Applies as" : "Makes", app.kindLabel],
     ...(app.categories.length ? [["Categories", app.categories.map(catName).join(", ")] as [string, React.ReactNode]] : []),
-    ["Uploads", applicationPaces[app.pace]],
+    ...(mod && app.answers ? [["Timezone", app.answers.timezone] as [string, React.ReactNode]] : []),
+    [mod ? "Active" : "Uploads", paceLabel(app.kind, app.pace)],
     ["Applied", `${formatDay(app.at)}${app.fromDiscord ? ", from Discord" : ""}`],
   ];
 
@@ -67,16 +69,32 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                 </div>
               ))}
             </dl>
-            <h3 className="mt-5 text-[12.5px] font-medium text-white/55">Sample</h3>
-            <OutLink href={app.sample} strong />
-            <h3 className="mt-4 text-[12.5px] font-medium text-white/55">Where they post</h3>
-            <ul className="space-y-1">
-              {app.links.map((l) => (
-                <li key={l}>
-                  <OutLink href={l} />
-                </li>
-              ))}
-            </ul>
+            {app.sample && (
+              <>
+                <h3 className="mt-5 text-[12.5px] font-medium text-white/55">Sample</h3>
+                <OutLink href={app.sample} strong />
+              </>
+            )}
+            {mod && app.answers && (
+              <>
+                <h3 className="mt-5 text-[12.5px] font-medium text-white/55">Moderation experience</h3>
+                <p className="mt-1 max-w-3xl text-[13.5px] leading-relaxed whitespace-pre-wrap wrap-anywhere text-white/85">{app.answers.experience}</p>
+                <h3 className="mt-4 text-[12.5px] font-medium text-white/55">Why they want to help</h3>
+                <p className="mt-1 max-w-3xl text-[13.5px] leading-relaxed whitespace-pre-wrap wrap-anywhere text-white/85">{app.answers.why}</p>
+              </>
+            )}
+            {app.links.length > 0 && (
+              <>
+                <h3 className="mt-4 text-[12.5px] font-medium text-white/55">{mod ? "Links" : "Where they post"}</h3>
+                <ul className="space-y-1">
+                  {app.links.map((l) => (
+                    <li key={l}>
+                      <OutLink href={l} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {app.about && (
               <>
                 <h3 className="mt-4 text-[12.5px] font-medium text-white/55">About them</h3>
@@ -91,7 +109,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                 <p className="text-[13px] text-white/60">This account is banned. Unban it on their Users page before approving.</p>
               </Panel>
             ) : (
-              <ApplicationDecision id={app.id} name={app.user.name} role={app.user.role} has={has} suggested={suggestedPermissions(app.kind, app.categories)} fresh={fresh} />
+              <ApplicationDecision id={app.id} name={app.user.name} role={app.user.role} has={has} suggested={suggestedPermissions(app.kind, app.categories)} fresh={fresh} moderator={mod} />
             )
           ) : (
             <Panel title={app.status === "approved" ? "Approved" : "Rejected"}>
@@ -121,7 +139,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                   ["Discord ID", user?.discordId ? <span className="font-mono text-[12px] select-all">{user.discordId}</span> : "Not linked"],
                   ["Joined", user ? formatDay(user.createdAt) : "—"],
                   ["Last active", user?.lastSeen ?? "Not logged in"],
-                  ["Can upload", has.length ? permissionLabels(has).join(", ") : "Nothing yet"],
+                  [mod ? "Staff permissions" : "Can upload", has.length ? permissionLabels(has).join(", ") : "Nothing yet"],
                 ] as [string, React.ReactNode][]
               ).map(([label, value]) => (
                 <div key={label} className="flex items-baseline justify-between gap-4">

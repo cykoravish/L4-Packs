@@ -3,19 +3,21 @@ import { Check, CircleAlert, ExternalLink } from "lucide-react";
 import { AdminHeading, Panel } from "@/components/admin/admin-bits";
 import { DiscordAction, DiscordSwitch, RulesEditor, ServerPicker, StaffLogSwitch } from "@/components/admin/discord-controls";
 import { AdminLink } from "@/components/admin/admin-link";
-import { LAYOUT } from "@/lib/discord/blueprint";
+import { LAYOUT, type RoleKind } from "@/lib/discord/blueprint";
 import { defaultRules } from "@/lib/discord/panels";
 import { RULES_MAX } from "@/lib/discord/settings";
+import { TRAP_TIMEOUT_HOURS } from "@/lib/discord/setup";
+import { commandGroups, commandList } from "@/lib/discord/commands";
 import { getDiscordOverview, getMemberSync } from "@/db/queries/discord";
 import { parseDbTime } from "@/db/types";
-import { commandList } from "@/lib/discord/commands";
 import { requireAdmin } from "@/lib/guard";
 import { cn, formatDay, formatTime } from "@/lib/utils";
-import { addCategoryRoles, postPanels, retryMembers, retryTitlePost, setUpAutoMod, setUpServer, syncAllMembers, updateCommands } from "./actions";
+import { postPanels, removeOld, retryMembers, retryTitlePost, setUpAutoMod, setUpOnboarding, setUpServer, syncAllMembers, updateCommands, useLogoAvatar } from "./actions";
 
 export const metadata: Metadata = { title: "Discord" };
 
 const note = "rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4 text-[13px] leading-relaxed text-amber-100";
+const small = "text-[12.5px] leading-relaxed text-white/55";
 
 const when = (at: string) => {
   const iso = parseDbTime(at).toISOString();
@@ -32,6 +34,12 @@ function Stat({ n, label, tone }: { n: number; label: string; tone?: "warn" | "b
 }
 
 const postState = { posting: "Posting", posted: "Posted", failed: "Failed" } as const;
+const roleGroups: { kind: RoleKind; title: string }[] = [
+  { kind: "manual", title: "Given by hand" },
+  { kind: "synced", title: "From the website" },
+  { kind: "pick", title: "Picked by members" },
+];
+const groupTitles = { moderation: "Moderation", security: "Security", management: "Management" } as const;
 
 function Item({ ok, name, text, warn }: { ok: boolean; name: string; text: string; warn?: string }) {
   return (
@@ -50,25 +58,36 @@ function Item({ ok, name, text, warn }: { ok: boolean; name: string; text: strin
   );
 }
 
-/** Discord D1: bot kis server pe, server ka setup, AutoMod, ping picker, commands, staff log (owner only) */
+/** Admin → Discord (owner only): public server ka setup, roles, panels, forums, tickets, staff commands, suraksha */
 export default async function DiscordPage() {
   await requireAdmin("owner");
   const [o, m] = await Promise.all([getDiscordOverview(), getMemberSync()]);
   const s = o.settings;
   const st = o.status;
   const set = Boolean(st && st.channels.every((c) => c.exists) && st.roles.every((r) => r.exists) && s.layout >= LAYOUT);
-  const oldLayout = Boolean(st && s.layout < LAYOUT && st.channels.some((c) => c.exists));
+  const started = Boolean(st && s.layout < LAYOUT && (st.channels.some((c) => c.exists) || st.roles.some((r) => r.exists)));
   const groups = (st?.channels ?? []).filter((c) => c.kind === "category").map((c) => ({ cat: c, items: st!.channels.filter((x) => x.parent === c.key) }));
   const panelCount = Object.keys(s.panels).length;
-  const roleProblem = [...(st?.roles ?? []), ...(st?.categoryRoles ?? [])].filter((r) => r.exists && !r.belowBot);
-  const catRoles = st?.categoryRoles.filter((r) => r.exists).length ?? 0;
+  // Bot sirf apne se neeche wale roles de sakta hai (haath wale roles upar hi rehne chahiye)
+  const roleProblem = (st?.roles ?? []).filter((r) => r.kind !== "manual" && r.exists && !r.belowBot);
+  const automodMissing = st?.automod.filter((r) => !r.exists).length ?? 0;
+  const commandsBy = (g: keyof typeof groupTitles) => commandList.filter((c) => commandGroups[c.name] === g).map((c) => ("type" in c && c.type === 2 ? `${c.name} (right-click a member → Apps)` : `/${c.name}`)).join(", ");
 
   return (
     <>
-      <AdminHeading title="Discord" text="The L4Packs bot and how the server is set up. Members' downloads always happen on the website." />
+      <AdminHeading title="Discord" text="The L4Packs bot and how the public server is set up. Members' downloads always happen on the website." />
 
       {!o.ready && <p className={cn(note, "mt-6")}>Not connected: the DISCORD_BOT_TOKEN secret is missing.</p>}
       {o.error && <p className={cn(note, "mt-6")}>{o.error}</p>}
+      {st?.missingPermissions && o.reinvite && (
+        <p className={cn(note, "mt-6 flex flex-wrap items-center gap-x-3 gap-y-1")}>
+          <CircleAlert className="size-4 shrink-0" />
+          The bot needs new permissions for the staff commands (kick, ban, timeout, audit log).
+          <a href={o.reinvite} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent-300 hover:text-accent-200">
+            Update the bot&apos;s permissions <ExternalLink className="size-3.5" />
+          </a>
+        </p>
+      )}
 
       <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-4">
@@ -84,6 +103,11 @@ export default async function DiscordPage() {
               </a>
             )}
             <p className="mt-1.5 text-[12px] leading-relaxed text-white/45">Only members of the L4Packs app team can add it, and only to a server where they have Manage Server.</p>
+            <div className="mt-4 border-t border-white/[0.06] pt-4">
+              <p className="text-[13.5px] font-medium">Bot and server picture</p>
+              <p className={cn(small, "mt-0.5 mb-2.5")}>Uses the lime L4 logo as the bot&apos;s profile picture and as the connected server&apos;s icon. Discord allows a few changes an hour.</p>
+              <DiscordAction label="Use the L4 logo" busyLabel="Uploading…" action={useLogoAvatar} disabled={!o.ready} />
+            </div>
           </Panel>
 
           {st && (
@@ -92,11 +116,11 @@ export default async function DiscordPage() {
               text={
                 set
                   ? "Everything is in place. Names can be changed in Discord, the bot keeps track of them."
-                  : oldLayout
-                    ? "New layout: categories, one channel per purpose and a requests forum. Setting up renames and moves the current channels once, and adds the new ones. Nothing is deleted."
+                  : started
+                    ? "New layout: plain names, 7 categories, the anti-spam trap at the top, Premium, Partners and Activities. Existing channels are renamed, moved and get new permissions once. Discord allows about 40 changes per click, so it can take 2 clicks."
                     : "Creates what's missing. Anything already there is kept as it is."
               }
-              action={<DiscordAction label={set ? "Check again" : oldLayout ? "Move to the new layout" : "Set up the server"} busyLabel="Setting up…" action={setUpServer} primary={!set} />}
+              action={<DiscordAction label={set ? "Check again" : started ? "Continue setup" : "Set up the server"} busyLabel="Setting up…" action={setUpServer} primary={!set} />}
             >
               {roleProblem.length > 0 && (
                 <p className={cn(note, "mb-3 flex gap-2")}>
@@ -106,12 +130,19 @@ export default async function DiscordPage() {
               )}
               <div className="grid gap-x-6 md:grid-cols-2">
                 <div>
-                  <h3 className="mt-1 text-[12px] font-medium tracking-wide text-white/45 uppercase">Roles</h3>
-                  <ul className="divide-y divide-white/[0.06]">
-                    {st.roles.map((r) => (
-                      <Item key={r.key} ok={r.exists} name={`@${r.name}`} text={r.text} />
-                    ))}
-                  </ul>
+                  {roleGroups.map((g) => (
+                    <div key={g.kind} className="mt-1 mb-2">
+                      <h3 className="text-[12px] font-medium tracking-wide text-white/45 uppercase">{g.title}</h3>
+                      <ul className="divide-y divide-white/[0.06]">
+                        {st.roles
+                          .filter((r) => r.kind === g.kind)
+                          .map((r) => (
+                            <Item key={r.key} ok={r.exists} name={`@${r.name}`} text={r.text} warn={r.kind === "manual" && r.exists && r.belowBot ? "Give it its permissions in Discord and drag it above L4Packs." : undefined} />
+                          ))}
+                      </ul>
+                    </div>
+                  ))}
+                  <p className="mt-1 text-[12px] leading-snug text-white/45">Server Booster is Discord&apos;s own role and is given when someone boosts.</p>
                 </div>
                 <div>
                   <h3 className="mt-1 text-[12px] font-medium tracking-wide text-white/45 uppercase">Channels</h3>
@@ -131,23 +162,34 @@ export default async function DiscordPage() {
                   ))}
                 </div>
               </div>
+              {st.oldItems.length > 0 && (
+                <div className="mt-5 border-t border-white/[0.06] pt-4">
+                  <p className="text-[13.5px] font-medium">Old channels and roles</p>
+                  <p className={cn(small, "mt-0.5 mb-2.5")}>
+                    From the previous layout, not needed on the public server anymore: {st.oldItems.join(", ")}. Creator and staff chat move to the L4Packs Team server. Removing deletes them in Discord.
+                  </p>
+                  <DiscordAction label="Remove old channels and roles" busyLabel="Removing…" action={removeOld} disabled={!set} confirm="Their messages are deleted for good." />
+                </div>
+              )}
             </Panel>
           )}
 
           {st && (
-            <Panel title="Members and roles" text="The website gives and removes these roles by itself. Ping roles and Discord's own roles are never touched.">
+            <Panel title="Members and roles" text="The website gives and removes the website roles by itself. Roles members pick and Discord's own roles are never touched.">
               <div className="grid gap-1">
                 <DiscordSwitch name="roleSync" label="Give roles from the website" on={s.roleSync} disabled={!set} />
-                <p className="text-[12.5px] leading-relaxed text-white/55">
-                  Member: everyone who logged in on l4packs.com. Creator: can upload anything. Staff: owner and staff. Premium: comes with L4 Premium. Banned or
-                  suspended accounts lose them. Changes reach Discord within a few minutes, and failed ones are tried again automatically.
+                <p className={small}>
+                  Member: everyone who logged in on l4packs.com. Moderator or Creator Manager: staff, by the Discord title on their user page. Paid or Volunteer Creator: can upload
+                  packs, pictures or tutorials (creator plan on the user page). Audio Creator: music, SFX or voice lines. L4 Premium: comes with Premium. Banned or suspended accounts
+                  lose them. Changes reach Discord within minutes, without anyone pressing a button.
                 </p>
               </div>
               <div className="mt-4 grid gap-1">
                 <DiscordSwitch name="autoJoin" label="Add members to the server when they log in" on={s.autoJoin} disabled={!set} />
-                <p className="text-[12.5px] leading-relaxed text-white/55">
-                  Only with their permission: the login card has a &quot;Join the L4Packs Discord&quot; tick, and Discord shows &quot;Join servers for you&quot; before
-                  they agree. Members already on the server can press &quot;Get my roles&quot; in #welcome.
+                <p className={small}>
+                  Only with their permission: the login card has a &quot;Join the L4Packs Discord&quot; tick, and Discord shows &quot;Join servers for you&quot; before they agree.
+                  Members who join by themselves get their roles within 10 minutes (needs Server Members Intent on in the Developer Portal → Bot), or as soon as they press any
+                  bot button.
                 </p>
               </div>
 
@@ -175,33 +217,97 @@ export default async function DiscordPage() {
                 <DiscordAction label="Sync everyone now" busyLabel="Syncing…" action={syncAllMembers} disabled={!s.roleSync} />
                 {m.failed > 0 && <DiscordAction label="Retry failed" busyLabel="Retrying…" action={retryMembers} />}
               </div>
+            </Panel>
+          )}
 
-              <div className="mt-5 border-t border-white/[0.06] pt-4">
-                <p className="text-[13.5px] font-medium">Category creator roles</p>
-                <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">
-                  Optional: &quot;Anime creator&quot;, &quot;Movies creator&quot;… for each pack category a creator can upload to.{" "}
-                  {catRoles ? `${catRoles} of ${st.categoryRoles.length} are on the server.` : "Not created yet."}
-                </p>
-                <DiscordAction
-                  label={catRoles === st.categoryRoles.length ? "Check again" : "Create category roles"}
-                  busyLabel="Creating…"
-                  action={addCategoryRoles}
-                  disabled={!set}
-                />
+          {st && (
+            <Panel title="Staff commands" text="Members don't see any slash commands. Staff use these, everything else works with buttons, forms and onboarding.">
+              <ul className="grid gap-2 text-[12.5px] leading-relaxed">
+                {(Object.keys(groupTitles) as (keyof typeof groupTitles)[]).map((g) => (
+                  <li key={g}>
+                    <span className="font-medium text-white/85">{groupTitles[g]}:</span> <span className="text-white/60">{commandsBy(g)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className={cn(small, "mt-3")}>
+                Who can use them: the owner, and staff with &quot;Discord moderation&quot; (moderation + security) or &quot;Discord management&quot; on their user page. They must
+                have logged in on the website once. Ban, kick, lockdown, anti-raid, big purges, clearing all warnings and announcements ask to confirm first. Every action is saved
+                and posted in #mod-log. Staff can&apos;t use them on other staff, only the owner can.
+              </p>
+              <div className="mt-3">
+                <DiscordAction label="Update commands" busyLabel="Updating…" action={updateCommands} disabled={!o.ready} />
+                <p className="mt-1.5 text-[12px] leading-relaxed text-white/45">Press after a deploy that changes commands. This also removes the old public commands.</p>
               </div>
+              {m.cases.length > 0 && (
+                <ul className="mt-4 divide-y divide-white/[0.06]">
+                  {m.cases.map((c) => (
+                    <li key={c.id} className="py-2 text-[12.5px]">
+                      <span className="text-white/85">
+                        #{c.id} {c.action}
+                        {c.target && ` · ${c.target}`}
+                      </span>{" "}
+                      <span className="text-white/40">
+                        · {c.moderator} · {when(c.at)}
+                      </span>
+                      {c.reason && <span className="block leading-snug text-white/55">{c.reason}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Panel>
           )}
         </div>
 
         <div className="grid min-w-0 gap-4">
           {st && (
-            <Panel
-              title="New title posts"
-              text="When a title gets its first pack on the site, the bot posts it in #new-sources with its picture, a ping for @Drops ping and a button to the title page."
-            >
+            <Panel title="Onboarding" text="Discord's own Channels & Roles: when someone joins, Discord asks which editing software they use and which pings they want. No roles channel needed.">
+              {!st.community && (
+                <p className={cn(note, "mb-3")}>
+                  Needs Community: in Discord open Server Settings → Enable Community, pick #rules as the rules channel and #mod-log for community updates. Then press Set up
+                  onboarding.
+                </p>
+              )}
+              <p className={cn(small, "mb-2.5")}>
+                {st.onboarding ? "Onboarding is on." : "Not set up yet."} Questions: editing software with their logos (After Effects, Premiere Pro, CapCut, Alight Motion, DaVinci Resolve, Other,
+                I don&apos;t edit) and pings (New Scenepacks, New Audios, Announcements, Events). None of these roles gives any access. The logos are added as server
+                emojis (the bot needs the newest permissions for that).
+              </p>
+              <DiscordAction label={st.onboarding ? "Set it up again" : "Set up onboarding"} busyLabel="Setting up…" action={setUpOnboarding} disabled={!set || !st.community} primary={set && st.community && !st.onboarding} />
+            </Panel>
+          )}
+
+          {st && (
+            <Panel title="Protection" text="Discord's AutoMod, set up by the bot. Alerts go to #mod-log. Staff are never filtered.">
+              <ul className="grid gap-1 text-[12.5px]">
+                {st.automod.map((r) => (
+                  <li key={r.name} className={r.exists ? "text-white/75" : "text-white/45"}>
+                    {r.exists ? "On" : "Not set up"}: {r.name.replace("L4: ", "")}
+                  </li>
+                ))}
+              </ul>
+              <p className={cn(small, "mt-2.5")}>
+                Spam bot trap: any message in #dont-type is blocked, the sender gets a {TRAP_TIMEOUT_HOURS} hour timeout (not a ban, so a real member can be helped) and staff get an
+                alert. Scam links and mass mentions also give a short timeout. Setting up also turns on verification Medium (accounts older than 5 minutes) and the media filter.
+                Raids: /antiraid pauses invites and DMs, /lockdown stops all chat.
+              </p>
+              <div className="mt-3">
+                <DiscordAction label={automodMissing ? "Set up protection" : "Check again"} busyLabel="Setting up…" action={setUpAutoMod} disabled={!set} primary={set && automodMissing > 0} />
+              </div>
+              <div className="mt-5 border-t border-white/[0.06] pt-4">
+                <StaffLogSwitch on={s.staffLog} disabled={!s.channels.staffLog} />
+                <p className={cn(small, "mt-1")}>Every change in this admin panel (the audit log) is posted there too. Only staff can read #mod-log.</p>
+              </div>
+            </Panel>
+          )}
+
+          {st && (
+            <Panel title="New title and music posts" text="When a title gets its first pack on the site, the bot posts it in #new-scenepacks with its picture, a ping for @New Scenepacks and a button to the title page. New music goes in #new-audios with a ping for @New Audios.">
               <DiscordSwitch name="announce" label="Post new titles automatically" on={s.announce} disabled={!s.channels.newSources} />
-              <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
-                Titles already on the site when this is turned on are not posted. Other news is posted by hand in #announcements.
+              <div className="mt-2">
+                <DiscordSwitch name="announceAudio" label="Post new music automatically" on={s.announceAudio} disabled={!s.channels.newAudios} />
+              </div>
+              <p className={cn(small, "mt-1")}>
+                Music that is already on the site when you turn it on is never posted. Many tracks at once come as one post (up to 10). Single packs, SFX, voice lines and pictures are not announced. Other news goes in #announcements (by hand or with /announce).
               </p>
               {m.posts.length > 0 && (
                 <ul className="mt-3 divide-y divide-white/[0.06]">
@@ -222,12 +328,12 @@ export default async function DiscordPage() {
           {st && (
             <Panel
               title="Panels and rules"
-              text="The bot's messages in each channel: welcome + ping picker, rules, pack search, creator kit, support (tickets), apply, upload guide, and the pinned How to request post in the forum. Pressing it again updates the same messages."
+              text="The bot's messages: about, rules, pack search, music search, premium info, support (tickets), apply, the anti-spam warning, and the pinned guide posts in both request forums. Pressing it again updates the same messages and removes the old welcome panel."
             >
               <DiscordAction label={panelCount ? "Update all panels" : "Post all panels"} busyLabel="Posting…" action={postPanels} disabled={!set} primary={set && !panelCount} />
               <div className="mt-5 border-t border-white/[0.06] pt-4">
                 <p className="text-[13.5px] font-medium">Server rules</p>
-                <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">One rule per line, numbers are added for you. Leave it empty for our default rules. Saving updates #rules right away.</p>
+                <p className={cn(small, "mt-0.5 mb-2.5")}>One rule per line, numbers are added for you. Leave it empty for our default rules. Saving updates #rules right away.</p>
                 <RulesEditor value={s.rules} placeholder={defaultRules} max={RULES_MAX} />
               </div>
             </Panel>
@@ -235,14 +341,11 @@ export default async function DiscordPage() {
 
           {st && (
             <Panel
-              title="Requests forum"
-              text="Every request (website or Discord) gets its own post with tags: status, pack type, category and Priority. +1 works on the post. When the status changes the post updates; done and rejected posts are closed."
+              title="Request forums"
+              text="Every request (website or Discord) gets its own post with tags: status, pack type and category. Priority requests (L4 Premium, server boosters) go to #priority-requests, the rest to #requests. Done and rejected posts are closed."
             >
-              <DiscordSwitch name="forum" label="Post requests in the forum" on={s.forum} disabled={!set} />
-              <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
-                Members can&apos;t make posts themselves, only through the Request button or /request, so every post looks the same. They can reply inside posts. Open requests from before are
-                posted a few at a time.
-              </p>
+              <DiscordSwitch name="forum" label="Post requests in the forums" on={s.forum} disabled={!set} />
+              <p className={cn(small, "mt-1")}>Members can&apos;t make posts themselves, only through the request buttons, so every post looks the same. They can reply inside posts.</p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <Stat n={m.forum.posted} label="Posts" />
                 <Stat n={m.forum.waiting} label="Waiting to post" tone="warn" />
@@ -260,7 +363,7 @@ export default async function DiscordPage() {
               )}
               <div className="mt-5 border-t border-white/[0.06] pt-4">
                 <DiscordSwitch name="dms" label="DM members when their request or application changes" on={s.dms} disabled={!set} />
-                <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
+                <p className={cn(small, "mt-1")}>
                   Requests: when it is being cut, when it is up (people who pressed +1 too) and when it is rejected, with your reason. Applications: approved or rejected, with your
                   reason. Members can turn DMs off (button in the DM, or Account → Settings).
                 </p>
@@ -286,13 +389,10 @@ export default async function DiscordPage() {
           {st && (
             <Panel
               title="Support tickets"
-              text="The #support panel has a topic list. Picking one opens a short form, then a private channel in Tickets that only the member and Staff can see. Closing saves the whole chat here."
+              text="The #support panel has a topic list. Picking one opens a short form, then a private channel in Tickets that only the member and staff (Owner, Server Manager, Administrator, Moderator) can see. Closing saves the whole chat here."
             >
               <DiscordSwitch name="tickets" label="Let members open tickets" on={s.tickets} disabled={!set} />
-              <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
-                Topics: download problem, account or login, report a pack, Premium, creator help, business or sponsorship, something else. One open ticket per member, 5 a day. New and
-                closed tickets are posted in #staff-log.
-              </p>
+              <p className={cn(small, "mt-1")}>One open ticket per member, 5 a day. New and closed tickets are posted in #mod-log.</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Stat n={m.tickets?.open ?? 0} label="Open now" tone="warn" />
                 <Stat n={m.tickets?.week ?? 0} label="Opened (7 days)" />
@@ -302,35 +402,6 @@ export default async function DiscordPage() {
               </AdminLink>
             </Panel>
           )}
-
-          {st && (
-            <Panel title="Protection and extras">
-              <div className="grid gap-5">
-                <div>
-                  <p className="text-[13.5px] font-medium">AutoMod</p>
-                  <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">
-                    Discord&apos;s own filter: blocks spam, mass mentions, slurs and sexual content, and invites to other servers. Alerts go to #staff-log. Staff are not filtered.
-                  </p>
-                  <DiscordAction label="Set up AutoMod" busyLabel="Setting up…" action={setUpAutoMod} disabled={!set} />
-                </div>
-                <div>
-                  <p className="text-[13.5px] font-medium">Slash commands</p>
-                  <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/55">{commandList.map((c) => `/${c.name}`).join(", ")}. Press this after a deploy that adds commands.</p>
-                  <DiscordAction label="Update commands" busyLabel="Updating…" action={updateCommands} disabled={!o.ready} />
-                </div>
-                <div>
-                  <StaffLogSwitch on={s.staffLog} disabled={!s.channels.staffLog} />
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
-                    Every change in this admin panel (the audit log) is posted there. Everyone with the Staff role can read it.
-                  </p>
-                </div>
-                <p className="text-[12px] leading-relaxed text-white/45">
-                  Onboarding questions are set up in Discord itself (Server Settings → Onboarding, needs Community turned on). The ping roles can be used as answers there.
-                </p>
-              </div>
-            </Panel>
-          )}
-
         </div>
       </div>
     </>

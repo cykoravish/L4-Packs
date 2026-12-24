@@ -3,13 +3,13 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
 import { botInviteUrl, botReady, discordApi, DiscordError, type DiscordEnv } from "@/lib/discord/api";
-import { defaultDiscordSettings, parseDiscordSettings, RULES_MAX, type DiscordSettings, type MessageRef, type PanelKey } from "@/lib/discord/settings";
+import { defaultDiscordSettings, parseDiscordSettings, RULES_MAX, type DiscordSettings, type MessageRef } from "@/lib/discord/settings";
 import { LAYOUT } from "@/lib/discord/blueprint";
 import { dmStats } from "@/lib/discord/notify";
 import { forumStats } from "@/lib/discord/forum";
-import { panelChannel, panelMessage, requestGuide } from "@/lib/discord/panels";
-import { getGuild, listBotGuilds, postPanel, registerCommands, serverStatus, setupAutoMod, setupCategoryRoles, setupServer } from "@/lib/discord/setup";
-import { announceNewTitles, processSyncQueue, runDiscordJobs, skipListedTitles } from "@/lib/discord/sync";
+import { panelChannel, panelMessage, priorityGuide, requestGuide, retiredPanels, suggestGuide, type ChannelPanel, type ForumGuide } from "@/lib/discord/panels";
+import { getGuild, listBotGuilds, postPanel, registerCommands, removeOldItems, serverStatus, setBotAvatar, setServerIcon, setupAutoMod, setupOnboarding, setupServer } from "@/lib/discord/setup";
+import { announceNewTitles, processSyncQueue, runDiscordJobs, skipListedAudios, skipListedTitles } from "@/lib/discord/sync";
 import { getDb } from "../d1";
 import { auditAfterChange, lastAuditId, listAuditAfter } from "./audit";
 
@@ -29,11 +29,18 @@ export async function getDiscordSettings(): Promise<DiscordSettings> {
   }
 }
 
+/**
+ * Settings likhna. `lockdown` hamesha DB wala rehta hai: /lockdown bot json_set se likhta hai, admin ka purana snapshot
+ * (beech mein chalti lambi action, jaise "Continue setup") use mita ya wapas na laaye.
+ */
+const SAVE_SQL =
+  "INSERT INTO settings (key, value) VALUES ('discord', ?1) ON CONFLICT (key) DO UPDATE SET value = json_set(excluded.value, '$.lockdown', json_extract(settings.value, '$.lockdown')), updated_at = CURRENT_TIMESTAMP";
+
 /** Settings + audit ek batch mein. `note`: audit ki chhoti line */
 async function save(actor: Actor, next: DiscordSettings, action: string, details: Record<string, unknown>) {
   const db = await getDb();
   await db.batch([
-    db.prepare("INSERT INTO settings (key, value) VALUES ('discord', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP").bind(JSON.stringify(next)),
+    db.prepare(SAVE_SQL).bind(JSON.stringify(next)),
     auditAfterChange(db, actor, { action, targetType: "discord", targetId: next.guildId ?? "none", targetLabel: next.guildName ?? "Discord", details }),
   ]);
 }
@@ -88,7 +95,14 @@ export async function getDiscordOverview() {
   const env = await getEnv();
   const settings = await getDiscordSettings();
   const ready = botReady(env);
-  const base = { ready, interactions: Boolean(env.DISCORD_PUBLIC_KEY), settings, invite: env.DISCORD_CLIENT_ID ? botInviteUrl(env.DISCORD_CLIENT_ID) : null };
+  const base = {
+    ready,
+    interactions: Boolean(env.DISCORD_PUBLIC_KEY),
+    settings,
+    invite: env.DISCORD_CLIENT_ID ? botInviteUrl(env.DISCORD_CLIENT_ID) : null,
+    // Wahi server, naye permissions ke saath (Discord bot ka role update kar deta hai)
+    reinvite: env.DISCORD_CLIENT_ID && settings.guildId ? botInviteUrl(env.DISCORD_CLIENT_ID, settings.guildId) : null,
+  };
   if (!ready) return { ...base, guilds: [] as { id: string; name: string }[], status: null, error: null as string | null };
   // Dono alag: list na mile tab bhi chuna hua server dikhe
   const [guilds, status] = await Promise.all([
@@ -126,8 +140,10 @@ export async function runServerSetup(actor: Actor) {
   const env = await setupEnv();
   const s = await needServer();
   const r = await setupServer(env, s.guildId!, s, await listCategories()).catch(friendly);
-  const note = [r.created.length && `Created ${r.created.join(", ")}`, r.updated.length && `Updated ${r.updated.join(", ")}`].filter(Boolean).join(". ") || "Nothing new, all there";
-  await save(actor, { ...s, roles: r.roles, channels: r.channels, forumTags: r.forumTags, layout: LAYOUT }, "discord.setup", { note: note.slice(0, 900) });
+  const note = [r.created.length && `Created ${r.created.join(", ")}`, r.updated.length && `Updated ${r.updated.join(", ")}`, !r.done && "More to do"].filter(Boolean).join(". ") || "Nothing new, all there";
+  // Adhoora (calls khatam) = layout wahi, agla "Continue setup" baaki karega. Jo bana uski ids abhi save
+  const orphanChannels = [...new Set([...s.orphanChannels, ...r.orphans])].filter((id) => !Object.values(r.channels).includes(id));
+  await save(actor, { ...s, roles: r.roles, channels: r.channels, forumTags: r.forumTags, priorityTags: r.priorityTags, orphanChannels, layout: r.done ? LAYOUT : s.layout }, "discord.setup", { note: note.slice(0, 900) });
   return r;
 }
 
@@ -135,8 +151,8 @@ export async function runAutoModSetup(actor: Actor) {
   ownerOnly(actor);
   const env = await setupEnv();
   const s = await needServer();
-  const exempt = [s.roles.staff].filter((x): x is string => Boolean(x));
-  const r = await setupAutoMod(env, s.guildId!, s.channels.staffLog, exempt).catch(friendly);
+  if (s.layout < LAYOUT) throw new ActionError("invalid", "Finish setting up the server first, so the spam trap channel exists.");
+  const r = await setupAutoMod(env, s.guildId!, s).catch(friendly);
   // Settings nahi badli, toh audit seedha (auditAfterChange changes() pe chalta hai)
   const db = await getDb();
   await db
@@ -146,9 +162,8 @@ export async function runAutoModSetup(actor: Actor) {
   return r;
 }
 
-/** Forum ka pinned "How to request" post: naya banao (+ pin) ya wahi edit */
-async function postRequestGuide(env: Env, forumId: string, existing: MessageRef | undefined) {
-  const g = requestGuide();
+/** Forum ka pinned guide post: naya banao (+ pin) ya wahi edit */
+async function postForumGuide(env: Env, forumId: string, existing: MessageRef | undefined, g: ForumGuide) {
   const body = { content: g.content, embeds: g.embeds, components: g.components, allowed_mentions: g.allowed_mentions };
   if (existing?.channelId) {
     try {
@@ -174,21 +189,46 @@ export async function runPostPanels(actor: Actor) {
   ownerOnly(actor);
   const env = await setupEnv();
   const s = await needServer();
-  if (s.layout < LAYOUT) throw new ActionError("invalid", "Press \"Set up the server\" first, so the new channels exist.");
+  if (s.layout < LAYOUT) throw new ActionError("invalid", "Finish setting up the server first, so the new channels exist.");
   const panels = { ...s.panels };
   const posted: string[] = [];
   const updated: string[] = [];
-  for (const key of Object.keys(panelChannel) as Exclude<PanelKey, "requestGuide">[]) {
+  // #our-ad ka permanent invite (#about pe; unique false = wahi purana code wapas milta hai, naya nahi banta)
+  const inviteChannel = s.channels.about ?? s.channels.welcome;
+  const invite =
+    s.channels.ourAd && inviteChannel
+      ? await discordApi<{ code: string }>(env, "POST", `/channels/${inviteChannel}/invites`, { max_age: 0, max_uses: 0, unique: false }, "L4Packs: invite for #our-ad")
+          .then((x) => x.code)
+          .catch((e) => (console.error("[discord] invite", e), null))
+      : null;
+  for (const key of Object.keys(panelChannel) as ChannelPanel[]) {
     const channel = s.channels[panelChannel[key]];
     if (!channel) continue;
-    const r = await postPanel(env, channel, panels[key], panelMessage(key, s)).catch(friendly);
+    const r = await postPanel(env, channel, panels[key], panelMessage(key, s, invite)).catch(friendly);
     panels[key] = { channelId: r.channelId, messageId: r.messageId };
     (r.updated ? updated : posted).push(key);
   }
   if (s.channels.requests) {
-    const r = await postRequestGuide(env, s.channels.requests, panels.requestGuide).catch(friendly);
+    const r = await postForumGuide(env, s.channels.requests, panels.requestGuide, requestGuide(s)).catch(friendly);
     panels.requestGuide = r.ref;
     (r.updated ? updated : posted).push("requestGuide");
+  }
+  if (s.channels.priorityRequests) {
+    const r = await postForumGuide(env, s.channels.priorityRequests, panels.priorityGuide, priorityGuide()).catch(friendly);
+    panels.priorityGuide = r.ref;
+    (r.updated ? updated : posted).push("priorityGuide");
+  }
+  if (s.channels.suggestions) {
+    const r = await postForumGuide(env, s.channels.suggestions, panels.suggestGuide, suggestGuide()).catch(friendly);
+    panels.suggestGuide = r.ref;
+    (r.updated ? updated : posted).push("suggestGuide");
+  }
+  // Layout 2 ke panel (welcome + "Get my roles", kit search, upload guide): message delete, settings se bhi
+  for (const key of retiredPanels) {
+    const ref = panels[key];
+    if (!ref) continue;
+    await discordApi(env, "DELETE", `/channels/${ref.channelId}/messages/${ref.messageId}`).catch(() => undefined);
+    delete panels[key];
   }
   await save(actor, { ...s, panels }, "discord.panels", { note: [posted.length && `Posted ${posted.length}`, updated.length && `Updated ${updated.length}`].filter(Boolean).join(", ") });
   return { posted: posted.length, updated: updated.length };
@@ -221,19 +261,19 @@ export async function runRegisterCommands(actor: Actor) {
 export async function setStaffLog(actor: Actor, on: boolean) {
   ownerOnly(actor);
   const s = await needServer();
-  if (on && !s.channels.staffLog) throw new ActionError("invalid", "Set up the channels first (#staff-log).");
+  if (on && !s.channels.staffLog) throw new ActionError("invalid", "Set up the channels first (#mod-log).");
   // Chalu karte waqt purana log nahi bhejte: sirf ab se aage ka
   const next = { ...s, staffLog: on, logCursor: on && !s.staffLog ? await lastAuditId() : s.logCursor };
   await save(actor, next, "discord.log", { on });
   if (on) await forwardStaffLog();
 }
 
-// ---------- #staff-log ----------
+// ---------- #mod-log ----------
 const SITE = "https://l4packs.com";
 const PER_RUN = 10;
 
 /**
- * Naye audit records #staff-log mein (runAction har admin action ke baad isse waitUntil mein chalata hai).
+ * Naye audit records #mod-log mein (runAction har admin action ke baad isse waitUntil mein chalata hai).
  * Cursor sirf aage badhta hai (json_set + "<"), do saath chalein toh bhi ek record do baar nahi jaata.
  */
 export async function forwardStaffLog() {
@@ -263,7 +303,7 @@ export async function forwardStaffLog() {
 
 // ---------- D2: members, roles, announcements ----------
 
-/** runAction ke baad (waitUntil): #staff-log + roles ki queue + DMs + naye titles + forum. Action ki apni calls ke saath 50 ki had mein (~30) */
+/** runAction ke baad (waitUntil): #mod-log + roles ki queue + DMs + naye titles + forum. Action ki apni calls ke saath 50 ki had mein (~30) */
 export async function discordAfterAction() {
   await forwardStaffLog();
   await runDiscordJobs(await getEnv(), { members: 4, dms: 4, forum: 2 });
@@ -276,11 +316,12 @@ const queueEveryone = (db: D1Database) =>
      ON CONFLICT (user_id) DO UPDATE SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP`,
   );
 
-export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "dms" | "forum" | "tickets";
+export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "announceAudio" | "dms" | "forum" | "tickets";
 const switchNames: Record<DiscordSwitch, string> = {
   autoJoin: "joining on login",
   roleSync: "roles from the website",
   announce: "new title posts",
+  announceAudio: "new music posts",
   dms: "DMs about requests and applications",
   forum: "request forum posts",
   tickets: "support tickets",
@@ -290,7 +331,8 @@ export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boo
   ownerOnly(actor);
   if (!(key in switchNames)) throw new ActionError("invalid", "Unknown setting.");
   const s = await needServer();
-  if (on && key === "announce" && !s.channels.newSources) throw new ActionError("invalid", "Set up the channels first (#new-sources).");
+  if (on && key === "announce" && !s.channels.newSources) throw new ActionError("invalid", "Set up the channels first (#new-scenepacks).");
+  if (on && key === "announceAudio" && !s.channels.newAudios) throw new ActionError("invalid", "Set up the channels first (#new-audios).");
   if (on && (key === "roleSync" || key === "autoJoin") && !s.roles.member) throw new ActionError("invalid", "Set up the roles first.");
   if (on && key === "forum" && (!s.channels.requests || s.layout < LAYOUT)) throw new ActionError("invalid", "Set up the server first (the requests forum).");
   if (on && key === "tickets" && (!s.channels.tickets || !s.channels.support)) throw new ActionError("invalid", "Set up the server first (#support and Tickets).");
@@ -299,10 +341,11 @@ export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boo
   const db = await getDb();
   const next = { ...s, [key]: on };
   await db.batch([
-    db.prepare("INSERT INTO settings (key, value) VALUES ('discord', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP").bind(JSON.stringify(next)),
+    db.prepare(SAVE_SQL).bind(JSON.stringify(next)),
     auditAfterChange(db, actor, { action: "discord.switch", targetType: "discord", targetId: s.guildId!, targetLabel: s.guildName ?? "Discord", details: { what: switchNames[key], on } }),
     // Chalu karte waqt: jo titles pehle se site pe hain woh post nahi honge (warna 100+ purane titles ek saath)
     ...(on && key === "announce" ? [skipListedTitles(db)] : []),
+    ...(on && key === "announceAudio" ? [skipListedAudios(db)] : []),
     // Chalu karte waqt: sabke roles ek baar (har 10 min ~15 member, ya "Sync everyone")
     ...(on && key === "roleSync" ? [queueEveryone(db)] : []),
   ]);
@@ -343,23 +386,50 @@ export async function retryFailedMembers(actor: Actor) {
   return { retried: moved.meta.changes, ...r };
 }
 
-/** "Anime creator", "Movies creator"…: jo nahi hai woh banao (same naam wala pehle se ho toh wahi) */
-export async function runCategoryRoles(actor: Actor) {
+/** Layout 2 ke channel (kit-search, creators, upload-guide, staff-chat) + "Anime creator"… roles public server se hatao */
+export async function runRemoveOld(actor: Actor) {
   ownerOnly(actor);
   const env = await setupEnv();
   const s = await needServer();
-  const r = await setupCategoryRoles(env, s.guildId!, s.categoryRoles).catch(friendly);
+  if (s.layout < LAYOUT) throw new ActionError("invalid", "Finish setting up the server first.");
+  const removed = await removeOldItems(env, s.guildId!, s).catch(friendly);
+  await audit(actor, s, "discord.cleanup", removed.length ? `Removed ${removed.join(", ")}` : "Nothing left to remove");
+  return removed;
+}
+
+/** Discord ka onboarding: software + pings ke sawaal, default channels (Community chahiye) */
+export async function runOnboarding(actor: Actor) {
+  ownerOnly(actor);
+  const env = await setupEnv();
+  const s = await needServer();
+  if (s.layout < LAYOUT) throw new ActionError("invalid", "Finish setting up the server first.");
+  const r = await setupOnboarding(env, s.guildId!, s).catch(friendly);
+  if (!r.ok && r.reason === "community")
+    throw new ActionError("invalid", "Turn on Community first: in Discord open Server Settings → Enable Community, pick #rules for rules and #mod-log for updates. Then press this again.");
+  if (!r.ok) throw new ActionError("invalid", "Some onboarding roles are missing. Press Set up the server again.");
+  await audit(actor, s, "discord.onboarding", "Software and ping questions set");
+}
+
+/** Bot ki photo + server ki photo = naya L4 logo (client, 23 Dec) */
+export async function runBotAvatar(actor: Actor) {
+  ownerOnly(actor);
+  const env = await setupEnv();
+  const s = await getDiscordSettings();
+  await setBotAvatar(env).catch((e) => {
+    if (e instanceof DiscordError && e.code === 50035) throw new ActionError("invalid", "Discord only lets a bot change its picture a few times an hour. Try again later.");
+    return friendly(e);
+  });
+  if (s.guildId) await setServerIcon(env, s.guildId).catch(friendly);
+  await audit(actor, s, "discord.avatar", s.guildId ? "L4 logo (bot + server icon)" : "L4 logo (bot)");
+}
+
+/** Settings badle bina audit (seedha insert: auditAfterChange changes() pe chalta hai) */
+async function audit(actor: Actor, s: DiscordSettings, action: string, note: string) {
   const db = await getDb();
-  const next = { ...s, categoryRoles: r.ids };
-  await db.batch([
-    db.prepare("INSERT INTO settings (key, value) VALUES ('discord', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP").bind(JSON.stringify(next)),
-    db
-      .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, 'discord.categories', 'discord', ?3, ?4, ?5)")
-      .bind(actor.id, actor.name, s.guildId, s.guildName ?? "Discord", JSON.stringify({ note: r.created.length ? `Created ${r.created.join(", ")}` : "All were there" })),
-    // Naye roles creators tak pahunchein
-    ...(s.roleSync && r.created.length ? [queueEveryone(db)] : []),
-  ]);
-  return r;
+  await db
+    .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, ?3, 'discord', ?4, ?5, ?6)")
+    .bind(actor.id, actor.name, action, s.guildId ?? "none", s.guildName ?? "Discord", JSON.stringify({ note: note.slice(0, 900) }))
+    .run();
 }
 
 /** Fail hua title post: dobara (abhi) */
@@ -410,5 +480,10 @@ export async function getMemberSync() {
     dms: await dmStats(db),
     forum: await forumStats(db),
     tickets: await db.prepare("SELECT count(*) FILTER (WHERE status = 'open') AS open, count(*) FILTER (WHERE created_at > datetime('now', '-7 days')) AS week FROM tickets").first<{ open: number; week: number }>(),
+    cases: (
+      await db
+        .prepare("SELECT id, action, target_name AS target, moderator, reason, created_at AS at FROM mod_cases WHERE status = 'done' ORDER BY id DESC LIMIT 8")
+        .all<{ id: number; action: string; target: string; moderator: string; reason: string; at: string }>()
+    ).results,
   };
 }

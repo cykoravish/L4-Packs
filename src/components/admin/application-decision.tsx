@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { approve, reject } from "@/app/admin/applications/actions";
 import { REASON_MAX } from "@/lib/application-rules";
-import { packPermissions, permissionLabels, resourcePermissions, type Permission, type Role } from "@/lib/permissions";
+import { packPermissions, permissionLabels, resourcePermissions, staffPermissions, type Permission, type Role } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { PermissionGroup } from "./access-editor";
 import { Panel } from "./admin-bits";
@@ -26,13 +26,17 @@ type Props = {
   has: readonly Permission[];
   suggested: readonly Permission[];
   fresh: boolean;
+  /** Moderator application: upload ki jagah staff permissions, role Staff banta hai */
+  moderator?: boolean;
 };
+
+const modReasons = ["We need moderators who are active more often.", "We'd like to see you active in the server a bit longer first.", "We have enough moderators right now."];
 
 /**
  * Approve / reject (sirf owner). Jo maanga tha woh pehle se on hota hai; owner kam / zyada kar sakta hai
  * (client spec §3: "select the actual upload permissions granted"). Baad mein aur dena ho: Users → us bande ka page.
  */
-export function ApplicationDecision({ id, name, role, has, suggested, fresh }: Props) {
+export function ApplicationDecision({ id, name, role, has, suggested, fresh, moderator = false }: Props) {
   const [draft, setDraft] = useState<readonly Permission[]>(suggested.filter((p) => !has.includes(p)));
   const [open, setOpen] = useState<"approve" | "reject" | null>(null);
   const [reason, setReason] = useState("");
@@ -43,13 +47,32 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh }: P
   const hidden = (labels: Record<string, string>) => Object.fromEntries(Object.entries(labels).filter(([p]) => !has.includes(p as Permission)));
   const packs = hidden(packPermissions);
   const kit = hidden(resourcePermissions);
+  const staff = hidden(staffPermissions);
+  const reasons = moderator ? modReasons : quickReasons;
 
   return (
-    <Panel title="Your decision" text="What you turn on here is what they can upload. Every upload still waits for your approval.">
-      {has.length > 0 && <p className="mb-4 rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-[12.5px] text-white/65">They can already upload: {permissionLabels(has).join(", ")}</p>}
+    <Panel
+      title="Your decision"
+      text={
+        moderator
+          ? "They become Staff with what you turn on here. \"Discord moderation\" gives the Moderator role and the staff commands in Discord."
+          : "What you turn on here is what they can upload. Every upload still waits for your approval."
+      }
+    >
+      {has.length > 0 && (
+        <p className="mb-4 rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-[12.5px] text-white/65">
+          They already have: {permissionLabels(has).join(", ")}
+        </p>
+      )}
       <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-        {Object.keys(packs).length > 0 && <PermissionGroup title="Scenepacks & clip packs" labels={packs} on={onAll} set={set} all />}
-        {Object.keys(kit).length > 0 && <PermissionGroup title="Creator kit" labels={kit} on={onAll} set={set} />}
+        {moderator ? (
+          Object.keys(staff).length > 0 && <PermissionGroup title="Staff" labels={staff} on={onAll} set={set} />
+        ) : (
+          <>
+            {Object.keys(packs).length > 0 && <PermissionGroup title="Scenepacks & clip packs" labels={packs} on={onAll} set={set} all />}
+            {Object.keys(kit).length > 0 && <PermissionGroup title="Creator kit" labels={kit} on={onAll} set={set} />}
+          </>
+        )}
       </div>
 
       <div className="mt-5 flex min-h-10 flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
@@ -70,10 +93,17 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh }: P
 
       {open === "approve" && (
         <ConfirmDialog title={`Approve ${name}?`} confirmLabel="Approve" action={() => approve(id, draft)} onClose={() => setOpen(null)} onDone={setDone}>
-          {role === "user" && (
+          {moderator && role !== "staff" && role !== "owner" ? (
             <p>
-              Their role becomes <b className="font-semibold text-white">Creator</b>.
+              Their role becomes <b className="font-semibold text-white">Staff</b>.
             </p>
+          ) : (
+            !moderator &&
+            role === "user" && (
+              <p>
+                Their role becomes <b className="font-semibold text-white">Creator</b>.
+              </p>
+            )
           )}
           <ul className="space-y-2">
             {permissionLabels(draft).map((label) => (
@@ -89,7 +119,7 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh }: P
         <ConfirmDialog title={`Reject ${name}?`} confirmLabel="Reject" danger action={() => reject(id, reason)} onClose={() => setOpen(null)} onDone={setDone}>
           <p>They see your reason on the apply page and can apply again after 7 days.</p>
           <div className="flex flex-wrap gap-1.5">
-            {quickReasons.map((r) => (
+            {reasons.map((r) => (
               <button
                 key={r}
                 type="button"
