@@ -46,6 +46,8 @@ export type DiscordSettings = {
   spamGuard: boolean;
   /** Join to Create: har member ka apna voice room (gateway.ts) */
   voiceRooms: boolean;
+  /** #pack-search mein "l4 <naam>" / @L4Packs <naam> likhke search (gateway.ts) */
+  textSearch: boolean;
 };
 
 /** Gateway ka haal (Durable Object likhta hai), settings table mein alag key: admin ke save se takraye nahi */
@@ -82,6 +84,7 @@ export const defaultDiscordSettings: DiscordSettings = {
   announceAudio: false,
   spamGuard: false,
   voiceRooms: false,
+  textSearch: false,
 };
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,22}$/.test(v) ? v : null);
@@ -152,6 +155,7 @@ export function parseDiscordSettings(raw: unknown): DiscordSettings {
     announceAudio: r.announceAudio === true,
     spamGuard: r.spamGuard === true,
     voiceRooms: r.voiceRooms === true,
+    textSearch: r.textSearch === true,
   };
 }
 

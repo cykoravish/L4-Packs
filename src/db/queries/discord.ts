@@ -109,7 +109,7 @@ export async function getDiscordOverview() {
   const base = {
     ready,
     interactions: Boolean(env.DISCORD_PUBLIC_KEY),
-    gateway: await gatewayHealth(settings.spamGuard || settings.voiceRooms),
+    gateway: await gatewayHealth(settings.spamGuard || settings.voiceRooms || settings.textSearch),
     settings,
     invite: env.DISCORD_CLIENT_ID ? botInviteUrl(env.DISCORD_CLIENT_ID) : null,
     // Wahi server, naye permissions ke saath (Discord bot ka role update kar deta hai)
@@ -334,7 +334,7 @@ const queueEveryone = (db: D1Database) =>
      ON CONFLICT (user_id) DO UPDATE SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP`,
   );
 
-export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "announceAudio" | "dms" | "forum" | "tickets" | "spamGuard" | "voiceRooms";
+export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "announceAudio" | "dms" | "forum" | "tickets" | "spamGuard" | "voiceRooms" | "textSearch";
 const switchNames: Record<DiscordSwitch, string> = {
   autoJoin: "joining on login",
   roleSync: "roles from the website",
@@ -345,6 +345,7 @@ const switchNames: Record<DiscordSwitch, string> = {
   tickets: "support tickets",
   spamGuard: "the repeated message spam guard",
   voiceRooms: "Join to Create voice rooms",
+  textSearch: "typing l4 to search",
 };
 
 export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boolean) {
@@ -356,6 +357,7 @@ export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boo
   if (on && (key === "roleSync" || key === "autoJoin") && !s.roles.member) throw new ActionError("invalid", "Set up the roles first.");
   if (on && key === "forum" && (!s.channels.requests || s.layout < LAYOUT)) throw new ActionError("invalid", "Set up the server first (the requests forum).");
   if (on && key === "voiceRooms" && !s.channels.voiceCreate) throw new ActionError("invalid", "Press the setup button in Channels and roles first (it adds the Join to Create channel).");
+  if (on && key === "textSearch" && !s.channels.packSearch) throw new ActionError("invalid", "Set up the channels first (#pack-search).");
   if (on && key === "tickets" && (!s.channels.tickets || !s.channels.support)) throw new ActionError("invalid", "Set up the server first (#support and Tickets).");
   if (s[key] === on) return;
   const env = await getEnv();
@@ -371,9 +373,11 @@ export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boo
     ...(on && key === "roleSync" ? [queueEveryone(db)] : []),
   ]);
   // Live connection abhi jodo / band karo (warna agla cron, 10 min tak). next dev mein Durable Object nahi chalta
-  if (key === "spamGuard" || key === "voiceRooms") await env.DISCORD_GATEWAY?.getByName("main").ensure().catch((e: unknown) => console.error("[discord] gateway", e));
+  if (key === "spamGuard" || key === "voiceRooms" || key === "textSearch") await env.DISCORD_GATEWAY?.getByName("main").ensure().catch((e: unknown) => console.error("[discord] gateway", e));
   // Ticket panel ka dropdown sirf tickets chalu hone pe: panel pehle se ho toh turant badlo
   if (key === "tickets" && s.panels.support && botReady(env)) await postPanel(env, s.panels.support.channelId, s.panels.support, panelMessage("support", next)).catch((e) => console.error("[discord] support panel", e));
+  // #pack-search ka panel batata hai "l4 likho": switch ke saath uska text bhi badlo
+  if (key === "textSearch" && s.panels.packSearch && botReady(env)) await postPanel(env, s.panels.packSearch.channelId, s.panels.packSearch, panelMessage("packSearch", next)).catch((e) => console.error("[discord] search panel", e));
 }
 
 /** Sab members dobara queue mein + pehle 10 abhi. Baaki har 10 min cron */

@@ -95,13 +95,13 @@ function rules(s: DiscordSettings): Panel {
 
 /* ---------------- Library ---------------- */
 
-function packSearch(): Panel {
+function packSearch(s: DiscordSettings): Panel {
   return panel(
     [
       brand({
         title: "Search the library",
         description: [
-          "Press **Search packs** and type a character or a title.",
+          s.textSearch ? "Type `l4` and a character or a title, like `l4 ada wong`. Or press **Search packs** to search privately." : "Press **Search packs** and type a character or a title.",
           "",
           "A character shows every pack of them, a title shows all its characters. Many results? Pick one from the list.",
           "Not on L4 yet? The result has a **Request it** button.",
@@ -382,7 +382,7 @@ export function panelMessage(key: ChannelPanel, s: DiscordSettings, invite: stri
     case "rules":
       return rules(s);
     case "packSearch":
-      return packSearch();
+      return packSearch(s);
     case "audioGrabber":
       return audioGrabber();
     case "premiumInfo":

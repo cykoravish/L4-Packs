@@ -1,5 +1,5 @@
 // Discord gateway: bot ka live connection (WebSocket), ek Durable Object mein. Baaki bot HTTP pe chalta hai; yeh sirf un
-// cheezon ke liye hai jo Discord HTTP pe batata nahi: naye messages (repeat spam) aur voice mein kaun kahan (Join to Create).
+// cheezon ke liye hai jo Discord HTTP pe batata nahi: naye messages (repeat spam, "l4 <naam>" search) aur voice mein kaun kahan.
 //
 // Kharcha: ek object din bhar jaaga = 128 MB × 86400 s ≈ 10,800 GB-s, Workers Free ki had 13,000 / din. Isliye poori site
 // mein sirf YAHI ek object (naam "main"), doosra Durable Object jodne se pehle yeh ginti dekho.
@@ -11,13 +11,14 @@
 import { DurableObject } from "cloudflare:workers";
 import { botReady, CHANNEL_VOICE, discordApi, DiscordError, P } from "./api";
 import { addCase, dmMember, modLog } from "./mod";
+import { packSearch, searchHint, typedQuery } from "./search";
 import { spamKey, SpamGuard, type SpamHit } from "./spam";
 import { GATEWAY_KEY, staffRoleIds, type DiscordSettings, type GatewayStatus } from "./settings";
 import { overwrites } from "./setup";
 import { readDiscordSettings } from "./sync";
 
-/** GUILDS + voice hamesha. Messages + MESSAGE_CONTENT (portal ki ijazat) sirf spam guard on ho tab */
-const intentsFor = (s: DiscordSettings) => (1 << 0) | (1 << 7) | (s.spamGuard ? (1 << 9) | (1 << 15) : 0);
+/** GUILDS + voice hamesha. Messages + MESSAGE_CONTENT (portal ki ijazat) sirf spam guard ya "l4" search on ho tab */
+const intentsFor = (s: DiscordSettings) => (1 << 0) | (1 << 7) | (s.spamGuard || s.textSearch ? (1 << 9) | (1 << 15) : 0);
 const ALARM_MS = 60_000;
 /** Token / intent galat: har minute koshish bekaar (Discord din mein 1000 login deta hai) */
 const FATAL_WAIT = 10 * 60_000;
@@ -41,6 +42,7 @@ type GatewayMessage = {
   attachments?: { filename: string; size: number }[];
   sticker_items?: { id: string }[];
 };
+type Snapshot = { id: string; channels?: { id: string }[]; roles?: { id: string; tags?: { bot_id?: string } }[]; voice_states?: VoiceState[] };
 type Session = { id: string; url: string; seq: number | null };
 type VoiceState = { guild_id?: string; channel_id: string | null; user_id: string; member?: { nick?: string | null; user?: { username: string; global_name?: string | null; bot?: boolean } } };
 /** Join to Create ka kamra: malik + kab bana */
@@ -68,6 +70,8 @@ export class DiscordGateway extends DurableObject<CloudflareEnv> {
   /** Hamare banaye kamre (storage mein bhi: object restart ho toh khaali kamre padhe na rahein) */
   private rooms: Map<string, Room> | null = null;
   private roomTries = new Map<string, number>();
+  /** Bot ka apna role (Discord khud banata hai): "@L4Packs" se log kabhi yahi chun lete hain */
+  private botRole: string | null = null;
 
   /** Cron, admin ka switch aur alarm: jo hona chahiye woh karo (jodo / band karo). Ek waqt mein ek hi */
   ensure(): Promise<void> {
@@ -84,7 +88,7 @@ export class DiscordGateway extends DurableObject<CloudflareEnv> {
     this.settings = s;
     this.rooms ??= new Map(Object.entries((await this.ctx.storage.get<Record<string, Room>>("rooms")) ?? {}));
     // Join to Create band ho par log abhi kamron mein hon: khaali hone tak connection rakho
-    if (!(s.spamGuard || s.voiceRooms || this.rooms.size) || !s.guildId || !botReady(this.env)) {
+    if (!(s.spamGuard || s.textSearch || s.voiceRooms || this.rooms.size) || !s.guildId || !botReady(this.env)) {
       this.close();
       this.session = null;
       await this.ctx.storage.deleteAll();
@@ -219,7 +223,7 @@ export class DiscordGateway extends DurableObject<CloudflareEnv> {
       this.ready = true;
       return this.status("on");
     }
-    if (p.t === "GUILD_CREATE") return this.guildSnapshot(p.d as { id: string; channels?: { id: string }[]; voice_states?: VoiceState[] });
+    if (p.t === "GUILD_CREATE") return this.guildSnapshot(p.d as Snapshot);
     if (p.t === "VOICE_STATE_UPDATE") return this.voiceMoved(p.d as VoiceState);
     if (p.t === "MESSAGE_CREATE") return this.message(p.d as GatewayMessage);
   }
@@ -241,8 +245,9 @@ export class DiscordGateway extends DurableObject<CloudflareEnv> {
   private isEmpty = (channelId: string) => ![...this.voice.values()].includes(channelId);
 
   /** Naya login: voice mein abhi kaun kahan. Jo kamre haath se delete hue unhe bhoolo, khaali wale hatao */
-  private async guildSnapshot(g: { id: string; channels?: { id: string }[]; voice_states?: VoiceState[] }) {
+  private async guildSnapshot(g: Snapshot) {
     if (g.id !== this.settings?.guildId) return;
+    this.botRole = g.roles?.find((r) => r.tags?.bot_id === this.env.DISCORD_CLIENT_ID)?.id ?? null;
     this.voice = new Map((g.voice_states ?? []).filter((v) => v.channel_id).map((v) => [v.user_id, v.channel_id!]));
     const there = new Set((g.channels ?? []).map((c) => c.id));
     for (const id of this.rooms?.keys() ?? []) if (!there.has(id)) this.rooms!.delete(id);
@@ -327,18 +332,40 @@ export class DiscordGateway extends DurableObject<CloudflareEnv> {
     for (const [id, r] of [...(this.rooms ?? [])]) if (Date.now() - r.at > ALARM_MS && this.isEmpty(id)) await this.removeRoom(id);
   }
 
-  /* ---------------- Repeat spam ---------------- */
+  /* ---------------- Naye messages: pehle spam check, phir "l4" search ---------------- */
 
   private async message(m: GatewayMessage) {
     const s = this.settings;
-    if (!s?.guildId || !s.spamGuard || m.guild_id !== s.guildId || !m.author || m.author.bot || m.webhook_id) return;
+    if (!s?.guildId || m.guild_id !== s.guildId || !m.author || m.author.bot || m.webhook_id) return;
+    if (s.spamGuard && (await this.spam(s, m))) return;
+    if (s.textSearch && m.channel_id === s.channels.packSearch) await this.search(m);
+  }
+
+  /** #pack-search mein "l4 <naam>" / "@L4Packs <naam>": usi message pe reply (bina ping). Baaki baatein chhod do */
+  private async search(m: GatewayMessage) {
+    const q = typedQuery(m.content ?? "", { user: this.env.DISCORD_CLIENT_ID!, role: this.botRole });
+    if (q === null) return;
+    const answer = q ? await packSearch(this.env.DB, q) : searchHint;
+    await discordApi(this.env, "POST", `/channels/${m.channel_id}/messages`, {
+      ...answer,
+      message_reference: { message_id: m.id, fail_if_not_exists: false },
+      allowed_mentions: { parse: [], replied_user: false },
+      // Connection toot ke resume ho aur wahi message dobara aaye: Discord doosra reply nahi banata
+      nonce: m.id,
+      enforce_nonce: true,
+    });
+  }
+
+  /** true = spam tha (punish ho gaya) */
+  private async spam(s: DiscordSettings, m: GatewayMessage) {
     const staff = staffRoleIds(s);
-    if (m.member?.roles.some((r) => staff.includes(r))) return;
+    if (m.member?.roles.some((r) => staff.includes(r))) return false;
     // Sirf photo / sticker: unki pehchaan se (wahi photo baar baar bhi spam)
     const files = [...(m.attachments ?? []).map((a) => `${a.filename}:${a.size}`), ...(m.sticker_items ?? []).map((x) => `sticker:${x.id}`)].join("|");
     const key = [spamKey(m.content ?? ""), files].filter(Boolean).join(" ");
-    const hit = this.guard.check(m.author.id, { id: m.id, channelId: m.channel_id, key, at: Date.now() });
+    const hit = this.guard.check(m.author!.id, { id: m.id, channelId: m.channel_id, key, at: Date.now() });
     if (hit) await this.punish(s, m, hit);
+    return Boolean(hit);
   }
 
   /** Timeout pehle (rukna zaroori), phir messages delete, #mod-log mein case, member ko DM */

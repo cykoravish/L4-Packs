@@ -31,6 +31,8 @@ export type Interaction = {
   member?: { user: { id: string; username: string; global_name?: string | null }; roles: string[]; premium_since?: string | null };
   /** DM mein `member` nahi aata, `user` aata hai */
   user?: { id: string; username: string };
+  /** Jis message ka button dabaya (flags 64 = sirf usi ko dikhta hai) */
+  message?: { flags?: number };
   data?: {
     name?: string;
     custom_id?: string;

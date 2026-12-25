@@ -38,7 +38,11 @@ async function search(env: Env, it: Interaction): Promise<Response | null> {
   if (id === "sr:q") return privateMessage(await packSearch(env.DB, modalText(it, "q")));
   if (id === "mu:q") return privateMessage(await musicSearch(env.DB, modalText(it, "q")));
   const page = id.match(/^(sr|mu):p:(\d{1,3}):([\s\S]*)$/);
-  if (page) return updateMessage(page[1] === "sr" ? await packSearch(env.DB, page[3], Number(page[2])) : await musicSearch(env.DB, page[3], Number(page[2])));
+  if (page) {
+    const m = page[1] === "sr" ? await packSearch(env.DB, page[3], Number(page[2])) : await musicSearch(env.DB, page[3], Number(page[2]));
+    // "l4 <naam>" ka jawab sabko dikhta hai: koi aur use badle nahi, page dabane wale ko apni private copy
+    return (it.message?.flags ?? 0) & 64 ? updateMessage(m) : privateMessage(m);
+  }
   if (id === "sr:pick" || id === "mu:pick") {
     const card = await openHit(env.DB, it.data?.values?.[0] ?? "");
     return card ? privateMessage(card) : privateReply("That isn't on L4Packs anymore.");

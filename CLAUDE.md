@@ -847,14 +847,23 @@
   - ⚠️ Worker size is 2.87 MB gzip, the free limit is 3 MB.
   - Done on live (25 Dec): Message Content Intent ON, panels updated (guide posts open), spam guard ON and connected, music id
     106 fixed, "Check again" pressed (#audio-search locked, checked via the API). Not tested yet with a non-staff account.
-- **25 Dec: Join to Create voice built (NOT committed, NOT deployed; no migration).** Same gateway, no Workers Paid.
+- **25 Dec: Join to Create voice LIVE (`c733bdb`, deployed 04:56 UTC; channel made, switch ON).** Same gateway, no Workers Paid.
   - New voice channel "Join to Create" (`voiceCreate`), switch `voiceRooms` ("Voice rooms" panel). Joining it makes "<name>'s room",
     moves the member in, deletes the room when empty. The owner can rename it, set a limit and disconnect people.
   - Rooms are kept in the object's storage; who is where comes from GUILD_CREATE (so a restarted object always logs in fresh).
     Max 25 rooms, one per member, 10 s cooldown. Tested in local workerd with a fake Discord only.
-  - After deploy: "Check again" (adds the channel) → switch Join to Create on → test in Discord.
-- **▶ NEXT:** Ravish tests the 5 fixes with a non-staff account → client reply. Deploy Join to Create. Then `l4` prefix / mention
-  search in #pack-search, then step 2 Team server, then Patreon (Phase 8).
+  - Tested on live as a plain member: room made, moved in, room deleted on leaving. Spam guard tested too: 4 same messages in #general → deleted, 10 min timeout, mod case, DM.
+    Suggestion, request and music search forms open for a plain member; #audio-search can't be typed in.
+- **25 Dec: typed `l4` search built (NOT committed, NOT deployed; no migration).** Only in #pack-search (#audio-search is locked).
+  - `l4 ada wong`, `L4: ...`, or a bot mention (user or the bot's own role) → public reply under the message (`typedQuery()` in
+    `search.ts`, `search()` in `gateway.ts`). Only `l4` → a hint. Anything else is ignored. Spam check runs first.
+  - No match for the whole text → `findByWords()`: every word in character + title, any order ("gojo jujutsu", "ada wong scenepack").
+  - Prev / Next on a public reply gives a private copy, so nobody changes someone else's result. Member text is escaped (`plain()`).
+  - Switch `textSearch` = "Typed search" panel in /admin/discord; it also updates the #pack-search panel text.
+  - Tested in local workerd with a fake Discord only. Worker size 2874 KiB gzip (limit 3072).
+  - After deploy: /admin/discord → "Search by typing l4" on → type `l4 <name>` in #pack-search.
+- **▶ NEXT:** deploy the `l4` search (switch on + test) → client reply. Then step 2 Team server
+  (server exists, bot added), then Patreon (Phase 8), then launch.
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 

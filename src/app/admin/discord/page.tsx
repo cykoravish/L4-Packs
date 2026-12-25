@@ -289,6 +289,17 @@ export default async function DiscordPage() {
           )}
 
           {st && (
+            <Panel title="Typed search" text="Members type l4 and a character or a title in #pack-search, or mention the bot. The bot replies with the packs and the links to the website.">
+              <DiscordSwitch name="textSearch" label="Search by typing l4" on={s.textSearch} disabled={!s.channels.packSearch} />
+              <p className={cn(small, "mt-1")}>
+                Example: l4 ada wong. Works only in #pack-search, other messages there are ignored. The Search packs button keeps working. Needs &quot;Message Content Intent&quot; in the Discord
+                Developer Portal.
+              </p>
+              {s.textSearch && o.gateway && <p className={cn("mt-2 text-[12.5px]", o.gateway.ok ? "text-accent-300" : "text-amber-200/90")}>{o.gateway.text}</p>}
+            </Panel>
+          )}
+
+          {st && (
             <Panel title="Protection" text="Discord's AutoMod, set up by the bot. Alerts go to #mod-log. Staff are never filtered.">
               <ul className="grid gap-1 text-[12.5px]">
                 {st.automod.map((r) => (

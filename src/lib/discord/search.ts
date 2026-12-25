@@ -1,5 +1,5 @@
 // Bot ka search (layout 3, client 22 Dec): #pack-search aur #audio-search ka "Search" button → form → results.
-// Gateway aane ke baad "l4 <naam>" / @L4Packs bhi isi se jawab dega. Seedha D1 se (worker.ts, Next ke bina).
+// #pack-search mein "l4 <naam>" / @L4Packs <naam> (gateway.ts) bhi isi se. Seedha D1 se (worker.ts, Next ke bina).
 // Sab downloads website pe hote hain (client): bot sirf details + website ke buttons deta hai.
 // Sirf wahi dikhta hai jo site pe hai: published title, approve ho chuka, kam se kam ek published pack.
 
@@ -58,6 +58,30 @@ export async function findCharacters(db: Db, q: string, limit: number) {
     .bind(q, limit)
     .all<CharHit>();
   return results;
+}
+
+/** "gojo jujutsu kaisen", "ada wong scenepacks": in shabdon ka naam se lena-dena nahi */
+const FILLER = /^(packs?|scene ?packs?|clips?|clippacks?|from|the|of)$/;
+
+/** Poora text kahin na mile tab: har shabd character + title ke naam mein kahin ho, kisi bhi order mein */
+async function findByWords(db: Db, q: string) {
+  const words = [...new Set(q.split(/\s+/).filter((w) => w && !FILLER.test(w)))].slice(0, 5);
+  // Ek hi shabd aur wahi poora text: abhi dhoondh chuke
+  if (!words.length || words[0] === q) return { chars: [], titles: [] };
+  const all = (column: string) => words.map((_, i) => `instr(lower(${column}), ?${i + 1}) > 0`).join(" AND ");
+  const [chars, titles] = await db.batch([
+    db
+      .prepare(
+        `SELECT ch.id, ch.name, s.title, s.slug FROM characters ch JOIN sources s ON s.id = ch.source_id
+         WHERE ${LISTED} AND ${all("ch.name || ' ' || s.title")}
+           AND (${words.map((_, i) => `instr(lower(ch.name), ?${i + 1}) > 0`).join(" OR ")})
+           AND EXISTS (SELECT 1 FROM packs p WHERE p.character_id = ch.id AND ${LIVE_PACK})
+         ORDER BY ch.name LIMIT 25`,
+      )
+      .bind(...words),
+    db.prepare(`SELECT s.id, s.slug, s.title, s.year, c.label AS category FROM sources s JOIN categories c ON c.id = s.category_id WHERE ${LISTED} AND ${all("s.title")} ORDER BY s.title LIMIT 25`).bind(...words),
+  ]);
+  return { chars: chars.results as CharHit[], titles: titles.results as TitleHit[] };
 }
 
 type PackLine = { id: number; type: string; spType: string | null; custom: string | null; quality: string; fps: number | null; season: string | null; size: number | null; clips: number; character: string | null };
@@ -138,6 +162,9 @@ export async function characterCard(db: Db, id: number): Promise<Message | null>
   };
 }
 
+/** Member ka likha text embed mein: markdown band, warna "l4 [Free Nitro](link)" bot ke naam se link bana deta */
+const plain = (s: string) => s.replace(/[\\`*_~|<>[\]()#]/g, "\\$&");
+
 function nothingFound(text: string, kind: "packs" | "music"): Message {
   // Packs na mile: yahin Discord mein request ka form. Music ke liye request nahi hoti, sirf site
   const packs = kind === "packs";
@@ -145,7 +172,7 @@ function nothingFound(text: string, kind: "packs" | "music"): Message {
     embeds: [
       {
         color: 0x2b2d31,
-        description: packs ? `Nothing found for **${cut(text, 80)}** yet.\nRequest it and get a DM when it drops.` : `No track called **${cut(text, 80)}** in the L4Packs library yet.`,
+        description: packs ? `Nothing found for **${plain(cut(text, 80))}** yet.\nRequest it and get a DM when it drops.` : `No track called **${plain(cut(text, 80))}** in the L4Packs library yet.`,
       },
     ],
     components: buttons(
@@ -192,6 +219,23 @@ function pager(prefix: "sr" | "mu", q: string, page: number, total: number) {
   );
 }
 
+/**
+ * "l4 ada wong", "L4: ada wong", "@L4Packs ada wong" → "ada wong". Khaali string = sirf "l4" / mention likha. null = humse baat nahi.
+ * `ids`: bot ka user + uska apna role (Discord "@L4Packs" pe dono dikhata hai, log koi bhi chun lete hain).
+ */
+export function typedQuery(content: string, ids: { user: string; role?: string | null }): string | null {
+  const text = content.replace(/\s+/g, " ").trim();
+  const prefix = text.match(/^l4(?:[\s:,]+(.*))?$/i);
+  if (prefix) return (prefix[1] ?? "").trim().slice(0, QUERY_MAX);
+  const mentions = [`<@${ids.user}>`, `<@!${ids.user}>`, ...(ids.role ? [`<@&${ids.role}>`] : [])];
+  if (!mentions.some((m) => text.includes(m))) return null;
+  const rest = mentions.reduce((t, m) => t.replaceAll(m, " "), text).replace(/\s+/g, " ").trim();
+  // "@L4Packs l4 gojo" bhi chale
+  return rest.replace(/^l4(?:[\s:,]+|$)/i, "").slice(0, QUERY_MAX);
+}
+
+export const searchHint: Message = { embeds: [{ color: LIME, description: "Type `l4` and a character or a title, like `l4 ada wong`." }] };
+
 type Hit = { value: string; label: string; line: string };
 
 /**
@@ -202,7 +246,8 @@ export async function packSearch(db: Db, raw: unknown, page = 0): Promise<Messag
   const text = typeof raw === "string" ? raw.trim().slice(0, QUERY_MAX) : "";
   const q = clean(text);
   if (!q) return nothingFound(text || "that", "packs");
-  const [chars, titles] = await Promise.all([findCharacters(db, q, 25), findTitles(db, q, 25)]);
+  let [chars, titles] = await Promise.all([findCharacters(db, q, 25), findTitles(db, q, 25)]);
+  if (!chars.length && !titles.length) ({ chars, titles } = await findByWords(db, q));
   if (page === 0) {
     const exactTitle = titles.find((t) => t.title.toLowerCase() === q);
     const exactChar = chars.filter((c) => c.name.toLowerCase() === q);
@@ -215,7 +260,7 @@ export async function packSearch(db: Db, raw: unknown, page = 0): Promise<Messag
     ...titles.map((t) => ({ value: `s:${t.id}`, label: cut(`${t.title} (${t.category})`), line: `[${t.title}](${sourceUrl(t.slug)}) · ${t.category}${t.year ? ` · ${t.year}` : ""}` })),
   ];
   if (!hits.length) return nothingFound(text, "packs");
-  return resultList("sr", text, hits, page, `Results for "${cut(text, 60)}"`, linkButton("Search on L4Packs", `${SITE}/search?q=${encodeURIComponent(text)}`));
+  return resultList("sr", text, hits, page, `Results for "${plain(cut(text, 60))}"`, linkButton("Search on L4Packs", `${SITE}/search?q=${encodeURIComponent(text)}`));
 }
 
 function resultList(prefix: "sr" | "mu", text: string, hits: Hit[], rawPage: number, title: string, more: Record<string, unknown>): Message {
@@ -290,5 +335,5 @@ export async function musicSearch(db: Db, raw: unknown, page = 0): Promise<Messa
     label: cut(r.artist ? `${r.title} · ${r.artist}` : r.title),
     line: `[${r.title}](${musicUrl(r.title)})${r.artist ? ` · ${r.artist}` : ""}${r.seconds ? ` · ${length(r.seconds)}` : ""}${r.size ? ` · ${formatSize(r.size)}` : ""}`,
   }));
-  return resultList("mu", text, hits, page, `Music: "${cut(text, 60)}"`, linkButton("All music", `${SITE}/music`));
+  return resultList("mu", text, hits, page, `Music: "${plain(cut(text, 60))}"`, linkButton("All music", `${SITE}/music`));
 }
