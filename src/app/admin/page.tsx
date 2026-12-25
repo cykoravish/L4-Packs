@@ -14,6 +14,8 @@ import { uploadTotals } from "@/db/queries/packs";
 import { waitingTitles } from "@/db/queries/sources";
 import { getCreatorStats, listItemStats, STATS_PAGE } from "@/db/queries/stats";
 import { storageUsage } from "@/db/queries/uploads";
+import { teamInvite } from "@/db/queries/team";
+import { TeamJoinCard } from "@/components/site/team-join";
 import { canUploadAny } from "@/lib/admin-nav";
 import { requireAdmin } from "@/lib/guard";
 import { can, isOwner, permissionLabels, type Permission } from "@/lib/permissions";
@@ -35,7 +37,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
   if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
-  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare, backup, patreon] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare, backup, patreon, team] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
@@ -51,6 +53,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
     owner ? readCloudflareReport() : null,
     owner ? backupHealth().catch(() => null) : null,
     owner ? premiumProblem().catch(() => null) : null,
+    owner ? null : teamInvite(actor),
   ]);
   // Cloudflare ki free had ke paas (80%+) ya pichle 7 din mein CPU had se 1% se zyada pages fail
   const cfLimits = cloudflare?.ok ? cloudflare.report.usage.meters.filter((m) => m.level !== "ok") : [];
@@ -62,6 +65,8 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
         title={`Hi, ${actor.name}`}
         text={owner ? "Here is what is happening on L4Packs." : "This is your part of the L4 admin panel."}
       />
+
+      {team?.can && !team.here && <TeamJoinCard state={team} back="/admin" className="mt-6" />}
 
       {storage && storage.used >= storage.total * WARN_AT && (
         <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
@@ -194,10 +199,11 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
 }
 
 async function MyAnalytics({ actor, page, seesUsers }: { actor: Awaited<ReturnType<typeof requireAdmin>>; page: number; seesUsers: boolean }) {
-  const [stats, { items, total }, members] = await Promise.all([getCreatorStats(actor.id), listItemStats(actor.id, page), seesUsers ? latestMembers() : null]);
+  const [stats, { items, total }, members, team] = await Promise.all([getCreatorStats(actor.id), listItemStats(actor.id, page), seesUsers ? latestMembers() : null, teamInvite(actor)]);
   return (
     <>
       <AdminHeading title="My analytics" text={`Hi, ${actor.name}. How your uploads are doing: views, downloads and valid downloads, by day and by month.`} />
+      {team.can && !team.here && <TeamJoinCard state={team} back="/admin" className="mt-6" />}
       <div className="mt-6">
         <CreatorStatsView
           stats={stats}

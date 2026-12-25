@@ -82,15 +82,17 @@ export function queueRequestDms(db: D1Database, r: RequestInfo, status: RequestS
 
 /* ---------------- Creator + moderator applications ---------------- */
 
-export function queueApplicationDm(db: D1Database, a: { id: number; userId: string; kindLabel: string; moderator: boolean }, decision: { approved: true } | { approved: false; reason: string; reapplyDays: number }) {
+export function queueApplicationDm(db: D1Database, a: { id: number; userId: string; kindLabel: string; moderator: boolean; team?: boolean }, decision: { approved: true } | { approved: false; reason: string; reapplyDays: number }) {
   const again = decision.approved ? "" : `**Why:** ${decision.reason}\n\nYou can apply again in ${decision.reapplyDays} days.`;
+  // Team server pe access chalu ho tabhi uska zikr
+  const team = a.team ? " You can join the private L4 team server from there too." : "";
   // Moderator ka alag text (pehle inhe bhi "creator" likha jaata tha). Reject pe link nahi: form Discord ke #apply mein hai
   const body = a.moderator
     ? decision.approved
-      ? msg("You're an L4 moderator now", "Your moderator application was approved. Welcome to the staff! Your role and permissions on the L4Packs server update by themselves in a few minutes.", ["Open the staff panel", `${SITE}/admin`])
+      ? msg("You're an L4 moderator now", "Your moderator application was approved. Welcome to the staff! Your role and permissions on the L4Packs server update by themselves in a few minutes." + team, ["Open the staff panel", `${SITE}/admin`])
       : msg("About your moderator application", `Your moderator application wasn't approved this time.\n\n${again}`, null)
     : decision.approved
-    ? msg("You're an L4 creator now", `Your application for **${a.kindLabel}** was approved. Upload from the creator panel on the website.`, ["Open the creator panel", `${SITE}/admin`])
+    ? msg("You're an L4 creator now", `Your application for **${a.kindLabel}** was approved. Upload from the creator panel on the website.${team}`, ["Open the creator panel", `${SITE}/admin`])
     : msg(
         "About your creator application",
         `Your application for **${a.kindLabel}** wasn't approved this time.\n\n${again}`,

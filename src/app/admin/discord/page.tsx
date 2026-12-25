@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Check, CircleAlert, ExternalLink } from "lucide-react";
 import { AdminHeading, Panel } from "@/components/admin/admin-bits";
+import { DiscordTabs } from "@/components/admin/discord-tabs";
 import { DiscordAction, DiscordSwitch, RulesEditor, ServerPicker, StaffLogSwitch } from "@/components/admin/discord-controls";
 import { AdminLink } from "@/components/admin/admin-link";
 import { LAYOUT, type RoleKind } from "@/lib/discord/blueprint";
@@ -76,6 +77,7 @@ export default async function DiscordPage() {
   return (
     <>
       <AdminHeading title="Discord" text="The L4Packs bot and how the public server is set up. Members' downloads always happen on the website." />
+      <DiscordTabs active="public" />
 
       {!o.ready && <p className={cn(note, "mt-6")}>Not connected: the DISCORD_BOT_TOKEN secret is missing.</p>}
       {o.error && <p className={cn(note, "mt-6")}>{o.error}</p>}

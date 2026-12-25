@@ -30,10 +30,10 @@ import { invalid } from "../action-error";
 import { SITE } from "./links";
 import { staffRoleIds, type DiscordSettings, type MessageRef } from "./settings";
 
-type Overwrite = { id: string; type: 0 | 1; allow: string; deny: string };
+export type Overwrite = { id: string; type: 0 | 1; allow: string; deny: string };
 
 /** Discord pe pehle se wahi permissions? (order se farak nahi) */
-const sameOverwrites = (a: Overwrite[] = [], b: Overwrite[]) => {
+export const sameOverwrites = (a: Overwrite[] = [], b: Overwrite[]) => {
   const key = (o: Overwrite) => `${o.id}:${o.type}:${o.allow}:${o.deny}`;
   const x = a.map(key).sort().join("|"), y = b.map(key).sort().join("|");
   return x === y;
@@ -60,7 +60,7 @@ export class Budget {
   }
 }
 
-const BOT_IN_CHANNEL = bits(
+export const BOT_IN_CHANNEL = bits(
   P.VIEW_CHANNEL,
   P.SEND_MESSAGES,
   P.EMBED_LINKS,
@@ -73,7 +73,7 @@ const BOT_IN_CHANNEL = bits(
   P.SEND_IN_THREADS,
 );
 const typeOf: Record<ChannelKind, number> = { category: CHANNEL_CATEGORY, text: CHANNEL_TEXT, forum: CHANNEL_FORUM, voice: CHANNEL_VOICE };
-const NO_CHAT = bits(P.SEND_MESSAGES, P.CREATE_PUBLIC_THREADS, P.CREATE_PRIVATE_THREADS, P.SEND_IN_THREADS);
+export const NO_CHAT = bits(P.SEND_MESSAGES, P.CREATE_PUBLIC_THREADS, P.CREATE_PRIVATE_THREADS, P.SEND_IN_THREADS);
 const NO_THREADS = bits(P.CREATE_PUBLIC_THREADS, P.CREATE_PRIVATE_THREADS);
 
 /**

@@ -19,6 +19,7 @@ import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
 import { rowTitle } from "./pack-bits";
 import { PatreonPanel, PatreonResult, usePremiumState } from "./premium-join";
+import { TeamJoinCard } from "./team-join";
 import { ToolbarSearch } from "./toolbar";
 
 /**
@@ -328,7 +329,7 @@ export function SubscriptionView() {
     <div className="space-y-5">
       <PageTitle title="Subscription" text="Your plan, your limits and your Patreon." />
       <PatreonResult />
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className={cn("grid gap-4", !m.owner && !premium && "xl:grid-cols-2")}>
         {m.owner || premium ? (
           <Panel title={m.owner ? "Current plan: Owner" : "Current plan: L4 Premium"} text={m.owner ? "As the owner you have no limit and no wait." : "Thanks for supporting L4Packs."}>
             <ul className="space-y-2">
@@ -508,6 +509,8 @@ export function SettingsView() {
         </div>
         {joinOffered && <DiscordServer />}
       </Panel>
+
+      <TeamJoinCard back="/account/settings" />
 
       <Panel title="Notifications" text="What the L4 bot tells you about.">
         <DiscordDms />

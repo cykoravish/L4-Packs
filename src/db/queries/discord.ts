@@ -10,6 +10,7 @@ import { forumStats } from "@/lib/discord/forum";
 import { panelChannel, panelMessage, priorityGuide, requestGuide, retiredPanels, suggestGuide, type ChannelPanel, type ForumGuide } from "@/lib/discord/panels";
 import { getGuild, listBotGuilds, postPanel, registerCommands, removeOldItems, serverStatus, setBotAvatar, setServerIcon, setupAutoMod, setupOnboarding, setupServer } from "@/lib/discord/setup";
 import { announceNewTitles, processSyncQueue, runDiscordJobs, skipListedAudios, skipListedTitles } from "@/lib/discord/sync";
+import { moveCursor, readTeam } from "@/lib/discord/team";
 import { getDb } from "../d1";
 import { auditAfterChange, lastAuditId, listAuditAfter } from "./audit";
 
@@ -50,7 +51,7 @@ const ownerOnly = (actor: Actor) => {
 };
 
 /** Discord ke error → owner ke liye seedhi line (asli wajah log mein) */
-function friendly(e: unknown): never {
+export function discordFriendly(e: unknown): never {
   if (e instanceof ActionError) throw e;
   if (e instanceof DiscordError) {
     console.error("[discord]", e.status, e.code, e.message);
@@ -62,6 +63,8 @@ function friendly(e: unknown): never {
   }
   throw e;
 }
+
+const friendly = discordFriendly;
 
 async function setupEnv() {
   const env = await getEnv();
@@ -84,7 +87,7 @@ export type DiscordOverview = Awaited<ReturnType<typeof getDiscordOverview>>;
  */
 const GUILD_TTL = 60_000;
 let guildCache: { at: number; list: { id: string; name: string }[] } | null = null;
-async function guildList() {
+export async function guildList() {
   if (guildCache && Date.now() - guildCache.at < GUILD_TTL) return guildCache.list;
   const list = (await listBotGuilds(await getEnv())).map((g) => ({ id: g.id, name: g.name }));
   guildCache = { at: Date.now(), list };
@@ -124,7 +127,8 @@ export async function getDiscordOverview() {
   const gone = status instanceof DiscordError && (status.status === 403 || status.status === 404);
   if (status instanceof Error && !gone) console.error("[discord] status", status);
   const error = gone ? "The bot is no longer on the chosen server." : status instanceof Error || !guilds ? "Couldn't reach Discord. Refresh in a minute." : null;
-  const list = guilds ?? (settings.guildId ? [{ id: settings.guildId, name: settings.guildName ?? "Current server" }] : []);
+  const team = (await readTeam(await getDb())).guildId;
+  const list = guilds?.filter((g) => g.id !== team) ?? (settings.guildId ? [{ id: settings.guildId, name: settings.guildName ?? "Current server" }] : []);
   return { ...base, guilds: list, status: status instanceof Error ? null : status, error };
 }
 
@@ -133,6 +137,7 @@ export async function chooseServer(actor: Actor, guildId: string) {
   ownerOnly(actor);
   const env = await setupEnv();
   if (!/^\d{15,22}$/.test(guildId)) throw new ActionError("invalid", "Choose a server.");
+  if ((await readTeam(await getDb())).guildId === guildId) throw new ActionError("invalid", "That is the private team server. The public server has to be a different one.");
   // Ek server ki details (poori list wala route Discord jaldi rate-limit karta hai). Bot wahan nahi = 403 / 404
   const g = await getGuild(env, guildId).catch((e) => {
     if (e instanceof DiscordError && (e.status === 403 || e.status === 404)) throw new ActionError("invalid", "The bot isn't on that server. Add it first.");
@@ -295,6 +300,42 @@ const PER_RUN = 10;
  * Cursor sirf aage badhta hai (json_set + "<"), do saath chalein toh bhi ek record do baar nahi jaata.
  */
 export async function forwardStaffLog() {
+  await publicLog();
+  await teamActivityLog();
+}
+
+type LogItem = Awaited<ReturnType<typeof listAuditAfter>>[number];
+const logMessage = (items: LogItem[]) => ({
+  embeds: [
+    {
+      color: 0x2b2d31,
+      description: items
+        .map((i) => {
+          const target = i.target ? (i.targetHref ? ` [${i.target}](${SITE}${i.targetHref})` : ` ${i.target}`) : "";
+          return `**${i.actor}** ${i.text}${target}${i.note ? `\n-# ${i.note.slice(0, 200)}` : ""}`;
+        })
+        .join("\n")
+        .slice(0, 4000),
+      footer: { text: "L4Packs admin panel" },
+      timestamp: items[items.length - 1].at,
+    },
+  ],
+  allowed_mentions: { parse: [] },
+});
+
+/** Team server ka #activity-logs (sirf management dekhti hai): wahi audit log, apna cursor */
+async function teamActivityLog() {
+  const env = await getEnv();
+  const db = await getDb();
+  const t = await readTeam(db);
+  const channel = t.channels["activity-logs"];
+  if (!t.posts || !channel || !botReady(env)) return;
+  const items = await listAuditAfter(t.auditCursor, PER_RUN);
+  if (!items.length || !(await moveCursor(db, "auditCursor", t.auditCursor, items[items.length - 1].id))) return;
+  await discordApi(env, "POST", `/channels/${channel}/messages`, logMessage(items)).catch((e) => console.error("[discord] activity log", e instanceof DiscordError ? `${e.status} ${e.message}` : e));
+}
+
+async function publicLog() {
   const env = await getEnv();
   const s = await getDiscordSettings();
   if (!s.staffLog || !s.channels.staffLog || !botReady(env)) return;
@@ -307,15 +348,7 @@ export async function forwardStaffLog() {
     .bind(last, s.logCursor)
     .run();
   if (!moved.meta.changes) return; // koi aur bhej raha hai
-  const lines = items.map((i) => {
-    const target = i.target ? (i.targetHref ? ` [${i.target}](${SITE}${i.targetHref})` : ` ${i.target}`) : "";
-    return `**${i.actor}** ${i.text}${target}${i.note ? `\n-# ${i.note.slice(0, 200)}` : ""}`;
-  });
-  await discordApi(env, "POST", `/channels/${s.channels.staffLog}/messages`, {
-      embeds: [{ color: 0x2b2d31, description: lines.join("\n").slice(0, 4000), footer: { text: "L4Packs admin panel" }, timestamp: items[items.length - 1].at }],
-      allowed_mentions: { parse: [] },
-    })
-    .catch((e) => console.error("[discord] staff log", e instanceof DiscordError ? `${e.status} ${e.message}` : e));
+  await discordApi(env, "POST", `/channels/${s.channels.staffLog}/messages`, logMessage(items)).catch((e) => console.error("[discord] staff log", e instanceof DiscordError ? `${e.status} ${e.message}` : e));
 }
 
 

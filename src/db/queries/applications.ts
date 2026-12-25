@@ -8,6 +8,7 @@ import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { queueSync } from "@/lib/discord/sync";
 import { queueApplicationDm } from "@/lib/discord/notify";
+import { readTeam, teamReady } from "@/lib/discord/team";
 import { invalid, text } from "./clean";
 
 // Creator applications (Phase 3). Site se koi bhi logged-in user bhejta hai, sirf owner dekhta / decide karta hai.
@@ -169,6 +170,7 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
   if (app.user.status === "banned") throw invalid("This account is banned. Unban it first.");
 
   const db = await getDb();
+  const team = teamReady(await readTeam(db));
   // DB ki asli value: neeche UPDATE isi se match karta hai (beech mein kisi ne badla toh kuch nahi hota)
   const raw = await db.prepare("SELECT role, permissions FROM users WHERE id = ?1").bind(app.user.id).first<{ role: string; permissions: string }>();
   if (!raw) throw invalid("User not found.");
@@ -200,7 +202,7 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
     // Discord pe Creator role (D2)
     queueSync(db, app.user.id),
     // Discord DM (D4)
-    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel, moderator: app.kind === "moderator" }, { approved: true }),
+    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel, moderator: app.kind === "moderator", team }, { approved: true }),
   ]);
   if (user.meta.changes !== 1 || application.meta.changes !== 1) throw invalid("Their account changed meanwhile. Reload the page and try again.");
   return { name: app.user.name, role };

@@ -854,16 +854,16 @@
     Max 25 rooms, one per member, 10 s cooldown. Tested in local workerd with a fake Discord only.
   - Tested on live as a plain member: room made, moved in, room deleted on leaving. Spam guard tested too: 4 same messages in #general → deleted, 10 min timeout, mod case, DM.
     Suggestion, request and music search forms open for a plain member; #audio-search can't be typed in.
-- **25 Dec: typed `l4` search built (NOT committed, NOT deployed; no migration).** Only in #pack-search (#audio-search is locked).
+- **25 Dec: typed `l4` search LIVE (switch ON, panels updated, tested in #pack-search).** Only in #pack-search (#audio-search is locked).
   - `l4 ada wong`, `L4: ...`, or a bot mention (user or the bot's own role) → public reply under the message (`typedQuery()` in
     `search.ts`, `search()` in `gateway.ts`). Only `l4` → a hint. Anything else is ignored. Spam check runs first.
   - No match for the whole text → `findByWords()`: every word in character + title, any order ("gojo jujutsu", "ada wong scenepack").
   - Prev / Next on a public reply gives a private copy, so nobody changes someone else's result. Member text is escaped (`plain()`).
   - Switch `textSearch` = "Typed search" panel in /admin/discord; it also updates the #pack-search panel text.
   - Tested in local workerd with a fake Discord only. Worker size 2874 KiB gzip (limit 3072).
-  - After deploy: /admin/discord → "Search by typing l4" on → type `l4 <name>` in #pack-search.
-- **25 Dec: Phase 8 Premium (Patreon) + D6 + account delete built (NOT deployed). ⚠️ Migration `0031_premium.sql` only on
-  local D1 → `npm run db:migrate:remote`, then `npm run deploy`.** Ravish's order: small work first, one deploy, Team server after.
+  - Gotcha: a running Durable Object kept the old code for 5 min after a deploy (Cloudflare default). `wrangler.jsonc` now has
+    `code_update_strategy: immediate` (works from the next deploy). `wrangler tail` shows which version the object runs.
+- **25 Dec: Phase 8 Premium (Patreon) + D6 + account delete LIVE (`3acabc4`, migration 0031 applied on live).** Ravish's order: small work first, one deploy, Team server after.
   - Rules `lib/premium-rules.ts` (`PREMIUM_SQL`, `hasPremium` = the one check: Patreon tier or given by the owner; settings key
     `premium`). Everything Patreon: `lib/patreon.ts` (no next imports). Routes: `/api/patreon/[step]`.
   - Owner connects his page once (`/admin/premium`): tokens encrypted in settings key `patreon`, tiers read, webhook made by API.
@@ -876,8 +876,23 @@
   - Policies now say Patreon (Razorpay text removed). Fake email toggles + billing panel removed.
   - Secrets needed: `PATREON_CLIENT_ID`, `PATREON_CLIENT_SECRET` (client's Patreon app, API v2, redirect
     `https://l4packs.com/api/patreon/callback`). Until then the site says "Launching soon". **Never tested against the real Patreon.**
-- **▶ NEXT:** deploy (0031 + `l4` search) → switch on + test typed search, "Update all panels" → client reply (ask for the Patreon
-  app). Then step 2 Team server (server exists, bot added), then launch.
+- **25 Dec: private Team server built. ⚠️ Migration `0032_discord_team.sql` only on local D1 →
+  `npm run db:migrate:remote`, then `npm run deploy`.** Client update for the earlier batch was sent the same day.
+  - Server "L4Packs Team" (id 1585297681868132565), bot is on it with every permission it needs there. Code `lib/discord/team.ts`,
+    queries `db/queries/team.ts`, page `/admin/discord/team` (tabs on both Discord pages), settings key `discord-team`.
+  - @everyone sees nothing. 9 working roles + 10 category labels (labels open no channel) come only from the website
+    (`teamKeys()`), 3 management roles by hand. 5 categories, 16 channels. Setup takes 2 clicks (42 calls per click).
+  - Same queue as the public server (`applyBoth`: team first, separate from public errors). Access lost = roles gone; the
+    "Also remove people" switch (off) kicks too. The cron compares the member list every 10 min (`reconcileTeam`).
+  - Join = button in Account → Settings or the creator panel (`TeamJoinCard`) → consent saved for 15 min → Discord login.
+  - Bot posts (`posts` switch): #applications, #upload-confirmations, #activity-logs, #bot-logs.
+  - Our defaults (client not asked): owners get "Staff" there; logs + applications = management only; pay channels = Paid
+    Creators + management; kick off.
+  - Tested with a fake Discord (62 checks) + screenshots. Not tested: real setup, a real join.
+  - `wrangler.jsonc` now has `code_update_strategy: immediate` for the gateway object.
+  - After deploy: /admin/discord/team → choose the server → Set up (2x) → Post the guide messages → access ON → posts ON →
+    delete the default #general / General (open to everyone, ask first).
+- **▶ NEXT:** deploy + live setup of the Team server, the Patreon app from the client, then launch (Phase 9).
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 

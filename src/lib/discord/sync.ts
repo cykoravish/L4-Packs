@@ -20,6 +20,7 @@ import { syncRequestForum } from "./forum";
 import { brand } from "./brand";
 import { refreshTrapExemptions } from "./setup";
 import { PREMIUM_SQL } from "../premium-rules";
+import { joinTeam, postTeamFeeds, readTeam, reconcileTeam, syncTeamMember, teamKeys, teamLog, teamReady, type TeamOutcome, type TeamSettings } from "./team";
 
 export type SyncEnv = DiscordEnv & { DB: D1Database };
 
@@ -48,11 +49,13 @@ export const queueSync = (db: D1Database, userId: string) =>
     )
     .bind(userId);
 
-type UserRow = { id: string; name: string; role: string; permissions: string; status: string; suspendedUntil: string | null; title: string; plan: string; premium: number; discordId: string | null };
+type UserRow = { id: string; name: string; role: string; permissions: string; status: string; suspendedUntil: string | null; title: string; plan: string; premium: number; discordId: string | null; team: "in" | "away" | null; teamAsked: number };
 
 const USER_SQL = `SELECT u.id, u.name, u.role, u.permissions, u.status, u.suspended_until AS suspendedUntil, u.discord_title AS title, u.creator_plan AS plan, ${PREMIUM_SQL("u.id")} AS premium,
-    a.account_id AS discordId
-  FROM users u LEFT JOIN accounts a ON a.user_id = u.id AND a.provider_id = 'discord'`;
+    a.account_id AS discordId, dm.team, coalesce(dm.team_asked_at > datetime('now', '-15 minutes'), 0) AS teamAsked
+  FROM users u LEFT JOIN accounts a ON a.user_id = u.id AND a.provider_id = 'discord' LEFT JOIN discord_members dm ON dm.user_id = u.id`;
+
+const teamPerson = (u: UserRow) => ({ ...toAccess(u), title: u.title, plan: u.plan });
 
 function wantedFor(u: UserRow, s: DiscordSettings) {
   const keys = wantedKeys({ ...toAccess(u), title: u.title, plan: u.plan, premium: u.premium === 1 });
@@ -61,22 +64,54 @@ function wantedFor(u: UserRow, s: DiscordSettings) {
   return { keys: keys.filter((k) => roleIdFor(k, s)), ids };
 }
 
-type Outcome = { state: "done"; keys: WantedKey[] } | { state: "away" };
+type Outcome = ({ state: "done"; keys: WantedKey[] } | { state: "away" }) & { calls: number; team?: TeamOutcome };
+
+/** Team server ho gaya par public pe gadbad: team ki log lines saath mein */
+class HalfDone extends Error {
+  constructor(
+    message: string,
+    readonly notes: string[],
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Ek member, dono server. Team server tabhi dekho jab access hai (ya tha): aam member pe extra call nahi.
+ * Team pehle, aur public se alag: public pe role order galat ho tab bhi private server ka access turant hatna chahiye.
+ */
+async function applyBoth(env: SyncEnv, s: DiscordSettings, t: TeamSettings, u: UserRow): Promise<Outcome> {
+  if (!u.discordId || !teamReady(t) || !(u.team === "in" || teamKeys(teamPerson(u)).length)) return applyRoles(env, s, u);
+  let team: TeamOutcome | null = null;
+  let problem = "";
+  try {
+    team = await syncTeamMember(env, t, { ...teamPerson(u), name: u.name, discordId: u.discordId });
+  } catch (e) {
+    problem = `Team server: ${errorText(e)}`;
+  }
+  try {
+    const out = await applyRoles(env, s, u);
+    if (team) return { ...out, calls: out.calls + team.calls, team };
+  } catch (e) {
+    problem = [problem, errorText(e)].filter(Boolean).join(" · ").slice(0, 300);
+  }
+  throw new HalfDone(problem, team?.notes ?? []);
+}
 
 /** Ek member: Discord se uske roles padho, hamare wale theek karo. 404 = server mein nahi */
 async function applyRoles(env: SyncEnv, s: DiscordSettings, u: UserRow): Promise<Outcome> {
-  if (!u.discordId) return { state: "away" };
+  if (!u.discordId) return { state: "away", calls: 0 };
   const { keys, ids } = wantedFor(u, s);
   let member: { roles: string[] };
   try {
     member = await discordApi<{ roles: string[] }>(env, "GET", `/guilds/${s.guildId}/members/${u.discordId}`);
   } catch (e) {
-    if (e instanceof DiscordError && e.status === 404) return { state: "away" };
+    if (e instanceof DiscordError && e.status === 404) return { state: "away", calls: 1 };
     throw e;
   }
   const next = nextRoles(member.roles, ids, managedRoleIds(s));
   if (next) await discordApi(env, "PATCH", `/guilds/${s.guildId}/members/${u.discordId}`, { roles: next }, "L4Packs: roles from the website");
-  return { state: "done", keys };
+  return { state: "done", keys, calls: next ? 2 : 1 };
 }
 
 const errorText = (e: unknown) => {
@@ -105,10 +140,12 @@ async function saveOutcome(db: D1Database, userId: string, claim: string, attemp
   await db
     .prepare(
       `UPDATE discord_members SET sync = ?3, attempts = 0, error = NULL, roles = ?4, synced_at = CASE WHEN ?3 = 'done' THEN CURRENT_TIMESTAMP ELSE synced_at END,
+              -- Team server mein kabhi tha hi nahi toh NULL rehta hai ('away' = tha, ab nahi)
+              team = CASE WHEN ?5 = 'away' AND team IS NULL THEN NULL ELSE coalesce(?5, team) END, team_roles = coalesce(?6, team_roles),
               claim = NULL, updated_at = CURRENT_TIMESTAMP
        WHERE user_id = ?1 AND claim = ?2`,
     )
-    .bind(userId, claim, r.state, JSON.stringify(r.state === "done" ? r.keys : []))
+    .bind(userId, claim, r.state, JSON.stringify(r.state === "done" ? r.keys : []), r.team?.team ?? null, r.team ? JSON.stringify(r.team.keys) : null)
     .run();
 }
 
@@ -148,20 +185,34 @@ export async function processSyncQueue(env: SyncEnv, s: DiscordSettings, { limit
     .all<UserRow>();
   const byId = new Map(users.results.map((u) => [u.id, u]));
   const count = { done: 0, away: 0, errors: 0 };
+  const t = await readTeam(db);
+  const notes: string[] = [];
+  // Team wale member 2 ki jagah 5 calls tak le sakte hain: hissa khatam toh baaki agle run mein
+  let calls = rows.length * 2;
   for (const r of rows) {
+    if (calls <= 0) {
+      await db.prepare("UPDATE discord_members SET claim = NULL, next_try = CURRENT_TIMESTAMP WHERE user_id = ?1 AND claim = ?2").bind(r.id, claim).run();
+      continue;
+    }
     const u = byId.get(r.id);
     let out: Outcome | { state: "error"; error: string };
     try {
-      out = u ? await applyRoles(env, s, u) : { state: "away" };
+      out = u ? await applyBoth(env, s, t, u) : { state: "away", calls: 0 };
+      calls -= out.calls;
+      notes.push(...(out.team?.notes ?? []));
     } catch (e) {
+      calls -= e instanceof HalfDone ? 5 : 2;
+      if (e instanceof HalfDone) notes.push(...e.notes);
       console.error("[discord] role sync", r.id, errorText(e));
       out = { state: "error", error: errorText(e) };
+      if (r.attempts + 1 >= MAX_TRIES) notes.push(`Couldn't update the roles of **${u?.name ?? r.id}** after ${MAX_TRIES} tries: ${errorText(e)}`);
     }
     await saveOutcome(db, r.id, claim, r.attempts, out);
     if (out.state === "done") count.done++;
     else if (out.state === "away") count.away++;
     else count.errors++;
   }
+  await teamLog(env, t, notes);
   return count;
 }
 
@@ -228,7 +279,9 @@ export async function queuePremiumRoles(db: D1Database) {
       `UPDATE discord_members SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP
        WHERE sync = 'done' AND user_id IN (
          SELECT m.user_id FROM discord_members m JOIN users u ON u.id = m.user_id
-         WHERE m.sync = 'done' AND (instr(m.roles, '"premium"') > 0) <> coalesce(${wants}, 0))`,
+         WHERE m.sync = 'done' AND ((instr(m.roles, '"premium"') > 0) <> coalesce(${wants}, 0)
+           -- Suspension ka waqt khatam: roles wapas
+           OR (m.roles = '[]' AND u.status = 'suspended' AND u.suspended_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))))`,
     )
     .run();
 }
@@ -243,7 +296,24 @@ export async function afterLogin(env: SyncEnv, userId: string, accessToken: stri
   const u = await env.DB.prepare(`${USER_SQL} WHERE u.id = ?1`).bind(userId).first<UserRow>();
   if (!u?.discordId) return;
 
-  if (s.autoJoin && accessToken) {
+  // "Join the team server" dabaya tha: is login se sirf wahi join (public server ki marzi alag tick hai)
+  const wantsTeam = u.teamAsked === 1 && accessToken;
+  if (wantsTeam) {
+    await env.DB.prepare("UPDATE discord_members SET team_asked_at = NULL WHERE user_id = ?1").bind(userId).run();
+    const t = await readTeam(env.DB);
+    if (teamReady(t) && teamKeys(teamPerson(u)).length) {
+      try {
+        const made = await joinTeam(env, t, { ...teamPerson(u), discordId: u.discordId }, accessToken);
+        await env.DB.prepare("UPDATE discord_members SET team = 'in', team_joined_at = coalesce(team_joined_at, CURRENT_TIMESTAMP) WHERE user_id = ?1").bind(userId).run();
+        if (made) await teamLog(env, t, [`**${u.name}** joined from the website.`]);
+      } catch (e) {
+        console.error("[discord] team join", errorText(e));
+        await teamLog(env, t, [`**${u.name}** couldn't join: ${errorText(e)}`]);
+      }
+    }
+  }
+
+  if (s.autoJoin && accessToken && !wantsTeam) {
     const { keys, ids } = wantedFor(u, s);
     try {
       const made = await discordApi<{ roles?: string[] } | undefined>(
@@ -430,6 +500,13 @@ export async function runDiscordJobs(
   if (!s.guildId || !botReady(env)) return { synced: 0, posted: 0, dms: 0, forum: 0 };
   // Sirf cron (1-2 calls): server ke naye members ke roles. Cron ki baaki ginti ek member kam (49 → 47)
   if (reconcile) await reconcileMembers(env, s);
+  // Team server: list milao (1-5 calls) + posts (0-2). Utne member is run mein kam
+  const team = await readTeam(env.DB);
+  if (reconcile && canSync(env, s) && teamReady(team)) {
+    await reconcileTeam(env, team, (r) => teamPerson(r as unknown as UserRow)).catch((e) => console.error("[discord] team list", errorText(e)));
+    members = Math.max(1, members - 3);
+  }
+  await postTeamFeeds(env, team).catch((e) => console.error("[discord] team posts", errorText(e)));
   // Ghante mein ek baar (cron, minute 0-9): trap rule ki exempt list naye channels / threads ke saath (2-3 calls,
   // isliye us run mein 2 member kam). Fail ho to agle ghante phir
   const hourly = reconcile && new Date().getUTCMinutes() < 10 && Boolean(s.channels.trap);

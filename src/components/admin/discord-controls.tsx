@@ -87,7 +87,7 @@ export function DiscordAction({
   );
 }
 
-export function ServerPicker({ guilds, current }: { guilds: { id: string; name: string }[]; current: string | null }) {
+export function ServerPicker({ guilds, current, action = pickServer }: { guilds: { id: string; name: string }[]; current: string | null; action?: (id: string) => Promise<ActionResult> }) {
   const [pick, setPick] = useState(current ?? guilds[0]?.id ?? "");
   const { state, run } = useRun();
   return (
@@ -100,7 +100,7 @@ export function ServerPicker({ guilds, current }: { guilds: { id: string; name: 
             </option>
           ))}
         </select>
-        <button type="button" disabled={!pick || pick === current || state.busy} onClick={() => run(() => pickServer(pick))} className={cn(primaryBtn, "h-10")}>
+        <button type="button" disabled={!pick || pick === current || state.busy} onClick={() => run(() => action(pick))} className={cn(primaryBtn, "h-10")}>
           {state.busy ? "Connecting…" : current ? "Switch server" : "Use this server"}
         </button>
       </div>
@@ -118,7 +118,8 @@ export const DiscordSwitch = ({ name, label, on, disabled }: { name: SwitchKey; 
   <SwitchRow label={label} on={on} disabled={disabled} toggle={(next) => toggleDiscord(name, next)} />
 );
 
-function SwitchRow({ label, on, disabled, toggle }: { label: string; on: boolean; disabled?: boolean; toggle: (next: boolean) => Promise<ActionResult> }) {
+/** `toggle`: server action (on / off) */
+export function SwitchRow({ label, on, disabled, toggle }: { label: string; on: boolean; disabled?: boolean; toggle: (next: boolean) => Promise<ActionResult> }) {
   const { state, run } = useRun();
   return (
     <div className="grid gap-2">
@@ -141,7 +142,7 @@ function SwitchRow({ label, on, disabled, toggle }: { label: string; on: boolean
 }
 
 /** #rules ka text: ek line = ek rule */
-export function RulesEditor({ value, placeholder, max }: { value: string; placeholder: string; max: number }) {
+export function RulesEditor({ value, placeholder, max, action = updateRules }: { value: string; placeholder: string; max: number; action?: (text: string) => Promise<ActionResult> }) {
   const [text, setText] = useState(value);
   const { state, run } = useRun();
   const lines = text.split("\n").filter((l) => l.trim()).length;
@@ -157,7 +158,7 @@ export function RulesEditor({ value, placeholder, max }: { value: string; placeh
         className={cn(input, "min-h-40 py-2.5 text-[16px] leading-relaxed sm:text-[13.5px]")}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={state.busy || text === value} onClick={() => run(() => updateRules(text))} className={outline}>
+        <button type="button" disabled={state.busy || text === value} onClick={() => run(() => action(text))} className={outline}>
           {state.busy ? "Saving…" : "Save rules"}
         </button>
         <span className="text-[12px] text-white/45 tabular-nums">{text.trim() ? `${lines} ${lines === 1 ? "rule" : "rules"}` : "Default rules"}</span>

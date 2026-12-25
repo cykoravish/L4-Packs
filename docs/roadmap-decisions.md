@@ -379,3 +379,8 @@ Cloudflare setup happen once the card works.
 **How we fixed them (25 Dec):** see "25 Dec" in CLAUDE.md. Our defaults (client not asked): spam = same message 4 times in
 45 s (7 for very short ones), in 3 channels, or 9 messages in 8 s → messages deleted + 10 minute timeout; #pack-search still
 allows typing (he only named #audio-search); music file names default to "Song - Artist" (his files).
+
+**Private Team server (built 25 Dec, client not asked about these defaults):** website owners get the "Staff" role there;
+#applications, #activity-logs and #bot-logs are for management only; #pay-rates and #payment-updates are for Paid Creators
+and management; category roles are labels only; people join only after pressing a button on the website; when access ends
+they lose their roles, and are removed from the server only if the owner turns that switch on.

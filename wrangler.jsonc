@@ -56,7 +56,11 @@
 	],
 	// Discord ka live connection (repeat spam guard, src/lib/discord/gateway.ts). SQLite wala Durable Object = free plan mein bhi.
 	// Staging mein jaan-boojh ke nahi: ek hi bot token pe do connection = har spam pe do baar action.
-	"durable_objects": { "bindings": [{ "name": "DISCORD_GATEWAY", "class_name": "DiscordGateway" }] },
+	// immediate: default mein chalta object deploy ke 5 min baad tak purana code chalata hai (25 Dec: l4 search chup tha)
+	"durable_objects": {
+		"bindings": [{ "name": "DISCORD_GATEWAY", "class_name": "DiscordGateway" }],
+		"code_update_strategy": { "mode": "immediate" },
+	},
 	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["DiscordGateway"] }],
 	// Login (Better Auth + Discord, src/lib/auth.ts). Yeh secret nahi hain, isliye yahan.
 	// Local mein .dev.vars inhe override karta hai (BETTER_AUTH_URL = localhost:3000).
