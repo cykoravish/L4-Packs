@@ -11,6 +11,7 @@ import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { Clip } from "@/lib/clips";
 import { meterBars, packNumbers, unpackNumbers, perPeriod, resetIn, thisPeriod, type DownloadSettings } from "@/lib/download-rules";
 import { askDownload, startFile, type DownloadAnswer, type Meter } from "./downloads-client";
+import { useSiteData } from "./site-data";
 import { formatMb } from "@/lib/clips";
 import type { GatewaySponsor } from "@/lib/promo-rules";
 import { cn, countOf } from "@/lib/utils";
@@ -52,6 +53,7 @@ export type GatewaySettings = DownloadSettings;
 type Phase = "waiting" | "ready" | "starting" | "done";
 
 export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: GatewayPack; clips: Clip[]; sponsors: GatewaySponsor[]; settings: GatewaySettings }) {
+  const premiumOpen = Boolean(useSiteData().premium.join);
   const params = useSearchParams();
   const { data: session, isPending } = authClient.useSession();
 
@@ -398,7 +400,7 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
                 <span className="block text-[13.5px] font-semibold">{access === "limit" ? "Keep downloading with Premium" : "Skip the wait with Premium"}</span>
                 <span className="block text-[12px] text-white/50">No sponsor screen, no limits, every download in one click.</span>
               </span>
-              <span className="shrink-0 font-mono text-[10px] tracking-[0.12em] text-accent-300 uppercase">Soon</span>
+              {!premiumOpen && <span className="shrink-0 font-mono text-[10px] tracking-[0.12em] text-accent-300 uppercase">Soon</span>}
             </Link>
           )}
         </section>

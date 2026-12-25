@@ -195,7 +195,7 @@ function premiumInfo(s: DiscordSettings): Panel {
           `**Priority requests** in ${ch(s, "priorityRequests", "priority-requests")}`,
           "**L4 Premium** role on this server",
           "",
-          "Premium opens soon. The website page has every detail.",
+          "How to join and connect your account is on the website.",
         ].join("\n"),
       }),
     ],

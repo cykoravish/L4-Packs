@@ -29,7 +29,7 @@ export type MemberInfo = Access & { title: string; plan: string; premium: boolea
  * - Creator Manager: website pe staff, user page ka "Discord title" = Creator Manager
  * - Paid / Volunteer Creator: packs, pictures ya tutorials upload kar sakta hai (user page ka "Creator plan")
  * - Audio Creator: music, SFX ya voice lines
- * - L4 Premium: Phase 8 (Patreon)
+ * - L4 Premium: Patreon tier ya owner ka diya hua (lib/premium-rules.ts)
  * Owner ko sirf Member (Owner role haath se). Banned / suspended = hamara koi role nahi.
  */
 export function wantedKeys(u: MemberInfo): WantedKey[] {

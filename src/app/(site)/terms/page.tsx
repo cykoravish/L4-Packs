@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/site/info";
 import { Email, operatorLine, PolicyLink } from "@/components/site/policy-bits";
-import { operator, premiumPlan } from "@/lib/business";
-import { getDownloadSettings } from "@/db/queries/site";
+import { operator } from "@/lib/business";
+import { getDownloadSettings, getPremiumPlan } from "@/db/queries/site";
 import { perPeriod } from "@/lib/download-rules";
 import { pageMeta } from "@/lib/seo";
 
@@ -17,8 +17,7 @@ export const metadata: Metadata = pageMeta({
 export const revalidate = 3600;
 
 export default async function TermsPage() {
-  const { freeLimit, freePeriod } = await getDownloadSettings();
-  const { inr, usd, period } = premiumPlan;
+  const [{ freeLimit, freePeriod }, { inr, usd, period }] = await Promise.all([getDownloadSettings(), getPremiumPlan()]);
   return (
     <LegalPage
       title="Terms and Conditions"
@@ -76,7 +75,8 @@ export default async function TermsPage() {
               </p>
               <ul>
                 <li>You see the full price before you pay. Your bank may add its own fees or convert the currency.</li>
-                <li>Payments are handled by our payment provider, Razorpay. Its own terms apply to the payment too.</li>
+                <li>You join and pay on Patreon. Its own terms apply to the payment too.</li>
+                <li>Premium works on the L4Packs account you connect your Patreon to. It renews on Patreon until you cancel there.</li>
                 <li>Premium pays for how you use the service: no daily limit and no waiting. It doesn&apos;t sell you the footage or give you any rights to it.</li>
                 <li>Premium is for one person and can&apos;t be moved to another account.</li>
                 <li>We may change the price. A change never affects a period you already paid for.</li>
@@ -138,8 +138,8 @@ export default async function TermsPage() {
           title: "Suspending and closing accounts",
           body: (
             <p>
-              We can suspend or close an account that breaks these terms. You can stop using L4Packs at any time and ask us to delete your
-              account. If you think we got it wrong, write to <Email to="support" /> and we will look again.
+              We can suspend or close an account that breaks these terms. You can stop using L4Packs at any time and delete your account
+              under Account, Settings. If you think we got it wrong, write to <Email to="support" /> and we will look again.
             </p>
           ),
         },

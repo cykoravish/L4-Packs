@@ -123,7 +123,7 @@ function AccountHeader({ user }: { user: SessionUser }) {
       <div className="flex items-center gap-4 sm:border-l sm:border-white/[0.07] sm:pl-6">
         <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
           <p className="flex items-baseline justify-between text-[12px] text-white/50">
-            Free downloads
+            {m.unlimited ? "Downloads" : "Free downloads"}
             <span className="font-mono text-[11px] text-white/85">
               {m.unlimited ? "Unlimited" : `${m.left ?? "…"}/${m.limit} ${thisPeriod[m.period]}`}
             </span>

@@ -19,6 +19,8 @@ import { nightlyBackup } from "./src/lib/db-backup";
 import { handleInteraction, INTERACTIONS_PATH } from "./src/lib/discord/interactions";
 import { verifyInteraction } from "./src/lib/discord/verify";
 import { runDiscordJobs } from "./src/lib/discord/sync";
+import { recheckMembers } from "./src/lib/patreon";
+import { purgeDeleted } from "./src/lib/account-delete";
 
 // Durable Object ki class Worker ke entry se export honi chahiye (wrangler.jsonc "durable_objects")
 export { DiscordGateway } from "./src/lib/discord/gateway";
@@ -47,8 +49,13 @@ export default {
     if (event.cron !== NIGHTLY) {
       // Spam guard ka live connection zinda rakho (band ho toh yeh kuch nahi karta). Staging pe binding hai hi nahi
       await env.DISCORD_GATEWAY?.getByName("main").ensure().catch((e: unknown) => console.error("[gateway] ensure", e instanceof Error ? e.message : e));
+      // Patreon (Phase 8): Premium walon ki roz ki check. Jitni calls yahan lagein utne kam Discord members (2 calls har ek)
+      const calls = await recheckMembers(env, 5).catch((e: unknown) => {
+        console.error("[patreon] recheck", e instanceof Error ? e.message : e);
+        return 6;
+      });
       try {
-        const d = await runDiscordJobs(env, { members: 8, reconcile: true });
+        const d = await runDiscordJobs(env, { members: 8 - Math.ceil(calls / 2), reconcile: true });
         if (d.synced || d.posted) console.log(`[discord] synced ${d.synced} members, posted ${d.posted} titles`);
       } catch (e) {
         console.error("[discord] jobs failed", e instanceof Error ? e.message : e);
@@ -62,6 +69,8 @@ export default {
     } catch (e) {
       console.error("[backup] failed", e instanceof Error ? e.message : e);
     }
+    const gone = await purgeDeleted(env.DB).catch((e: unknown) => (console.error("[account] purge failed", e instanceof Error ? e.message : e), 0));
+    if (gone) console.log(`[account] deleted ${gone} accounts`);
     const n = await cleanupUploads(env);
     if (n) console.log(`[upload] cleaned up ${n}`);
     // Purane deploys ka page cache (R2 free 10 GB ke andar rehne ke liye)

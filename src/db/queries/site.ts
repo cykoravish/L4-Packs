@@ -10,6 +10,8 @@ import { formatLength } from "@/lib/pack-rules";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
+import { readPremium } from "@/lib/patreon";
+import { planOf } from "@/lib/premium-rules";
 import { getDownloadSettingsFresh } from "./downloads";
 import { getSiteSettings } from "./site-settings";
 import { parseDbTime } from "../types";
@@ -362,9 +364,12 @@ const getDiscordJoin = unstable_cache(
   { tags: [CATALOG_TAG], revalidate: 3600 },
 );
 
+/** Premium ke daam, fayde aur "Join" link (admin → Premium), public pages ke liye */
+export const getPremiumPlan = unstable_cache(async () => planOf(await readPremium(await getDb())), ["premium-plan-v1"], { tags: [CATALOG_TAG], revalidate: 3600 });
+
 export async function getSiteNav(): Promise<SiteNav> {
-  const [{ categories, kits }, downloads, site, discordJoin] = await Promise.all([getCatalog(), getDownloadSettings(), getSiteSettings(), getDiscordJoin()]);
-  return { categories, kits, downloads, site, today: statsDay(), discordJoin };
+  const [{ categories, kits }, downloads, site, discordJoin, premium] = await Promise.all([getCatalog(), getDownloadSettings(), getSiteSettings(), getDiscordJoin(), getPremiumPlan()]);
+  return { categories, kits, downloads, site, today: statsDay(), discordJoin, premium };
 }
 
 /** Separate clip pack ke clips (clip library + download page). Pack ke saath hi cache, admin change pe naye */

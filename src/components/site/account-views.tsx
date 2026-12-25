@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Bell, Check, Download, Gem, LogOut, Receipt, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Check, Download, Gem, LogOut, Trash2, Upload } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserAvatar } from "@/components/layout/user-menu";
@@ -12,17 +12,17 @@ import { useSiteData } from "./site-data";
 import { useAccountData, useMeterView } from "./downloads-client";
 import { meterBars, packNumbers, perPeriod, resetIn, resetText, thisPeriod } from "@/lib/download-rules";
 import type { PackType } from "@/lib/catalog";
-import { premiumPlan } from "@/lib/business";
+
 import { cn, countOf } from "@/lib/utils";
 import { canUpload, firstUpload, useAccount } from "./account-shell";
 import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
 import { rowTitle } from "./pack-bits";
+import { PatreonPanel, PatreonResult, usePremiumState } from "./premium-join";
 import { ToolbarSearch } from "./toolbar";
 
 /**
- * Account pages ke andar ka content (12 Dec, client point 12). History / saved: lib/account-data.ts (Phase 5 tak khaali);
- * buttons jo abhi kaam nahi karte (edit, delete account…) saaf "Soon" / demo hain.
+ * Account pages ke andar ka content (12 Dec, client point 12). History / saved: lib/account-data.ts.
  */
 
 /* ---------------- Shared ---------------- */
@@ -316,78 +316,83 @@ export function UploadsView() {
 /* ---------------- Subscription ---------------- */
 
 export function SubscriptionView() {
-  const { countdownSeconds, gatewayEnabled } = useSiteData().downloads;
+  const { downloads: { countdownSeconds, gatewayEnabled }, premium: plan } = useSiteData();
   const m = useMeterView(true);
+  const [state, setState] = usePremiumState(true);
+  const premium = m.premium || Boolean(state?.premium);
   const freeLimit = m.limit;
   const freePeriod = m.period;
   const left = m.left ?? 0;
-  const [notify, setNotify] = useState(false);
 
   return (
     <div className="space-y-5">
-      <PageTitle title="Subscription" text="Your plan, your limits and your payments." />
+      <PageTitle title="Subscription" text="Your plan, your limits and your Patreon." />
+      <PatreonResult />
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title={m.owner ? "Current plan: Owner" : "Current plan: Free"} text={m.owner ? "As the owner you have no limit and no wait." : "Everything you need to start editing."}>
-          <div className="flex gap-1" aria-hidden>
-            {meterBars(freeLimit, left).map((on, i) => (
-              <span key={i} className={cn("h-2 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
-            ))}
-          </div>
-          <p className="mt-2 font-mono text-[11px] text-white/55">
-            {m.left ?? "…"} of {freeLimit} free downloads left {thisPeriod[freePeriod]}{m.resetAt && m.left === 0 ? ` · refills ${resetIn(freePeriod)}` : ""}
-          </p>
-          <ul className="mt-5 space-y-2">
-            {["Browse, search and previews", `${freeLimit} downloads ${perPeriod[freePeriod]}`, gatewayEnabled ? `Short sponsor page (up to ${countdownSeconds}s)` : "No wait before the file", "Download history"].map((t) => (
-              <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/70">
-                <Check className="size-4 text-white/45" />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        {m.owner || premium ? (
+          <Panel title={m.owner ? "Current plan: Owner" : "Current plan: L4 Premium"} text={m.owner ? "As the owner you have no limit and no wait." : "Thanks for supporting L4Packs."}>
+            <ul className="space-y-2">
+              {(m.owner ? ["Unlimited downloads", "No sponsor page, no countdown"] : plan.benefits).map((t) => (
+                <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/85">
+                  <Check className="size-4 shrink-0 text-accent-300" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : (
+          <Panel title="Current plan: Free" text="Everything you need to start editing.">
+            <div className="flex gap-1" aria-hidden>
+              {meterBars(freeLimit, left).map((on, i) => (
+                <span key={i} className={cn("h-2 flex-1 rounded-full", on ? "bg-accent-400" : "bg-white/10")} />
+              ))}
+            </div>
+            <p className="mt-2 font-mono text-[11px] text-white/55">
+              {m.left ?? "…"} of {freeLimit} free downloads left {thisPeriod[freePeriod]}{m.resetAt && m.left === 0 ? ` · refills ${resetIn(freePeriod)}` : ""}
+            </p>
+            <ul className="mt-5 space-y-2">
+              {["Browse, search and previews", `${freeLimit} downloads ${perPeriod[freePeriod]}`, gatewayEnabled ? `Short sponsor page (up to ${countdownSeconds}s)` : "No wait before the file", "Download history"].map((t) => (
+                <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/70">
+                  <Check className="size-4 text-white/45" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
 
-        <section className="cfm-premium-card relative overflow-hidden rounded-2xl p-5 sm:p-6">
-          <span aria-hidden className="pointer-events-none absolute -top-16 -right-12 size-48 rounded-full bg-accent-400/15 blur-3xl" />
-          <p className="eyebrow flex items-center gap-1.5 text-[10.5px] text-accent-300">
-            <Gem className="size-3.5" /> L4 Premium · launching soon
-          </p>
-          <h2 className="mt-2 text-[18px] font-semibold">Unlimited, no wait</h2>
-          <p className="mt-1 text-[13px] text-white/60">
-            {premiumPlan.usd} a {premiumPlan.period}, {premiumPlan.inr} in India
-          </p>
-          <ul className="mt-4 space-y-2">
-            {["Unlimited downloads", "No sponsor page, no countdown", "Direct downloads"].map((t) => (
-              <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/85">
-                <Check className="size-4 text-accent-300" />
-                {t}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setNotify((n) => !n)}
-              className={cn(
-                "inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[13px] font-semibold transition-colors",
-                notify ? "bg-accent-400/15 text-accent-200 ring-1 ring-accent-400/40" : "bg-accent-400 text-on-accent",
-              )}
-            >
-              {notify ? <Check className="size-4" /> : <Bell className="size-4" />}
-              {notify ? "We'll let you know" : "Notify me at launch"}
-            </button>
-            <Link href="/premium" className="inline-flex h-10 items-center rounded-xl border border-white/10 px-4 text-[13px] text-white/75 hover:border-white/25 hover:text-white">
-              What&apos;s included
-            </Link>
-          </div>
-        </section>
+        {!premium && !m.owner && (
+          <section className="cfm-premium-card relative overflow-hidden rounded-2xl p-5 sm:p-6">
+            <span aria-hidden className="pointer-events-none absolute -top-16 -right-12 size-48 rounded-full bg-accent-400/15 blur-3xl" />
+            <p className="eyebrow flex items-center gap-1.5 text-[10.5px] text-accent-300">
+              <Gem className="size-3.5" /> L4 Premium{!plan.join && " · launching soon"}
+            </p>
+            <h2 className="mt-2 text-[18px] font-semibold">Unlimited, no wait</h2>
+            <p className="mt-1 text-[13px] text-white/60">
+              {plan.usd} a {plan.period}, {plan.inr} in India
+            </p>
+            <ul className="mt-4 space-y-2">
+              {["Unlimited downloads", "No sponsor page, no countdown", "Direct downloads"].map((t) => (
+                <li key={t} className="flex items-center gap-2.5 text-[13px] text-white/85">
+                  <Check className="size-4 text-accent-300" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-wrap gap-2">
+              <Link href="/premium" className="inline-flex h-10 items-center rounded-xl border border-white/10 px-4 text-[13px] text-white/75 hover:border-white/25 hover:text-white">
+                What&apos;s included
+              </Link>
+            </div>
+          </section>
+        )}
       </div>
 
-      <Panel title="Billing history" text="Payments and invoices.">
-        <div className="flex items-center gap-3 rounded-xl border border-dashed border-white/10 px-4 py-6 text-[13px] text-white/45">
-          <Receipt className="size-4 shrink-0" />
-          No payments yet. Your invoices show up here once Premium launches.
-        </div>
-      </Panel>
+      {!m.owner && (
+        <Panel title="Patreon" text="You pay for Premium on Patreon. Receipts and your card live there too.">
+          <PatreonPanel state={state} onChange={setState} />
+        </Panel>
+      )}
     </div>
   );
 }
@@ -402,7 +407,7 @@ function DiscordServer() {
   const [auto, setAuto] = useState(wantsDiscordJoin); // page session aane ke baad browser mein hi banta hai (SSR nahi)
   const [busy, setBusy] = useState(false);
   return (
-    <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/20 px-4 py-1">
+    <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/20 px-4 pt-3.5 pb-1">
       <Toggle
         on={auto}
         onChange={() => {
@@ -472,10 +477,7 @@ function DiscordDms() {
 export function SettingsView() {
   const user = useAccount();
   const joinOffered = useSiteData().discordJoin;
-  const [prefs, setPrefs] = useState({ emailDrop: false, news: false });
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const toggle = (k: keyof typeof prefs) => setPrefs((p) => ({ ...p, [k]: !p[k] }));
 
   return (
     <div className="space-y-5">
@@ -507,12 +509,8 @@ export function SettingsView() {
         {joinOffered && <DiscordServer />}
       </Panel>
 
-      <Panel title="Notifications" text="When we should tell you about new packs.">
-        <div className="divide-y divide-white/[0.06]">
-          <DiscordDms />
-          <Toggle on={prefs.emailDrop} onChange={() => toggle("emailDrop")} title="Email when my request drops" text="Same as above, by email." />
-          <Toggle on={prefs.news} onChange={() => toggle("news")} title="L4 news" text="Big drops, Premium launch and new features. A few emails a month at most." />
-        </div>
+      <Panel title="Notifications" text="What the L4 bot tells you about.">
+        <DiscordDms />
       </Panel>
 
       <Panel title="Session" text="Logged in on a device you don't use any more? Log it out from here.">
@@ -534,32 +532,75 @@ export function SettingsView() {
         </div>
       </Panel>
 
-      <section className="rounded-2xl border border-rose-400/20 bg-rose-400/[0.03] p-5 sm:p-6">
-        <h2 className="text-[16px] font-semibold text-rose-100">Delete account</h2>
-        <p className="mt-1 text-[12.5px] text-white/50">Removes your download history, saved packs and settings. This cannot be undone.</p>
-        {confirmDelete ? (
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span
-              title="Opens with the functionality phase"
-              className="inline-flex h-10 cursor-not-allowed items-center gap-2 rounded-xl bg-rose-500/60 px-4 text-[13px] font-semibold text-white"
-            >
-              <Trash2 className="size-4" /> Yes, delete my account
-            </span>
-            <button type="button" onClick={() => setConfirmDelete(false)} className="inline-flex h-10 items-center rounded-xl px-4 text-[13px] text-white/60 hover:text-white">
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmDelete(true)}
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-rose-400/30 px-4 text-[13px] text-rose-200 transition-colors hover:bg-rose-400/10"
-          >
-            <Trash2 className="size-4" /> Delete account
-          </button>
-        )}
-      </section>
+      <DeleteAccount />
     </div>
+  );
+}
+
+/** 7 din baad delete, beech mein login = cancel (/api/account/delete) */
+function DeleteAccount() {
+  const [step, setStep] = useState<"idle" | "confirm" | "busy" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setStep("busy");
+    setError(null);
+    const r = await fetch("/api/account/delete", { method: "POST" })
+      .then((x) => x.json() as Promise<{ ok: boolean; message?: string }>)
+      .catch(() => ({ ok: false, message: undefined }));
+    if (r.ok) {
+      setStep("done");
+      window.setTimeout(() => window.location.assign("/"), 6000);
+    } else {
+      setStep("confirm");
+      setError(r.message ?? "Couldn't reach L4. Check your connection and try again.");
+    }
+  };
+  return (
+    <section className="rounded-2xl border border-rose-400/20 bg-rose-400/[0.03] p-5 sm:p-6">
+      <h2 className="text-[16px] font-semibold text-rose-100">Delete account</h2>
+      {step === "done" ? (
+        <p role="status" className="mt-1 text-[13px] leading-relaxed text-white/75">
+          You are logged out everywhere, and your account is deleted in 7 days. Changed your mind? Log in again before then.
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-white/50">
+            Removes your account, download history, saved packs and Patreon connection after 7 days. Log in again before then to keep it. A Patreon
+            membership keeps running until you cancel it on Patreon.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            {step === "idle" ? (
+              <button
+                type="button"
+                onClick={() => setStep("confirm")}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-400/30 px-4 text-[13px] text-rose-200 transition-colors hover:bg-rose-400/10"
+              >
+                <Trash2 className="size-4" /> Delete account
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={step === "busy"}
+                  onClick={run}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-rose-500 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-rose-400 disabled:opacity-60"
+                >
+                  <Trash2 className="size-4" /> {step === "busy" ? "Working…" : "Yes, delete my account"}
+                </button>
+                <button type="button" disabled={step === "busy"} onClick={() => setStep("idle")} className="inline-flex h-10 items-center rounded-xl px-4 text-[13px] text-white/60 hover:text-white">
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="mt-3 text-[12.5px] text-rose-300">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

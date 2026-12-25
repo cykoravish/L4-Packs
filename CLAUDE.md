@@ -862,8 +862,22 @@
   - Switch `textSearch` = "Typed search" panel in /admin/discord; it also updates the #pack-search panel text.
   - Tested in local workerd with a fake Discord only. Worker size 2874 KiB gzip (limit 3072).
   - After deploy: /admin/discord → "Search by typing l4" on → type `l4 <name>` in #pack-search.
-- **▶ NEXT:** deploy the `l4` search (switch on + test) → client reply. Then step 2 Team server
-  (server exists, bot added), then Patreon (Phase 8), then launch.
+- **25 Dec: Phase 8 Premium (Patreon) + D6 + account delete built (NOT deployed). ⚠️ Migration `0031_premium.sql` only on
+  local D1 → `npm run db:migrate:remote`, then `npm run deploy`.** Ravish's order: small work first, one deploy, Team server after.
+  - Rules `lib/premium-rules.ts` (`PREMIUM_SQL`, `hasPremium` = the one check: Patreon tier or given by the owner; settings key
+    `premium`). Everything Patreon: `lib/patreon.ts` (no next imports). Routes: `/api/patreon/[step]`.
+  - Owner connects his page once (`/admin/premium`): tokens encrypted in settings key `patreon`, tiers read, webhook made by API.
+    Member "Connect Patreon" only gives us their Patreon id; their token is thrown away. State always comes from the owner's token.
+  - Updates: webhook (HMAC-MD5) + cron once a day per Premium member. No answer for 7 days after the next charge = Premium ends.
+    One Patreon = one website account. Cancelled members keep Premium while Patreon still entitles them; declined = off.
+  - `/admin/premium` (plan, tiers, prices shown, benefits, open switch, members); user page → "Premium" = give / remove by hand.
+  - D6: L4 Premium role + priority requests use the same check; `queuePremiumRoles()` hourly fixes roles after an end date.
+  - Account → Settings → Delete account: 7 days, login cancels, nightly cron (`lib/account-delete.ts`). Only plain members.
+  - Policies now say Patreon (Razorpay text removed). Fake email toggles + billing panel removed.
+  - Secrets needed: `PATREON_CLIENT_ID`, `PATREON_CLIENT_SECRET` (client's Patreon app, API v2, redirect
+    `https://l4packs.com/api/patreon/callback`). Until then the site says "Launching soon". **Never tested against the real Patreon.**
+- **▶ NEXT:** deploy (0031 + `l4` search) → switch on + test typed search, "Update all panels" → client reply (ask for the Patreon
+  app). Then step 2 Team server (server exists, bot added), then launch.
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 

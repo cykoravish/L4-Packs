@@ -110,6 +110,7 @@ function targetHref(r: Omit<AuditRow, "total">) {
   if (r.target_type === "discord") return "/admin/discord";
   if (r.target_type === "ticket") return `/admin/tickets/${r.target_id}`;
   if (r.target_id === "downloads") return "/admin/gateway";
+  if (r.target_id === "premium") return "/admin/premium";
   if (r.target_type === "settings") return r.target_id === "site" ? "/admin/settings" : r.target_id === "downloads" ? "/admin/gateway" : null;
   if (r.target_type === "sponsor") return r.action === "sponsor.delete" || r.target_id.endsWith("-new") ? "/admin/sponsors" : `/admin/sponsors/${r.target_id}`;
   if (r.target_type === "report") return r.action === "report.delete" ? null : `/admin/reports?q=${encodeURIComponent(r.target_label.replace(/ \(.*\)$/, ""))}&status=all`;
@@ -203,6 +204,12 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "download.unblock") return { text: "turned downloads back on for", note: null };
   if (action === "settings.site") return { text: "changed the site settings:", note: [String(d.section), d.on === true ? "On" : d.on === false ? "Off" : null].filter(Boolean).join(". ") };
   if (action === "settings.downloads") return { text: "changed the", note: `Gateway ${d.gateway} · ${d.free}` };
+  // Premium (queries/premium.ts)
+  if (action === "settings.premium") return { text: "changed the plan:", note: [d.open ? "Open" : "Not open", d.price, d.tiers && `Tiers: ${d.tiers}`].filter(Boolean).join(" · ") };
+  if (action === "premium.page") return { text: "connected the Patreon page", note: null };
+  if (action === "premium.grant")
+    return { text: "gave Premium to", note: [typeof d.until === "string" ? `Until ${formatDay(d.until)}` : "No end date", typeof d.note === "string" && d.note].filter(Boolean).join(". ") };
+  if (action === "premium.revoke") return { text: "removed the given Premium of", note: null };
   if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
   // DB backups (queries/backups.ts)
   if (action === "backup.create") return { text: "made a database backup", note: String(d.size) };

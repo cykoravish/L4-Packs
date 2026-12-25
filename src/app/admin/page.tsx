@@ -22,6 +22,7 @@ import { formatSize } from "@/lib/utils";
 import { downloadTotals, viewTotals } from "@/db/queries/downloads";
 import { readCloudflareReport } from "@/db/queries/cloudflare";
 import { backupHealth } from "@/db/queries/backups";
+import { premiumProblem } from "@/db/queries/premium";
 import { freeLimits } from "@/lib/cloudflare-usage";
 
 /**
@@ -34,7 +35,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
   if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
-  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare, backup] = await Promise.all([
+  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare, backup, patreon] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
@@ -49,6 +50,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
     can(actor, "request.manage") ? openRequestCount() : 0,
     owner ? readCloudflareReport() : null,
     owner ? backupHealth().catch(() => null) : null,
+    owner ? premiumProblem().catch(() => null) : null,
   ]);
   // Cloudflare ki free had ke paas (80%+) ya pichle 7 din mein CPU had se 1% se zyada pages fail
   const cfLimits = cloudflare?.ok ? cloudflare.report.usage.meters.filter((m) => m.level !== "ok") : [];
@@ -86,6 +88,15 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
           {!backup.ready ? "Database backups are not connected." : backup.latest ? "The nightly database backup hasn't run for over a day." : "There is no database backup yet."}{" "}
           <Link href="/admin/backups" className="font-medium underline underline-offset-2">
             Open Backups
+          </Link>
+        </p>
+      )}
+
+      {patreon && (
+        <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
+          The Patreon connection stopped working, so new Premium members don&apos;t get access.{" "}
+          <Link href="/admin/premium" className="font-medium underline underline-offset-2">
+            Open Premium
           </Link>
         </p>
       )}

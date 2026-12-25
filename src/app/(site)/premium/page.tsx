@@ -8,27 +8,30 @@ import { PolicyLink } from "@/components/site/policy-bits";
 import { CompareTable, DownloadPaths, type PlanRow } from "@/components/site/premium-bits";
 import { getSiteSettings } from "@/db/queries/site-settings";
 import { discordLink } from "@/lib/site-settings";
-import { premiumPlan } from "@/lib/business";
-import { getDownloadSettings } from "@/db/queries/site";
+import { PremiumJoin } from "@/components/site/premium-join";
+import { getDownloadSettings, getPremiumPlan } from "@/db/queries/site";
 import { perPeriod } from "@/lib/download-rules";
 import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = pageMeta({
-  title: "L4 Premium",
-  description: `Unlimited downloads, no sponsor wait and direct files for ${premiumPlan.usd} a ${premiumPlan.period} (${premiumPlan.inr} in India).`,
-  path: "/premium",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const plan = await getPremiumPlan();
+  return pageMeta({
+    title: "L4 Premium",
+    description: `Unlimited downloads, no sponsor wait and direct files for ${plan.usd} a ${plan.period} (${plan.inr} in India).`,
+    path: "/premium",
+  });
+}
 
 /**
- * /premium (12 Dec, client point 6): Free vs Premium. Price 17 Dec se lib/business.ts mein, baad mein
- * admin se (Phase 8). Free limit / countdown admin settings se (getDownloadSettings), taaki admin badle toh yahan bhi badle.
+ * /premium (12 Dec, client point 6): Free vs Premium. Daam, fayde aur "Join on Patreon" admin → Premium se (Phase 8),
+ * free limit / countdown download settings se, taaki admin badle toh yahan bhi badle.
  */
 // Free limit / countdown admin se badalte hain: catalog tag ke saath naye
 export const revalidate = 3600;
 
 export default async function PremiumPage() {
   const discord = discordLink((await getSiteSettings()).social);
-  const { freeLimit, countdownSeconds, freePeriod, gatewayEnabled } = await getDownloadSettings();
+  const [{ freeLimit, countdownSeconds, freePeriod, gatewayEnabled }, plan] = await Promise.all([getDownloadSettings(), getPremiumPlan()]);
   const per = perPeriod[freePeriod];
 
   const free = [
@@ -38,13 +41,7 @@ export default async function PremiumPage() {
     "Your download history",
     "Downloads through a short sponsor page",
   ];
-  const premium = [
-    "Everything in Free",
-    "Unlimited downloads",
-    "No sponsor page, no countdown",
-    "Direct downloads, straight to the file",
-    "Selected-clip ZIPs without limits",
-  ];
+
   const rows: PlanRow[] = [
     { label: "Browse, search and previews", free: true, premium: true },
     { label: "Downloads", free: `${freeLimit} ${per}`, premium: "Unlimited" },
@@ -53,6 +50,7 @@ export default async function PremiumPage() {
     { label: "Wait before the file", free: gatewayEnabled ? `Up to ${countdownSeconds}s` : "None right now", premium: "None" },
     { label: "Direct downloads", free: false, premium: true },
     { label: "Full and selected-clip ZIPs", free: "Counts toward the limit", premium: "Unlimited" },
+    { label: "Priority requests", free: false, premium: true },
   ];
 
   return (
@@ -69,12 +67,14 @@ export default async function PremiumPage() {
         aside={<DownloadPaths countdown={countdownSeconds} />}
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex h-8 items-center gap-2 rounded-full border border-accent-400/30 bg-accent-400/10 px-3 font-mono text-[11px] tracking-wide text-accent-200 uppercase">
-              <span className="size-1.5 rounded-full bg-accent-400" />
-              Launching soon
-            </span>
+            {!plan.join && (
+              <span className="inline-flex h-8 items-center gap-2 rounded-full border border-accent-400/30 bg-accent-400/10 px-3 font-mono text-[11px] tracking-wide text-accent-200 uppercase">
+                <span className="size-1.5 rounded-full bg-accent-400" />
+                Launching soon
+              </span>
+            )}
             <a href="#plans" className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent">
-              Compare plans <ArrowRight className="size-4" />
+              {plan.join ? "Get Premium" : "Compare plans"} <ArrowRight className="size-4" />
             </a>
             <Link
               href={discord.href}
@@ -82,7 +82,7 @@ export default async function PremiumPage() {
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-[13.5px] text-white/80 hover:border-white/25 hover:text-white"
             >
               <DiscordIcon className="size-4" />
-              Get launch news
+              {plan.join ? "Ask us on Discord" : "Get launch news"}
             </Link>
           </div>
         }
@@ -123,24 +123,21 @@ export default async function PremiumPage() {
             <p className="mt-1 text-[13px] text-white/55">No limits, no waiting, nothing between you and the file.</p>
             {/* Client, 17 Dec: $5 main price (bada), India ka ₹399 uske neeche chhota */}
             <p className="mt-5 flex items-baseline gap-1.5">
-              <span className="font-display text-[2.9rem] leading-none font-extrabold tracking-[-0.045em] text-accent-300">{premiumPlan.usd}</span>
-              <span className="text-[15px] font-medium text-white/70">/{premiumPlan.period}</span>
+              <span className="font-display text-[2.9rem] leading-none font-extrabold tracking-[-0.045em] text-accent-300">{plan.usd}</span>
+              <span className="text-[15px] font-medium text-white/70">/{plan.period}</span>
             </p>
             <p className="mt-2.5 text-[13px] text-white/55">
-              <b className="font-semibold text-white/85">{premiumPlan.inr}</b>/{premiumPlan.period} in India
+              <b className="font-semibold text-white/85">{plan.inr}</b>/{plan.period} in India
             </p>
             <ul className="mt-6 space-y-2.5">
-              {premium.map((f) => (
+              {plan.benefits.map((f) => (
                 <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-white/85">
                   <Check className="mt-0.5 size-4 shrink-0 text-accent-300" />
                   {f}
                 </li>
               ))}
             </ul>
-            <p className="mt-7 flex items-center justify-between gap-3 rounded-xl bg-accent-400/10 px-4 py-3 text-[12.5px] text-accent-100 ring-1 ring-accent-400/25">
-              Payments open at launch
-              <span className="font-mono text-[10.5px] tracking-wide text-accent-300 uppercase">Soon</span>
-            </p>
+            <PremiumJoin />
           </article>
         </div>
       </InfoSection>
@@ -157,7 +154,7 @@ export default async function PremiumPage() {
                 q: "How do I get Premium after I pay?",
                 a: (
                   <>
-                    It is added to the account you are logged in with, normally within a few minutes. See our{" "}
+                    You join on Patreon, then connect your Patreon account here once. Premium starts right after and renews by itself. See our{" "}
                     <PolicyLink href="/delivery">delivery policy</PolicyLink>.
                   </>
                 ),
@@ -173,7 +170,7 @@ export default async function PremiumPage() {
               },
               {
                 q: "Can I cancel?",
-                a: "Yes, at any time. You keep Premium until the end of the period you paid for.",
+                a: "Yes, at any time, in your Patreon settings. You keep Premium until the end of the period you paid for.",
               },
               {
                 q: "Will the free plan stay free?",

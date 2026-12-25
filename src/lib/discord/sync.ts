@@ -19,6 +19,7 @@ import { processDmQueue } from "./notify";
 import { syncRequestForum } from "./forum";
 import { brand } from "./brand";
 import { refreshTrapExemptions } from "./setup";
+import { PREMIUM_SQL } from "../premium-rules";
 
 export type SyncEnv = DiscordEnv & { DB: D1Database };
 
@@ -47,17 +48,14 @@ export const queueSync = (db: D1Database, userId: string) =>
     )
     .bind(userId);
 
-type UserRow = { id: string; name: string; role: string; permissions: string; status: string; suspendedUntil: string | null; title: string; plan: string; discordId: string | null };
+type UserRow = { id: string; name: string; role: string; permissions: string; status: string; suspendedUntil: string | null; title: string; plan: string; premium: number; discordId: string | null };
 
-const USER_SQL = `SELECT u.id, u.name, u.role, u.permissions, u.status, u.suspended_until AS suspendedUntil, u.discord_title AS title, u.creator_plan AS plan,
+const USER_SQL = `SELECT u.id, u.name, u.role, u.permissions, u.status, u.suspended_until AS suspendedUntil, u.discord_title AS title, u.creator_plan AS plan, ${PREMIUM_SQL("u.id")} AS premium,
     a.account_id AS discordId
   FROM users u LEFT JOIN accounts a ON a.user_id = u.id AND a.provider_id = 'discord'`;
 
-/** Phase 8 (Patreon) tak Premium kisi ke paas nahi. Tab yahan asli check aayega (downloads.ts isPremium jaisa) */
-const premiumOf: (u: UserRow) => boolean = () => false;
-
 function wantedFor(u: UserRow, s: DiscordSettings) {
-  const keys = wantedKeys({ ...toAccess(u), title: u.title, plan: u.plan, premium: premiumOf(u) });
+  const keys = wantedKeys({ ...toAccess(u), title: u.title, plan: u.plan, premium: u.premium === 1 });
   const ids = keys.map((k) => roleIdFor(k, s)).filter((x): x is string => Boolean(x));
   // Sirf woh keys jinka role server mein bana hai (admin page yahi dikhata hai)
   return { keys: keys.filter((k) => roleIdFor(k, s)), ids };
@@ -217,6 +215,22 @@ export async function reconcileMembers(env: SyncEnv, s: DiscordSettings) {
     .bind(JSON.stringify(ids))
     .run();
   return moved.meta.changes;
+}
+
+/**
+ * Premium khatam ya shuru hua par kisi event ne nahi bataya (gift ki date nikli, Patreon ka valid_until nikla): jinke
+ * L4 Premium role aur Premium mein farq hai unhe queue. Cron se ghante mein ek baar, bahar ki koi call nahi.
+ */
+export async function queuePremiumRoles(db: D1Database) {
+  const wants = `(${PREMIUM_SQL("u.id")} AND (u.status = 'active' OR (u.status = 'suspended' AND u.suspended_until <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))))`;
+  await db
+    .prepare(
+      `UPDATE discord_members SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE sync = 'done' AND user_id IN (
+         SELECT m.user_id FROM discord_members m JOIN users u ON u.id = m.user_id
+         WHERE m.sync = 'done' AND (instr(m.roles, '"premium"') > 0) <> coalesce(${wants}, 0))`,
+    )
+    .run();
 }
 
 /**
@@ -420,6 +434,7 @@ export async function runDiscordJobs(
   // isliye us run mein 2 member kam). Fail ho to agle ghante phir
   const hourly = reconcile && new Date().getUTCMinutes() < 10 && Boolean(s.channels.trap);
   if (hourly) await refreshTrapExemptions(env, s.guildId, s).catch((e) => console.error("trap refresh", e));
+  if (reconcile && new Date().getUTCMinutes() < 10 && canSync(env, s) && s.roles.premium) await queuePremiumRoles(env.DB);
   // Din mein ek baar (3:00 UTC): forum ke pinned guide khule rahein (7 din chup rahein toh Discord archive kar deta hai)
   const daily = hourly && new Date().getUTCHours() === 3;
   if (daily)

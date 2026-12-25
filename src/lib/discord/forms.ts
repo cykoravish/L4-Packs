@@ -10,6 +10,7 @@ import { ActionError } from "../action-error";
 import { applicationMail, myApplicationCore, submitApplicationCore, submitModeratorApplicationCore, type Applicant } from "../application-core";
 import { applicationKinds, applicationPaces, isPackCategory, MAX_LINKS, MOD_ANSWER_MAX, moderatorPaces, type ApplicationInput } from "../application-rules";
 import { can, isActive, toAccess } from "../permissions";
+import { hasPremium } from "../premium-rules";
 import { addRequestCore, setVoteCore } from "../request-core";
 import { REQUEST_DETAILS_MAX, REQUEST_SOURCE_MAX, REQUEST_TITLE_MAX, requestKinds } from "../request-rules";
 import { discordApi, DiscordError, type DiscordEnv } from "./api";
@@ -170,16 +171,14 @@ export async function requestFormButton(db: D1Database, arg: string, it?: Intera
   return requestModal(db, { who: type === "t" ? rest : "" });
 }
 
-/** Priority request: server booster (Discord batata hai) ya L4 Premium (Phase 8, abhi kisi ke paas nahi). null = theek */
+/** Priority request: server booster (Discord batata hai) ya L4 Premium. null = theek */
 async function priorityBlocked(db: D1Database, it?: Interaction) {
   if (it?.member?.premium_since) return null;
   const user = await linkedUser(db, it ? discordIdOf(it) : null);
-  if (user && (await isPremiumUser(db, user.id))) return null;
+  if (user && (await hasPremium(db, user.id))) return null;
   return "Priority requests are for server boosters and L4 Premium members. Use the normal requests forum, or boost the server.";
 }
 
-/** Phase 8 (Patreon) tak koi Premium nahi (downloads.ts isPremium jaisa). Tab yahan asli check */
-const isPremiumUser = async (_db: D1Database, _userId: string) => false;
 
 /**
  * Form bheja. Forum chalu: request ka post #requests forum mein (sabke +1 ke liye), member ko sirf link.

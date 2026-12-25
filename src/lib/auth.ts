@@ -110,6 +110,8 @@ function createAuth(env: CloudflareEnv) {
           after: async (session, ctx) => {
             const old = await ctx?.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
             if (old && old !== session.token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?1 AND user_id = ?2").bind(old, session.userId).run();
+            // "Delete my account" ke 7 din ke andar wapas aaya: delete cancel (lib/account-delete.ts)
+            await env.DB.prepare("UPDATE users SET delete_after = NULL WHERE id = ?1 AND delete_after IS NOT NULL").bind(session.userId).run();
             await discordAfterLogin(session.userId, ctx?.context);
           },
         },

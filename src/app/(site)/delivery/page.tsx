@@ -26,9 +26,9 @@ export default function DeliveryPage() {
           title: "How you get Premium",
           body: (
             <ul>
-              <li>Premium is added to the L4Packs account you are logged in with when you pay.</li>
-              <li>It normally starts within a few minutes of the payment being confirmed.</li>
-              <li>Some payments take longer to confirm on the bank&apos;s side. Please allow up to 24 hours.</li>
+              <li>You join on Patreon, then connect your Patreon account under Account, Subscription. Premium goes to that L4Packs account.</li>
+              <li>It normally starts as soon as you connect, or within a few minutes of the payment being confirmed.</li>
+              <li>Some payments take longer to confirm. Please allow up to 24 hours.</li>
               <li>The Subscription page in your account shows when Premium is active.</li>
             </ul>
           ),
@@ -62,7 +62,7 @@ export default function DeliveryPage() {
               <p>
                 If Premium isn&apos;t active 24 hours after you paid, email <Email to="support" /> or use the{" "}
                 <PolicyLink href="/contact#message">contact form</PolicyLink>. Add your Discord username and the payment ID. Check first
-                that you are logged in with the same Discord account you paid with.
+                that you connected the same Patreon account you paid with.
               </p>
               <p>
                 We activate your access, or refund you if we can&apos;t. The details are in our{" "}

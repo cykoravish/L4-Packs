@@ -121,7 +121,7 @@ export const blueprintRoles: BlueprintRole[] = [
   { key: "paidCreator", name: "Paid Creator", color: 0xf472b6, hoist: true, kind: "synced", text: "Can upload packs, creator plan Paid (set on the user page)." },
   { key: "volunteerCreator", name: "Volunteer Creator", color: 0x7dd3fc, hoist: true, kind: "synced", text: "Can upload packs, creator plan Volunteer." },
   { key: "audioCreator", name: "Audio Creator", color: 0x5eead4, hoist: true, kind: "synced", text: "Can upload music, SFX or voice lines." },
-  { key: "premium", name: "L4 Premium", color: 0xf5c542, hoist: true, kind: "synced", text: "L4 Premium members. Given by the website (Patreon, Phase 8)." },
+  { key: "premium", name: "L4 Premium", color: 0xf5c542, hoist: true, kind: "synced", text: "L4 Premium members. Given by the website." },
   { key: "member", name: "Member", color: 0, hoist: false, kind: "synced", text: "Linked their L4Packs account by logging in on the website." },
   { key: "pingSources", name: "New Scenepacks", color: 0, hoist: false, kind: "pick", text: "Pinged when a new title goes live. Picked in onboarding." },
   { key: "pingAudios", name: "New Audios", color: 0, hoist: false, kind: "pick", text: "Pinged when new music goes live. Picked in onboarding." },

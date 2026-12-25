@@ -4,6 +4,7 @@ import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
 import { DL_PATH, defaultDownloadSettings, fileSafe, kitTypes, LINK_MINUTES, packNumbers, parseDownloadSettings, PASS_HOURS, perPeriod, periodWindow, unpackNumbers, type DownloadSettings } from "@/lib/download-rules";
 import { isFileKit, type FileKit } from "@/lib/kit-rules";
+import { hasPremium } from "@/lib/premium-rules";
 import { signDownload, type DownloadTicket } from "@/lib/download-core";
 import { pickWeighted, sponsorWait, type GatewaySponsor } from "@/lib/promo-rules";
 import { readToken, signToken } from "@/lib/upload-core";
@@ -55,14 +56,8 @@ export async function saveDownloadSettings(actor: Actor, raw: unknown) {
 
 /* ---------------- Premium (provider-neutral) ---------------- */
 
-/**
- * Premium hai? Abhi kisi ke paas nahi (payment provider tay nahi: Patreon / Razorpay, client ka faisla baaki).
- * Jab bane: yahi ek function badlega (subscription table / Patreon membership), baaki download code waisa hi.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function isPremium(_userId: string): Promise<boolean> {
-  return false;
-}
+/** Premium hai? Patreon ka tier ya owner ka diya hua (lib/premium-rules.ts). Doosra payment provider aaye toh sirf wahan judega. */
+export const isPremium = async (userId: string) => hasPremium(await getDb(), userId);
 
 /* ---------------- Meter (kitne free downloads bache) ---------------- */
 

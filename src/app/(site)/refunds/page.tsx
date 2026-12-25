@@ -17,7 +17,7 @@ export default function RefundsPage() {
       path="/refunds"
       intro={
         <p>
-          This policy covers payments made on l4packs.com for L4 Premium and any digital products we sell. {operatorLine} In this
+          This policy covers payments for L4 Premium, which you make on Patreon, and any digital products we sell. {operatorLine} In this
           policy, “we” means L4Packs.
         </p>
       }
@@ -96,7 +96,7 @@ export default function RefundsPage() {
           body: (
             <>
               <p>
-                You can stop Premium at any time by writing to <Email to="support" />. You keep Premium until the end of the period you
+                You can stop Premium at any time in your Patreon settings. You keep Premium until the end of the period you
                 paid for. After that your account goes back to the free plan, and your download history stays.
               </p>
               <p>

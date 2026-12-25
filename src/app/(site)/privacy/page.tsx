@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMeta({
   path: "/privacy",
 });
 
-// Naya tool ya data jode (analytics, Razorpay, Discord bot) toh yeh list bhi update karo
+// Naya tool ya data jode (analytics, payment, Discord bot) toh yeh list bhi update karo
 export default function PrivacyPage() {
   return (
     <LegalPage
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
               <li><strong>When you download:</strong> what you downloaded and when, for your history and the free limit.</li>
               <li><strong>When you take part:</strong> your requests, votes, reports, applications and uploads.</li>
               <li><strong>When you write to us:</strong> your name, email address and message. We also keep a scrambled version of your IP address for a short time to stop spam.</li>
-              <li><strong>When you pay:</strong> what you bought, the amount, the date and the payment ID. Razorpay collects your card, UPI or bank details. We never receive your full card number.</li>
+              <li><strong>When you connect Patreon:</strong> your Patreon ID and name, your tier on our page, whether it is active and the next payment date. You pay on Patreon, so we never receive your card details.</li>
             </ul>
           ),
         },
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
               <ul>
                 <li><strong>Cloudflare</strong> hosts the site, its database, files and email forwarding.</li>
                 <li><strong>Discord</strong> handles the login.</li>
-                <li><strong>Razorpay</strong> handles payments.</li>
+                <li><strong>Patreon</strong> handles Premium payments.</li>
                 <li><strong>Google</strong> hosts the inbox where your messages to us arrive.</li>
               </ul>
               <p>
@@ -87,7 +87,7 @@ export default function PrivacyPage() {
             <>
               <p>These services can store data in countries other than yours. We keep:</p>
               <ul>
-                <li>your account and history until you ask us to delete your account,</li>
+                <li>your account and history until you delete your account,</li>
                 <li>messages for as long as we need them to help you,</li>
                 <li>payment records for as long as tax and accounting law requires,</li>
                 <li>a record of bans and serious abuse, so they can&apos;t be avoided by deleting an account.</li>
@@ -101,8 +101,9 @@ export default function PrivacyPage() {
           body: (
             <>
               <p>
-                You can ask us for a copy of your data, to correct it or to delete your account. Write to <Email to="support" /> from the
-                email address on your account. We reply within 30 days and may check that the account is yours.
+                You can delete your account yourself under Account, Settings. It is removed after 7 days, and logging in before that keeps
+                it. For a copy of your data or a correction, write to <Email to="support" /> from the email address on your account. We
+                reply within 30 days and may check that the account is yours.
               </p>
               <p>
                 You can also remove L4Packs under Authorized Apps in your Discord settings. Depending on where you live, you may have more

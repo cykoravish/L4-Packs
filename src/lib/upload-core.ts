@@ -17,7 +17,7 @@ const unb64 = (s: string) => Uint8Array.from(atob(s.replaceAll("-", "+").replace
 
 // "upload:" / "file:" — yahi secret login cookies bhi sign karta hai, ek ka signature doosri jagah na chale
 // "pass" / "dl" / "zip-part": member ka download (gateway pass, file link, ZIP ka hissa)
-export type Use = "upload" | "file" | "pass" | "dl" | "zip-part";
+export type Use = "upload" | "file" | "pass" | "dl" | "zip-part" | "patreon";
 const signed = (use: Use, body: string) => bytes(`${use}:${body}`);
 const hmacKey = (env: Env, use: "sign" | "verify") =>
   crypto.subtle.importKey("raw", bytes(env.BETTER_AUTH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, [use]);

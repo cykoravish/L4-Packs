@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AccessEditor } from "@/components/admin/access-editor";
 import { ActivityList, Panel, RoleTag } from "@/components/admin/admin-bits";
+import { PremiumControls } from "@/components/admin/premium-admin";
 import { DiscordRoleControls, FreshNotice, SessionControls, StatusControls } from "@/components/admin/user-controls";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { listAudit } from "@/db/queries/audit";
+import { premiumState } from "@/db/queries/premium";
 import { getUserDetail } from "@/db/queries/users";
 import { isFresh, requireAdmin } from "@/lib/guard";
 import { canModerate, isOwner } from "@/lib/permissions";
@@ -25,7 +27,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
   const actor = await requireAdmin("user.manage");
   const { id } = await params;
   const owner = isOwner(actor);
-  const [user, history] = await Promise.all([getUserDetail(id), owner ? listAudit({ userId: id, limit: 10 }) : null]);
+  const [user, history, premium] = await Promise.all([getUserDetail(id), owner ? listAudit({ userId: id, limit: 10 }) : null, owner ? premiumState(id) : null]);
   if (!user) notFound();
 
   const self = actor.id === user.id;
@@ -124,6 +126,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
             </dl>
             {(moderate || self) && <SessionControls userId={user.id} name={user.name} self={self} fresh={fresh} />}
           </Panel>
+          {premium && user.role !== "owner" && <PremiumControls userId={user.id} name={user.name} state={premium} fresh={fresh} />}
           {moderate && (
             <StatusControls
               userId={user.id}
