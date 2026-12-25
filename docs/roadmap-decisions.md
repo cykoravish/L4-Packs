@@ -359,3 +359,23 @@ it's fixed (next day).
 new music = one post per run with up to 10 tracks; "I don't edit" gives no role (Discord needs something, so it points
 to #general); promo text written by us; "Remove timeout" = right-click → Apps on a member (works on AutoMod alerts in
 #mod-log). Software logos = official app icons (Wikimedia Commons / Google Play) as server emojis.
+
+## Client's 24 Dec replies (Discord, 14:50 + 21:49, read 25 Dec)
+
+**Tested OK:** moderator role assignment, timeout removal, anti-spam trap, onboarding roles, music search, website
+redirects, automatic music announcements.
+
+**Issues he found (Batch A):**
+1. Moderator approval DM and #mod-log say "creator application".
+2. Suggestion and pack request buttons are disabled for normal members (voting and replies work).
+3. Repeated message spam in #general isn't detected.
+4. Music upload swaps artist and song name (website admin upload too).
+5. Normal messages should be disabled in #audio-search (there is a search button).
+
+**21:49:** the bank card issue takes longer, so continue with the remaining phases and pending work. When everything is
+ready he reviews the whole website and sends a list of issues / changes before the final launch. Remaining payment and the
+Cloudflare setup happen once the card works.
+
+**How we fixed them (25 Dec):** see "25 Dec" in CLAUDE.md. Our defaults (client not asked): spam = same message 4 times in
+45 s (7 for very short ones), in 3 channels, or 9 messages in 8 s → messages deleted + 10 minute timeout; #pack-search still
+allows typing (he only named #audio-search); music file names default to "Song - Artist" (his files).

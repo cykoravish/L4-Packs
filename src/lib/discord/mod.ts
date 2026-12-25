@@ -104,7 +104,7 @@ function failText(e: unknown) {
 type Case = { id: number; action: string; target_id: string; target_name: string; moderator_id: string; moderator: string; reason: string; payload: string; status: string; created_at: string };
 const CASE_COLS = "id, action, target_id, target_name, moderator_id, moderator, reason, payload, status, created_at";
 
-async function addCase(env: Env, guildId: string, c: { action: string; targetId?: string; targetName?: string; moderatorId: string; moderator: string; reason?: string; payload?: unknown; pending?: boolean }) {
+export async function addCase(env: Env, guildId: string, c: { action: string; targetId?: string; targetName?: string; moderatorId: string; moderator: string; reason?: string; payload?: unknown; pending?: boolean }) {
   const row = await env.DB.prepare(
     `INSERT INTO mod_cases (guild_id, action, target_id, target_name, moderator_id, moderator, reason, payload, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`,
   )
@@ -130,10 +130,11 @@ const actionLabel: Record<string, string> = {
   antiraid: "Anti-raid",
   announce: "Announcement",
   syncroles: "Roles synced",
+  spam: "Spam removed",
 };
 
 /** #mod-log mein ek line (channel na ho toh kuch nahi). Mod actions hamesha jaate hain, staff log switch se alag */
-async function modLog(env: Env, s: DiscordSettings, id: number, c: { action: string; targetId?: string; targetName?: string; moderator: string; reason?: string; extra?: string }) {
+export async function modLog(env: Env, s: DiscordSettings, id: number, c: { action: string; targetId?: string; targetName?: string; moderator: string; reason?: string; extra?: string }) {
   if (!s.channels.staffLog) return;
   const target = c.targetId ? `<@${c.targetId}> (${cut(c.targetName ?? "", 60)}, ${c.targetId})` : null;
   await discordApi(env, "POST", `/channels/${s.channels.staffLog}/messages`, {
@@ -150,7 +151,7 @@ async function modLog(env: Env, s: DiscordSettings, id: number, c: { action: str
 }
 
 /** Member ko DM (band ho toh koi baat nahi). Jawab: bheja hua message (action fail ho toh `unsendDm` se wapas) */
-async function dmMember(env: Env, userId: string, title: string, text: string) {
+export async function dmMember(env: Env, userId: string, title: string, text: string) {
   try {
     const dm = await discordApi<{ id: string }>(env, "POST", "/users/@me/channels", { recipient_id: userId });
     const msg = await discordApi<{ id: string }>(env, "POST", `/channels/${dm.id}/messages`, { embeds: [brand({ title, description: text.slice(0, 3500) })], allowed_mentions: { parse: [] } });

@@ -277,6 +277,18 @@ export default async function DiscordPage() {
           )}
 
           {st && (
+            <Panel title="Voice rooms" text="Joining the Join to Create voice channel gives a member their own room and moves them into it. The room is deleted when the last person leaves.">
+              <DiscordSwitch name="voiceRooms" label="Join to Create" on={s.voiceRooms} disabled={!s.channels.voiceCreate} />
+              <p className={cn(small, "mt-1")}>
+                {s.channels.voiceCreate
+                  ? "The owner of a room can rename it, set a member limit and disconnect people, only in their own room. Up to 25 rooms at once."
+                  : "The channel isn't there yet: press the button in Channels and roles first."}
+              </p>
+              {s.voiceRooms && o.gateway && <p className={cn("mt-2 text-[12.5px]", o.gateway.ok ? "text-accent-300" : "text-amber-200/90")}>{o.gateway.text}</p>}
+            </Panel>
+          )}
+
+          {st && (
             <Panel title="Protection" text="Discord's AutoMod, set up by the bot. Alerts go to #mod-log. Staff are never filtered.">
               <ul className="grid gap-1 text-[12.5px]">
                 {st.automod.map((r) => (
@@ -292,6 +304,14 @@ export default async function DiscordPage() {
               </p>
               <div className="mt-3">
                 <DiscordAction label={automodMissing ? "Set up protection" : "Check again"} busyLabel="Setting up…" action={setUpAutoMod} disabled={!set} primary={set && automodMissing > 0} />
+              </div>
+              <div className="mt-5 border-t border-white/[0.06] pt-4">
+                <DiscordSwitch name="spamGuard" label="Stop repeated message spam" on={s.spamGuard} disabled={!set} />
+                <p className={cn(small, "mt-1")}>
+                  The same message 4 times in 45 seconds, in 3 channels, or 9 messages in 8 seconds: the messages are deleted, the member gets a 10 minute timeout and #mod-log gets a
+                  case. Staff are never filtered. Needs &quot;Message Content Intent&quot; in the Discord Developer Portal.
+                </p>
+                {s.spamGuard && o.gateway && <p className={cn("mt-2 text-[12.5px]", o.gateway.ok ? "text-accent-300" : "text-amber-200/90")}>{o.gateway.text}</p>}
               </div>
               <div className="mt-5 border-t border-white/[0.06] pt-4">
                 <StaffLogSwitch on={s.staffLog} disabled={!s.channels.staffLog} />

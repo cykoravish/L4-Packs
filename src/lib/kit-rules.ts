@@ -35,21 +35,29 @@ export const tutorialLevels: Record<TutorialLevel, string> = { beginner: "Beginn
 export type KitGroup = { id: string; label: string };
 
 /** File ke naam se title: "03 - deep_whoosh (1).wav" → "deep whoosh" */
-export function titleFromFile(name: string) {
-  const t = name
+const cleanName = (name: string) =>
+  name
     .replace(/\.[a-z0-9]{1,5}$/i, "")
     .replace(/_/g, " ")
     .replace(/\s+/g, " ")
     .replace(/\s*\(\d+\)$/, "") // browser ka "(1)"
     .replace(/^\d{1,3}\s*[.)-]\s*(?=\S)/, "")
     .trim();
-  return t.slice(0, 120);
-}
-/** "Kordhell - Murder In My Mind.mp3" → artist + title */
-export function trackFromFile(name: string): { title: string; artist: string } {
-  const t = titleFromFile(name);
-  const m = /^(.{1,60}?)\s+[-–—]\s+(.+)$/.exec(t);
-  return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: "", title: t };
+export const titleFromFile = (name: string) => cleanName(name).slice(0, 120);
+/**
+ * File ke naam mein kaun pehle hai. Naam se pata nahi chal sakta, isliye form mein choice hai. Default title pehle
+ * (client ki files: "Boombastic - Shaggy.mp3").
+ */
+export type TrackOrder = "title-first" | "artist-first";
+export const trackOrders: Record<TrackOrder, string> = { "title-first": "Song - Artist", "artist-first": "Artist - Song" };
+
+/** "Boombastic - Shaggy.mp3" → title + artist. Kai dash hon toh artist ek hi hissa hai, baaki sab title */
+export function trackFromFile(name: string, order: TrackOrder): { title: string; artist: string } {
+  // Kaatna baad mein: lamba title artist ko na kaate
+  const parts = cleanName(name).split(/\s+[-–—]\s+/);
+  if (parts.length < 2) return { title: parts[0].slice(0, 120), artist: "" };
+  const artist = (order === "title-first" ? parts.pop() : parts.shift())!;
+  return { title: parts.join(" - ").trim().slice(0, 120), artist: artist.trim().slice(0, 80) };
 }
 
 /** Kisi bhi shakal ka YouTube link → video id */

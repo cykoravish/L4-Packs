@@ -420,7 +420,12 @@ export async function runDiscordJobs(
   // isliye us run mein 2 member kam). Fail ho to agle ghante phir
   const hourly = reconcile && new Date().getUTCMinutes() < 10 && Boolean(s.channels.trap);
   if (hourly) await refreshTrapExemptions(env, s.guildId, s).catch((e) => console.error("trap refresh", e));
-  const sync = await processSyncQueue(env, s, { limit: hourly ? Math.max(1, members - 2) : members });
+  // Din mein ek baar (3:00 UTC): forum ke pinned guide khule rahein (7 din chup rahein toh Discord archive kar deta hai)
+  const daily = hourly && new Date().getUTCHours() === 3;
+  if (daily)
+    for (const ref of [s.panels.requestGuide, s.panels.priorityGuide, s.panels.suggestGuide])
+      if (ref) await discordApi(env, "PATCH", `/channels/${ref.channelId}`, { archived: false }).catch((e) => console.error("guide open", errorText(e)));
+  const sync = await processSyncQueue(env, s, { limit: hourly ? Math.max(1, members - (daily ? 4 : 2)) : members });
   const posted = (await announceNewTitles(env, s)) + (await announceNewAudios(env, s));
   const sent = await processDmQueue(env, s, dms);
   const f = await syncRequestForum(env, s, forum);

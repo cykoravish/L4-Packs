@@ -6,6 +6,7 @@
 
 import { bits, botPermissions, BOT_PERMISSIONS, ZERO, CHANNEL_CATEGORY, CHANNEL_FORUM, CHANNEL_TEXT, CHANNEL_VOICE, discordApi, P, type DAutoModRule, type DChannel, type DGuild, type DiscordEnv, type DRole, type DTag } from "./api";
 import {
+  accessChanged,
   bareName,
   blueprintChannels,
   blueprintRoles,
@@ -262,6 +263,9 @@ export async function setupServer(
             await b.call("PATCH", `/channels/${have.id}`, patch, reason);
             out.updated.push(label(c.kind, c.name));
           }
+        } else if (accessChanged.includes(c.key) && !sameOverwrites(have.permission_overwrites, perms)) {
+          await b.call("PATCH", `/channels/${have.id}`, { permission_overwrites: perms, topic: c.topic, rate_limit_per_user: c.slowmode ?? 0 }, reason);
+          out.updated.push(label(c.kind, c.name));
         }
         continue;
       }

@@ -48,3 +48,6 @@ export const formatTime = (iso: string) =>
 /** ISO time → "22 Dec 2026". Timezone fixed (India), warna server aur browser alag din dikha sakte hain */
 export const formatDay = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+
+/** Kitne ghante pehle (timestamp ms mein) */
+export const hoursSince = (ms: number) => (Date.now() - ms) / 36e5;

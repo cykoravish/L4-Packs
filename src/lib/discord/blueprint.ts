@@ -9,6 +9,9 @@
 
 export const LAYOUT = 4;
 
+/** Layout ke baad jinki permissions badli: "Check again" inhe bhi theek karta hai (poora upgrade chalaye bina) */
+export const accessChanged: ChannelKey[] = ["audioGrabber"];
+
 /**
  * Hamare roles.
  * - manual: Owner, Server Manager, Administrator. Bot sirf banata hai, kabhi deta nahi (client: "protected roles above the bot").
@@ -73,6 +76,7 @@ export type ChannelKey =
   | "events"
   | "winners"
   | "voiceCat"
+  | "voiceCreate"
   | "voiceGeneral"
   | "voiceEditing"
   | "staffCat"
@@ -174,7 +178,8 @@ export const blueprintChannels: BlueprintChannel[] = [
 
   cat("libraryCat", "Library", "public", "Find packs and ask for new ones."),
   ch("packSearch", "pack-search", "libraryCat", "search", "Search scenepacks and clip packs by character or title.", "Pack search.", { slowmode: 5 }),
-  ch("audioGrabber", "audio-search", "libraryCat", "search", "Search the L4Packs music library.", "Music search.", { slowmode: 5 }),
+  // Sirf button se search (client, 24 Dec: "normal messages should be disabled")
+  ch("audioGrabber", "audio-search", "libraryCat", "readonly", "Search the L4Packs music library with the button.", "Music search (button only, members can't type)."),
   ch("newSources", "new-scenepacks", "libraryCat", "readonly", "Every new title on l4packs.com, posted automatically.", "The bot posts every new title."),
   ch("newAudios", "new-audios", "libraryCat", "readonly", "New music on l4packs.com, posted automatically.", "The bot posts new music uploads."),
   ch("requests", "requests", "libraryCat", "forum", "Ask for a pack with the Request button. Same queue as l4packs.com/request.", "Forum: one post per request, with tags.", { kind: "forum" }),
@@ -203,6 +208,7 @@ export const blueprintChannels: BlueprintChannel[] = [
   ch("winners", "winners", "activitiesCat", "readonly", "Event winners.", "Winner posts (by staff)."),
 
   cat("voiceCat", "Voice", "public", "Voice channels."),
+  ch("voiceCreate", "Join to Create", "voiceCat", "public", "", "Joining it makes the member their own voice room, deleted when it's empty.", { kind: "voice" }),
   ch("voiceGeneral", "General", "voiceCat", "public", "", "Voice chat for everyone.", { kind: "voice" }),
   ch("voiceEditing", "Editing", "voiceCat", "public", "", "Voice chat while editing.", { kind: "voice" }),
 

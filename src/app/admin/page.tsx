@@ -92,7 +92,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
 
       {applications > 0 && (
         <p className="mt-6 rounded-xl bg-accent-400/[0.08] px-4 py-3 text-[13.5px] leading-relaxed text-white/85">
-          {applications === 1 ? "1 creator application is" : `${applications} creator applications are`} waiting for you.{" "}
+          {applications === 1 ? "1 application is" : `${applications} applications are`} waiting for you.{" "}
           <Link href="/admin/applications" className="font-medium text-accent-200 underline underline-offset-2">
             Open Applications
           </Link>

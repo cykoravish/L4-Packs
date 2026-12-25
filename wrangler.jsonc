@@ -54,6 +54,10 @@
 	"services": [
 		{ "binding": "WORKER_SELF_REFERENCE", "service": "l4packs" }
 	],
+	// Discord ka live connection (repeat spam guard, src/lib/discord/gateway.ts). SQLite wala Durable Object = free plan mein bhi.
+	// Staging mein jaan-boojh ke nahi: ek hi bot token pe do connection = har spam pe do baar action.
+	"durable_objects": { "bindings": [{ "name": "DISCORD_GATEWAY", "class_name": "DiscordGateway" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["DiscordGateway"] }],
 	// Login (Better Auth + Discord, src/lib/auth.ts). Yeh secret nahi hain, isliye yahan.
 	// Local mein .dev.vars inhe override karta hai (BETTER_AUTH_URL = localhost:3000).
 	// Secrets (BETTER_AUTH_SECRET, DISCORD_CLIENT_SECRET) `npx wrangler secret put <NAAM>` se jaate hain.

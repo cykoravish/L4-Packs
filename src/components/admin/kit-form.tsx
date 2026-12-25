@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Image as ImageIcon, Pause, Play } from "lucide-react";
+import { ArrowLeftRight, Image as ImageIcon, Pause, Play } from "lucide-react";
 import { checkKitDuplicates, saveKit } from "@/app/admin/upload/actions";
-import { Field } from "@/components/site/form-bits";
+import { Field, Segmented } from "@/components/site/form-bits";
 import { probeAudio, type AudioProbe } from "@/lib/audio-probe";
 import { ImageError, savedImage, storeImage } from "@/lib/image-tools";
 import {
@@ -13,10 +13,12 @@ import {
   MAX_KIT,
   titleFromFile,
   trackFromFile,
+  trackOrders,
   type FileKit,
   type KitDuplicate,
   type KitGroup,
   type KitItem,
+  type TrackOrder,
 } from "@/lib/kit-rules";
 import { formatLength, parseLength, type UploadSource } from "@/lib/pack-rules";
 import { probePicture, type PictureProbe } from "@/lib/picture-probe";
@@ -39,6 +41,7 @@ const start = {
   source: null as UploadSource | null,
   character: null as PickedCharacter | null,
   artist: "",
+  order: "title-first" as TrackOrder,
   credit: "L4 Team",
   edits: {} as Record<string, Edit>,
   allow: false,
@@ -112,7 +115,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
       return { item, probed: probe !== undefined, size, title: e.title ?? auto, artist: "", seconds: null, peaks: null, askLength: false, length: "" };
     }
     const audio = probe as AudioProbe | undefined;
-    const fromFile = kind === "music" ? trackFromFile(item.file.name) : { title: titleFromFile(item.file.name), artist: "" };
+    const fromFile = kind === "music" ? trackFromFile(item.file.name, draft.order) : { title: titleFromFile(item.file.name), artist: "" };
     const askLength = audio !== undefined && audio.seconds === null;
     return {
       item,
@@ -278,6 +281,12 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
         )}
 
         <div className="border-t border-white/[0.06] pt-5">
+          {kind === "music" && (
+            <div className="mb-4 max-w-sm">
+              <p className="mb-1.5 text-[12.5px] font-medium text-white/75">How are your files named?</p>
+              <Segmented value={draft.order} options={Object.entries(trackOrders)} onChange={(v) => set({ order: v as TrackOrder })} />
+            </div>
+          )}
           <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Files</p>
           <FileUploads
             scope={scope}
@@ -293,7 +302,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
                 lead: picture ? <Preview probe={r.size} /> : <PlayButton name={name} on={player.playing === item.id} onClick={() => player.toggle(item)} />,
                 body: (
                   <>
-                    <div className={cn("grid gap-2", kind === "music" && "sm:grid-cols-2", picture && "sm:grid-cols-[minmax(0,1fr)_200px]")}>
+                    <div className={cn("grid gap-2", kind === "music" && "sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]", picture && "sm:grid-cols-[minmax(0,1fr)_200px]")}>
                       <input
                         aria-label={`Name of ${name}`}
                         value={r.title}
@@ -303,18 +312,31 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
                         className={cn(field, "h-10")}
                       />
                       {kind === "music" && (
+                        <button
+                          type="button"
+                          onClick={() => edit(item.id, { title: r.artist, artist: r.title.slice(0, 80) })}
+                          aria-label={`Swap song and artist of ${name}`}
+                          title="Swap song and artist"
+                          className="grid h-10 w-10 place-items-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white"
+                        >
+                          <ArrowLeftRight className="size-4 max-sm:rotate-90" />
+                        </button>
+                      )}
+                      {kind === "music" && (
                         <input aria-label={`Artist of ${name}`} value={r.artist} onChange={(e) => edit(item.id, { artist: e.target.value })} maxLength={80} placeholder="Artist" className={cn(field, "h-10")} />
                       )}
                     </div>
                     {r.askLength && (
                       <label className="mt-2 flex items-center gap-2.5 text-[12px] text-white/60">
-                        <input
-                          value={r.length}
-                          onChange={(e) => edit(item.id, { length: e.target.value.replace(/[^\d:]/g, "").slice(0, 8) })}
-                          placeholder="2:05"
-                          aria-label={`Length of ${name}`}
-                          className={cn(field, "h-10 w-20 shrink-0")}
-                        />
+                        <span className="w-20 shrink-0">
+                          <input
+                            value={r.length}
+                            onChange={(e) => edit(item.id, { length: e.target.value.replace(/[^\d:]/g, "").slice(0, 8) })}
+                            placeholder="2:05"
+                            aria-label={`Length of ${name}`}
+                            className={cn(field, "h-10")}
+                          />
+                        </span>
                         Your browser can&apos;t read this file, so type its length.
                       </label>
                     )}

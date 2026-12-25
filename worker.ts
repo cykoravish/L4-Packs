@@ -20,6 +20,9 @@ import { handleInteraction, INTERACTIONS_PATH } from "./src/lib/discord/interact
 import { verifyInteraction } from "./src/lib/discord/verify";
 import { runDiscordJobs } from "./src/lib/discord/sync";
 
+// Durable Object ki class Worker ke entry se export honi chahiye (wrangler.jsonc "durable_objects")
+export { DiscordGateway } from "./src/lib/discord/gateway";
+
 /** wrangler.jsonc ke crons: roz raat wala aur har 10 min wala */
 const NIGHTLY = "0 22 * * *";
 
@@ -42,6 +45,8 @@ export default {
     // Har 10 min (D2): Discord roles ki queue + #new-sources, kuch na ho toh ek D1 read.
     // Raat wala alag event hai (22:00 pe dono chalte hain): backup ki calls ke saath 50 ki had na tute
     if (event.cron !== NIGHTLY) {
+      // Spam guard ka live connection zinda rakho (band ho toh yeh kuch nahi karta). Staging pe binding hai hi nahi
+      await env.DISCORD_GATEWAY?.getByName("main").ensure().catch((e: unknown) => console.error("[gateway] ensure", e instanceof Error ? e.message : e));
       try {
         const d = await runDiscordJobs(env, { members: 8, reconcile: true });
         if (d.synced || d.posted) console.log(`[discord] synced ${d.synced} members, posted ${d.posted} titles`);

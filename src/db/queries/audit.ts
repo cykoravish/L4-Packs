@@ -150,9 +150,10 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
     const text = d.after === "banned" ? "banned" : d.after === "suspended" ? "suspended" : d.before === "banned" ? "unbanned" : "lifted the suspension of";
     return { text, note: [until, reason].filter(Boolean).join(". ") || null };
   }
-  // Creator applications (queries/applications.ts)
-  if (action === "application.approve") return { text: "approved the creator application of", note: `Gave: ${permissionLabels(parsePermissions(d.granted)).join(", ")}` };
-  if (action === "application.reject") return { text: "rejected the creator application of", note: String(d.reason) };
+  // Creator + moderator applications (queries/applications.ts)
+  const applied = d.kind === "moderator" ? "moderator" : "creator";
+  if (action === "application.approve") return { text: `approved the ${applied} application of`, note: `Gave: ${permissionLabels(parsePermissions(d.granted)).join(", ")}` };
+  if (action === "application.reject") return { text: `rejected the ${applied} application of`, note: String(d.reason) };
   // Flagged downloads (queries/flagged.ts)
   if (action === "download.count" || action === "download.skip") {
     const n = Number(d.downloads);

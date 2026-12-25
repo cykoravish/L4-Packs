@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/site/page-header";
 import { TicketGridSkeleton } from "@/components/ui/skeleton";
 import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
-import { formatCount } from "@/lib/utils";
+import { formatCount, hoursSince } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
   title: "All packs",
@@ -19,8 +19,7 @@ export const revalidate = 3600;
 // /packs (naya design, 12 Dec): poori pack library. PackLibrary ?type= padhta hai, isliye Suspense.
 // Abhi saare packs page ke saath jaate hain (filter browser mein); bahut packs hon toh server pe pages.
 export default async function PacksPage() {
-  const now = Date.now();
-  const packs = (await getCatalog()).packs.map((p) => ({ ...p, hours: (now - p.published) / 36e5 }));
+  const packs = (await getCatalog()).packs.map((p) => ({ ...p, hours: hoursSince(p.published) }));
   const scenepacks = packs.filter((p) => p.type === "scenepack").length;
   const totalGb = packs.reduce((n, p) => n + p.sizeGb, 0);
 

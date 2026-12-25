@@ -200,7 +200,7 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
     // Discord pe Creator role (D2)
     queueSync(db, app.user.id),
     // Discord DM (D4)
-    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel }, { approved: true }),
+    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel, moderator: app.kind === "moderator" }, { approved: true }),
   ]);
   if (user.meta.changes !== 1 || application.meta.changes !== 1) throw invalid("Their account changed meanwhile. Reload the page and try again.");
   return { name: app.user.name, role };
@@ -224,7 +224,7 @@ export async function rejectApplication(actor: Actor, id: number, rawReason: str
       targetLabel: app.user.name,
       details: { application: app.id, kind: app.kind, reason },
     }),
-    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel }, { approved: false, reason, reapplyDays: REAPPLY_DAYS }),
+    queueApplicationDm(db, { id: app.id, userId: app.user.id, kindLabel: app.kindLabel, moderator: app.kind === "moderator" }, { approved: false, reason, reapplyDays: REAPPLY_DAYS }),
   ]);
   if (done.meta.changes !== 1) throw invalid("This application was already decided.");
   return app.user.name;

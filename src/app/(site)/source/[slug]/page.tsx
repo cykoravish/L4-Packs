@@ -14,7 +14,7 @@ import { placesFor } from "@/lib/promo-rules";
 import { getCatalog } from "@/db/queries/site";
 import { catalogIndex, describeSource } from "@/lib/catalog";
 import { ogImage, pageMeta } from "@/lib/seo";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, formatCount, hoursSince } from "@/lib/utils";
 
 // Source page (naya design, client ne 10 Dec approve kiya): left poster + info, beech mein packs
 // character headings ke neeche compact list mein (preview popup), right mein sponsor / promo rail.
@@ -52,8 +52,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
   if (!data) notFound();
   const { catalog, index, source, category } = data;
 
-  const now = Date.now();
-  const packs = index.packsForSource(source.slug).map((p) => ({ ...p, hours: (now - p.published) / 36e5 }));
+  const packs = index.packsForSource(source.slug).map((p) => ({ ...p, hours: hoursSince(p.published) }));
   const updated = [...packs].sort((a, b) => a.hours - b.hours)[0]?.ago ?? "—";
   // Character headings: title ke cast ke order mein (bina character wale packs title ke naam se, aakhir mein);
   // photo tabhi jab asli portrait ho (poster nahi)

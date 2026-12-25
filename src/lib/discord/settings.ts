@@ -42,7 +42,15 @@ export type DiscordSettings = {
   orphanChannels: string[];
   /** Naya music site pe aaye toh #new-audios mein post (client, 23 Dec) */
   announceAudio: boolean;
+  /** Repeat spam guard: bot ka live connection (gateway.ts) chalu (client, 24 Dec) */
+  spamGuard: boolean;
+  /** Join to Create: har member ka apna voice room (gateway.ts) */
+  voiceRooms: boolean;
 };
+
+/** Gateway ka haal (Durable Object likhta hai), settings table mein alag key: admin ke save se takraye nahi */
+export const GATEWAY_KEY = "discord-gateway";
+export type GatewayStatus = { state: "on" | "off" | "error"; error: string | null; at: string };
 
 export type MessageRef = { channelId: string; messageId: string };
 /** welcome / kitSearch / uploadGuide = layout 2 ke panel (upgrade pe delete hote hain) */
@@ -72,6 +80,8 @@ export const defaultDiscordSettings: DiscordSettings = {
   lockdown: null,
   orphanChannels: [],
   announceAudio: false,
+  spamGuard: false,
+  voiceRooms: false,
 };
 
 const snowflake = (v: unknown) => (typeof v === "string" && /^\d{15,22}$/.test(v) ? v : null);
@@ -140,6 +150,8 @@ export function parseDiscordSettings(raw: unknown): DiscordSettings {
     lockdown: typeof r.lockdown === "string" && /^\d{1,20}$/.test(r.lockdown) ? r.lockdown : null,
     orphanChannels: Array.isArray(r.orphanChannels) ? [...new Set(r.orphanChannels.map(snowflake).filter((x): x is string => Boolean(x)))].slice(0, 20) : [],
     announceAudio: r.announceAudio === true,
+    spamGuard: r.spamGuard === true,
+    voiceRooms: r.voiceRooms === true,
   };
 }
 

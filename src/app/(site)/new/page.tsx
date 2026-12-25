@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/site/page-header";
 import { getCatalog } from "@/db/queries/site";
 import { catalogIndex } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
-import { cn } from "@/lib/utils";
+import { cn, hoursSince } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
   title: "Fresh drops",
@@ -22,9 +22,8 @@ export const revalidate = 3600;
 export default async function NewPage() {
   const catalog = await getCatalog();
   const { getCategory, findSource } = catalogIndex(catalog);
-  const now = Date.now();
   // Timeline sirf pichle 30 din dikhati hai, toh utne hi packs page ke saath jaate hain
-  const packs = catalog.packs.map((p) => ({ ...p, hours: (now - p.published) / 36e5 })).filter((p) => p.hours < 24 * 30);
+  const packs = catalog.packs.map((p) => ({ ...p, hours: hoursSince(p.published) })).filter((p) => p.hours < 24 * 30);
   const today = packs.filter((p) => p.hours < 24).length;
   const week = packs.filter((p) => p.hours < 24 * 7).length;
   // Is hafte jin titles mein naye packs aaye (sabse naya pehle)

@@ -3,7 +3,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
 import { botInviteUrl, botReady, discordApi, DiscordError, type DiscordEnv } from "@/lib/discord/api";
-import { defaultDiscordSettings, parseDiscordSettings, RULES_MAX, type DiscordSettings, type MessageRef } from "@/lib/discord/settings";
+import { defaultDiscordSettings, GATEWAY_KEY, parseDiscordSettings, RULES_MAX, type DiscordSettings, type GatewayStatus, type MessageRef } from "@/lib/discord/settings";
 import { LAYOUT } from "@/lib/discord/blueprint";
 import { dmStats } from "@/lib/discord/notify";
 import { forumStats } from "@/lib/discord/forum";
@@ -91,6 +91,17 @@ async function guildList() {
   return list;
 }
 
+/** Spam guard ka live connection abhi kis haal mein (gateway.ts har 10 min `at` taaza karta hai) */
+async function gatewayHealth(on: boolean): Promise<{ ok: boolean; text: string } | null> {
+  if (!on) return null;
+  const row = await (await getDb()).prepare("SELECT value FROM settings WHERE key = ?1").bind(GATEWAY_KEY).first<{ value: string }>();
+  const g = row ? (JSON.parse(row.value) as GatewayStatus) : null;
+  if (g?.state === "error") return { ok: false, text: g.error ?? "Discord closed the connection. The bot tries again every 10 minutes." };
+  if (g?.state !== "on") return { ok: false, text: "Connecting to Discord. Refresh in a minute." };
+  if (Date.now() - Date.parse(g.at) > 25 * 60_000) return { ok: false, text: "The live connection hasn't reported for a while. It reconnects by itself, check again in 10 minutes." };
+  return { ok: true, text: "Live connection to Discord is working." };
+}
+
 export async function getDiscordOverview() {
   const env = await getEnv();
   const settings = await getDiscordSettings();
@@ -98,6 +109,7 @@ export async function getDiscordOverview() {
   const base = {
     ready,
     interactions: Boolean(env.DISCORD_PUBLIC_KEY),
+    gateway: await gatewayHealth(settings.spamGuard || settings.voiceRooms),
     settings,
     invite: env.DISCORD_CLIENT_ID ? botInviteUrl(env.DISCORD_CLIENT_ID) : null,
     // Wahi server, naye permissions ke saath (Discord bot ka role update kar deta hai)
@@ -162,13 +174,19 @@ export async function runAutoModSetup(actor: Actor) {
   return r;
 }
 
+/**
+ * Guide post khula rehna chahiye: locked post ke buttons Discord aam members ke liye band kar deta hai (client, 24 Dec:
+ * Suggest / Request sirf staff daba paa rahe the). Guide baaton se na bhare isliye 6 ghante ka slowmode.
+ */
+const GUIDE_OPEN = { archived: false, locked: false, auto_archive_duration: 10080, rate_limit_per_user: 21600 };
+
 /** Forum ka pinned guide post: naya banao (+ pin) ya wahi edit */
 async function postForumGuide(env: Env, forumId: string, existing: MessageRef | undefined, g: ForumGuide) {
   const body = { content: g.content, embeds: g.embeds, components: g.components, allowed_mentions: g.allowed_mentions };
   if (existing?.channelId) {
     try {
       // Band (archived) post edit nahi hota: pehle kholo
-      await discordApi(env, "PATCH", `/channels/${existing.channelId}`, { archived: false, name: g.name });
+      await discordApi(env, "PATCH", `/channels/${existing.channelId}`, { ...GUIDE_OPEN, name: g.name });
       await discordApi(env, "PATCH", `/channels/${existing.channelId}/messages/${existing.messageId}`, body);
       return { ref: existing, updated: true };
     } catch (e) {
@@ -177,7 +195,7 @@ async function postForumGuide(env: Env, forumId: string, existing: MessageRef | 
   }
   const thread = await discordApi<{ id: string }>(env, "POST", `/channels/${forumId}/threads`, { name: g.name, message: body });
   // flags 2 = forum mein sabse upar pinned
-  await discordApi(env, "PATCH", `/channels/${thread.id}`, { flags: 2, locked: true }).catch((e) => console.error("[discord] pin guide", e));
+  await discordApi(env, "PATCH", `/channels/${thread.id}`, { ...GUIDE_OPEN, flags: 2 }).catch((e) => console.error("[discord] pin guide", e));
   return { ref: { channelId: thread.id, messageId: thread.id }, updated: false };
 }
 
@@ -316,7 +334,7 @@ const queueEveryone = (db: D1Database) =>
      ON CONFLICT (user_id) DO UPDATE SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP`,
   );
 
-export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "announceAudio" | "dms" | "forum" | "tickets";
+export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "announceAudio" | "dms" | "forum" | "tickets" | "spamGuard" | "voiceRooms";
 const switchNames: Record<DiscordSwitch, string> = {
   autoJoin: "joining on login",
   roleSync: "roles from the website",
@@ -325,6 +343,8 @@ const switchNames: Record<DiscordSwitch, string> = {
   dms: "DMs about requests and applications",
   forum: "request forum posts",
   tickets: "support tickets",
+  spamGuard: "the repeated message spam guard",
+  voiceRooms: "Join to Create voice rooms",
 };
 
 export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boolean) {
@@ -335,6 +355,7 @@ export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boo
   if (on && key === "announceAudio" && !s.channels.newAudios) throw new ActionError("invalid", "Set up the channels first (#new-audios).");
   if (on && (key === "roleSync" || key === "autoJoin") && !s.roles.member) throw new ActionError("invalid", "Set up the roles first.");
   if (on && key === "forum" && (!s.channels.requests || s.layout < LAYOUT)) throw new ActionError("invalid", "Set up the server first (the requests forum).");
+  if (on && key === "voiceRooms" && !s.channels.voiceCreate) throw new ActionError("invalid", "Press the setup button in Channels and roles first (it adds the Join to Create channel).");
   if (on && key === "tickets" && (!s.channels.tickets || !s.channels.support)) throw new ActionError("invalid", "Set up the server first (#support and Tickets).");
   if (s[key] === on) return;
   const env = await getEnv();
@@ -349,6 +370,8 @@ export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boo
     // Chalu karte waqt: sabke roles ek baar (har 10 min ~15 member, ya "Sync everyone")
     ...(on && key === "roleSync" ? [queueEveryone(db)] : []),
   ]);
+  // Live connection abhi jodo / band karo (warna agla cron, 10 min tak). next dev mein Durable Object nahi chalta
+  if (key === "spamGuard" || key === "voiceRooms") await env.DISCORD_GATEWAY?.getByName("main").ensure().catch((e: unknown) => console.error("[discord] gateway", e));
   // Ticket panel ka dropdown sirf tickets chalu hone pe: panel pehle se ho toh turant badlo
   if (key === "tickets" && s.panels.support && botReady(env)) await postPanel(env, s.panels.support.channelId, s.panels.support, panelMessage("support", next)).catch((e) => console.error("[discord] support panel", e));
 }

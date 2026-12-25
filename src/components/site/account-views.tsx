@@ -462,7 +462,7 @@ function DiscordDms() {
         on={on ?? true}
         onChange={flip}
         title="Discord DMs about my requests and applications"
-        text="The L4 bot tells you when a pack you requested or +1'd is being cut or is up, and when your creator application is decided."
+        text="The L4 bot tells you when a pack you requested or +1'd is being cut or is up, and when your application is decided."
       />
       {error && <p className="pb-2 text-[12px] text-rose-300">Couldn&apos;t save that. Try again in a moment.</p>}
     </div>

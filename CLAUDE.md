@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 24 Dec 2026): Phases 1–7 + Discord D1–D5 LIVE, Batch A built → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 25 Dec 2026): Phases 1–7 + Discord D1–D5 LIVE, Batch A LIVE, 5 fixes built → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -832,8 +832,29 @@
   - Fix (NOT deployed): onboarding PUT needs `emoji_id` / `emoji_name`, not an `emoji` object (Discord dropped the logos
     silently). Live logos were added by a one-off script. Until the next deploy, don't press "Set it up again".
   - Admin page lists the user command as "Remove timeout (right-click a member → Apps)" (NOT deployed).
-- **▶ NEXT:** client tests Batch A. Then Batch B after Workers Paid (gateway Durable Object:
-  Join to Create voice, `l4` prefix / mention search), then step 2 Team server, then Patreon (Phase 8).
+- **25 Dec: client's 5 Batch A issues fixed + DEPLOYED (04:24 UTC; no D1 migration, NOT committed).** His message: end of
+  `docs/roadmap-decisions.md`. His card is still blocked: continue without Workers Paid.
+  - Moderator applications have their own DM + audit text (`queueApplicationDm({ moderator })`, `describe()`).
+  - Forum guide posts were `locked`, which disables their buttons for members → open + 6 h slowmode (`GUIDE_OPEN`).
+    The daily cron (3:00 UTC) keeps them unarchived.
+  - #audio-search = readonly (`accessChanged` in blueprint: "Check again" applies it without a layout bump).
+  - Music names: `trackFromFile(name, order)`, form choice "Song - Artist" (default) / "Artist - Song" + swap button per row.
+  - **Repeat spam guard = the gateway, on Workers Free:** `lib/discord/gateway.ts` (Durable Object `DiscordGateway`, binding
+    `DISCORD_GATEWAY`, instance "main", prod only), rules in `spam.ts`, switch `spamGuard` in /admin/discord. Health = D1
+    settings key `discord-gateway`. One object awake all day ≈ 10,800 of the free 13,000 GB-s, so **never add a second
+    always-on object on the free plan.** Needs "Message Content Intent" in the Developer Portal (off on 25 Dec → error 4014).
+    Tested in local workerd with a fake Discord (spam, resume, 4014); a real connection only up to the 4014 answer.
+  - ⚠️ Worker size is 2.87 MB gzip, the free limit is 3 MB.
+  - Done on live (25 Dec): Message Content Intent ON, panels updated (guide posts open), spam guard ON and connected, music id
+    106 fixed, "Check again" pressed (#audio-search locked, checked via the API). Not tested yet with a non-staff account.
+- **25 Dec: Join to Create voice built (NOT committed, NOT deployed; no migration).** Same gateway, no Workers Paid.
+  - New voice channel "Join to Create" (`voiceCreate`), switch `voiceRooms` ("Voice rooms" panel). Joining it makes "<name>'s room",
+    moves the member in, deletes the room when empty. The owner can rename it, set a limit and disconnect people.
+  - Rooms are kept in the object's storage; who is where comes from GUILD_CREATE (so a restarted object always logs in fresh).
+    Max 25 rooms, one per member, 10 s cooldown. Tested in local workerd with a fake Discord only.
+  - After deploy: "Check again" (adds the channel) → switch Join to Create on → test in Discord.
+- **▶ NEXT:** Ravish tests the 5 fixes with a non-staff account → client reply. Deploy Join to Create. Then `l4` prefix / mention
+  search in #pack-search, then step 2 Team server, then Patreon (Phase 8).
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 
