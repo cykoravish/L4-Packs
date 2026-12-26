@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 25 Dec 2026): Phases 1–7 + Discord D1–D5 LIVE, Batch A LIVE, 5 fixes built → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 25 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE, team access ON since 26 Dec, waiting for the Patreon keys → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -876,8 +876,9 @@
   - Policies now say Patreon (Razorpay text removed). Fake email toggles + billing panel removed.
   - Secrets needed: `PATREON_CLIENT_ID`, `PATREON_CLIENT_SECRET` (client's Patreon app, API v2, redirect
     `https://l4packs.com/api/patreon/callback`). Until then the site says "Launching soon". **Never tested against the real Patreon.**
-- **25 Dec: private Team server built. ⚠️ Migration `0032_discord_team.sql` only on local D1 →
-  `npm run db:migrate:remote`, then `npm run deploy`.** Client update for the earlier batch was sent the same day.
+- **25 Dec: private Team server LIVE (`b1474dc`, migration 0032 applied, version `165d1efb`).** Setup done on the real server,
+  guide messages posted, bot posts ON. **Access is still OFF on purpose:** the client's old hacked Discord account
+  (`1238346124444831764`, "Ｌ Ａ Ｘ Ｙ") is staff + moderator since his 24 Dec test, so it would get the Join button. Decide first.
   - Server "L4Packs Team" (id 1585297681868132565), bot is on it with every permission it needs there. Code `lib/discord/team.ts`,
     queries `db/queries/team.ts`, page `/admin/discord/team` (tabs on both Discord pages), settings key `discord-team`.
   - @everyone sees nothing. 9 working roles + 10 category labels (labels open no channel) come only from the website
@@ -888,11 +889,26 @@
   - Bot posts (`posts` switch): #applications, #upload-confirmations, #activity-logs, #bot-logs.
   - Our defaults (client not asked): owners get "Staff" there; logs + applications = management only; pay channels = Paid
     Creators + management; kick off.
-  - Tested with a fake Discord (62 checks) + screenshots. Not tested: real setup, a real join.
+  - Tested with a fake Discord (62 checks) + channel permissions read back from the real server. Not tested: a real join.
+  - Client still has to: "Update the bot's permissions" on the Team server page (the bot has Create Invite only through
+    @everyone, joins need it) and drag @Owner / @Server Manager / @Administrator above L4Packs.
   - `wrangler.jsonc` now has `code_update_strategy: immediate` for the gateway object.
-  - After deploy: /admin/discord/team → choose the server → Set up (2x) → Post the guide messages → access ON → posts ON →
-    delete the default #general / General (open to everyone, ask first).
-- **▶ NEXT:** deploy + live setup of the Team server, the Patreon app from the client, then launch (Phase 9).
+  - Default #general + voice General deleted 25 Dec (Ravish said yes). Left: access ON → test a real join.
+- **26 Dec: client replied** (end of `docs/roadmap-decisions.md`). Everything he tested works. Old account keeps its access. Bot
+  permissions + role order on the team server are correct (checked via the bot API). His one issue (no roles on the team
+  server) = the access switch was still OFF. His test account `visheshtext` (staff + 10 categories) is in that server without roles.
+- **▶ NEXT (26 Dec):**
+  1. Done: old account ("Ｌ Ａ Ｘ Ｙ") stays staff.
+  2. Done 26 Dec: "Give access from the website" is **ON**. Checked on Discord: `visheshtext` got Staff + Volunteer Creator + 10
+     category roles, Ravish and the client got Staff. Client message drafted (test again, Patreon app keys, account delete test).
+  3. Real join test: Account → Settings → "Join the team server" with a creator / staff account that isn't in the server yet
+     (Ravish and the client are already in). Check roles, #bot-logs, then remove its access and check the roles go away.
+  - Account delete: the nightly purge SQL was tested on local D1 on 26 Dec (due account + its rows gone, download count kept without
+    name or IP hash, staff and not-yet-due accounts untouched). The button + login-cancels part is for the client to test.
+  4. Patreon: `PATREON_CLIENT_ID` + `PATREON_CLIENT_SECRET` as secrets → connect on /admin/premium → test. Asked in the 26 Dec message
+     (once Ravish has sent it). The keys never go in chat: Ravish runs `npx wrangler secret put …`.
+  5. Launch (Phase 9): old site content, his final review, untested items (video sponsor upload, ZIP > 4 GB, moderator
+     application DM), Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 

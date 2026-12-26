@@ -384,3 +384,18 @@ allows typing (he only named #audio-search); music file names default to "Song -
 #applications, #activity-logs and #bot-logs are for management only; #pay-rates and #payment-updates are for Paid Creators
 and management; category roles are labels only; people join only after pressing a button on the website; when access ends
 they lose their roles, and are removed from the server only if the owner turns that switch on.
+
+## Client's 25 Dec replies (Discord, 18:38 + 21:58, read 26 Dec)
+
+**18:38:** his old Discord account is safe enough, **keep its staff access for now**. Bot permissions updated and the
+management roles moved above the L4Packs role on the team server (checked through the bot API on 26 Dec: both correct).
+
+**21:58, tested OK:** moderator application DMs + mod log, suggestions and pack requests, repeat spam + timeout, music
+title / artist fix, audio search, Join to Create, typed + mention search, giving / removing Premium by hand, Premium
+download benefits + Discord role, priority requests + duplicate request detection.
+
+**One issue:** on the private team server his second account got no roles and saw no channels, as creator and as staff.
+Cause: "Give access from the website" was still OFF (we were waiting for his answer about the old account). Not a code bug.
+Turned on 26 Dec, his second account got its roles.
+
+**Not tested by him yet:** Patreon integration, account deletion.
