@@ -931,10 +931,18 @@
     - Still true on Workers Free: after an admin change the live Worker has to render the new page and may be cut. The old page stays until
       it works. A new deploy also brings everything up to date.
 - **▶ NEXT (26 Dec, end of day):** no coding phase is left before launch. Waiting for the client's reply.
-  1. The client message (Patreon steps + 1102) was handed to Ravish; he said on a voice call that he sent it. Ask him what the client answered.
-  2. Patreon: both secrets are set on live (/admin/premium shows "App keys: done"). **The client** presses "Connect Patreon page" there with
-     the Patreon account that owns the page, and selects the L4 Premium tier. Then Claude checks /admin/premium → test one membership
-     together → only then switch "Premium is open". Never tested against the real Patreon yet.
+  1. **26 Dec 18:29 IST: the client connected his Patreon page.** Checked in live D1: page `patreon.com/L4xyVS`, tier "L4 Premium" ($5) selected,
+     tokens + webhook saved, no error, "Premium is open" off.
+  2. **18:46 IST: he connected his second Patreon account** (live: `patreon_links` row for "visheshtext", not active, correct). His card is blocked, so
+     no real payment. Plan without a card (message sent to him 26 Dec): the second account presses **"Join for free"** on his page.
+     - Our code was run against a fake Patreon (26 Dec, separate test DB): 22 checks OK (paid join, cancel, declined, rejoin, gift, Patreon
+       down, token renewal, free join). Real Patreon is still open.
+     - After the free join, look at live `patreon_links`: `member_id` filled = the real webhook works; `tier_ids` = the free tier's id
+       (Patreon's docs don't say if free members get one).
+     - If there is an id: add that tier to `page.tiers` + `tierIds` in settings key `premium` for a few minutes and set his `next_check` to now
+       (cron, 10 min) → Premium, Discord role, download without the gateway. He leaves the free membership → Premium must go off.
+       **Then put the settings back.** Live D1 write: ask Ravish first.
+     - Other free way: a creator gift (Promotions → Gift), unclear if the fan needs a card. "Premium is open" only after Ravish's OK.
   - From 27 Dec: compare 1102 / 500 numbers (/admin/usage or Cloudflare analytics). Not tested on live: how long an admin change takes to show.
   3. Launch (Phase 9): old site content, his final review, untested items (video sponsor upload, ZIP > 4 GB, the real 7-day account
      deletion), Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
