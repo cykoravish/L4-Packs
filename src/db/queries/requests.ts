@@ -48,7 +48,9 @@ export const listRequests = unstable_cache(
     return results.map(({ created_at, ...r }) => ({ ...r, ago: formatAgo(now - parseDbTime(created_at).getTime()) }));
   },
   ["requests-list-v2"],
-  { tags: [REQUESTS_TAG], revalidate: 60 },
+  // Website / admin se kuch badla toh tag turant naya karata hai. 30 min sirf Discord ke votes aur "3h ago" ke liye:
+  // har minute naya page banana Workers Free ki CPU kha jaata tha (26 Dec)
+  { tags: [REQUESTS_TAG], revalidate: 1800 },
 );
 
 export type RequestListItem = Awaited<ReturnType<typeof listRequests>>[number];

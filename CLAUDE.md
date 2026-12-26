@@ -897,7 +897,7 @@
 - **26 Dec: client replied** (end of `docs/roadmap-decisions.md`). Everything he tested works. Old account keeps its access. Bot
   permissions + role order on the team server are correct (checked via the bot API). His one issue (no roles on the team
   server) = the access switch was still OFF. His test account `visheshtext` (staff + 10 categories) is in that server without roles.
-- **26 Dec: Error 1102 fix, part 1 LIVE (`8883c4a`, deployed 09:04 UTC), part 2 LIVE (`dfd1cfa`, 09:38 UTC), part 3 built (NOT deployed; no migration).**
+- **26 Dec: Error 1102 fix, part 1 LIVE (`8883c4a`, deployed 09:04 UTC), part 2 LIVE (`dfd1cfa`, 09:38 UTC), part 3 LIVE (`74a0800`, 09:56 UTC), part 4 built (NOT deployed; no migration).**
   - Cause: every admin action (even a search per keystroke in the upload form) expired the whole site cache, so visitors waited
     for 200-900 ms renders. Failures come in bursts; the failed requests are cut at exactly 10 ms CPU (Workers Free).
   - `runAction` has `touches`: "site" (default) | "site-now" (maintenance) | "admin" | "read". **"site" = old page is served once,
@@ -918,11 +918,20 @@
     request that has since ended"). Next joins requests for the same page (`Batcher` in next/dist/lib/batcher.js): a render cut by the CPU
     limit never finishes, and every later request in that isolate waited for it.
     - `scripts/patch-worker.mjs` removes that wait from the built Worker (runs inside `npm run deploy`, 7 places). It stops the deploy if a
-      Next update changes the code. **Always deploy with `npm run deploy`, never `opennextjs-cloudflare deploy` alone.**
+      Next update changes the code.
     - Same mistake in our code, fixed: `getAuth()` (Better Auth's setup is a promise, so logins could hang) and `discord/verify.ts`.
       **Never keep an unfinished promise in a module variable on Workers: keep the finished value.**
+  - **Part 4, pages are built on the laptop from LIVE data:** after part 3, 19 of 43 links still gave 503. Every deploy expired all pages, so the
+    live Worker had to render them (200+ ms CPU, 10 allowed). Now `npm run deploy` = `scripts/deploy.mjs`:
+    - `L4_LIVE_BUILD` → `getDb()` reads live D1 during the build (`wrangler.build.jsonc`, read only). Titles, creators and the newest 400 packs
+      are prerendered too. The script stops before the deploy if a live pack has no page. The end step only checks the pages.
+    - `node scripts/deploy.mjs --check` = build + checks + size, no deploy. **Never run `opennextjs-cloudflare deploy` alone.**
+    - `worker.ts` imports Next's server code at Worker start (startup limit 1 s, ~0.46 s locally), so no request pays for it.
+    - `/request` refreshes every 30 min (was 1 min) or after a website request / vote / admin change. Discord votes can show later.
+    - Still true on Workers Free: after an admin change the live Worker has to render the new page and may be cut. The old page stays until
+      it works. A new deploy also brings everything up to date.
 - **▶ NEXT (26 Dec):**
-  1. Ravish: `npm run deploy` (part 3) → Claude opens every live page → Ravish sends the client message (Patreon steps + 1102). Compare 1102 / 500 numbers (/admin/usage, or Cloudflare analytics) after a day.
+  1. Ravish: `npm run deploy` (part 4) → Claude opens every live page → Ravish sends the client message (Patreon steps + 1102). Compare 1102 / 500 numbers (/admin/usage, or Cloudflare analytics) after a day.
   2. Patreon: both secrets are set on live (26 Dec, /admin/premium shows "App keys: done"). **The client** has to press "Connect Patreon
      page" on /admin/premium in his own browser (it needs the Patreon account that owns the page) → choose the tier → switch
      "Premium is open" → test one membership. He should also delete the key screenshot and refresh the creator tokens (we don't use them).

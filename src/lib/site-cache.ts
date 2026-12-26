@@ -2,9 +2,9 @@
  * Public site ke cache ke tags + umar, ek jagah (queries ek doosre ko import karke cycle na banayein).
  *
  * - `catalog`: admin mein kuch badla (lib/admin-action.ts). Purana page turant milta hai, naya peeche banta hai.
- * - `build`: sirf naye deploy ke baad (scripts/refresh-catalog.mjs). `next build` LOCAL D1 padhta hai, toh build wale
- *   pages kabhi dikhne nahi chahiye: yeh tag unhe poora khatam karta hai. Alag tag isliye ki admin ka "catalog"
- *   likhna deploy wala nishaan mita deta (D1 mein har tag ki ek hi row hoti hai).
+ * - `build`: sirf naye deploy ke baad (scripts/refresh-catalog.mjs). Live: pages build mein live data se bante hain, tag tabhi likha
+ *   jaata hai jab build ke dauraan admin ne kuch badla. Staging: build LOCAL D1 padhta hai, toh tag saare pages khatam
+ *   karta hai. Alag tag isliye ki admin ka "catalog" likhna deploy wala nishaan mita deta (har tag ki ek hi row).
  */
 export const CATALOG_TAG = "catalog";
 export const SITE_TAGS = [CATALOG_TAG, "build"];

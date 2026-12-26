@@ -13,7 +13,7 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "predev": "npm run cf-typegen",
     "prebuild": "npm run cf-typegen",
-    "deploy": "opennextjs-cloudflare build && node scripts/patch-worker.mjs && opennextjs-cloudflare deploy && node scripts/refresh-catalog.mjs",
+    "deploy": "node scripts/deploy.mjs",
     "deploy:staging": "node scripts/deploy-staging.mjs",
     "db:restore-test": "node scripts/restore-test.mjs",
     "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging"

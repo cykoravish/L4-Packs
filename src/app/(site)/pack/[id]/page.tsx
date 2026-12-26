@@ -10,7 +10,7 @@ import { Avatar, cropFor, rowTitle } from "@/components/site/pack-bits";
 import { PackDownload, PackPreview } from "@/components/site/pack-download";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getCatalog, getPackClips } from "@/db/queries/site";
-import { catalogIndex, packLabel, type Pack } from "@/lib/catalog";
+import { catalogIndex, packLabel, prebuiltPacks, type Pack } from "@/lib/catalog";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { clipsLabel, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
@@ -26,10 +26,11 @@ import { ViewBeacon } from "@/components/site/view-beacon";
 // Mega / Drive = normal download (hamare download page ke baad link khulta hai).
 const hostName = { mega: "Mega", drive: "Google Drive" } as const;
 
-// Build pe nahi banta: pehli visit pe render hoke cache (ISR). Admin change → "catalog" tag → naya.
+// Deploy ka build saare pages live data se bana leta hai (scripts/deploy.mjs). Uske baad aaya naya: pehli visit pe, phir cache.
+// Admin change → "catalog" tag → naya.
 export const revalidate = 21600;
-export function generateStaticParams() {
-  return [];
+export async function generateStaticParams() {
+  return prebuiltPacks((await getCatalog()).packs);
 }
 
 async function load(id: string) {

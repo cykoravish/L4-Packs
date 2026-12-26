@@ -5,8 +5,8 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { RequestDesk } from "@/components/site/request-desk";
 import { listRequests } from "@/db/queries/requests";
 
-// ISR: page static banta hai, aur har 60 sec mein (pehle visitor pe) background mein naya banta hai
-export const revalidate = 60;
+// ISR: page static banta hai, aur request / vote / admin change ke baad, warna har 30 min mein, background mein naya banta hai
+export const revalidate = 1800;
 
 export const metadata: Metadata = pageMeta({
   title: "Request a character",

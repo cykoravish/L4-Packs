@@ -191,6 +191,9 @@ export const describeSource = (s: Pick<Source, "packs" | "characters">) =>
     ? `${s.packs} ${s.packs === 1 ? "pack" : "packs"} of ${s.characters.slice(0, 3).join(", ")}${s.characters.length > 3 ? " and more" : ""}, cut clean and ready to edit.`
     : "Packs for this title are on the way.";
 
+/** Deploy ke build mein kitne packs ke page pehle se banein (sabse naye). Baaki pehli visit pe */
+export const prebuiltPacks = (packs: Pack[]) => packs.slice(0, 400).map((p) => ({ id: p.id }));
+
 /** Catalog ke upar ke chhote lookups (server pages ke liye; ek baar bana ke reuse) */
 export function catalogIndex(c: Catalog) {
   const sourceBySlug = new Map(c.sources.map((s) => [s.slug, s]));

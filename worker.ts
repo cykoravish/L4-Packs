@@ -11,6 +11,11 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: OpenNext build ke baad hi banti hai
 import next from "./.open-next/worker.js";
+// Next ka poora server code Worker start hote waqt khule. OpenNext ise pehli request ke andar kholta hai, aur woh kharcha
+// (200+ ms CPU) us request ke 10 ms mein gina jaata tha: login, admin aur 404 tak 503 dete the (26 Dec). Start ka CPU alag hai.
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: OpenNext build ke baad hi banti hai
+import "./.open-next/server-functions/default/handler.mjs";
 import { DL_PATH, handleDownload, handleZipPart, ZIP_PART_PATH } from "./src/lib/download-core";
 import { cleanupUploads, handleFile, handleKitAudio, handleKitPicture, handlePart, handlePromoVideo } from "./src/lib/upload-core";
 import { AUDIO_PATH, FILE_PATH, PART_PATH, PICTURE_PATH } from "./src/lib/upload-rules";

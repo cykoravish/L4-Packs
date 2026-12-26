@@ -18,10 +18,11 @@ import { cn, formatCount, hoursSince } from "@/lib/utils";
 
 // Source page (naya design, client ne 10 Dec approve kiya): left poster + info, beech mein packs
 // character headings ke neeche compact list mein (preview popup), right mein sponsor / promo rail.
-// Build pe nahi banta (build local D1 padhta hai): pehli visit pe, phir cache. Admin change → "catalog" tag → naya.
+// Deploy ka build saare pages live data se bana leta hai (scripts/deploy.mjs). Uske baad aaya naya: pehli visit pe, phir cache.
+// Admin change → "catalog" tag → naya.
 export const revalidate = 21600;
-export function generateStaticParams() {
-  return [];
+export async function generateStaticParams() {
+  return catalogIndex(await getCatalog()).listed().map((s) => ({ slug: s.slug }));
 }
 
 /** Site pe sirf wahi title jiska kam se kam ek pack ho (khaali title ka page nahi) */

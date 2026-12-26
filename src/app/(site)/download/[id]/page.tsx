@@ -5,7 +5,7 @@ import { DownloadGateway, type GatewayPack } from "@/components/site/download-ga
 import { rowTitle } from "@/components/site/pack-bits";
 import { getCatalog, getKit, getPackClips } from "@/db/queries/site";
 import { getDownloadSettings } from "@/db/queries/site-config";
-import { catalogIndex } from "@/lib/catalog";
+import { catalogIndex, prebuiltPacks } from "@/lib/catalog";
 import { kitPages } from "@/lib/kit-pages";
 import type { FileKit } from "@/lib/kit-rules";
 import { getGatewaySponsors } from "@/db/queries/promos";
@@ -16,8 +16,8 @@ import { DownloadSkeleton } from "@/components/ui/skeleton";
 // Kya download hoga (?clips=3,7,8) browser mein padha jaata hai, taaki page static rahe.
 // Gateway settings admin se; limit, pass aur file browser mangata hai (/api/download), page static rehta hai.
 export const revalidate = 21600;
-export function generateStaticParams() {
-  return [];
+export async function generateStaticParams() {
+  return prebuiltPacks((await getCatalog()).packs);
 }
 
 const findPack = async (id: string) => catalogIndex(await getCatalog()).findPack(id);

@@ -10,8 +10,8 @@ import { pageMeta } from "@/lib/seo";
 import { formatCount } from "@/lib/utils";
 
 export const revalidate = 21600;
-export function generateStaticParams() {
-  return [];
+export async function generateStaticParams() {
+  return (await getCatalog()).creators.map((c) => ({ slug: c.slug }));
 }
 
 /**
