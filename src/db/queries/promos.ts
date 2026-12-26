@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
@@ -38,42 +39,46 @@ type GatewayRow = Omit<GatewaySponsor, "video"> & { videoKey: string | null };
 const activeOn = "enabled = 1 AND (starts_on IS NULL OR starts_on <= ?1) AND (ends_on IS NULL OR ends_on >= ?1)";
 
 /** Abhi chalu site cards, admin ke order mein. Muddat wale sponsor cache ki wajah se 6 ghante tak der se hat sakte hain */
-export const getSitePromos = unstable_cache(
-  async (): Promise<SitePromo[]> => {
-    const db = await getDb();
-    const { results } = await db
-      .prepare(
-        `SELECT id, kind, places, label, title, text, cta, href, image, video_key AS videoKey, accent
-         FROM site_promos WHERE ${activeOn} ORDER BY sort, id`,
-      )
-      .bind(statsDay())
-      .all<SiteRow>();
-    return results.map(({ videoKey, accent, ...p }) => ({ ...p, accent: accent === 1, video: videoKey ? promoVideoUrl("site", p.id, videoKey) : null }));
-  },
-  ["site-promos-v1"],
-  { tags: SITE_TAGS, revalidate: SITE_TTL },
+export const getSitePromos = cache(
+  unstable_cache(
+    async (): Promise<SitePromo[]> => {
+      const db = await getDb();
+      const { results } = await db
+        .prepare(
+          `SELECT id, kind, places, label, title, text, cta, href, image, video_key AS videoKey, accent
+           FROM site_promos WHERE ${activeOn} ORDER BY sort, id`,
+        )
+        .bind(statsDay())
+        .all<SiteRow>();
+      return results.map(({ videoKey, accent, ...p }) => ({ ...p, accent: accent === 1, video: videoKey ? promoVideoUrl("site", p.id, videoKey) : null }));
+    },
+    ["site-promos-v1"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
 );
 
 /** Abhi chalu gateway sponsors. Har download pass pe server inme se ek chunta hai (downloads.ts) */
-export const getGatewaySponsors = unstable_cache(
-  async (): Promise<GatewaySponsor[]> => {
-    const db = await getDb();
-    const { results } = await db
-      .prepare(
-        `SELECT id, label, title, text, cta, href, image, video_key AS videoKey, unlock, seconds, video_seconds AS videoSeconds, weight
-         FROM gateway_sponsors WHERE ${activeOn} ORDER BY id`,
-      )
-      .bind(statsDay())
-      .all<GatewayRow>();
-    return results.map(({ videoKey, ...s }) => ({
-      ...s,
-      // Video file na ho toh timer (CHECK yeh hone nahi deta, phir bhi)
-      unlock: s.unlock === "video" && videoKey ? "video" : "timer",
-      video: videoKey ? promoVideoUrl("gateway", s.id, videoKey) : null,
-    }));
-  },
-  ["gateway-sponsors-v1"],
-  { tags: SITE_TAGS, revalidate: 3600 },
+export const getGatewaySponsors = cache(
+  unstable_cache(
+    async (): Promise<GatewaySponsor[]> => {
+      const db = await getDb();
+      const { results } = await db
+        .prepare(
+          `SELECT id, label, title, text, cta, href, image, video_key AS videoKey, unlock, seconds, video_seconds AS videoSeconds, weight
+           FROM gateway_sponsors WHERE ${activeOn} ORDER BY id`,
+        )
+        .bind(statsDay())
+        .all<GatewayRow>();
+      return results.map(({ videoKey, ...s }) => ({
+        ...s,
+        // Video file na ho toh timer (CHECK yeh hone nahi deta, phir bhi)
+        unlock: s.unlock === "video" && videoKey ? "video" : "timer",
+        video: videoKey ? promoVideoUrl("gateway", s.id, videoKey) : null,
+      }));
+    },
+    ["gateway-sponsors-v1"],
+    { tags: SITE_TAGS, revalidate: 3600 },
+  ),
 );
 
 /* ---------------- Views + clicks (/api/promo) ---------------- */

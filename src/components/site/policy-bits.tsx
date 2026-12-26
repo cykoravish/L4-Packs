@@ -1,6 +1,6 @@
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { operator } from "@/lib/business";
-import { getSiteSettings } from "@/db/queries/site-settings";
+import { getSiteSettings } from "@/db/queries/site-config";
 import type { EmailKey } from "@/lib/site-settings";
 
 // Policy pages ke text ke andar ke links

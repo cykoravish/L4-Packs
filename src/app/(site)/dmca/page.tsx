@@ -3,7 +3,7 @@ import { CopyEmail } from "@/components/site/copy-email";
 import { CopyrightNotice } from "@/components/site/copyright-notice";
 import { LegalPage } from "@/components/site/info";
 import { operatorLine, PolicyLink } from "@/components/site/policy-bits";
-import { getSiteSettings } from "@/db/queries/site-settings";
+import { getSiteSettings } from "@/db/queries/site-config";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({

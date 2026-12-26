@@ -897,7 +897,7 @@
 - **26 Dec: client replied** (end of `docs/roadmap-decisions.md`). Everything he tested works. Old account keeps its access. Bot
   permissions + role order on the team server are correct (checked via the bot API). His one issue (no roles on the team
   server) = the access switch was still OFF. His test account `visheshtext` (staff + 10 categories) is in that server without roles.
-- **26 Dec: Error 1102 fix built (NOT committed, NOT deployed; no migration).**
+- **26 Dec: Error 1102 fix, part 1 LIVE (`8883c4a`, deployed 09:04 UTC), part 2 built (NOT deployed; no migration).**
   - Cause: every admin action (even a search per keystroke in the upload form) expired the whole site cache, so visitors waited
     for 200-900 ms renders. Failures come in bursts; the failed requests are cut at exactly 10 ms CPU (Workers Free).
   - `runAction` has `touches`: "site" (default) | "site-now" (maintenance) | "admin" | "read". **"site" = old page is served once,
@@ -907,12 +907,18 @@
     fields in `auth.ts` → change them there too.
   - Card prefetch: max 6 per page. `npm run deploy` ends by opening every public page once (1-2 min), so visitors don't pay for it.
   - Tested in the local Worker with real server actions. This lowers 1102, only Workers Paid removes it.
-  - ⚠️ Worker size 3013 KiB gzip, limit 3072: check `npx wrangler deploy --dry-run` before adding code or packages.
+  - **Part 2, the 50 subrequest limit:** live logs showed "Too many subrequests" on every page render (~77 calls for /movies), and pages
+    answered 500 once the CPU budget was used up. Header, footer, page and 404 each loaded the same 5 cache entries.
+    - All public settings are one entry now: `db/queries/site-config.ts` (`getSiteConfig`). **New public setting = add it there, no new
+      `unstable_cache`.** Every cached query is also wrapped in React `cache()` (once per render). /movies: ~77 → ~5 calls.
+    - `open-next.config.ts`: `shouldLazilyUpdateOnCacheHit: false` (a cached page = 1 call, was 3).
+    - Check 500s too, not only 503s: Cloudflare analytics by path, or `npx wrangler tail l4packs --format json`.
+  - ⚠️ Worker size 2911 KiB gzip, limit 3072 (importing `site-config.ts` in `lib/site-api.ts` once added 200 KB): check `npx wrangler deploy --dry-run` before adding code or packages.
 - **▶ NEXT (26 Dec):**
-  1. Ravish: `npm run deploy`, then compare 1102 numbers (/admin/usage, or Cloudflare analytics) after a day.
-  2. Patreon: Ravish sets `PATREON_CLIENT_ID` + `PATREON_CLIENT_SECRET` with `npx wrangler secret put …` → "Connect Patreon page" on
-     /admin/premium → choose the tier → switch Premium open → test one membership. The client sent the keys as a Discord screenshot:
-     he should delete it and refresh the creator tokens (we don't use those). Keys never go in chat, docs or commits.
+  1. Ravish: `npm run deploy` (part 2), then compare 1102 / 500 numbers (/admin/usage, or Cloudflare analytics) after a day.
+  2. Patreon: both secrets are set on live (26 Dec, /admin/premium shows "App keys: done"). **The client** has to press "Connect Patreon
+     page" on /admin/premium in his own browser (it needs the Patreon account that owns the page) → choose the tier → switch
+     "Premium is open" → test one membership. He should also delete the key screenshot and refresh the creator tokens (we don't use them).
   3. Launch (Phase 9): old site content, his final review, untested items (video sponsor upload, ZIP > 4 GB, the real 7-day account
      deletion), Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
   - Team server, the join button and account delete + cancel: tested OK by the client on 26 Dec. His old account stays staff.

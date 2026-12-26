@@ -1,9 +1,7 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can, isOwner } from "@/lib/permissions";
 import { emailKeys, parseSiteSettings, socialKeys, type SiteSettings } from "@/lib/site-settings";
-import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
 import { invalid, text } from "./clean";
@@ -20,9 +18,6 @@ export async function getSiteSettingsFresh(): Promise<SiteSettings> {
   } catch {}
   return parseSiteSettings(raw);
 }
-
-/** Site pages ke liye (har admin action pe naya: runAction catalog tag) */
-export const getSiteSettings = unstable_cache(getSiteSettingsFresh, ["site-settings-v1"], { tags: SITE_TAGS, revalidate: SITE_TTL });
 
 export type SettingsSection = "announcement" | "maintenance" | "links";
 

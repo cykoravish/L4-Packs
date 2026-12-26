@@ -5,7 +5,7 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { PageHeader } from "@/components/site/page-header";
 import { InfoSection } from "@/components/site/info";
 import { ShareSite } from "@/components/site/share-site";
-import { getSiteSettings } from "@/db/queries/site-settings";
+import { getSiteSettings } from "@/db/queries/site-config";
 import { discordLink } from "@/lib/site-settings";
 import { pageMeta } from "@/lib/seo";
 import { cn } from "@/lib/utils";

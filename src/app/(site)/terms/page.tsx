@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/site/info";
 import { Email, operatorLine, PolicyLink } from "@/components/site/policy-bits";
 import { operator } from "@/lib/business";
-import { getDownloadSettings, getPremiumPlan } from "@/db/queries/site";
+import { getDownloadSettings, getPremiumPlan } from "@/db/queries/site-config";
 import { perPeriod } from "@/lib/download-rules";
 import { pageMeta } from "@/lib/seo";
 

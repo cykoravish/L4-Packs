@@ -36,7 +36,7 @@ if (!env) {
   for (const path of paths) {
     let status = 0;
     for (let i = 0; i < 3 && status !== 200; i++) {
-      await wait(i ? 4000 : 1000);
+      await wait(i ? 6000 : 2000); // dheere: har page 100-300 ms CPU leta hai
       status = (await open(path)).status;
     }
     if (status !== 200) failed.push(`${path} (${status || "no answer"})`);

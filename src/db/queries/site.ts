@@ -11,12 +11,8 @@ import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
-import { readPremium } from "@/lib/patreon";
-import { planOf } from "@/lib/premium-rules";
-import { getDownloadSettingsFresh } from "./downloads";
-import { getSiteSettings } from "./site-settings";
+import { getSiteConfig } from "./site-config";
 import { parseDbTime } from "../types";
-import { parseDiscordSettings } from "@/lib/discord/settings";
 
 /**
  * Public site ka saara data (Phase 4). Ek hi cached load (titles + characters + packs + download totals): pages
@@ -65,65 +61,67 @@ type Raw = {
   uploaders: UploaderRow[];
 };
 
-const loadRaw = unstable_cache(
-  async (): Promise<Raw> => {
-    const db = await getDb();
-    const today = statsDay();
-    const weekStart = addDays(today, -6);
-    const prevStart = addDays(today, -13);
-    const [categories, sources, characters, packs, kit, uploaders] = await db.batch([
-      db.prepare(
-        `SELECT id, slug, label, plural, description, group_label AS groupLabel, people, ambient FROM categories ORDER BY sort_order, id`,
-      ),
-      db.prepare(
-        `SELECT id, slug, title, category_id AS category, year, description, poster_url AS poster, backdrop_url AS backdrop, status
-         FROM sources WHERE published = 1 ORDER BY title COLLATE NOCASE`,
-      ),
-      db.prepare(
-        `SELECT c.id, c.source_id AS sourceId, c.name, c.image_url AS image, c.sort_order AS sort
-         FROM characters c JOIN sources s ON s.id = c.source_id WHERE s.published = 1 ORDER BY c.sort_order, c.id`,
-      ),
-      // Download totals ek hi pass mein (har pack pe alag subquery nahi)
-      db
-        .prepare(
-          `SELECT p.id, p.source_id AS sourceId, p.character_id AS characterId, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom,
-                  p.processing, p.format, p.quality, p.fps, p.season_label AS season, p.audio, p.duration_seconds AS seconds, p.clips,
-                  p.size_bytes AS size, p.credit, p.description, p.host, p.thumb_url AS thumb, p.preview_url AS preview,
-                  p.published_at AS publishedAt, p.created_at AS createdAt, p.uploaded_by AS uploaderId, u.name AS uploader,
-                  coalesce(d.downloads, 0) AS downloads, coalesce(d.week, 0) AS week, coalesce(d.prev, 0) AS prev
-           FROM packs p
-           JOIN sources s ON s.id = p.source_id
-           LEFT JOIN users u ON u.id = p.uploaded_by
-           LEFT JOIN (SELECT pack_id, sum(downloads) AS downloads, sum(downloads) FILTER (WHERE day >= ?1) AS week,
-                             sum(downloads) FILTER (WHERE day >= ?2 AND day < ?1) AS prev
-                      FROM pack_downloads GROUP BY pack_id) d ON d.pack_id = p.id
-           WHERE p.status = 'published' AND p.deleted_at IS NULL AND s.published = 1
-           ORDER BY coalesce(p.published_at, p.created_at) DESC, p.id DESC`,
-        )
-        .bind(weekStart, prevStart),
-      db.prepare(`SELECT kind, count(*) AS n FROM resources WHERE status = 'published' AND deleted_at IS NULL GROUP BY kind`),
-      // Jinke published packs / kit files hain (creators page), kit ki ginti + downloads ke saath
-      db.prepare(
-        `SELECT u.id, u.name, u.image, u.role, coalesce(k.n, 0) AS kit, coalesce(k.downloads, 0) AS kitDownloads
-         FROM users u
-         LEFT JOIN (SELECT r.uploaded_by, count(*) AS n, sum(coalesce(d.downloads, 0)) AS downloads
-                    FROM resources r
-                    LEFT JOIN (SELECT resource_id, sum(downloads) AS downloads FROM resource_downloads GROUP BY resource_id) d ON d.resource_id = r.id
-                    WHERE r.status = 'published' AND r.deleted_at IS NULL GROUP BY r.uploaded_by) k ON k.uploaded_by = u.id
-         WHERE k.n > 0 OR u.id IN (SELECT uploaded_by FROM packs WHERE status = 'published' AND deleted_at IS NULL)`,
-      ),
-    ]);
-    return {
-      categories: categories.results as CategoryRow[],
-      sources: sources.results as SourceRow[],
-      characters: characters.results as CharacterRow[],
-      packs: packs.results as PackRow[],
-      kit: kit.results as Raw["kit"],
-      uploaders: uploaders.results as UploaderRow[],
-    };
-  },
-  ["site-catalog-v1"],
-  { tags: SITE_TAGS, revalidate: SITE_TTL },
+const loadRaw = cache(
+  unstable_cache(
+    async (): Promise<Raw> => {
+      const db = await getDb();
+      const today = statsDay();
+      const weekStart = addDays(today, -6);
+      const prevStart = addDays(today, -13);
+      const [categories, sources, characters, packs, kit, uploaders] = await db.batch([
+        db.prepare(
+          `SELECT id, slug, label, plural, description, group_label AS groupLabel, people, ambient FROM categories ORDER BY sort_order, id`,
+        ),
+        db.prepare(
+          `SELECT id, slug, title, category_id AS category, year, description, poster_url AS poster, backdrop_url AS backdrop, status
+           FROM sources WHERE published = 1 ORDER BY title COLLATE NOCASE`,
+        ),
+        db.prepare(
+          `SELECT c.id, c.source_id AS sourceId, c.name, c.image_url AS image, c.sort_order AS sort
+           FROM characters c JOIN sources s ON s.id = c.source_id WHERE s.published = 1 ORDER BY c.sort_order, c.id`,
+        ),
+        // Download totals ek hi pass mein (har pack pe alag subquery nahi)
+        db
+          .prepare(
+            `SELECT p.id, p.source_id AS sourceId, p.character_id AS characterId, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom,
+                    p.processing, p.format, p.quality, p.fps, p.season_label AS season, p.audio, p.duration_seconds AS seconds, p.clips,
+                    p.size_bytes AS size, p.credit, p.description, p.host, p.thumb_url AS thumb, p.preview_url AS preview,
+                    p.published_at AS publishedAt, p.created_at AS createdAt, p.uploaded_by AS uploaderId, u.name AS uploader,
+                    coalesce(d.downloads, 0) AS downloads, coalesce(d.week, 0) AS week, coalesce(d.prev, 0) AS prev
+             FROM packs p
+             JOIN sources s ON s.id = p.source_id
+             LEFT JOIN users u ON u.id = p.uploaded_by
+             LEFT JOIN (SELECT pack_id, sum(downloads) AS downloads, sum(downloads) FILTER (WHERE day >= ?1) AS week,
+                               sum(downloads) FILTER (WHERE day >= ?2 AND day < ?1) AS prev
+                        FROM pack_downloads GROUP BY pack_id) d ON d.pack_id = p.id
+             WHERE p.status = 'published' AND p.deleted_at IS NULL AND s.published = 1
+             ORDER BY coalesce(p.published_at, p.created_at) DESC, p.id DESC`,
+          )
+          .bind(weekStart, prevStart),
+        db.prepare(`SELECT kind, count(*) AS n FROM resources WHERE status = 'published' AND deleted_at IS NULL GROUP BY kind`),
+        // Jinke published packs / kit files hain (creators page), kit ki ginti + downloads ke saath
+        db.prepare(
+          `SELECT u.id, u.name, u.image, u.role, coalesce(k.n, 0) AS kit, coalesce(k.downloads, 0) AS kitDownloads
+           FROM users u
+           LEFT JOIN (SELECT r.uploaded_by, count(*) AS n, sum(coalesce(d.downloads, 0)) AS downloads
+                      FROM resources r
+                      LEFT JOIN (SELECT resource_id, sum(downloads) AS downloads FROM resource_downloads GROUP BY resource_id) d ON d.resource_id = r.id
+                      WHERE r.status = 'published' AND r.deleted_at IS NULL GROUP BY r.uploaded_by) k ON k.uploaded_by = u.id
+           WHERE k.n > 0 OR u.id IN (SELECT uploaded_by FROM packs WHERE status = 'published' AND deleted_at IS NULL)`,
+        ),
+      ]);
+      return {
+        categories: categories.results as CategoryRow[],
+        sources: sources.results as SourceRow[],
+        characters: characters.results as CharacterRow[],
+        packs: packs.results as PackRow[],
+        kit: kit.results as Raw["kit"],
+        uploaders: uploaders.results as UploaderRow[],
+      };
+    },
+    ["site-catalog-v1"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
 );
 
 const gb = (bytes: number | null) => (bytes ? Math.max(0.1, Math.round(bytes / 1e8) / 10) : 0);
@@ -316,80 +314,59 @@ function characterEntries(raw: Raw, packs: Pack[], characterById: Map<number, Ch
 export type HomeFeatured = { spotlight: string[]; library: string[] };
 
 /** Admin ki homepage picks (character keys "slug:characterSlug" + title slugs). Khaali = sabse zyada downloads. */
-export const getHomeFeatured = unstable_cache(
-  async (): Promise<HomeFeatured> => {
-    const db = await getDb();
-    const { results } = await db
-      .prepare(
-        `SELECT f.slot, coalesce(cs.slug || ':' || c.name, s.slug) AS ref FROM featured f
-         LEFT JOIN characters c ON c.id = f.character_id LEFT JOIN sources cs ON cs.id = c.source_id
-         LEFT JOIN sources s ON s.id = f.source_id
-         ORDER BY f.slot, f.sort_order, f.id`,
-      )
-      .all<{ slot: "spotlight" | "library"; ref: string }>();
-    return {
-      spotlight: results.filter((r) => r.slot === "spotlight").map((r) => {
-        const i = r.ref.indexOf(":");
-        return `${r.ref.slice(0, i)}:${characterSlug(r.ref.slice(i + 1))}`;
-      }),
-      library: results.filter((r) => r.slot === "library").map((r) => r.ref),
-    };
-  },
-  ["site-featured-v1"],
-  { tags: SITE_TAGS, revalidate: SITE_TTL },
+export const getHomeFeatured = cache(
+  unstable_cache(
+    async (): Promise<HomeFeatured> => {
+      const db = await getDb();
+      const { results } = await db
+        .prepare(
+          `SELECT f.slot, coalesce(cs.slug || ':' || c.name, s.slug) AS ref FROM featured f
+           LEFT JOIN characters c ON c.id = f.character_id LEFT JOIN sources cs ON cs.id = c.source_id
+           LEFT JOIN sources s ON s.id = f.source_id
+           ORDER BY f.slot, f.sort_order, f.id`,
+        )
+        .all<{ slot: "spotlight" | "library"; ref: string }>();
+      return {
+        spotlight: results.filter((r) => r.slot === "spotlight").map((r) => {
+          const i = r.ref.indexOf(":");
+          return `${r.ref.slice(0, i)}:${characterSlug(r.ref.slice(i + 1))}`;
+        }),
+        library: results.filter((r) => r.slot === "library").map((r) => r.ref),
+      };
+    },
+    ["site-featured-v1"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
 );
 
 /** Header / footer ke liye catalog ka chhota hissa (site layout + 404) */
-/**
- * Download settings public pages ke liye (Premium, Terms, header ka meter, download page), catalog ke saath cache.
- * Admin save kare toh runAction() catalog tag purana kar deta hai.
- */
-export const getDownloadSettings = unstable_cache(getDownloadSettingsFresh, ["download-settings-v1"], { tags: SITE_TAGS, revalidate: SITE_TTL });
-
-/** Login card pe "Join the L4Packs Discord" dikhana hai? (admin → Discord, D2). Catalog tag ke saath cache */
-const getDiscordJoin = unstable_cache(
-  async () => {
-    const db = await getDb();
-    const row = await db.prepare("SELECT value FROM settings WHERE key = 'discord'").first<{ value: string }>();
-    try {
-      const s = parseDiscordSettings(row ? JSON.parse(row.value) : null);
-      return s.autoJoin && Boolean(s.guildId);
-    } catch {
-      return false;
-    }
-  },
-  ["discord-join-v1"],
-  { tags: SITE_TAGS, revalidate: SITE_TTL },
-);
-
-/** Premium ke daam, fayde aur "Join" link (admin → Premium), public pages ke liye */
-export const getPremiumPlan = unstable_cache(async () => planOf(await readPremium(await getDb())), ["premium-plan-v1"], { tags: SITE_TAGS, revalidate: SITE_TTL });
-
 export async function getSiteNav(): Promise<SiteNav> {
-  const [{ categories, kits }, downloads, site, discordJoin, premium] = await Promise.all([getCatalog(), getDownloadSettings(), getSiteSettings(), getDiscordJoin(), getPremiumPlan()]);
-  return { categories, kits, downloads, site, today: statsDay(), discordJoin, premium };
+  const [{ categories, kits }, config] = await Promise.all([getCatalog(), getSiteConfig()]);
+  return { categories, kits, ...config, today: statsDay() };
 }
 
 /** Separate clip pack ke clips (clip library + download page). Pack ke saath hi cache, admin change pe naye */
-export const getPackClips = unstable_cache(
-  async (packId: number): Promise<Clip[]> => {
-    const db = await getDb();
-    const { results } = await db
-      .prepare(`SELECT number AS n, duration_seconds AS seconds, size_bytes AS size, thumb_url AS thumb FROM pack_clips WHERE pack_id = ?1 ORDER BY number`)
-      .bind(packId)
-      .all<{ n: number; seconds: number | null; size: number; thumb: string | null }>();
-    return results.map((c) => ({
-      n: c.n,
-      seconds: c.seconds,
-      duration: c.seconds ? formatLength(c.seconds) : "—",
-      sizeMb: Math.max(0.1, Math.round(c.size / 104857.6) / 10),
-      thumb: c.thumb,
-      // Apna frame na ho toh pack ke frame ka alag-alag hissa (har clip thoda alag dikhe)
-      crop: `${(c.n * 37) % 100}% ${30 + ((c.n * 23) % 40)}%`,
-    }));
-  },
-  ["site-clips-v1"],
-  { tags: SITE_TAGS, revalidate: SITE_TTL },
+export const getPackClips = cache(
+  unstable_cache(
+    async (packId: number): Promise<Clip[]> => {
+      const db = await getDb();
+      const { results } = await db
+        .prepare(`SELECT number AS n, duration_seconds AS seconds, size_bytes AS size, thumb_url AS thumb FROM pack_clips WHERE pack_id = ?1 ORDER BY number`)
+        .bind(packId)
+        .all<{ n: number; seconds: number | null; size: number; thumb: string | null }>();
+      return results.map((c) => ({
+        n: c.n,
+        seconds: c.seconds,
+        duration: c.seconds ? formatLength(c.seconds) : "—",
+        sizeMb: Math.max(0.1, Math.round(c.size / 104857.6) / 10),
+        thumb: c.thumb,
+        // Apna frame na ho toh pack ke frame ka alag-alag hissa (har clip thoda alag dikhe)
+        crop: `${(c.n * 37) % 100}% ${30 + ((c.n * 23) % 40)}%`,
+      }));
+    },
+    ["site-clips-v1"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
 );
 
 /* ---------------- Creator kit (music, SFX, voice lines, pictures, tutorials) ---------------- */
@@ -419,27 +396,29 @@ type KitRow = {
   downloads: number;
 };
 
-const loadKit = unstable_cache(
-  async () => {
-    const db = await getDb();
-    const [rows, groups] = await db.batch([
-      db.prepare(
-        `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.level, r.width, r.height,
-                r.source_id AS sourceId, r.character_id AS characterId, r.duration_seconds AS seconds, r.peaks, r.size_bytes AS size,
-                r.credit, r.image_url AS image, r.host, r.external_url AS url, r.file_key AS fileKey, r.published_at AS publishedAt, r.created_at AS createdAt,
-                u.name AS uploader, coalesce(d.downloads, 0) AS downloads
-         FROM resources r
-         LEFT JOIN users u ON u.id = r.uploaded_by
-         LEFT JOIN (SELECT resource_id, sum(downloads) AS downloads FROM resource_downloads GROUP BY resource_id) d ON d.resource_id = r.id
-         WHERE r.status = 'published' AND r.deleted_at IS NULL
-         ORDER BY coalesce(r.published_at, r.created_at) DESC, r.id DESC`,
-      ),
-      db.prepare(`SELECT kind, id, label FROM kit_groups ORDER BY sort_order, label`),
-    ]);
-    return { rows: rows.results as KitRow[], groups: groups.results as { kind: "music" | "sfx" | "picture" | "tutorial"; id: string; label: string }[] };
-  },
-  ["site-kit-v3"],
-  { tags: SITE_TAGS, revalidate: SITE_TTL },
+const loadKit = cache(
+  unstable_cache(
+    async () => {
+      const db = await getDb();
+      const [rows, groups] = await db.batch([
+        db.prepare(
+          `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.level, r.width, r.height,
+                  r.source_id AS sourceId, r.character_id AS characterId, r.duration_seconds AS seconds, r.peaks, r.size_bytes AS size,
+                  r.credit, r.image_url AS image, r.host, r.external_url AS url, r.file_key AS fileKey, r.published_at AS publishedAt, r.created_at AS createdAt,
+                  u.name AS uploader, coalesce(d.downloads, 0) AS downloads
+           FROM resources r
+           LEFT JOIN users u ON u.id = r.uploaded_by
+           LEFT JOIN (SELECT resource_id, sum(downloads) AS downloads FROM resource_downloads GROUP BY resource_id) d ON d.resource_id = r.id
+           WHERE r.status = 'published' AND r.deleted_at IS NULL
+           ORDER BY coalesce(r.published_at, r.created_at) DESC, r.id DESC`,
+        ),
+        db.prepare(`SELECT kind, id, label FROM kit_groups ORDER BY sort_order, label`),
+      ]);
+      return { rows: rows.results as KitRow[], groups: groups.results as { kind: "music" | "sfx" | "picture" | "tutorial"; id: string; label: string }[] };
+    },
+    ["site-kit-v3"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
 );
 
 const mb = (bytes: number | null) => (bytes ? `${(bytes / 1048576).toFixed(bytes >= 10485760 ? 0 : 1)} MB` : "—");

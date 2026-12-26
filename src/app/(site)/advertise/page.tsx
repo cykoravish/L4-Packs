@@ -3,7 +3,7 @@ import { ArrowRight, BarChart3, Check, Megaphone, MousePointerClick, Power } fro
 import { PageHeader } from "@/components/site/page-header";
 import { InfoSection } from "@/components/site/info";
 import { AdInquiry } from "@/components/site/ad-inquiry";
-import { getSiteSettings } from "@/db/queries/site-settings";
+import { getSiteSettings } from "@/db/queries/site-config";
 import { audienceStats } from "@/lib/site-stats";
 import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";

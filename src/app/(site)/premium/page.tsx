@@ -6,10 +6,9 @@ import { PageHeader } from "@/components/site/page-header";
 import { Faq, InfoSection } from "@/components/site/info";
 import { PolicyLink } from "@/components/site/policy-bits";
 import { CompareTable, DownloadPaths, type PlanRow } from "@/components/site/premium-bits";
-import { getSiteSettings } from "@/db/queries/site-settings";
 import { discordLink } from "@/lib/site-settings";
 import { PremiumJoin } from "@/components/site/premium-join";
-import { getDownloadSettings, getPremiumPlan } from "@/db/queries/site";
+import { getDownloadSettings, getPremiumPlan, getSiteSettings } from "@/db/queries/site-config";
 import { perPeriod } from "@/lib/download-rules";
 import { pageMeta } from "@/lib/seo";
 

@@ -7,7 +7,7 @@ import { ContactForm } from "@/components/site/contact-form";
 import { InfoSection } from "@/components/site/info";
 import { operatorLine } from "@/components/site/policy-bits";
 import { CopyEmail } from "@/components/site/copy-email";
-import { getSiteSettings } from "@/db/queries/site-settings";
+import { getSiteSettings } from "@/db/queries/site-config";
 import { discordLink } from "@/lib/site-settings";
 import { pageMeta } from "@/lib/seo";
 

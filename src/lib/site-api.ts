@@ -1,6 +1,6 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { getSiteSettings } from "@/db/queries/site-settings";
+import { getSiteSettingsFresh } from "@/db/queries/site-settings";
 
 /** Public site ke JSON routes (download, saved, meter) ke chhote helpers */
 
@@ -26,9 +26,12 @@ export async function ipHash(req: Request) {
   return Array.from(new Uint8Array(bytes).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Maintenance mode (admin → Settings) mein downloads, requests, reports band: jawab yahi */
+/**
+ * Maintenance mode (admin → Settings) mein downloads, requests, reports band: jawab yahi. Seedha D1 (ek chhoti query):
+ * site-config.ts yahan import karne se har API route ke chunk mein 100+ KB judta tha (Worker ki had 3 MB)
+ */
 export async function maintenanceBlock() {
-  const { maintenance } = await getSiteSettings();
+  const { maintenance } = await getSiteSettingsFresh();
   return maintenance.on ? json({ ok: false, code: "maintenance", message: "L4Packs is under maintenance. Try again in a few minutes." }, 503) : null;
 }
 
