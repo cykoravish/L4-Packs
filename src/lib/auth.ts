@@ -144,8 +144,12 @@ let instance: Auth | undefined;
 export async function getAuth(): Promise<Auth> {
   if (instance) return instance;
   const { env } = await getCloudflareContext({ async: true });
-  instance = createAuth(env);
-  return instance;
+  const auth = createAuth(env);
+  // Taiyaar hone ke baad hi share karo: Better Auth ka setup ek promise hai. Use banane wali request beech mein kat jaaye
+  // (Workers ki CPU had) toh adhoora promise baaki sabka login atka deta.
+  await auth.$context;
+  instance = auth;
+  return auth;
 }
 
 /**

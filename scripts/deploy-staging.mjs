@@ -6,5 +6,6 @@ import { execSync } from "node:child_process";
 const run = (cmd) => execSync(cmd, { stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_STAGING: "1", NEXT_PUBLIC_UPLOADS_URL: "/media" } });
 
 run("npx opennextjs-cloudflare build --env staging");
+run("node scripts/patch-worker.mjs");
 run("npx opennextjs-cloudflare deploy --env staging");
 run("node scripts/refresh-catalog.mjs --env staging");

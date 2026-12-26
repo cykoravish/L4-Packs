@@ -9,12 +9,14 @@ const hexToBytes = (hex: string) => {
   return out;
 };
 
-let cached: { hex: string; key: Promise<CryptoKey> } | null = null;
-function publicKey(hex: string) {
+// Bani hui key yaad rakhte hain, promise nahi: beech mein kati request ka promise kabhi poora nahi hota
+let cached: { hex: string; key: CryptoKey } | null = null;
+async function publicKey(hex: string) {
   if (cached?.hex !== hex) {
     const raw = hexToBytes(hex);
     if (!raw || raw.length !== 32) throw new Error("DISCORD_PUBLIC_KEY is not a valid key.");
-    cached = { hex, key: crypto.subtle.importKey("raw", raw, { name: "Ed25519" }, false, ["verify"]) };
+    const key = await crypto.subtle.importKey("raw", raw, { name: "Ed25519" }, false, ["verify"]);
+    cached = { hex, key };
   }
   return cached.key;
 }

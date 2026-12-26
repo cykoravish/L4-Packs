@@ -897,7 +897,7 @@
 - **26 Dec: client replied** (end of `docs/roadmap-decisions.md`). Everything he tested works. Old account keeps its access. Bot
   permissions + role order on the team server are correct (checked via the bot API). His one issue (no roles on the team
   server) = the access switch was still OFF. His test account `visheshtext` (staff + 10 categories) is in that server without roles.
-- **26 Dec: Error 1102 fix, part 1 LIVE (`8883c4a`, deployed 09:04 UTC), part 2 built (NOT deployed; no migration).**
+- **26 Dec: Error 1102 fix, part 1 LIVE (`8883c4a`, deployed 09:04 UTC), part 2 LIVE (`dfd1cfa`, 09:38 UTC), part 3 built (NOT deployed; no migration).**
   - Cause: every admin action (even a search per keystroke in the upload form) expired the whole site cache, so visitors waited
     for 200-900 ms renders. Failures come in bursts; the failed requests are cut at exactly 10 ms CPU (Workers Free).
   - `runAction` has `touches`: "site" (default) | "site-now" (maintenance) | "admin" | "read". **"site" = old page is served once,
@@ -914,8 +914,15 @@
     - `open-next.config.ts`: `shouldLazilyUpdateOnCacheHit: false` (a cached page = 1 call, was 3).
     - Check 500s too, not only 503s: Cloudflare analytics by path, or `npx wrangler tail l4packs --format json`.
   - ⚠️ Worker size 2911 KiB gzip, limit 3072 (importing `site-config.ts` in `lib/site-api.ts` once added 200 KB): check `npx wrangler deploy --dry-run` before adding code or packages.
+  - **Part 3, pages stuck on 500:** after part 2, 14 of 40 pages answered 500 until the isolate was recycled ("This promise was created by a
+    request that has since ended"). Next joins requests for the same page (`Batcher` in next/dist/lib/batcher.js): a render cut by the CPU
+    limit never finishes, and every later request in that isolate waited for it.
+    - `scripts/patch-worker.mjs` removes that wait from the built Worker (runs inside `npm run deploy`, 7 places). It stops the deploy if a
+      Next update changes the code. **Always deploy with `npm run deploy`, never `opennextjs-cloudflare deploy` alone.**
+    - Same mistake in our code, fixed: `getAuth()` (Better Auth's setup is a promise, so logins could hang) and `discord/verify.ts`.
+      **Never keep an unfinished promise in a module variable on Workers: keep the finished value.**
 - **▶ NEXT (26 Dec):**
-  1. Ravish: `npm run deploy` (part 2), then compare 1102 / 500 numbers (/admin/usage, or Cloudflare analytics) after a day.
+  1. Ravish: `npm run deploy` (part 3) → Claude opens every live page → Ravish sends the client message (Patreon steps + 1102). Compare 1102 / 500 numbers (/admin/usage, or Cloudflare analytics) after a day.
   2. Patreon: both secrets are set on live (26 Dec, /admin/premium shows "App keys: done"). **The client** has to press "Connect Patreon
      page" on /admin/premium in his own browser (it needs the Patreon account that owns the page) → choose the tier → switch
      "Premium is open" → test one membership. He should also delete the key screenshot and refresh the creator tokens (we don't use them).
