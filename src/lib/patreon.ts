@@ -117,7 +117,10 @@ const exchange = (env: PatreonEnv, code: string) => tokenCall(env, { grant_type:
 /* ---------------- Owner ke page ka connection ---------------- */
 
 /** settings key 'patreon'. access / refresh / hookSecret encrypted. busy = token abhi koi aur run badal raha hai (ms) */
-type Auth = { access: string; refresh: string; expires: number; hookSecret: string | null; hookError: string | null; error: string | null; busy: number };
+type Auth = { access: string; refresh: string; expires: number; hookSecret: string | null; hookError: string | null; error: string | null; busy: number; hookLast?: HookLast };
+
+/** Patreon ka aakhri message (admin page pe dikhta hai, kisi member ka naam nahi). Iske bina pata nahi chalta tha ki khabar kahan ruki */
+export type HookLast = { at: number; event: string; result: "updated" | "not-connected" | "other-member" | "retry" };
 
 async function readAuth(db: D1Database): Promise<Auth | null> {
   const row = await db.prepare("SELECT value FROM settings WHERE key = 'patreon'").first<{ value: string }>();
@@ -138,7 +141,7 @@ const patchAuth = (db: D1Database, patch: Partial<Auth>) =>
 /** Admin page + Overview: jude hue page ka haal (koi token nahi) */
 export async function connectionHealth(env: PatreonEnv) {
   const a = await readAuth(env.DB);
-  return { keys: patreonReady(env), connected: Boolean(a), error: a?.error || null, live: Boolean(a?.hookSecret), hookError: a?.hookError ?? null };
+  return { keys: patreonReady(env), connected: Boolean(a), error: a?.error || null, live: Boolean(a?.hookSecret), hookError: a?.hookError ?? null, last: a?.hookLast ? { ...a.hookLast, ms: Date.now() - a.hookLast.at } : null };
 }
 
 /**
@@ -223,6 +226,26 @@ export async function connectPage(env: PatreonEnv, code: string): Promise<{ page
 
 /* ---------------- Members ---------------- */
 
+/**
+ * Patreon connect ke waqt kabhi kabhi membership khaali bhejta hai, paid member ke liye bhi (developer forum pe kai
+ * reports). Tab client ke page ki member list mein us Patreon id ko dhoondo (purani + nayi dono membership). Ek page = 1000 members.
+ */
+async function findMemberIds(token: string, campaignId: string, patreonUserId: string): Promise<string[]> {
+  const ids: string[] = [];
+  let cursor = "";
+  for (let i = 0; i < 10; i++) {
+    const doc = (await api(
+      token,
+      "GET",
+      `/campaigns/${encodeURIComponent(campaignId)}/members?include=user&page%5Bcount%5D=1000${cursor && `&page%5Bcursor%5D=${encodeURIComponent(cursor)}`}`,
+    )) as Doc & { meta?: { pagination?: { cursors?: { next?: string | null } } } };
+    ids.push(...[doc.data].flat().filter((m) => [m.relationships?.user?.data ?? []].flat()[0]?.id === patreonUserId).map((m) => m.id));
+    cursor = doc.meta?.pagination?.cursors?.next ?? "";
+    if (!cursor) break;
+  }
+  return ids;
+}
+
 type Member = { id: string; userId: string; status: string; tiers: { id: string; title: string }[]; nextCharge: number | null };
 
 /** Client ke token se ek membership. null = ab hai hi nahi (404) */
@@ -301,12 +324,21 @@ export async function connectMember(env: PatreonEnv, userId: string, code: strin
 
   const s = await readPremium(env.DB);
   let best: Member | null = null;
-  if (memberIds.length) {
-    const token = await creatorToken(env);
-    for (const id of memberIds.slice(0, 3)) {
+  const pick = async (token: string, ids: string[]) => {
+    for (const id of ids.slice(0, 3)) {
       const m = await fetchMember(token, id);
       // Sirf isi bande ki membership (client ke token se sirf uske page ke members milte hain)
       if (m && m.userId === me.id && (!best || isActive(m, s))) best = m;
+    }
+  };
+  if (memberIds.length) await pick(await creatorToken(env), memberIds);
+  if (!best && s.page) {
+    try {
+      const token = await creatorToken(env);
+      await pick(token, await findMemberIds(token, s.page.campaignId, me.id));
+    } catch (e) {
+      // Connect phir bhi ho gaya: join / payment ka webhook baad mein bata dega
+      console.error("[patreon] member list", errorText(e));
     }
   }
   return (await saveMember(env, s, userId, best)) ? "premium" : "no-tier";
@@ -315,7 +347,7 @@ export async function connectMember(env: PatreonEnv, userId: string, code: strin
 type LinkRow = { user_id: string; patreon_user_id: string; member_id: string | null };
 
 /** Webhook: Patreon ne bheja hai (signature) → us member ka taaza haal khud padho. Message ka content hum maante nahi, sirf kiska hai */
-export async function handleWebhook(env: PatreonEnv, body: string, signature: string | null): Promise<number> {
+export async function handleWebhook(env: PatreonEnv, body: string, signature: string | null, event = ""): Promise<number> {
   const auth = await readAuth(env.DB);
   if (!auth?.hookSecret || !signature) return 401;
   const want = Buffer.from(createHmac("md5", await unseal(env, auth.hookSecret)).update(body).digest("hex"));
@@ -333,24 +365,32 @@ export async function handleWebhook(env: PatreonEnv, body: string, signature: st
   const link = await env.DB.prepare("SELECT user_id, patreon_user_id, member_id FROM patreon_links WHERE member_id = ?1 OR patreon_user_id = ?2")
     .bind(m.id, patreonUser)
     .first<LinkRow>();
-  if (!link) return 200; // website se juda nahi: connect karega tab pata chalega
+  const note = (result: HookLast["result"]) => patchAuth(env.DB, { hookLast: { at: Date.now(), event: event.slice(0, 40), result } });
+  if (!link) {
+    // Website se juda nahi: connect karega tab pata chalega
+    await note("not-connected");
+    return 200;
+  }
   try {
-    await refreshMember(env, link, m.id);
+    await note((await refreshMember(env, link, m.id)) ? "updated" : "other-member");
   } catch (e) {
     // Patreon ko dobara bhejne ki zarurat nahi, cron 10 min mein khud poochta hai
     console.error("[patreon] webhook", errorText(e));
     await env.DB.prepare("UPDATE patreon_links SET member_id = coalesce(member_id, ?2), next_check = CURRENT_TIMESTAMP WHERE user_id = ?1").bind(link.user_id, m.id).run();
+    await note("retry");
   }
   return 200;
 }
 
-async function refreshMember(env: PatreonEnv, link: LinkRow, memberId: string) {
+/** false = yeh membership is account ki nahi (ya purani wali hai), kuch nahi badla */
+async function refreshMember(env: PatreonEnv, link: LinkRow, memberId: string): Promise<boolean> {
   const [s, token] = [await readPremium(env.DB), await creatorToken(env)];
   const m = await fetchMember(token, memberId);
-  if (m && m.userId !== link.patreon_user_id) return;
+  if (m && m.userId !== link.patreon_user_id) return false;
   // Chhod ke dobara join kiya = nayi membership id. Purani wali ka der se aaya event nayi ko na mitaye
-  if (link.member_id && link.member_id !== memberId && !(m && isActive(m, s))) return;
+  if (link.member_id && link.member_id !== memberId && !(m && isActive(m, s))) return false;
   await saveMember(env, s, link.user_id, m);
+  return true;
 }
 
 /**

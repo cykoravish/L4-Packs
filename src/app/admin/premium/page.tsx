@@ -10,7 +10,7 @@ import { FreshNotice } from "@/components/admin/user-controls";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { getPremiumAdmin, listPremium, premiumTotals, PREMIUM_PAGE, type PremiumMember, type PremiumView } from "@/db/queries/premium";
 import { isFresh, requireAdmin } from "@/lib/guard";
-import { cn, formatDay } from "@/lib/utils";
+import { cn, formatAgo, formatDay } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Premium" };
 
@@ -26,6 +26,14 @@ const results: Record<string, [ok: boolean, text: string]> = {
   cancelled: [false, "You cancelled on Patreon. Nothing changed."],
   expired: [false, "That took too long, or you switched accounts. Try again."],
   failed: [false, "Patreon didn't answer correctly. Try again in a minute."],
+};
+
+/** Patreon ke aakhri message ka kya hua (lib/patreon.ts HookLast) */
+const messages = {
+  updated: "member updated",
+  "not-connected": "a member who hasn't connected Patreon on the website",
+  "other-member": "an old or different membership, nothing changed",
+  retry: "Patreon didn't answer our check, we try again in 10 minutes",
 };
 
 const outline = "inline-flex h-10 items-center rounded-xl border border-white/12 px-4 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white";
@@ -71,7 +79,7 @@ export default async function PremiumAdminPage({ searchParams }: PageProps<"/adm
             <Step
               ok={health.live}
               title="Live updates"
-              text={health.live ? "Joining, paying and cancelling reach the site within minutes." : health.connected ? `Not on: ${health.hookError ?? "unknown reason"}. Every Premium member is still checked once a day.` : "Turned on when you connect the page."}
+              text={health.live ? (health.last ? `Last message from Patreon ${formatAgo(health.last.ms)}: ${messages[health.last.result]}.` : "Joining, paying and cancelling reach the site within minutes.") : health.connected ? `Not on: ${health.hookError ?? "unknown reason"}. Every Premium member is still checked once a day.` : "Turned on when you connect the page."}
             />
           </ul>
           {health.keys && (

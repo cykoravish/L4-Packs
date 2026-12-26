@@ -72,7 +72,7 @@ export async function POST(req: Request, { params }: Ctx) {
   if (step === "webhook") {
     const body = await req.text();
     if (body.length > 1_000_000) return json({ ok: false }, 413);
-    const status = await handleWebhook(await getPatreonEnv(), body, req.headers.get("x-patreon-signature"));
+    const status = await handleWebhook(await getPatreonEnv(), body, req.headers.get("x-patreon-signature"), req.headers.get("x-patreon-event") ?? "");
     return json({ ok: status === 200 }, status);
   }
   if (step === "disconnect") {
