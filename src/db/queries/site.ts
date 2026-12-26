@@ -7,6 +7,7 @@ import { youtubeId, type KitKind } from "@/lib/kit-rules";
 import { AUDIO_PATH, PICTURE_PATH } from "@/lib/upload-rules";
 import type { Clip } from "@/lib/clips";
 import { formatLength } from "@/lib/pack-rules";
+import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
@@ -20,11 +21,8 @@ import { parseDiscordSettings } from "@/lib/discord/settings";
 /**
  * Public site ka saara data (Phase 4). Ek hi cached load (titles + characters + packs + download totals): pages
  * ISR hain, toh yeh sirf page dobara banne pe chalta hai, har visitor pe nahi.
- * Admin mein kuch bhi badla → runAction() "catalog" tag expire karta hai (lib/admin-action.ts) → agli visit pe naya.
- * Bina admin ke bhi har ghante naya (download counts ke liye).
+ * Tags aur umar: lib/site-cache.ts.
  */
-export const CATALOG_TAG = "catalog";
-
 type CategoryRow = { id: CategoryId; slug: string; label: string; plural: string; description: string; groupLabel: string; people: number; ambient: number };
 type SourceRow = { id: number; slug: string; title: string; category: CategoryId; year: number | null; description: string; poster: string | null; backdrop: string | null; status: Source["status"] | null };
 type CharacterRow = { id: number; sourceId: number; name: string; image: string | null; sort: number };
@@ -125,7 +123,7 @@ const loadRaw = unstable_cache(
     };
   },
   ["site-catalog-v1"],
-  { tags: [CATALOG_TAG], revalidate: 3600 },
+  { tags: SITE_TAGS, revalidate: SITE_TTL },
 );
 
 const gb = (bytes: number | null) => (bytes ? Math.max(0.1, Math.round(bytes / 1e8) / 10) : 0);
@@ -338,15 +336,15 @@ export const getHomeFeatured = unstable_cache(
     };
   },
   ["site-featured-v1"],
-  { tags: [CATALOG_TAG], revalidate: 3600 },
+  { tags: SITE_TAGS, revalidate: SITE_TTL },
 );
 
 /** Header / footer ke liye catalog ka chhota hissa (site layout + 404) */
 /**
  * Download settings public pages ke liye (Premium, Terms, header ka meter, download page), catalog ke saath cache.
- * Admin save kare toh runAction() catalog tag purana kar deta hai: agli visit pe nayi value.
+ * Admin save kare toh runAction() catalog tag purana kar deta hai.
  */
-export const getDownloadSettings = unstable_cache(getDownloadSettingsFresh, ["download-settings-v1"], { tags: [CATALOG_TAG], revalidate: 3600 });
+export const getDownloadSettings = unstable_cache(getDownloadSettingsFresh, ["download-settings-v1"], { tags: SITE_TAGS, revalidate: SITE_TTL });
 
 /** Login card pe "Join the L4Packs Discord" dikhana hai? (admin → Discord, D2). Catalog tag ke saath cache */
 const getDiscordJoin = unstable_cache(
@@ -361,11 +359,11 @@ const getDiscordJoin = unstable_cache(
     }
   },
   ["discord-join-v1"],
-  { tags: [CATALOG_TAG], revalidate: 3600 },
+  { tags: SITE_TAGS, revalidate: SITE_TTL },
 );
 
 /** Premium ke daam, fayde aur "Join" link (admin → Premium), public pages ke liye */
-export const getPremiumPlan = unstable_cache(async () => planOf(await readPremium(await getDb())), ["premium-plan-v1"], { tags: [CATALOG_TAG], revalidate: 3600 });
+export const getPremiumPlan = unstable_cache(async () => planOf(await readPremium(await getDb())), ["premium-plan-v1"], { tags: SITE_TAGS, revalidate: SITE_TTL });
 
 export async function getSiteNav(): Promise<SiteNav> {
   const [{ categories, kits }, downloads, site, discordJoin, premium] = await Promise.all([getCatalog(), getDownloadSettings(), getSiteSettings(), getDiscordJoin(), getPremiumPlan()]);
@@ -391,7 +389,7 @@ export const getPackClips = unstable_cache(
     }));
   },
   ["site-clips-v1"],
-  { tags: [CATALOG_TAG], revalidate: 3600 },
+  { tags: SITE_TAGS, revalidate: SITE_TTL },
 );
 
 /* ---------------- Creator kit (music, SFX, voice lines, pictures, tutorials) ---------------- */
@@ -441,7 +439,7 @@ const loadKit = unstable_cache(
     return { rows: rows.results as KitRow[], groups: groups.results as { kind: "music" | "sfx" | "picture" | "tutorial"; id: string; label: string }[] };
   },
   ["site-kit-v3"],
-  { tags: [CATALOG_TAG], revalidate: 3600 },
+  { tags: SITE_TAGS, revalidate: SITE_TTL },
 );
 
 const mb = (bytes: number | null) => (bytes ? `${(bytes / 1048576).toFixed(bytes >= 10485760 ? 0 : 1)} MB` : "—");

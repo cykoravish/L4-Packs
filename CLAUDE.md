@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 25 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE, team access ON since 26 Dec, waiting for the Patreon keys → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 26 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE; Error 1102 fix waiting for a deploy, Patreon keys ready → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -897,18 +897,25 @@
 - **26 Dec: client replied** (end of `docs/roadmap-decisions.md`). Everything he tested works. Old account keeps its access. Bot
   permissions + role order on the team server are correct (checked via the bot API). His one issue (no roles on the team
   server) = the access switch was still OFF. His test account `visheshtext` (staff + 10 categories) is in that server without roles.
+- **26 Dec: Error 1102 fix built (NOT committed, NOT deployed; no migration).**
+  - Cause: every admin action (even a search per keystroke in the upload form) expired the whole site cache, so visitors waited
+    for 200-900 ms renders. Failures come in bursts; the failed requests are cut at exactly 10 ms CPU (Workers Free).
+  - `runAction` has `touches`: "site" (default) | "site-now" (maintenance) | "admin" | "read". **"site" = old page is served once,
+    the new one is built behind it** (`revalidateTag(tag, "max")`), so a change shows on the second visit of a page.
+  - Tags + age: `lib/site-cache.ts`. Pages refresh every 6 h without changes (was 1 h). Deploys use their own tag "build".
+  - `lib/session-fast.ts` (worker.ts) answers `/api/auth/get-session` without Next; any doubt goes to Better Auth. Change user / session
+    fields in `auth.ts` → change them there too.
+  - Card prefetch: max 6 per page. `npm run deploy` ends by opening every public page once (1-2 min), so visitors don't pay for it.
+  - Tested in the local Worker with real server actions. This lowers 1102, only Workers Paid removes it.
+  - ⚠️ Worker size 3013 KiB gzip, limit 3072: check `npx wrangler deploy --dry-run` before adding code or packages.
 - **▶ NEXT (26 Dec):**
-  1. Done: old account ("Ｌ Ａ Ｘ Ｙ") stays staff.
-  2. Done 26 Dec: "Give access from the website" is **ON**. Checked on Discord: `visheshtext` got Staff + Volunteer Creator + 10
-     category roles, Ravish and the client got Staff. Client message drafted (test again, Patreon app keys, account delete test).
-  3. Real join test: Account → Settings → "Join the team server" with a creator / staff account that isn't in the server yet
-     (Ravish and the client are already in). Check roles, #bot-logs, then remove its access and check the roles go away.
-  - Account delete: the nightly purge SQL was tested on local D1 on 26 Dec (due account + its rows gone, download count kept without
-    name or IP hash, staff and not-yet-due accounts untouched). The button + login-cancels part is for the client to test.
-  4. Patreon: `PATREON_CLIENT_ID` + `PATREON_CLIENT_SECRET` as secrets → connect on /admin/premium → test. Asked in the 26 Dec message
-     (once Ravish has sent it). The keys never go in chat: Ravish runs `npx wrangler secret put …`.
-  5. Launch (Phase 9): old site content, his final review, untested items (video sponsor upload, ZIP > 4 GB, moderator
-     application DM), Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
+  1. Ravish: `npm run deploy`, then compare 1102 numbers (/admin/usage, or Cloudflare analytics) after a day.
+  2. Patreon: Ravish sets `PATREON_CLIENT_ID` + `PATREON_CLIENT_SECRET` with `npx wrangler secret put …` → "Connect Patreon page" on
+     /admin/premium → choose the tier → switch Premium open → test one membership. The client sent the keys as a Discord screenshot:
+     he should delete it and refresh the creator tokens (we don't use those). Keys never go in chat, docs or commits.
+  3. Launch (Phase 9): old site content, his final review, untested items (video sponsor upload, ZIP > 4 GB, the real 7-day account
+     deletion), Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
+  - Team server, the join button and account delete + cancel: tested OK by the client on 26 Dec. His old account stays staff.
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Never put the TMDB token in a doc, memory or commit.
 

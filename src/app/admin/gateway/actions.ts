@@ -9,6 +9,6 @@ import type { DownloadSettings } from "@/lib/download-rules";
 export async function saveSettings(settings: DownloadSettings): Promise<ActionResult> {
   return runAction("gateway", { fresh: false }, async (actor) => {
     await saveDownloadSettings(actor, settings);
-    return "Saved. The site uses it from the next visit.";
+    return "Saved. The site shows it in a minute.";
   });
 }

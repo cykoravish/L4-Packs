@@ -14,7 +14,7 @@ import { DownloadSkeleton } from "@/components/ui/skeleton";
 // Download page (client spec §6): har request ek baar sponsor gateway se guzarti hai.
 // Kya download hoga (?clips=3,7,8) browser mein padha jaata hai, taaki page static rahe.
 // Gateway settings admin se; limit, pass aur file browser mangata hai (/api/download), page static rehta hai.
-export const revalidate = 3600;
+export const revalidate = 21600;
 export function generateStaticParams() {
   return [];
 }

@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * free limit / countdown download settings se, taaki admin badle toh yahan bhi badle.
  */
 // Free limit / countdown admin se badalte hain: catalog tag ke saath naye
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export default async function PremiumPage() {
   const discord = discordLink((await getSiteSettings()).social);

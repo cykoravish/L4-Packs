@@ -10,19 +10,21 @@ import type { DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCha
 // Upload forms ke server actions. Kaun kya kar sakta hai: db/queries/{packs,kit,upload-common}.ts check karte hain.
 
 const soft = { fresh: false };
+// Type karte waqt baar baar chalte hain: public site ka cache inse na hile
+const read = { fresh: false, touches: "read" } as const;
 
 export async function findUploadSources(use: UploadFor, q: string): Promise<ActionResult<SourceMatches>> {
-  return runAction<SourceMatches>("upload/sources", soft, async (actor) => ({ message: "", value: await searchUploadSources(actor, use, q) }));
+  return runAction<SourceMatches>("upload/sources", read, async (actor) => ({ message: "", value: await searchUploadSources(actor, use, q) }));
 }
 
 export async function findUploadCharacters(use: UploadFor, sourceId: number): Promise<ActionResult<UploadCharacter[]>> {
-  return runAction<UploadCharacter[]>("upload/characters", soft, async (actor) => ({ message: "", value: await uploadCharacters(actor, use, sourceId) }));
+  return runAction<UploadCharacter[]>("upload/characters", read, async (actor) => ({ message: "", value: await uploadCharacters(actor, use, sourceId) }));
 }
 
 /* ---------------- Packs ---------------- */
 
 export async function checkDuplicates(query: DuplicateQuery): Promise<ActionResult<DuplicatePack[]>> {
-  return runAction<DuplicatePack[]>("upload/duplicates", soft, async (actor) => ({ message: "", value: await findDuplicates(actor, query) }));
+  return runAction<DuplicatePack[]>("upload/duplicates", read, async (actor) => ({ message: "", value: await findDuplicates(actor, query) }));
 }
 
 export async function savePack(input: PackInput): Promise<ActionResult<{ id: number; status: "published" | "pending" }>> {
@@ -32,7 +34,7 @@ export async function savePack(input: PackInput): Promise<ActionResult<{ id: num
 /* ---------------- Creator kit ---------------- */
 
 export async function checkKitDuplicates(query: KitDuplicateQuery): Promise<ActionResult<KitDuplicate[]>> {
-  return runAction<KitDuplicate[]>("upload/kit-duplicates", soft, async (actor) => ({ message: "", value: await findKitDuplicates(actor, query) }));
+  return runAction<KitDuplicate[]>("upload/kit-duplicates", read, async (actor) => ({ message: "", value: await findKitDuplicates(actor, query) }));
 }
 
 export async function saveKit(input: KitInput): Promise<ActionResult<KitSaved>> {
@@ -44,7 +46,7 @@ export async function newKitGroup(kind: GroupedKit, label: string): Promise<Acti
 }
 
 export async function lookUpTutorial(link: string): Promise<ActionResult<TutorialInfo>> {
-  return runAction<TutorialInfo>("upload/tutorial-info", soft, async (actor) => ({ message: "", value: await readTutorial(actor, link) }));
+  return runAction<TutorialInfo>("upload/tutorial-info", read, async (actor) => ({ message: "", value: await readTutorial(actor, link) }));
 }
 
 export async function saveTutorial(input: TutorialInput): Promise<ActionResult<KitSaved>> {

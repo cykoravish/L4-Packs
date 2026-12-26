@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 // ISR: admin change pe "catalog" tag turant naya karta hai
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // Creator kit → SFX (naya design, 12 Dec): folder chips, sounds folder-wise groups mein
 export default async function Page() {

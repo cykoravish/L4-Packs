@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // Search page (naya design, 11 Dec): bada search box, phir Characters → Titles → Packs (tabs + count).
 // ?q= URL mein rehta hai, isliye Suspense (useSearchParams). Results browser mein (search index), khaali wala hissa yahin se.

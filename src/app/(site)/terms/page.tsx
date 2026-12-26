@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 
 // Price aur free limit seedhe settings se, taaki yahan purana number na reh jaaye
 // Free limit admin se badalta hai: catalog tag ke saath naya
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export default async function TermsPage() {
   const [{ freeLimit, freePeriod }, { inr, usd, period }] = await Promise.all([getDownloadSettings(), getPremiumPlan()]);

@@ -15,7 +15,7 @@ import { cn, formatCount } from "@/lib/utils";
 // /anime, /movies … (10 fixed categories; ids permissions + routes mein hain, isliye admin badal nahi sakta).
 // Build pe bante hain; deploy ke baad "catalog" tag naya hota hai (scripts/refresh-catalog.mjs), toh pehli visit
 // live D1 se dobara banati hai. Koi aur top-level path = asli 404 (dynamicParams false).
-export const revalidate = 3600;
+export const revalidate = 21600;
 export const dynamicParams = false;
 export async function generateStaticParams() {
   return (await getCatalog()).categories.map((c) => ({ category: c.slug }));

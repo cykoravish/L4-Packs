@@ -14,7 +14,7 @@ export async function approve(id: number, permissions: readonly Permission[]): P
 }
 
 export async function reject(id: number, reason: string): Promise<ActionResult> {
-  return runAction("applications", { fresh: false }, async (actor) => {
+  return runAction("applications", { fresh: false, touches: "admin" }, async (actor) => {
     const name = await rejectApplication(actor, id, reason);
     return `Rejected. ${name} sees your reason on the apply page`;
   });

@@ -1,8 +1,8 @@
 import { connectPatreonPage, disconnectPatreon, getPatreonEnv, premiumState } from "@/db/queries/premium";
-import { CATALOG_TAG } from "@/db/queries/site";
 import { getActor, isFresh, type Actor } from "@/lib/guard";
 import { authorizeUrl, connectMember, handleWebhook, patreonReady, type PatreonEnv } from "@/lib/patreon";
 import { isActive, isOwner } from "@/lib/permissions";
+import { CATALOG_TAG } from "@/lib/site-cache";
 import { readToken, signToken } from "@/lib/upload-core";
 import { json, sameOrigin } from "@/lib/site-api";
 import { revalidateTag } from "next/cache";
@@ -57,7 +57,7 @@ async function callback(req: Request, env: PatreonEnv, actor: Actor | null) {
   try {
     if (state.kind === "owner") {
       await connectPatreonPage(actor, code);
-      revalidateTag(CATALOG_TAG, { expire: 0 });
+      revalidateTag(CATALOG_TAG, "max");
       return back("page");
     }
     return back(await connectMember(env, actor.id, code));

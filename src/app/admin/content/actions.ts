@@ -8,6 +8,7 @@ import type { FeaturedItem, FeaturedSlot } from "@/lib/content-rules";
 // All content + homepage. Kaun kya kar sakta hai: db/queries/{content,featured}.ts. Trash mein daalna: uploads/actions.ts
 
 const soft = { fresh: false };
+const read = { fresh: false, touches: "read" } as const;
 
 export async function hide(refs: string[]): Promise<ActionResult> {
   return runAction("content/hide", soft, (actor) => hideContent(actor, refs));
@@ -27,7 +28,7 @@ export async function deleteForever(refs: string[] | null): Promise<ActionResult
 }
 
 export async function findFeatured(slot: FeaturedSlot, q: string): Promise<ActionResult<FeaturedItem[]>> {
-  return runAction("featured/search", soft, async (actor) => ({ message: "", value: await searchFeatured(actor, slot, q) }));
+  return runAction("featured/search", read, async (actor) => ({ message: "", value: await searchFeatured(actor, slot, q) }));
 }
 
 export async function saveHomepage(slot: FeaturedSlot, ids: number[]): Promise<ActionResult> {

@@ -17,7 +17,7 @@ export async function approve(picks: Pick[], allowDuplicate = false): Promise<Ac
 }
 
 export async function reject(picks: Pick[], reason: string): Promise<ActionResult> {
-  return runAction("uploads/reject", soft, (actor) => rejectUploads(actor, picks, reason));
+  return runAction("uploads/reject", { fresh: false, touches: "admin" }, (actor) => rejectUploads(actor, picks, reason));
 }
 
 export async function removeUploads(refs: string[]): Promise<ActionResult> {

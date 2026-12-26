@@ -20,7 +20,7 @@ export const metadata: Metadata = pageMeta({
  * Stats: client ka rule, nakli numbers nahi. Jo abhi track nahi hota woh "Live at launch" dikhata hai
  * (lib/site-stats.ts). Placements ke chhote wireframes asli slots dikhate hain (PromoRail, gateway, home).
  */
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export default async function AdvertisePage() {
   const { emails } = await getSiteSettings();

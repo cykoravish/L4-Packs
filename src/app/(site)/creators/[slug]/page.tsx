@@ -9,7 +9,7 @@ import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
 import { formatCount } from "@/lib/utils";
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 export function generateStaticParams() {
   return [];
 }

@@ -3,7 +3,7 @@
 import { deleteMessage, setMessageStatus, type MessageStatus } from "@/db/queries/messages";
 import { runAction, type ActionResult } from "@/lib/admin-action";
 
-const soft = { fresh: false };
+const soft = { fresh: false, touches: "admin" } as const;
 
 export async function markMessage(id: number, status: MessageStatus): Promise<ActionResult> {
   return runAction("messages", soft, async (actor) => {

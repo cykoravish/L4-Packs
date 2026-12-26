@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 // ISR: admin change pe "catalog" tag turant naya karta hai
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // Creator kit → Voice lines (naya design, 12 Dec): category chips, lines title-wise groups mein
 export default async function Page() {

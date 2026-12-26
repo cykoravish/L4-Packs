@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
   path: "/creators",
 });
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 /** /creators (12 Dec, client point 5): simple aur compact, sirf card ki 6 cheezein. Jinhone kuch publish kiya, wahi */
 export default async function CreatorsPage() {

@@ -18,7 +18,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 // Creator kit overview (naya design, 12 Dec): 5 kit cards, phir har kit ki chhoti jhalak
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export default async function ResourcesPage() {
   const [{ kits: resources }, kit] = await Promise.all([getCatalog(), getKit()]);

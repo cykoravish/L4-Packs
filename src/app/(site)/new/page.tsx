@@ -17,7 +17,7 @@ export const metadata: Metadata = pageMeta({
 
 // /new (naya design, 12 Dec): "Fresh" timeline. Header ke saath is hafte ke naye titles,
 // neeche FreshTimeline (Today / Yesterday / Earlier this week / This month).
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export default async function NewPage() {
   const catalog = await getCatalog();

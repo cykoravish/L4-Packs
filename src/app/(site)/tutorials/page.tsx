@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 // ISR: admin change pe "catalog" tag turant naya karta hai
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // Creator kit → Tutorials (naya, client 5 Dec): admin YouTube links daalta hai, yahan cards + popup player
 export default async function Page() {

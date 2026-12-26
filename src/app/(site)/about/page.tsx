@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 /** /about (12 Dec, client point 9): L4 kya hai aur editors ki kaise madad karta hai */
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export default async function AboutPage() {
   const c = catalogStats(await getCatalog());

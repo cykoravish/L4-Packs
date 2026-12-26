@@ -16,8 +16,8 @@ const homeMeta = pageMeta({
 // absolute: homepage pe template ("%s · L4PACKS") nahi lagta, naam pehle se title mein hai
 export const metadata: Metadata = { ...homeMeta, title: { absolute: homeMeta.title as string } };
 
-// ISR: admin change pe "catalog" tag turant naya karta hai, warna ghante mein ek baar (download counts)
-export const revalidate = 3600;
+// ISR: admin change pe "catalog" tag naya karta hai, warna 6 ghante mein ek baar (lib/site-cache.ts)
+export const revalidate = 21600;
 
 // Homepage (Concept C "Character First", client ne 8 Dec approve kiya), ab D1 ke data pe (Phase 4).
 // Search sabse aage, characters ki wall, trending characters, ek switchable Library, fresh drops, creator kit.

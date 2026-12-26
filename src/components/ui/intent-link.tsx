@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
  * - `prefetchOnView` (cards): card ~1 s tak screen pe ruka rahe, aur page load ho chuka ho. Sirf hover
  *   kaafi nahi tha: Marseille route pe ek request ~0.7 s leti hai, hover → click ~250 ms (live, 4 Dec:
  *   click ~2–2.5 s). Jo cards bas scroll mein guzar jaate hain, unka prefetch nahi hota.
+ *   Ek page pe zyada se zyada DWELL_MAX: 12-15 pages ek saath maangna Workers Free ki CPU had todta tha (1102, 26 Dec).
  */
 export function IntentLink({
   prefetchOnView = false,
@@ -53,6 +54,17 @@ export function IntentLink({
 
 // --- Dwell: saare cards ke liye ek hi IntersectionObserver ---
 const DWELL_MS = 1000;
+const DWELL_MAX = 6;
+let dwellPage = "";
+let dwellCount = 0;
+/** Naye page pe ginti phir se 0 */
+function dwellAllowed() {
+  if (dwellPage !== window.location.pathname) {
+    dwellPage = window.location.pathname;
+    dwellCount = 0;
+  }
+  return dwellCount++ < DWELL_MAX;
+}
 const watchers = new Map<Element, { fire: () => void; timer?: number }>();
 let observer: IntersectionObserver | null = null;
 let loaded = false;
@@ -65,7 +77,7 @@ function onIntersect(entries: IntersectionObserverEntry[]) {
     w.timer = undefined;
     if (entry.isIntersecting && loaded) {
       w.timer = window.setTimeout(() => {
-        w.fire();
+        if (dwellAllowed()) w.fire();
         unwatch(entry.target);
       }, DWELL_MS);
     }

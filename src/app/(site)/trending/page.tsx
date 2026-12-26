@@ -17,7 +17,7 @@ export const metadata: Metadata = pageMeta({
 
 // /trending (naya design, 12 Dec): "is hafte ka chart". Header ke saath "Biggest movers" panel,
 // neeche TrendingBoard (category chips → top characters, title chart, top packs).
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 const byWeek = <T extends { week: number; downloads: number }>(a: T, b: T) => b.week - a.week || b.downloads - a.downloads;
 

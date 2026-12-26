@@ -18,6 +18,7 @@ import {
   type SitePromo,
   type Unlock,
 } from "@/lib/promo-rules";
+import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { signFile, UNUSED } from "@/lib/upload-core";
 import { FILE_PATH } from "@/lib/upload-rules";
@@ -29,9 +30,6 @@ import { purge, readyFiles } from "./upload-common";
 // Sponsors (Phase 6 step 3). Site cards (site_promos) aur gateway sponsors (gateway_sponsors) alag tables,
 // dono sirf owner ke (admin-nav: "owner"). Site inhe cache se padhti hai (catalog tag: har admin action pe naya).
 
-/** = CATALOG_TAG (site.ts). Import nahi kiya: site → downloads → promos → site ka cycle banta */
-const CATALOG_TAG = "catalog";
-
 /* ---------------- Public (cached) ---------------- */
 
 type SiteRow = Omit<SitePromo, "video" | "accent"> & { videoKey: string | null; accent: number };
@@ -39,7 +37,7 @@ type GatewayRow = Omit<GatewaySponsor, "video"> & { videoKey: string | null };
 
 const activeOn = "enabled = 1 AND (starts_on IS NULL OR starts_on <= ?1) AND (ends_on IS NULL OR ends_on >= ?1)";
 
-/** Abhi chalu site cards, admin ke order mein. Muddat wale sponsor cache ki wajah se ghante bhar tak der se hat sakte hain */
+/** Abhi chalu site cards, admin ke order mein. Muddat wale sponsor cache ki wajah se 6 ghante tak der se hat sakte hain */
 export const getSitePromos = unstable_cache(
   async (): Promise<SitePromo[]> => {
     const db = await getDb();
@@ -53,7 +51,7 @@ export const getSitePromos = unstable_cache(
     return results.map(({ videoKey, accent, ...p }) => ({ ...p, accent: accent === 1, video: videoKey ? promoVideoUrl("site", p.id, videoKey) : null }));
   },
   ["site-promos-v1"],
-  { tags: [CATALOG_TAG], revalidate: 3600 },
+  { tags: SITE_TAGS, revalidate: SITE_TTL },
 );
 
 /** Abhi chalu gateway sponsors. Har download pass pe server inme se ek chunta hai (downloads.ts) */
@@ -75,7 +73,7 @@ export const getGatewaySponsors = unstable_cache(
     }));
   },
   ["gateway-sponsors-v1"],
-  { tags: [CATALOG_TAG], revalidate: 3600 },
+  { tags: SITE_TAGS, revalidate: 3600 },
 );
 
 /* ---------------- Views + clicks (/api/promo) ---------------- */

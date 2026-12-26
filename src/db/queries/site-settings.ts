@@ -3,15 +3,13 @@ import { unstable_cache } from "next/cache";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can, isOwner } from "@/lib/permissions";
 import { emailKeys, parseSiteSettings, socialKeys, type SiteSettings } from "@/lib/site-settings";
+import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
 import { invalid, text } from "./clean";
 
 // Site settings (Phase 6 step 4): settings table, key 'site', ek JSON.
 // Announcement: owner + `content.manage` staff. Maintenance, links, emails: sirf owner (roadmap: "sensitive ones owner-only").
-
-/** = CATALOG_TAG (site.ts). Import nahi: site.ts isse padhta hai (cycle) */
-const CATALOG_TAG = "catalog";
 
 export async function getSiteSettingsFresh(): Promise<SiteSettings> {
   const db = await getDb();
@@ -24,7 +22,7 @@ export async function getSiteSettingsFresh(): Promise<SiteSettings> {
 }
 
 /** Site pages ke liye (har admin action pe naya: runAction catalog tag) */
-export const getSiteSettings = unstable_cache(getSiteSettingsFresh, ["site-settings-v1"], { tags: [CATALOG_TAG], revalidate: 3600 });
+export const getSiteSettings = unstable_cache(getSiteSettingsFresh, ["site-settings-v1"], { tags: SITE_TAGS, revalidate: SITE_TTL });
 
 export type SettingsSection = "announcement" | "maintenance" | "links";
 

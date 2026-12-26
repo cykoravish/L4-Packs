@@ -2,7 +2,7 @@
 
 import { logoutUser, setDiscordProfile, setUserAccess, setUserStatus } from "@/db/queries/users";
 import type { CreatorPlan, DiscordTitle } from "@/lib/discord/roles";
-import { runAction, type ActionResult } from "@/lib/admin-action";
+import { runAction, type ActionResult, type Touches } from "@/lib/admin-action";
 import { ActionError, type Actor } from "@/lib/guard";
 import type { Permission, Role } from "@/lib/permissions";
 
@@ -11,13 +11,14 @@ import type { Permission, Role } from "@/lib/permissions";
  * fresh login check karta hai, aur kaun kis pe kya kar sakta hai woh db/queries/users.ts check karta hai.
  */
 
-const run = (job: (actor: Actor) => Promise<string>): Promise<ActionResult> => runAction("users", { fresh: true }, job);
+/** `touches`: role public creator pages pe dikhta hai ("site"), baaki sab sirf admin ka */
+const run = (job: (actor: Actor) => Promise<string>, touches: Touches = "admin"): Promise<ActionResult> => runAction("users", { fresh: true, touches }, job);
 
 export async function saveAccess(userId: string, next: { role: Role; permissions: readonly Permission[] }) {
   return run(async (actor) => {
     await setUserAccess(actor, userId, next);
     return "Access saved";
-  });
+  }, "site");
 }
 
 const DAY = 86_400_000;

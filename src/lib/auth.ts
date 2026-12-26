@@ -73,7 +73,8 @@ function createAuth(env: CloudflareEnv) {
       expiresIn: 60 * 60 * 24 * 30, // 30 din login rehta hai
       updateAge: 60 * 60 * 24, // din mein ek baar session aage badhta hai
       // cookieCache jaan-boojh ke band (15 Dec): role / suspend badalne pe browser 5 min purana role dikhata tha.
-      // Kharcha: get-session pe 2 chhoti D1 queries (index se), woh request Worker tak waise bhi aati thi.
+      // Kharcha: get-session pe ek chhoti D1 query. Live pe jawab session-fast.ts deta hai: fields / expiresIn /
+      // updateAge yahan badlo toh wahan bhi.
     },
     account: {
       modelName: "accounts",

@@ -27,7 +27,7 @@ import { ViewBeacon } from "@/components/site/view-beacon";
 const hostName = { mega: "Mega", drive: "Google Drive" } as const;
 
 // Build pe nahi banta: pehli visit pe render hoke cache (ISR). Admin change → "catalog" tag → naya.
-export const revalidate = 3600;
+export const revalidate = 21600;
 export function generateStaticParams() {
   return [];
 }

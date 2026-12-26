@@ -5,7 +5,7 @@ import { runAction, type ActionResult } from "@/lib/admin-action";
 import { reportStatusLabel, type ReportStatus } from "@/lib/report-rules";
 
 // Kaun kar sakta hai: `report.manage`, copyright notice sirf owner (check db/queries/reports.ts mein)
-const soft = { fresh: false };
+const soft = { fresh: false, touches: "admin" } as const;
 
 export async function changeReport(id: number, status: ReportStatus, note?: string): Promise<ActionResult> {
   return runAction("reports", soft, async (actor) => {

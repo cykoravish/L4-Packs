@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/seo";
 
 // Google ke liye saare public pages: fixed pages + categories + titles + packs + creators. Ghante mein ek baar naya,
 // admin change pe turant ("catalog" tag). Account / admin / download pages nahi (noindex hain).
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 const fixed = ["/", "/trending", "/new", "/packs", "/request", "/resources", "/creators", "/premium", "/support", "/advertise", "/about", "/contact", "/terms", "/privacy", "/dmca", "/refunds", "/delivery"];
 

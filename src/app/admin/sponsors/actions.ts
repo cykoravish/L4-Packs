@@ -4,7 +4,7 @@ import { deletePromo, movePromo, saveGatewaySponsor, saveSitePromo, setPromoEnab
 import { runAction, type ActionResult } from "@/lib/admin-action";
 import type { PromoKind } from "@/lib/promo-rules";
 
-// Sirf owner (check db/queries/promos.ts mein). runAction catalog cache purana karta hai: site pe turant naya card.
+// Sirf owner (check db/queries/promos.ts mein). runAction catalog cache purana karta hai: site pe naya card.
 const soft = { fresh: false };
 
 export async function saveSite(raw: Record<string, unknown>): Promise<ActionResult<number>> {

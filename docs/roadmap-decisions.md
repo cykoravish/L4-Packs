@@ -399,3 +399,16 @@ Cause: "Give access from the website" was still OFF (we were waiting for his ans
 Turned on 26 Dec, his second account got its roles.
 
 **Not tested by him yet:** Patreon integration, account deletion.
+
+## Client's 26 Dec replies (Discord, 13:48 + 13:49)
+
+**Tested OK:** team server access + automatic role sync, staff + creator permissions, channel access when roles change or are
+removed, joining the team server through the website, account deletion + cancel by logging back in.
+
+**Patreon:** his API v2 client and the L4 Premium tier ($5 / month, all six benefits) exist. "Proceed with the Patreon
+integration and the remaining development phases."
+
+**Issue:** the website sometimes shows Cloudflare Error 1102 (Worker exceeded resource limits), also during the Discord login.
+Cause and fix: "26 Dec: Error 1102" in CLAUDE.md.
+
+**Still to verify:** the real 7-day account deletion, a Patreon membership becoming active.

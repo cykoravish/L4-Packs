@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 // ISR: admin change pe "catalog" tag turant naya karta hai
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // Creator kit → Pictures (client ne 5 Dec ko wapas maanga; naya design 12 Dec): masonry gallery + bada view
 export default async function Page() {

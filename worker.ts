@@ -1,10 +1,11 @@
-// Cloudflare Worker ka darwaza (wrangler.jsonc "main"). Sab kuch Next ko jaata hai, teen cheezein chhod ke:
+// Cloudflare Worker ka darwaza (wrangler.jsonc "main"). Sab kuch Next ko jaata hai, yeh cheezein chhod ke:
 // 1. File ke tukde: Next unhe poora memory mein bharta (Worker ke paas 128 MB hai), yahan seedha R2 mein behte hain.
 // 2. Private file ka preview: badi video R2 se seedha browser tak behti hai.
 // 3. Site ke player ka audio (music / SFX / voice lines) aur gallery ki chalti GIF, wahi seedha R2 se.
 // 4. Member ka download (file / clip ZIP, Phase 5): gateway + ginti Next mein, phir signed link se yahan seedha R2 se.
 // 5. Discord bot ke slash commands / buttons (Discord D1): Discord 3 second mein jawab maangta hai.
-// 6. Roz ka cleanup + DB backup, har 10 min Discord roles + naye titles (cron): Next ke paas `scheduled` hota hi nahi.
+// 6. "Kaun login hai?" (har page pe): 1-2 ms mein yahin, shak ho toh Next (lib/session-fast.ts).
+// 7. Roz ka cleanup + DB backup, har 10 min Discord roles + naye titles (cron): Next ke paas `scheduled` hota hi nahi.
 // `next dev` / `next start` mein yeh file nahi chalti, wahan app/api/upload/{part,file}/route.ts, app/api/kit/{audio,picture} aur
 // app/api/download/get wahi kaam karte hain.
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -20,6 +21,7 @@ import { handleInteraction, INTERACTIONS_PATH } from "./src/lib/discord/interact
 import { verifyInteraction } from "./src/lib/discord/verify";
 import { runDiscordJobs } from "./src/lib/discord/sync";
 import { recheckMembers } from "./src/lib/patreon";
+import { fastSession, SESSION_PATH } from "./src/lib/session-fast";
 import { purgeDeleted } from "./src/lib/account-delete";
 
 // Durable Object ki class Worker ke entry se export honi chahiye (wrangler.jsonc "durable_objects")
@@ -31,7 +33,7 @@ const NIGHTLY = "0 22 * * *";
 const app = next as Required<Pick<ExportedHandler<CloudflareEnv>, "fetch">>;
 
 export default {
-  fetch(req, env, ctx) {
+  async fetch(req, env, ctx) {
     const { pathname } = new URL(req.url);
     if (pathname === PART_PATH) return handlePart(req, env, req.body);
     if (pathname === FILE_PATH && req.method === "GET") return handleFile(req, env);
@@ -41,6 +43,10 @@ export default {
     if (pathname === DL_PATH && req.method === "GET") return handleDownload(req, env, env.WORKER_SELF_REFERENCE ?? null);
     if (pathname === ZIP_PART_PATH && req.method === "GET") return handleZipPart(req, env);
     if (pathname === INTERACTIONS_PATH) return handleInteraction(req, env, verifyInteraction, ctx);
+    if (pathname === SESSION_PATH && req.method === "GET") {
+      const quick = await fastSession(req, env);
+      if (quick) return quick;
+    }
     return app.fetch(req, env, ctx);
   },
   async scheduled(event, env) {

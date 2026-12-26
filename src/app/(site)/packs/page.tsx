@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
   path: "/packs",
 });
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // /packs (naya design, 12 Dec): poori pack library. PackLibrary ?type= padhta hai, isliye Suspense.
 // Abhi saare packs page ke saath jaate hain (filter browser mein); bahut packs hon toh server pe pages.

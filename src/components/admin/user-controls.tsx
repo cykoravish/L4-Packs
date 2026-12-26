@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { banUser, logoutEverywhere, reactivateUser, saveDiscordProfile, suspendUser } from "@/app/admin/users/actions";
 import { creatorPlans, discordTitles, type CreatorPlan, type DiscordTitle } from "@/lib/discord/roles";
@@ -203,6 +204,7 @@ type DiscordProps = { userId: string; title: DiscordTitle; plan: CreatorPlan; st
  * (audio wale ko Audio Creator apne aap). Save ke baad sync queue → kuch minute mein Discord pe.
  */
 export function DiscordRoleControls({ userId, title, plan, staff, creator, audio, fresh }: DiscordProps) {
+  const router = useRouter();
   const [t, setT] = useState(title);
   const [p, setP] = useState(plan);
   const [saved, setSaved] = useState({ title, plan });
@@ -246,7 +248,10 @@ export function DiscordRoleControls({ userId, title, plan, staff, creator, audio
             start(async () => {
               const r = await saveDiscordProfile(userId, { title: t, plan: p });
               setMsg({ ok: r.ok, text: r.message });
-              if (r.ok) setSaved({ title: t, plan: p });
+              if (r.ok) {
+                setSaved({ title: t, plan: p });
+                router.refresh(); // History mein bhi dikhe
+              }
             })
           }
           className={outline}
