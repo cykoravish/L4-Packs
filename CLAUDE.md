@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 26 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE; Error 1102 fix waiting for a deploy, Patreon keys ready → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 26 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE; Error 1102 fix LIVE, Patreon waits for the client to connect his page → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -897,7 +897,7 @@
 - **26 Dec: client replied** (end of `docs/roadmap-decisions.md`). Everything he tested works. Old account keeps its access. Bot
   permissions + role order on the team server are correct (checked via the bot API). His one issue (no roles on the team
   server) = the access switch was still OFF. His test account `visheshtext` (staff + 10 categories) is in that server without roles.
-- **26 Dec: Error 1102 fix, part 1 LIVE (`8883c4a`, deployed 09:04 UTC), part 2 LIVE (`dfd1cfa`, 09:38 UTC), part 3 LIVE (`74a0800`, 09:56 UTC), part 4 built (NOT deployed; no migration).**
+- **26 Dec: Error 1102 fix, part 1 LIVE (`8883c4a`, deployed 09:04 UTC), part 2 LIVE (`dfd1cfa`, 09:38 UTC), part 3 LIVE (`74a0800`, 09:56 UTC), part 4 LIVE (`58973e6`, 10:58 UTC; no migrations). Checked 11:07 UTC: all 43 links 200 twice, login link + 404 OK, 0 failures.**
   - Cause: every admin action (even a search per keystroke in the upload form) expired the whole site cache, so visitors waited
     for 200-900 ms renders. Failures come in bursts; the failed requests are cut at exactly 10 ms CPU (Workers Free).
   - `runAction` has `touches`: "site" (default) | "site-now" (maintenance) | "admin" | "read". **"site" = old page is served once,
@@ -930,11 +930,12 @@
     - `/request` refreshes every 30 min (was 1 min) or after a website request / vote / admin change. Discord votes can show later.
     - Still true on Workers Free: after an admin change the live Worker has to render the new page and may be cut. The old page stays until
       it works. A new deploy also brings everything up to date.
-- **▶ NEXT (26 Dec):**
-  1. Ravish: `npm run deploy` (part 4) → Claude opens every live page → Ravish sends the client message (Patreon steps + 1102). Compare 1102 / 500 numbers (/admin/usage, or Cloudflare analytics) after a day.
-  2. Patreon: both secrets are set on live (26 Dec, /admin/premium shows "App keys: done"). **The client** has to press "Connect Patreon
-     page" on /admin/premium in his own browser (it needs the Patreon account that owns the page) → choose the tier → switch
-     "Premium is open" → test one membership. He should also delete the key screenshot and refresh the creator tokens (we don't use them).
+- **▶ NEXT (26 Dec, end of day):** no coding phase is left before launch. Waiting for the client's reply.
+  1. The client message (Patreon steps + 1102) was handed to Ravish; he said on a voice call that he sent it. Ask him what the client answered.
+  2. Patreon: both secrets are set on live (/admin/premium shows "App keys: done"). **The client** presses "Connect Patreon page" there with
+     the Patreon account that owns the page, and selects the L4 Premium tier. Then Claude checks /admin/premium → test one membership
+     together → only then switch "Premium is open". Never tested against the real Patreon yet.
+  - From 27 Dec: compare 1102 / 500 numbers (/admin/usage or Cloudflare analytics). Not tested on live: how long an admin change takes to show.
   3. Launch (Phase 9): old site content, his final review, untested items (video sponsor upload, ZIP > 4 GB, the real 7-day account
      deletion), Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
   - Team server, the join button and account delete + cancel: tested OK by the client on 26 Dec. His old account stays staff.
