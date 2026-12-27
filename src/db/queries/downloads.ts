@@ -4,13 +4,13 @@ import { ActionError, type Actor } from "@/lib/guard";
 import { isOwner } from "@/lib/permissions";
 import { DL_PATH, defaultDownloadSettings, fileSafe, kitTypes, LINK_MINUTES, packNumbers, parseDownloadSettings, PASS_HOURS, perPeriod, periodWindow, unpackNumbers, type DownloadSettings } from "@/lib/download-rules";
 import { isFileKit, type FileKit } from "@/lib/kit-rules";
-import { hasPremium } from "@/lib/premium-rules";
+import { hasPremium, PREMIUM_SQL } from "@/lib/premium-rules";
 import { signDownload, type DownloadTicket } from "@/lib/download-core";
 import { pickWeighted, sponsorWait, type GatewaySponsor } from "@/lib/promo-rules";
 import { readToken, signToken } from "@/lib/upload-core";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
-import { getGatewaySponsors } from "./promos";
+import { gatewaySponsorsQuery, toGatewaySponsors, type GatewayRow } from "./promos";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { recordDownload } from "./stats";
 
@@ -21,12 +21,14 @@ import { recordDownload } from "./stats";
  * getDownloadSettings() padhte hain (catalog tag ke saath; yahan se site.ts import karna circular ho jaata).
  */
 export async function getDownloadSettingsFresh(): Promise<DownloadSettings> {
-  const db = await getDb();
-  const row = await db.prepare("SELECT value FROM settings WHERE key = 'downloads'").first<{ value: string }>();
-  if (!row) return defaultDownloadSettings;
-  // Baad mein naya field jude toh purani saved value ke saath uska default chale
-  return parseDownloadSettings({ ...defaultDownloadSettings, ...JSON.parse(row.value) }) ?? defaultDownloadSettings;
+  return toSettings(await settingsQuery(await getDb()).first<SettingsRow>());
 }
+
+type SettingsRow = { value: string };
+const settingsQuery = (db: D1Database) => db.prepare("SELECT value FROM settings WHERE key = 'downloads'");
+const toSettings = (row: SettingsRow | null | undefined): DownloadSettings =>
+  // Baad mein naya field jude toh purani saved value ke saath uska default chale
+  (row && parseDownloadSettings({ ...defaultDownloadSettings, ...JSON.parse(row.value) })) || defaultDownloadSettings;
 
 export async function saveDownloadSettings(actor: Actor, raw: unknown) {
   if (!isOwner(actor)) throw new ActionError("forbidden", "Only the owner can change this.");
@@ -75,27 +77,65 @@ export type Meter = {
   resetAt: string;
 };
 
-/** Is period mein kitne free downloads hue. Sirf `free = 1` (pack, free member) gine jaate hain. */
-async function freeUsed(userId: string, settings: DownloadSettings) {
-  const db = await getDb();
-  const row = await db
-    .prepare("SELECT count(*) AS n FROM download_events WHERE user_id = ?1 AND free = 1 AND created_at >= ?2")
-    .bind(userId, periodWindow(settings.freePeriod).from)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
+type MemberRow = { premium: number; blocked: number } & Record<DownloadSettings["freePeriod"], number>;
 
-async function isBlocked(userId: string) {
-  const db = await getDb();
-  return !!(await db.prepare("SELECT 1 AS x FROM download_blocks WHERE user_id = ?1").bind(userId).first());
-}
+/**
+ * Premium, block aur kitne free downloads hue (sirf `free = 1`: pack, free member). Teeno period ek saath gine jaate hain:
+ * kaunsa chalu hai woh settings batati hai, aur woh isi batch mein aa rahi hai.
+ */
+const memberQuery = (db: D1Database, userId: string) => {
+  const used = (from: string) => `(SELECT count(*) FROM download_events WHERE user_id = ?1 AND free = 1 AND created_at >= ${from})`;
+  return db
+    .prepare(
+      `SELECT ${PREMIUM_SQL("?1")} AS premium, EXISTS (SELECT 1 FROM download_blocks WHERE user_id = ?1) AS blocked,
+              ${used("?2")} AS day, ${used("?3")} AS week, ${used("?4")} AS month`,
+    )
+    .bind(userId, periodWindow("day").from, periodWindow("week").from, periodWindow("month").from);
+};
 
-export async function getMeter(actor: Actor, settings?: DownloadSettings): Promise<Meter> {
-  const s = settings ?? (await getDownloadSettingsFresh());
-  const [premium, blocked, used] = await Promise.all([isPremium(actor.id), isBlocked(actor.id), freeUsed(actor.id, s)]);
+function toMeter(actor: Actor, s: DownloadSettings, row: MemberRow | undefined): Meter {
+  // Query hamesha ek row deti hai. Na aaye toh galti, "0 use hue" maan ke limit kholna nahi
+  if (!row) throw new Error("member row missing");
   const owner = isOwner(actor);
-  return { premium, owner, unlimited: premium || owner, blocked, used, limit: s.freeLimit, period: s.freePeriod, resetAt: periodWindow(s.freePeriod).reset.toISOString() };
+  const premium = Boolean(row.premium);
+  return {
+    premium,
+    owner,
+    unlimited: premium || owner,
+    blocked: Boolean(row.blocked),
+    used: row[s.freePeriod],
+    limit: s.freeLimit,
+    period: s.freePeriod,
+    resetAt: periodWindow(s.freePeriod).reset.toISOString(),
+  };
 }
+
+export async function getMeter(actor: Actor): Promise<Meter> {
+  const db = await getDb();
+  const [settings, member] = await db.batch([settingsQuery(db), memberQuery(db, actor.id)]);
+  return toMeter(actor, toSettings((settings.results as SettingsRow[])[0]), (member.results as MemberRow[])[0]);
+}
+
+/**
+ * Ek download ke faisle ka saara data ek hi D1 batch mein: item, settings, meter, sponsors, pass pehle gina gaya ya nahi.
+ * Pehle yeh 5-6 queries ek ke baad ek chalti thin. Database Singapore mein hai, har query ek poora chakkar: Download dabane
+ * pe aadha second se upar sirf inhi mein jaata tha (client, 26 Dec: "slight delay"). Nayi read yahin jodo, alag await nahi.
+ */
+async function load<T>(actor: Actor, item: (db: D1Database) => D1PreparedStatement, passId: string | null = null) {
+  const db = await getDb();
+  const [i, s, m, g, a] = await db.batch([item(db), settingsQuery(db), memberQuery(db, actor.id), gatewaySponsorsQuery(db), passSeen(db, passId)]);
+  const settings = toSettings((s.results as SettingsRow[])[0]);
+  return {
+    item: (i.results as T[])[0] ?? null,
+    settings,
+    meter: toMeter(actor, settings, (m.results as MemberRow[])[0]),
+    sponsors: toGatewaySponsors(g.results as GatewayRow[]),
+    /** Yeh pass pehle gina ja chuka: dobara click = wahi download */
+    already: a.results.length > 0,
+  };
+}
+
+const passSeen = (db: D1Database, passId: string | null) => db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(passId);
 
 const canStill = (m: Meter) => m.unlimited || m.used < m.limit;
 
@@ -113,21 +153,22 @@ type PackRow = {
   character: string | null;
   source: string;
   library: number;
+  /** Ek hi clip chuni ho: uski file (warna null) */
+  clip_key: string | null;
 };
 
-async function findPack(id: number) {
-  const db = await getDb();
-  return db
+/** `clip`: sirf ek clip chahiye toh uska number, file bhi isi query mein mil jaati hai */
+const packQuery = (id: number, clip: number | null) => (db: D1Database) =>
+  db
     .prepare(
       `SELECT p.id, p.host, p.file_key, p.external_url, p.type, p.format, p.quality, p.season_label,
               coalesce(c.name, p.new_character) AS character, s.title AS source,
-              EXISTS (SELECT 1 FROM pack_clips k WHERE k.pack_id = p.id) AS library
+              EXISTS (SELECT 1 FROM pack_clips k WHERE k.pack_id = p.id) AS library,
+              (SELECT k.file_key FROM pack_clips k WHERE k.pack_id = p.id AND k.number = ?2) AS clip_key
        FROM packs p JOIN sources s ON s.id = p.source_id LEFT JOIN characters c ON c.id = p.character_id
        WHERE p.id = ?1 AND p.status = 'published' AND p.deleted_at IS NULL`,
     )
-    .bind(id)
-    .first<PackRow>();
-}
+    .bind(id, clip);
 
 /** "Gojo - Jujutsu Kaisen S2 [4K] - L4Packs" */
 const packFileName = (p: PackRow, extra = "") =>
@@ -137,9 +178,9 @@ const packFileName = (p: PackRow, extra = "") =>
  * Gateway: admin ne on kiya ho aur koi chalu sponsor ho (warna countdown hi nahi). Kai sponsor hon toh har pass pe ek,
  * weight ke hisaab se. Intezaar usi sponsor ka: video = video ki lambai, timer = uska apna ya settings ka (client, 19 Dec).
  */
-async function chooseGateway(s: DownloadSettings): Promise<{ sponsor: GatewaySponsor | null; wait: number }> {
+function chooseGateway(s: DownloadSettings, sponsors: GatewaySponsor[]): { sponsor: GatewaySponsor | null; wait: number } {
   if (!s.gatewayEnabled) return { sponsor: null, wait: 0 };
-  const sponsor = pickWeighted(await getGatewaySponsors(), Math.random());
+  const sponsor = pickWeighted(sponsors, Math.random());
   return sponsor ? { sponsor, wait: sponsorWait(sponsor, s.countdownSeconds) } : { sponsor: null, wait: 0 };
 }
 
@@ -155,7 +196,8 @@ export type PassResult =
  * Countdown browser sirf dikhata hai: link tabhi milta hai jab yahan likhe time se `wait` second guzar jaayein.
  */
 export async function startPass(actor: Actor, packId: number, rawClips: unknown): Promise<PassResult> {
-  const pack = await findPack(packId);
+  if (!Number.isSafeInteger(packId)) return { ok: false, code: "not-found", message: "This pack is not available any more." };
+  const { item: pack, settings, meter, sponsors } = await load<PackRow>(actor, packQuery(packId, null));
   if (!pack) return { ok: false, code: "not-found", message: "This pack is not available any more." };
   let clips: string | null = null;
   if (pack.library && typeof rawClips === "string" && rawClips) {
@@ -163,13 +205,11 @@ export async function startPass(actor: Actor, packId: number, rawClips: unknown)
     if (!ns?.length) return { ok: false, code: "not-found", message: "Those clips are not in this pack." };
     clips = packNumbers(ns);
   }
-  const settings = await getDownloadSettingsFresh();
-  const meter = await getMeter(actor, settings);
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account. Contact us if you think this is a mistake.", meter };
   if (!canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
 
   const { env } = await getCloudflareContext({ async: true });
-  const { sponsor, wait } = meter.unlimited ? { sponsor: null, wait: 0 } : await chooseGateway(settings);
+  const { sponsor, wait } = meter.unlimited ? { sponsor: null, wait: 0 } : chooseGateway(settings, sponsors);
   const pass: Pass = { u: actor.id, p: pack.id, c: clips, at: Date.now(), w: wait, id: crypto.randomUUID() };
   return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait, sponsor, meter };
 }
@@ -194,23 +234,22 @@ export async function redeemPass(actor: Actor, token: unknown, ipHash: string): 
 
   if (pass.r) return redeemKit(actor, pass, ipHash);
 
-  const pack = await findPack(pass.p);
+  const picked = pass.c ? unpackNumbers(pass.c) : null;
+  const { item: pack, settings, meter, already } = await load<PackRow>(actor, packQuery(pass.p, picked?.length === 1 ? picked[0] : null), pass.id);
   if (!pack) return { ok: false, code: "not-found", message: "This pack is not available any more." };
-  const db = await getDb();
-  const already = await db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(pass.id).first();
-  const settings = await getDownloadSettingsFresh();
-  const meter = await getMeter(actor, settings);
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account.", meter };
+  // Ginti se pehle: clip hat chuki ho toh file nahi milegi, uska download bhi na gine
+  if (pack.library && picked?.length === 1 && !pack.clip_key) return { ok: false, code: "not-found", message: "That clip is not in this pack any more.", meter };
   if (!already) {
     // Pass milne aur click ke beech doosre tab se limit bhar gayi ho
     if (!canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
-    const clipCount = pass.c ? (unpackNumbers(pass.c)?.length ?? null) : null;
+    const clipCount = picked?.length ?? null;
     const free = !meter.unlimited;
     const limit = free ? { max: meter.limit, from: periodWindow(settings.freePeriod).from } : null;
     const added = await recordDownload({ kind: "pack", id: pack.id }, actor.id, ipHash, { clips: clipCount, clipList: pass.c, passId: pass.id, free, limit });
     if (added) {
       if (free) meter.used += 1;
-    } else if (!(await db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(pass.id).first())) {
+    } else if (!(await passSeen(await getDb(), pass.id).first())) {
       // Doosre tab ne isi pal aakhri free download le liya (wahi pass dobara dabaya ho toh row mil jaati, link de do)
       return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter: { ...meter, used: Math.max(meter.used, meter.limit) } };
     }
@@ -219,12 +258,9 @@ export async function redeemPass(actor: Actor, token: unknown, ipHash: string): 
   if (pack.host !== "r2") return { ok: true, url: pack.external_url!, external: true, meter };
   let ticket: DownloadTicket | null = null;
   if (pack.library) {
-    const ns = pass.c ? unpackNumbers(pass.c) : null;
-    if (ns?.length === 1) {
+    if (picked?.length === 1) {
       // Ek clip: seedha woh file (ZIP nahi)
-      const clip = await db.prepare("SELECT file_key AS key FROM pack_clips WHERE pack_id = ?1 AND number = ?2").bind(pack.id, ns[0]).first<{ key: string }>();
-      if (!clip) return { ok: false, code: "not-found", message: "That clip is not in this pack any more.", meter };
-      ticket = { f: "file", key: clip.key, name: packFileName(pack, ` clip ${String(ns[0]).padStart(2, "0")}`) };
+      ticket = { f: "file", key: pack.clip_key!, name: packFileName(pack, ` clip ${String(picked[0]).padStart(2, "0")}`) };
     } else ticket = { f: "zip", pack: pack.id, n: pass.c, name: packFileName(pack, pass.c ? " (selected clips)" : "") };
   } else if (pack.file_key) ticket = { f: "file", key: pack.file_key, name: packFileName(pack) };
   if (!ticket) return { ok: false, code: "not-found", message: "This pack has no file yet.", meter };
@@ -235,26 +271,28 @@ export async function redeemPass(actor: Actor, token: unknown, ipHash: string): 
 
 type KitRow = { id: number; title: string | null; kind: FileKit; host: string; file_key: string | null; external_url: string | null };
 
-async function findKit(id: unknown) {
-  if (!Number.isInteger(id) || (id as number) <= 0) return null;
-  const db = await getDb();
-  const row = await db
+/** Kit file + faisle ka data. null = file hai hi nahi */
+async function loadKit(actor: Actor, id: unknown, passId: string | null = null) {
+  if (!Number.isSafeInteger(id) || (id as number) <= 0) return null;
+  const { item, ...rest } = await load<KitRow>(actor, kitQuery(id as number), passId);
+  return item && isFileKit(item.kind) ? { row: item, ...rest } : null;
+}
+
+const kitQuery = (id: number) => (db: D1Database) =>
+  db
     .prepare(
       `SELECT id, title, kind, host, file_key, external_url FROM resources
        WHERE id = ?1 AND status = 'published' AND deleted_at IS NULL AND kind <> 'tutorial'`,
     )
-    .bind(id)
-    .first<KitRow>();
-  return row && isFileKit(row.kind) ? row : null;
-}
+    .bind(id);
 
 const kitGone = { ok: false, code: "not-found", message: "This file is not available any more." } as const;
 const kitPage = (id: number) => `/download/kit-${id}`;
 
 /** Is kit type ke rules, owner / Premium ke liye dono band. `gateway`: chalu sponsor bhi chahiye (packs jaisa) */
-async function kitRule(settings: DownloadSettings, kind: FileKit, meter: Meter) {
+function kitRule(settings: DownloadSettings, kind: FileKit, meter: Meter, sponsors: GatewaySponsor[]) {
   const rule = settings.kit[kind];
-  const gateway = rule.gateway && !meter.unlimited && settings.gatewayEnabled && (await getGatewaySponsors()).length > 0;
+  const gateway = rule.gateway && !meter.unlimited && settings.gatewayEnabled && sponsors.length > 0;
   return { counted: rule.counted && !meter.unlimited, gateway };
 }
 
@@ -264,8 +302,7 @@ async function giveKit(actor: Actor, row: KitRow, meter: Meter, counted: boolean
   const added = await recordDownload({ kind: "resource", id: row.id }, actor.id, ipHash, { passId, free: counted, limit });
   if (added && counted) meter.used += 1;
   if (!added && counted) {
-    const db = await getDb();
-    const again = passId && (await db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(passId).first());
+    const again = passId && (await passSeen(await getDb(), passId).first());
     if (!again) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter: { ...meter, used: Math.max(meter.used, meter.limit) } };
   }
   if (row.host !== "r2" || !row.file_key) return { ok: true, url: row.external_url!, external: true, meter };
@@ -279,12 +316,11 @@ async function giveKit(actor: Actor, row: KitRow, meter: Meter, counted: boolean
  * default free + unlimited, seedha file. "Counts" on = free limit mein; "gateway" on = download page pe bhejo.
  */
 export async function kitDownload(actor: Actor, id: unknown, ipHash: string): Promise<RedeemResult> {
-  const row = await findKit(id);
-  if (!row) return kitGone;
-  const settings = await getDownloadSettingsFresh();
-  const meter = await getMeter(actor, settings);
+  const found = await loadKit(actor, id);
+  if (!found) return kitGone;
+  const { row, settings, meter, sponsors } = found;
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account.", meter };
-  const rule = await kitRule(settings, row.kind, meter);
+  const rule = kitRule(settings, row.kind, meter, sponsors);
   if (rule.gateway) return { ok: false, code: "gateway", message: "Opening the download page…", page: kitPage(row.id), meter };
   if (rule.counted && !canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
   // Pass ke bina: har click ek download (packs ki tarah download page wala "dobara click = wahi" yahan nahi)
@@ -293,28 +329,24 @@ export async function kitDownload(actor: Actor, id: unknown, ipHash: string): Pr
 
 /** Kit ka download page (gateway on ho tab): pass, packs jaisa */
 export async function startKitPass(actor: Actor, id: unknown): Promise<PassResult> {
-  const row = await findKit(id);
-  if (!row) return kitGone;
-  const settings = await getDownloadSettingsFresh();
-  const meter = await getMeter(actor, settings);
+  const found = await loadKit(actor, id);
+  if (!found) return kitGone;
+  const { row, settings, meter, sponsors } = found;
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account. Contact us if you think this is a mistake.", meter };
-  const rule = await kitRule(settings, row.kind, meter);
+  const rule = kitRule(settings, row.kind, meter, sponsors);
   if (rule.counted && !canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
   const { env } = await getCloudflareContext({ async: true });
-  const { sponsor, wait } = rule.gateway ? await chooseGateway(settings) : { sponsor: null, wait: 0 };
+  const { sponsor, wait } = rule.gateway ? chooseGateway(settings, sponsors) : { sponsor: null, wait: 0 };
   const pass: Pass = { u: actor.id, p: row.id, c: null, at: Date.now(), w: wait, id: crypto.randomUUID(), r: 1 };
   return { ok: true, pass: await signToken(env, "pass", { pass }, PASS_HOURS * 3_600_000), wait, sponsor, meter };
 }
 
 async function redeemKit(actor: Actor, pass: Pass, ipHash: string): Promise<RedeemResult> {
-  const row = await findKit(pass.p);
-  if (!row) return kitGone;
-  const settings = await getDownloadSettingsFresh();
-  const meter = await getMeter(actor, settings);
+  const found = await loadKit(actor, pass.p, pass.id);
+  if (!found) return kitGone;
+  const { row, settings, meter, sponsors, already } = found;
   if (meter.blocked) return { ok: false, code: "blocked", message: "Downloads are turned off for your account.", meter };
-  const db = await getDb();
-  const already = await db.prepare("SELECT 1 AS x FROM download_events WHERE pass_id = ?1").bind(pass.id).first();
-  const { counted } = await kitRule(settings, row.kind, meter);
+  const { counted } = kitRule(settings, row.kind, meter, sponsors);
   if (!already && counted && !canStill(meter)) return { ok: false, code: "limit", message: "You have used all your free downloads for now.", meter };
   // Pehle hi gina ja chuka (wahi pass dobara): giveKit ka insert kuch nahi likhta, link phir milta hai
   return giveKit(actor, row, meter, counted, settings, ipHash, pass.id);

@@ -34,7 +34,7 @@ import { purge, readyFiles } from "./upload-common";
 /* ---------------- Public (cached) ---------------- */
 
 type SiteRow = Omit<SitePromo, "video" | "accent"> & { videoKey: string | null; accent: number };
-type GatewayRow = Omit<GatewaySponsor, "video"> & { videoKey: string | null };
+export type GatewayRow = Omit<GatewaySponsor, "video"> & { videoKey: string | null };
 
 const activeOn = "enabled = 1 AND (starts_on IS NULL OR starts_on <= ?1) AND (ends_on IS NULL OR ends_on >= ?1)";
 
@@ -57,28 +57,29 @@ export const getSitePromos = cache(
   ),
 );
 
-/** Abhi chalu gateway sponsors. Har download pass pe server inme se ek chunta hai (downloads.ts) */
+/** Abhi chalu gateway sponsors ki query. Download pass ise apne batch mein taaza padhta hai (downloads.ts), ek hi D1 chakkar mein */
+export const gatewaySponsorsQuery = (db: D1Database) =>
+  db
+    .prepare(
+      `SELECT id, label, title, text, cta, href, image, video_key AS videoKey, unlock, seconds, video_seconds AS videoSeconds, weight
+       FROM gateway_sponsors WHERE ${activeOn} ORDER BY id`,
+    )
+    .bind(statsDay());
+
+export const toGatewaySponsors = (rows: GatewayRow[]): GatewaySponsor[] =>
+  rows.map(({ videoKey, ...s }) => ({
+    ...s,
+    // Video file na ho toh timer (CHECK yeh hone nahi deta, phir bhi)
+    unlock: s.unlock === "video" && videoKey ? "video" : "timer",
+    video: videoKey ? promoVideoUrl("gateway", s.id, videoKey) : null,
+  }));
+
+/** Wahi list cache se: download page (static) pe pehla sponsor dikhane ko. Asli sponsor pass ke saath aata hai */
 export const getGatewaySponsors = cache(
-  unstable_cache(
-    async (): Promise<GatewaySponsor[]> => {
-      const db = await getDb();
-      const { results } = await db
-        .prepare(
-          `SELECT id, label, title, text, cta, href, image, video_key AS videoKey, unlock, seconds, video_seconds AS videoSeconds, weight
-           FROM gateway_sponsors WHERE ${activeOn} ORDER BY id`,
-        )
-        .bind(statsDay())
-        .all<GatewayRow>();
-      return results.map(({ videoKey, ...s }) => ({
-        ...s,
-        // Video file na ho toh timer (CHECK yeh hone nahi deta, phir bhi)
-        unlock: s.unlock === "video" && videoKey ? "video" : "timer",
-        video: videoKey ? promoVideoUrl("gateway", s.id, videoKey) : null,
-      }));
-    },
-    ["gateway-sponsors-v1"],
-    { tags: SITE_TAGS, revalidate: 3600 },
-  ),
+  unstable_cache(async (): Promise<GatewaySponsor[]> => toGatewaySponsors((await gatewaySponsorsQuery(await getDb()).all<GatewayRow>()).results), ["gateway-sponsors-v1"], {
+    tags: SITE_TAGS,
+    revalidate: 3600,
+  }),
 );
 
 /* ---------------- Views + clicks (/api/promo) ---------------- */

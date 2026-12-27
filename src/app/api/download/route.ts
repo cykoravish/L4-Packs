@@ -12,9 +12,9 @@ import { ipHash, json, maintenanceBlock, readJson, sameOrigin } from "@/lib/site
  */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json({ ok: false, code: "forbidden", message: "Open the download from l4packs.com." }, 403);
-  const paused = await maintenanceBlock();
+  // Saath mein: har D1 call Singapore tak ka chakkar hai (Delhi se ~50 ms, door ke colo se 150+)
+  const [paused, actor] = await Promise.all([maintenanceBlock(), getActor()]);
   if (paused) return paused;
-  const actor = await getActor();
   if (!actor) return json({ ok: false, code: "login", message: "Log in with Discord to download." }, 401);
   if (!isActive(actor)) return json({ ok: false, code: "suspended", message: "Your account is suspended, so downloads are off for now." }, 403);
 
