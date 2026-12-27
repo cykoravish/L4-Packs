@@ -952,7 +952,7 @@
         (14 ms). `lib/download-core.ts` now: small parts (`planParts`: 8 clips / 500 MB, max 28 parts because of the 32 Worker runs limit), the ZIP is
         always byte-identical (stamp = pack `created_at`) with a strong ETag + Range, so a broken download continues. Links start within 30 min,
         a resume works for 12 h. **Chrome does not resume by itself, the user presses Resume** (hint on the download page).
-        The whole ZIP used at most 9.6 ms CPU in one run (limit 10), so ZIPs well over 5 GB can still break on the free plan. Test pack 1163 is in the trash (4.5 GB in R2).
+        The whole ZIP used at most 9.6 ms CPU in one run (limit 10), so ZIPs well over 5 GB can still break on the free plan. The test pack (1163) was deleted for good on 27 Dec.
         Not tested: a single file of several GB (skipped on 27 Dec, Ravish wanted to finish). If it is cut: presigned R2 links (needs an R2 API key).
      c. Error 1102 is not gone on Workers Free: heavy admin pages (/admin/discord, /admin/discord/team, /admin) fail now and then, more after a burst.
         Only Workers Paid removes it. The 504s on `.cache` / `.fetch` paths in `min.mjs` are internal cache misses, not pages.
