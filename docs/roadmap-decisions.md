@@ -412,3 +412,11 @@ integration and the remaining development phases."
 Cause and fix: "26 Dec: Error 1102" in CLAUDE.md.
 
 **Still to verify:** the real 7-day account deletion, a Patreon membership becoming active.
+
+## Client's 26 Dec evening replies (Discord, 21:25 + 23:01)
+
+**21:25:** all 6 Patreon tests without a payment work (Premium on, direct downloads, reconnect, cancel, Discord role given and
+removed). "Slight delay" with downloads and with the role removal. Only the real $5 payment is open (his card).
+
+**23:01, old website (l4xyvs.com):** no migration. "We'll start completely fresh and upload everything again." Continue with the
+launch work.

@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 26 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE; Error 1102 fix LIVE, Patreon waits for the client to connect his page → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 26 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE; Error 1102 fix LIVE, Patreon tested OK except a real payment → see "▶ NEXT" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -930,24 +930,34 @@
     - `/request` refreshes every 30 min (was 1 min) or after a website request / vote / admin change. Discord votes can show later.
     - Still true on Workers Free: after an admin change the live Worker has to render the new page and may be cut. The old page stays until
       it works. A new deploy also brings everything up to date.
-- **▶ NEXT (26 Dec, end of day):** no coding phase is left before launch. Waiting for the client's reply.
+- **▶ NEXT (26 Dec, end of day):** no coding phase is left before launch. **27 Dec starts with item 3, in the order written there.**
   1. **26 Dec 18:29 IST: the client connected his Patreon page.** Checked in live D1: page `patreon.com/L4xyVS`, tier "L4 Premium" ($5) selected,
      tokens + webhook saved, no error, "Premium is open" off.
-  2. **18:46 IST: he connected his second Patreon account** (live: `patreon_links` row for "visheshtext", not active, correct). His card is blocked, so
-     no real payment. Plan without a card (message sent to him 26 Dec): the second account presses **"Join for free"** on his page.
-     - Our code was run against a fake Patreon (26 Dec, separate test DB): 22 checks OK (paid join, cancel, declined, rejoin, gift, Patreon
-       down, token renewal, free join). Real Patreon is still open.
-     - After the free join, look at live `patreon_links`: `member_id` filled = the real webhook works; `tier_ids` = the free tier's id
-       (Patreon's docs don't say if free members get one).
-     - If there is an id: add that tier to `page.tiers` + `tierIds` in settings key `premium` for a few minutes and set his `next_check` to now
-       (cron, 10 min) → Premium, Discord role, download without the gateway. He leaves the free membership → Premium must go off.
-       **Then put the settings back.** Live D1 write: ask Ravish first.
-     - Other free way: a creator gift (Promotions → Gift), unclear if the fan needs a card. "Premium is open" only after Ravish's OK.
+  2. **Patreon works with the real service (26 Dec, tested by the client without a payment).** Free members have a tier too ("Free", id 26727844),
+     so it counted as Premium in the live settings from 20:57 to 21:27 IST, then the settings were put back (compared, identical).
+     - OK: webhook on join and leave, Premium on / off by itself, Discord L4 Premium role given and removed, download without the gateway,
+       disconnect + connect again.
+     - Fix live since 19:38 (`15fc989`): connect also searches the page's member list (Patreon can leave the membership out).
+       `/admin/premium` shows the last message from Patreon (`hookLast`). The first two connects found no membership; most likely he was not a
+       member with that account yet, not proven.
+     - Client noticed "a slight delay" with the download and the role removal (the role comes with the 10 min cron). Download delay not looked at.
+     - **Open: a real $5 payment + a real cancel** (his card is blocked). "Premium is open" stays off until then or until he decides.
   - From 27 Dec: compare 1102 / 500 numbers (/admin/usage or Cloudflare analytics). Not tested on live: how long an admin change takes to show.
-  3. Launch (Phase 9): old site content, his final review, untested items (video sponsor upload, ZIP > 4 GB, the real 7-day account
-     deletion), Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
+  3. Launch (Phase 9). The client said on 26 Dec "continue with the remaining launch work". Order:
+     a. Download delay: **fixed 27 Dec (committed, NOT deployed; no migration).** D1 runs in Singapore, one call is ~50 ms from Delhi (more from
+        far colos), and pass / redeem made 6-9 calls one after another. Now `load()` in `db/queries/downloads.ts` reads everything in one
+        `db.batch`. **New read for the download decision = add it to that batch, no extra await.** Before, on live (Delhi, logged in, median):
+        pass 530 ms, meter 362 ms, session 113 ms. Measure again after the deploy. A removed clip is no longer counted as a download.
+     b. ZIP > 4 GB on live.
+     c. 1102 / 500 since the last deploy (26 Dec 14:15 UTC): 0 of ~660 requests on 27 Dec morning. The 504s on `.cache` / `.fetch` paths in
+        `min.mjs` are internal cache misses, not pages.
+     d. Old site content: **no migration** (client, 26 Dec 23:01): "start completely fresh and upload everything again".
+     e. His final review, video sponsor upload, the real 7-day account deletion, Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
   - Team server, the join button and account delete + cancel: tested OK by the client on 26 Dec. His old account stays staff.
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
+  - Helper scripts (local only, gitignored) in `.wrangler/qa/`: `live.mjs` (opens all public pages twice + 404 + login), `min.mjs <ISO since>`
+    (Cloudflare results per minute), `pat.mjs` (Patreon requests, edit the date), `on.sql` / `off.sql` (free tier counts as Premium on live for a
+    test, and back; ask Ravish first), `patreon-test.ts` (our Patreon code against a fake Patreon, own D1 folder; bundle with esbuild).
   - Never put the TMDB token in a doc, memory or commit.
 
 **History (status 5 Dec 2026):** editpacks complaint → full frontend REDESIGN
@@ -1653,7 +1663,7 @@ Main development phases (agreed 28 Nov). Ask the client each phase's question on
 
 - Do normal visitors need **accounts** (login, favorites, request history), or is the public site fully anonymous?
 - How do **pack requests** work — form on the site, Discord, or both?
-- **Existing content**: how many packs on l4xyvs.com, rough total size, and where are files stored now? Do we migrate?
+- ~~**Existing content**~~ → **Answered 26 Dec:** no migration, the client uploads everything again.
 - ~~Are packs stored as files or as links?~~ → **Answered 28 Nov:** both. R2 direct uploads (mp4/zip) first, with an option to add Mega / Google Drive links.
 - **Monetisation**: ads, link shorteners, or none? (Affects hosting choice.)
 - Brand assets: logo, preferred colors/fonts, final name (**L4Packs** vs **L4 Scenepack**), domain.
