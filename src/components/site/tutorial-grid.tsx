@@ -46,7 +46,7 @@ export function TutorialGrid({ tutorials, limit }: { tutorials: Tutorial[]; limi
       )}
 
       {list.length > 0 ? (
-        <ul className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {list.map((t, i) => (
             <li key={t.id} className="cft-card" style={{ ["--i" as string]: Math.min(i, 12) }}>
               <button type="button" onClick={() => {

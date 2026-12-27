@@ -105,7 +105,7 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[slug
       {others.length > 0 && (
       <section className="shell mt-20">
         <CfHeading title="More creators" href="/creators" linkLabel="All creators" />
-        <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {others.map((c) => (
             <li key={c.slug}>
               <CreatorCard creator={c} />

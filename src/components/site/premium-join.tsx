@@ -82,7 +82,7 @@ export function PremiumJoin() {
 function JoinButtons({ join, linked }: { join: string; linked: boolean }) {
   return (
     <>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <a href={join} target="_blank" rel="noreferrer" className={main}>
           Join on Patreon <ExternalLink className="size-4" />
         </a>

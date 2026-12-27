@@ -1,4 +1,5 @@
 import type { ClipProcessing, Pack } from "@/lib/catalog";
+import { countOf } from "./utils";
 
 // Pack ki info ke labels, ek hi jagah (client spec 10 Dec: docs/pack-system-spec.md).
 // Scenepack aur clip pack alag info dikhate hain, isliye har component yahin se label le.
@@ -41,10 +42,17 @@ export function packKindLabel(p: Pick<Pack, "type" | "scenepackType" | "customTy
 export const hasClipLibrary = (p: Pick<Pack, "type" | "format" | "host">) =>
   p.type === "clippack" && p.format === "separate" && p.host === "r2";
 
+/** Google / link preview ka text jab uploader ne description na likha ho */
+export function describePack(p: Pack, title: string) {
+  const from = `${title}${p.season ? ` ${p.season}` : ""}`;
+  const details = [p.quality, p.fps ? `${p.fps} fps` : "", clipsLabel(p), p.sizeGb ? `${p.sizeGb} GB` : ""].filter(Boolean).join(", ");
+  return `${p.character} ${packKindLabel(p).toLowerCase()} from ${from}: ${details}. Preview it and download it free on L4PACKS.`;
+}
+
 /** Clips ka chhota text: "24 clips" / "24 separate clips". Scenepack pe kuch nahi */
 export function clipsLabel(p: Pick<Pack, "clips" | "format">) {
   if (!p.clips) return undefined;
-  return p.format === "separate" ? `${p.clips} separate clips` : `${p.clips} clips`;
+  return countOf(p.clips, p.format === "separate" ? "separate clip" : "clip");
 }
 
 /**

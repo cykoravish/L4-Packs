@@ -150,7 +150,7 @@ export function FreshDrops({ packs }: { packs: Pack[] }) {
   return (
     <section className="shell">
       <CfHeading id="fresh" title="Fresh drops" text="The newest packs, straight from the cutting room." href="/packs" linkLabel="All packs" />
-      <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {packs.map((p) => (
           // Phone pe sirf 4 (8 lambe tickets bahut scroll the); baaki "All packs" pe
           <li key={p.id} className="max-sm:nth-[n+5]:hidden">

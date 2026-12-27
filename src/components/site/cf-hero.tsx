@@ -42,7 +42,7 @@ export function CfHero({ spotlight, chips, stats }: { spotlight: CharacterEntry[
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[#08090a]" />
       </div>
 
-      <div className="shell grid items-center gap-12 pt-14 pb-16 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-8 lg:pt-24 lg:pb-20">
+      <div className="shell grid grid-cols-1 items-center gap-12 pt-14 pb-16 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-8 lg:pt-24 lg:pb-20">
         {/* -------- Left: text + search -------- */}
         <div className="text-center lg:text-left">
           <p className="cfh-in inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-1.5 text-[12px] text-white/65 backdrop-blur-md">

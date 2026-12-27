@@ -69,7 +69,7 @@ export default async function ContactPage() {
       </section>
 
       <InfoSection title="Find the right place" text="Know your topic already? Write to the right address directly.">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Topic id="support" icon={<LifeBuoy />} title="Support" text="Download problems, your account, a broken file or a wrong pack." email={emails.support} />
           <Topic id="business" icon={<Briefcase />} title="Business and advertising" text="Sponsorships and placements on L4." email={emails.contact}>
             <InlineLink href="/advertise">See ad placements</InlineLink>
@@ -102,7 +102,7 @@ export default async function ContactPage() {
       </InfoSection>
 
       <InfoSection eyebrow="Before you write" title="Quick answers">
-        <ul className="grid gap-3 md:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {[
             { q: "Need a character we don't have?", a: "Request it, or vote for it if someone already did.", href: "/request", l: "Request a pack" },
             { q: "Hit your download limit?", a: "Free downloads refill every day. Premium removes the limit.", href: "/premium", l: "About Premium" },

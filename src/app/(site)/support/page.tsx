@@ -37,7 +37,7 @@ export default async function SupportPage() {
 
       <section className="shell mt-12">
         {/* 5 cards: xl pe Discord 2 columns leta hai, md pe aakhri card poori width: koi khaali slot nahi */}
-        <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Way n={1} icon={<Film />} title="Contribute packs" text="Cut clean scenepacks or clip packs? Join as a creator. Your packs get your name and their own download stats.">
             <CardLink href="/creators/apply">Apply as a creator</CardLink>
           </Way>
@@ -73,7 +73,7 @@ export default async function SupportPage() {
         title="What makes a pack L4-ready"
         text="A quick checklist before you send a pack in. It keeps every download on the site clean and consistent."
       >
-        <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:max-w-4xl">
+        <ul className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:max-w-4xl">
           {[
             "Original quality, no re-encoding to a lower bitrate",
             "No watermarks, logos or burned-in subtitles",

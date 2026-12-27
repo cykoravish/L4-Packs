@@ -49,7 +49,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
       <div className="shell pt-8 sm:pt-10">
         <AccountHeader user={user} />
         <SuspendedNote user={user} />
-        <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
           <nav ref={navRef} aria-label="Account" className="cfs-chips no-scrollbar relative -mx-(--gutter) overflow-x-auto px-(--gutter) lg:mx-0 lg:overflow-visible lg:px-0">
             <ul className="flex w-max gap-1 lg:sticky lg:top-24 lg:w-auto lg:flex-col">
               {accountLinks.map((l) => {
@@ -228,7 +228,7 @@ function ShellSkeleton() {
   return (
     <div className="shell pt-8 sm:pt-10" aria-busy>
       <div className="h-[106px] animate-pulse rounded-2xl bg-white/[0.04]" />
-      <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
         <div className="hidden space-y-2 lg:block">
           {Array.from({ length: 5 }, (_, i) => (
             <div key={i} className="h-10 animate-pulse rounded-xl bg-white/[0.03]" />

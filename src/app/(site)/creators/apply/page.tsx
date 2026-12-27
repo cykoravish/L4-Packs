@@ -34,7 +34,7 @@ export default function ApplyPage() {
         text="Creators upload their own scenepacks, clip packs and creator kit files, get credit on every one and a profile with their downloads. Tell us about your work."
       />
 
-      <div className="shell mt-10 grid items-start gap-8 pb-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-12">
+      <div className="shell mt-10 grid grid-cols-1 items-start gap-8 pb-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-12">
         <CreatorApply />
 
         <aside className="cfh-in space-y-4 [animation-delay:120ms] lg:sticky lg:top-[72px]">

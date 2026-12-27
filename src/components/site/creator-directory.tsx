@@ -61,7 +61,7 @@ export function CreatorDirectory({ creators }: { creators: Creator[] }) {
       </div>
 
       {list.length > 0 ? (
-        <ul key={`${filter}-${sort}`} className="cfs-swap mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <ul key={`${filter}-${sort}`} className="cfs-swap mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {list.map((c) => (
             <li key={c.slug}>
               <CreatorCard creator={c} rank={rankOf.get(c.slug)} />

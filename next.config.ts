@@ -21,10 +21,21 @@ const nextConfig: NextConfig = {
       { source: "/lab/:path*", destination: "/", permanent: true },
     ];
   },
-  // Staging (npm run deploy:staging) Google mein na aaye
+  poweredByHeader: false,
+  // Har page pe security headers. Koi doosri site humara page (login, admin buttons) apne iframe mein na khol sake.
+  // Staging (npm run deploy:staging) Google mein na aaye.
   async headers() {
-    if (!process.env.NEXT_PUBLIC_STAGING) return [];
-    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+    const headers = [
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      // 30 din: browser seedha HTTPS pe jaaye. Subdomains jaan-boojh ke shaamil nahi
+      { key: "Strict-Transport-Security", value: "max-age=2592000" },
+    ];
+    if (process.env.NEXT_PUBLIC_STAGING) headers.push({ key: "X-Robots-Tag", value: "noindex, nofollow" });
+    return [{ source: "/:path*", headers }];
   },
   images: {
     // Server pe resize nahi: images seedha TMDB / AniList / R2 CDN se aati hain (src/lib/image-loader.ts)

@@ -116,7 +116,7 @@ export function RequestDesk({ requests: initial }: { requests: RequestListItem[]
           ))}
         </div>
 
-        <div className="mt-5 grid gap-4 lg:mt-6 lg:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-3">
           {lanes.map((l) => {
             const list = byLane(l.id);
             return (

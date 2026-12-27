@@ -83,7 +83,7 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
         {topPacks.length > 0 && (
           <section className="shell">
             <CfHeading title="Most downloaded packs" text="The single packs editors grabbed the most." href="/packs" linkLabel="All packs" />
-            <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {topPacks.map((p) => (
                 <li key={p.id}>
                   <PackTicket p={p} meta={`${formatCount(p.downloads)} dl`} />
@@ -107,7 +107,7 @@ function TitleChart({ titles }: { titles: ChartTitle[] }) {
   return (
     <ol
       style={{ ["--rows" as string]: rows }}
-      className="mt-6 grid gap-x-6 gap-y-1 rounded-2xl border border-white/[0.07] bg-white/[0.015] p-1.5 xl:grid-flow-col xl:grid-cols-2 xl:grid-rows-[repeat(var(--rows),auto)]"
+      className="mt-6 grid grid-cols-1 gap-x-6 gap-y-1 rounded-2xl border border-white/[0.07] bg-white/[0.015] p-1.5 xl:grid-flow-col xl:grid-cols-2 xl:grid-rows-[repeat(var(--rows),auto)]"
     >
       {titles.map((s, i) => (
         <ChartRow key={s.slug} s={s} i={i} value={value(s)} max={max} />

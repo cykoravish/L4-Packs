@@ -40,7 +40,7 @@ export default async function ResourcesPage() {
       />
 
       <div className="shell mt-10 space-y-16">
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {resources.map((r, i) => (
             <li key={r.id} className="cft-card" style={{ ["--i" as string]: i }}>
               <Link
@@ -62,7 +62,7 @@ export default async function ResourcesPage() {
         </ul>
 
         {(trendingAudio.length > 0 || latestLines.length > 0) && (
-        <div className="grid gap-12 xl:grid-cols-2 xl:gap-8">
+        <div className="grid grid-cols-1 gap-12 xl:grid-cols-2 xl:gap-8">
           {trendingAudio.length > 0 && (
           <section>
             <CfHeading title="Trending music" text="What editors are cutting to this week." href="/music" linkLabel="All music" />

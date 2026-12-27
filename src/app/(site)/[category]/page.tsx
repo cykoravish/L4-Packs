@@ -77,7 +77,7 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
         )}
 
         <div className="shell pt-8 sm:pt-12">
-          <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-14">
+          <div className="grid grid-cols-1 items-end gap-8 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-14">
             <div className="cfh-in min-w-0">
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] text-white/45">
                 <Link href="/" className="hover:text-white">Home</Link>

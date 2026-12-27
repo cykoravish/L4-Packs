@@ -1,5 +1,5 @@
 import { DL_PATH, fileSafe, unpackNumbers, ZIP_PART_PATH } from "./download-rules";
-import { attachment, readToken, serveKey, signToken } from "./upload-core";
+import { attachment, readToken, serveKey, signToken, wantedRange } from "./upload-core";
 
 /**
  * Member ka asli download: gateway + limit + ginti Next mein ho chuki (db/queries/downloads.ts), yahan sirf
@@ -10,9 +10,12 @@ import { attachment, readToken, serveKey, signToken } from "./upload-core";
  * CRC32 upload ke waqt DB mein, isliye poori ZIP ka size pehle se pata (browser asli progress dikhata hai) aur Worker
  * bas headers likhta hai + R2 ki files aage bahata hai. 4 GB se upar ZIP64.
  *
- * Free plan ki had: ek request mein 50 subrequests, aur har R2 get ek gina jaata hai (Cloudflare docs, 19 Dec).
- * Isliye 40 se zyada clips ho toh ZIP hisson mein: har hissa Worker ki apni alag request (WORKER_SELF_REFERENCE), jisme
- * 40 R2 get. Bahar wali request mein sirf 1 D1 + har hisse ka 1 fetch.
+ * Free plan ki had: ek request mein 50 subrequests (har R2 get ek), 10 ms CPU, aur service binding se 32 Worker runs.
+ * 27 Dec ko live pe 40 clips wala hissa 1.9 GB pe CPU ki had se kat gaya. Isliye ZIP chhote hisson mein (planParts):
+ * har hissa Worker ki apni alag request (WORKER_SELF_REFERENCE). Bahar wali mein sirf 1 D1 + har hisse ka 1 fetch.
+ *
+ * Phir bhi toot jaaye (net gaya, CPU had) toh browser wahin se aage maangta hai: ZIP har baar byte-by-byte same banti
+ * hai (stamp pack ki date se), isliye pakka ETag + Range chalta hai.
  */
 
 type Env = Pick<CloudflareEnv, "DB" | "FILES"> & { BETTER_AUTH_SECRET: string };
@@ -24,9 +27,15 @@ export type DownloadTicket =
   /** `n`: "1-3,7" (chune clips), null = saare */
   | { f: "zip"; pack: number; n: string | null; name: string };
 
-export const signDownload = (env: Pick<Env, "BETTER_AUTH_SECRET">, t: DownloadTicket, minutes: number) => signToken(env, "dl", t, minutes * 60_000);
+/** `minutes` ke andar download shuru ho. Shuru ho chuki download (Range > 0) RESUME_MS tak aage badh sakti hai */
+export const signDownload = (env: Pick<Env, "BETTER_AUTH_SECRET">, t: DownloadTicket, minutes: number) =>
+  signToken(env, "dl", { ...t, start: Date.now() + minutes * 60_000 }, RESUME_MS);
 
-const PART_CLIPS = 40;
+const RESUME_MS = 12 * 60 * 60_000;
+/** Ek hisse mein itna hi (zyada bade pack mein dono saath badhte hain, taaki hisse MAX_PARTS ke andar rahein) */
+const PART_CLIPS = 8;
+const PART_BYTES = 500 * 1024 * 1024;
+const MAX_PARTS = 28;
 const PART_MS = 24 * 60 * 60_000;
 
 const expired = () =>
@@ -37,10 +46,11 @@ const expired = () =>
 
 /** GET /api/download/get?t=… */
 export async function handleDownload(req: Request, env: Env, self: Self): Promise<Response> {
-  const t = await readToken<DownloadTicket & { exp: number }>(env, new URL(req.url).searchParams.get("t"), "dl");
+  const t = await readToken<DownloadTicket & { exp: number; start?: number }>(env, new URL(req.url).searchParams.get("t"), "dl");
   if (!t || (t.f !== "file" && t.f !== "zip")) return expired();
+  if (Date.now() > (t.start ?? t.exp) && !/^bytes=[1-9]\d*-/.test(req.headers.get("range") ?? "")) return expired();
   if (t.f === "file") return serveKey(req, env, t.key, { cache: "private, no-store", download: t.name });
-  return zipResponse(env, t, self);
+  return zipResponse(req, env, t, self);
 }
 
 /* ---------------- ZIP ---------------- */
@@ -188,61 +198,104 @@ function outStream(total: number): { readable: ReadableStream; writable: Writabl
 }
 
 async function writeBytes(writable: WritableStream, bytes: Uint8Array) {
+  if (!bytes.length) return;
   const w = writable.getWriter();
   await w.write(bytes);
   w.releaseLock();
 }
 
-/** Ek clip: header + R2 ki file, seedha aage (pipeTo: JS har tukda nahi chhoota, CPU bachta hai) */
-async function pipeEntries(env: Env, entries: Entry[], stamp: Stamp, writable: WritableStream) {
+/** ZIP ke andar `from` se `to` (dono shaamil): header + R2 ki file, seedha aage (pipeTo: JS har tukda nahi chhoota) */
+async function pipeRange(env: Env, entries: Placed[], stamp: Stamp, from: number, to: number, writable: WritableStream) {
   for (const e of entries) {
-    await writeBytes(writable, localHeader(e, stamp));
-    const file = await env.FILES.get(e.key);
+    const data = e.offset + localLength(e);
+    if (data + e.size <= from || e.offset > to) continue;
+    if (from < data) await writeBytes(writable, localHeader(e, stamp).slice(Math.max(0, from - e.offset), to + 1 - e.offset));
+    const start = Math.max(0, from - data);
+    const length = Math.min(e.size, to + 1 - data) - start;
+    if (length <= 0) continue;
+    const file = await env.FILES.get(e.key, length < e.size ? { range: { offset: start, length } } : undefined);
     if (!file || file.size !== e.size) throw new Error(`clip ${e.n} missing or changed`);
     await file.body.pipeTo(writable, { preventClose: true });
   }
 }
 
-async function zipResponse(env: Env, t: Extract<DownloadTicket, { f: "zip" }>, self: Self): Promise<Response> {
+type Part = { from: number; to: number; entries: Placed[] };
+
+/** `from` se `to` ko hisson mein baanto: har hisse mein thodi clips, thode bytes (badi clip beech se bhi kat sakti hai) */
+export function planParts(entries: Placed[], from: number, to: number): Part[] {
+  for (let grow = 1; ; grow *= 1.2) {
+    const clips = Math.floor(PART_CLIPS * grow);
+    const bytes = Math.floor(PART_BYTES * grow);
+    const parts: Part[] = [];
+    let cur: Part | null = null;
+    for (const e of entries) {
+      const end = Math.min(to, e.offset + localLength(e) + e.size - 1);
+      let at = Math.max(from, e.offset);
+      while (at <= end) {
+        if (!cur || cur.entries.length >= clips || at - cur.from >= bytes) parts.push((cur = { from: at, to: at, entries: [] }));
+        const stop = Math.min(end, cur.from + bytes - 1);
+        cur.entries.push(e);
+        cur.to = stop;
+        at = stop + 1;
+      }
+    }
+    if (parts.length <= MAX_PARTS) return parts;
+  }
+}
+
+/** Pakka ETag: wahi clips = wahi ZIP, byte-by-byte */
+async function zipTag(entries: Entry[], stamp: Stamp) {
+  const hash = await crypto.subtle.digest("SHA-256", enc.encode(JSON.stringify([entries, stamp])));
+  return `"zip-${Array.from(new Uint8Array(hash).subarray(0, 16), (b) => b.toString(16).padStart(2, "0")).join("")}"`;
+}
+
+async function zipResponse(req: Request, env: Env, t: Extract<DownloadTicket, { f: "zip" }>, self: Self): Promise<Response> {
   const wanted = t.n ? new Set(unpackNumbers(t.n) ?? []) : null;
   const { results } = await env.DB.prepare(
-    `SELECT c.number AS n, c.name AS file, c.file_key AS key, c.size_bytes AS size, c.crc32 AS crc
+    `SELECT c.number AS n, c.name AS file, c.file_key AS key, c.size_bytes AS size, c.crc32 AS crc, p.created_at AS made
      FROM pack_clips c JOIN packs p ON p.id = c.pack_id
      WHERE c.pack_id = ?1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY c.number`,
   )
     .bind(t.pack)
-    .all<{ n: number; file: string; key: string; size: number; crc: number }>();
+    .all<{ n: number; file: string; key: string; size: number; crc: number; made: string }>();
   const rows = results.filter((r) => !wanted || wanted.has(r.n)).map((r) => ({ ...r, file: fileSafe(r.file) }));
   if (!rows.length) return new Response("These clips are not available any more.", { status: 404 });
 
   const entries = zipNames(rows);
-  const stamp = dosStamp(new Date());
+  // D1 ka time UTC hai ("2026-12-27 03:40:00")
+  const stamp = dosStamp(new Date(`${rows[0].made.replace(" ", "T")}Z`));
   let offset = 0;
   const placed: Placed[] = entries.map((e) => {
     const p = { ...e, offset };
     offset += localLength(e) + e.size;
     return p;
   });
-  const cd = centralDirectory(placed, offset, stamp);
-  const total = offset + cd.length;
+  const cdAt = offset;
+  const cd = centralDirectory(placed, cdAt, stamp);
+  const total = cdAt + cd.length;
 
-  const { readable, writable } = outStream(total);
-  const groups: Entry[][] = [];
-  for (let i = 0; i < entries.length; i += PART_CLIPS) groups.push(entries.slice(i, i + PART_CLIPS));
+  const etag = await zipTag(entries, stamp);
+  const range = wantedRange(req, total, etag);
+  if (range === "bad") return new Response(null, { status: 416, headers: { "content-range": `bytes */${total}` } });
+  const { from, to } = range ?? { from: 0, to: total - 1 };
+
+  const { readable, writable } = outStream(to - from + 1);
+  const lastByte = Math.min(to, cdAt - 1);
+  const parts = from < cdAt ? planParts(placed, from, lastByte) : [];
 
   // Response turant jaata hai; file peeche-peeche behti hai (client juda rahe tab tak Worker chalta rehta hai)
   (async () => {
     try {
-      if (!self || groups.length === 1) await pipeEntries(env, entries, stamp, writable);
+      if (!self || parts.length <= 1) await pipeRange(env, placed, stamp, from, lastByte, writable);
       else {
-        for (const g of groups) {
-          const token = await signToken(env, "zip-part", { e: g, s: stamp }, PART_MS);
+        for (const p of parts) {
+          const token = await signToken(env, "zip-part", { ...p, s: stamp }, PART_MS);
           const res = await self.fetch(new Request(`https://self.internal${ZIP_PART_PATH}?t=${encodeURIComponent(token)}`));
           if (!res.ok || !res.body) throw new Error(`zip part ${res.status}`);
           await res.body.pipeTo(writable, { preventClose: true });
         }
       }
-      await writeBytes(writable, cd);
+      if (to >= cdAt) await writeBytes(writable, cd.slice(Math.max(0, from - cdAt), to + 1 - cdAt));
       await writable.close();
     } catch (e) {
       console.error("[download] zip", (e as Error).message);
@@ -251,9 +304,13 @@ async function zipResponse(env: Env, t: Extract<DownloadTicket, { f: "zip" }>, s
   })();
 
   return new Response(readable, {
+    status: range ? 206 : 200,
     headers: {
       "content-type": "application/zip",
-      "content-length": String(total),
+      "content-length": String(to - from + 1),
+      ...(range && { "content-range": `bytes ${from}-${to}/${total}` }),
+      "accept-ranges": "bytes",
+      etag,
       "content-disposition": attachment(`${t.name}.zip`),
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
@@ -261,15 +318,15 @@ async function zipResponse(env: Env, t: Extract<DownloadTicket, { f: "zip" }>, s
   });
 }
 
-/** Worker ka apna andar ka raasta: ZIP ka ek hissa (40 clips tak). Token sirf Worker banata hai. */
+/** Worker ka apna andar ka raasta: ZIP ka ek hissa (planParts). Token sirf Worker banata hai. */
 export async function handleZipPart(req: Request, env: Env): Promise<Response> {
-  const t = await readToken<{ e: Entry[]; s: Stamp; exp: number }>(env, new URL(req.url).searchParams.get("t"), "zip-part");
-  if (!t || !Array.isArray(t.e) || t.e.length > PART_CLIPS) return new Response(null, { status: 403 });
-  const size = t.e.reduce((s, e) => s + localLength(e) + e.size, 0);
+  const t = await readToken<Part & { s: Stamp; exp: number }>(env, new URL(req.url).searchParams.get("t"), "zip-part");
+  if (!t || !Array.isArray(t.entries)) return new Response(null, { status: 403 });
+  const size = t.to - t.from + 1;
   const { readable, writable } = outStream(size);
   (async () => {
     try {
-      await pipeEntries(env, t.e, t.s, writable);
+      await pipeRange(env, t.entries, t.s, t.from, t.to, writable);
       await writable.close();
     } catch (e) {
       console.error("[download] zip part", (e as Error).message);

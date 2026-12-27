@@ -133,7 +133,7 @@ export function ProfileView() {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {m.unlimited ? (
           <Stat label="Downloads" value="Unlimited" note={m.owner ? "Owner account" : "Premium"} />
         ) : (
@@ -161,7 +161,7 @@ export function ProfileView() {
         {!data ? (
           <Loading />
         ) : saved.length > 0 ? (
-          <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {saved.slice(0, 6).map((p) => (
               <li key={p.id}>
                 <PackTicket p={p} />

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowUpRight, Crown, Megaphone, MessageCircle } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
+import { mediaSrc } from "@/lib/media";
 import type { SitePromo } from "@/lib/promo-rules";
 import { cn } from "@/lib/utils";
 import { PromoSlot } from "./promo-track";
@@ -41,7 +42,7 @@ function SponsorCard({ p }: { p: SitePromo }) {
     >
       <span suppressHydrationWarning className="img-skeleton relative block aspect-[16/10] overflow-hidden">
         {p.video ? (
-          <video src={p.video} poster={p.image ?? undefined} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
+          <video src={p.video} poster={(p.image && mediaSrc(p.image, 640)) || p.image || undefined} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
         ) : (
           p.image && <Image src={p.image} alt="" fill sizes="320px" className="cfr-img object-cover" />
         )}

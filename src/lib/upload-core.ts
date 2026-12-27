@@ -263,6 +263,21 @@ export async function handlePromoVideo(req: Request, env: Env): Promise<Response
   return serveKey(req, env, row.key, { cache: "public, max-age=86400", download: null });
 }
 
+/**
+ * Request ka Range: null = poori file, "bad" = 416, warna kahan se kahan tak. If-Range alag ho (file badal gayi) toh
+ * poori file. Tooti download isi se wahin se aage badhti hai.
+ */
+export function wantedRange(req: Request, size: number, etag: string): { from: number; to: number } | "bad" | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
+  if (!m || (!m[1] && !m[2])) return null;
+  const same = req.headers.get("if-range");
+  if (same && same !== etag) return null;
+  // "bytes=-500" = aakhri 500
+  const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return from >= size || from > to ? "bad" : { from, to };
+}
+
 /** R2 ki file Range ke saath (beech se chalana, poori file na utre) */
 export async function serveKey(req: Request, env: Pick<Env, "FILES">, key: string, opts: { cache: string; download: string | null }): Promise<Response> {
   const head = await env.FILES.head(key);
@@ -280,17 +295,15 @@ export async function serveKey(req: Request, env: Pick<Env, "FILES">, key: strin
   if (opts.download) headers.set("content-disposition", attachment(`${opts.download}.${ext}`));
 
   const size = head.size;
-  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
-  if (!m || (!m[1] && !m[2])) {
+  const range = wantedRange(req, size, head.httpEtag);
+  if (range === "bad") return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  if (!range) {
     const file = await env.FILES.get(key);
     if (!file) return new Response("File not found.", { status: 404 });
     headers.set("content-length", String(size));
     return new Response(file.body, { headers });
   }
-  // "bytes=-500" = aakhri 500
-  const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
-  const to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-  if (from >= size || from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  const { from, to } = range;
   const file = await env.FILES.get(key, { range: { offset: from, length: to - from + 1 } });
   if (!file) return new Response("File not found.", { status: 404 });
   headers.set("content-length", String(to - from + 1));

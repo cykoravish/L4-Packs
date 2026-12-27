@@ -97,7 +97,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
         </div>
 
         {/* lg: poster | packs. xl+: poster | packs | sponsor rail (client, 8 Dec) */}
-        <div className="shell grid gap-7 pt-8 sm:pt-12 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-9 xl:grid-cols-[232px_minmax(0,1fr)_256px] 2xl:grid-cols-[272px_minmax(0,1fr)_296px] 2xl:gap-11">
+        <div className="shell grid grid-cols-1 gap-7 pt-8 sm:pt-12 lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-9 xl:grid-cols-[232px_minmax(0,1fr)_256px] 2xl:grid-cols-[272px_minmax(0,1fr)_296px] 2xl:gap-11">
           {/* -------- Left: poster + info -------- */}
           <aside className="cfh-in lg:sticky lg:top-24 lg:self-start">
             <div className="flex gap-4 lg:block">

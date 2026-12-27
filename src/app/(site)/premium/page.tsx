@@ -93,7 +93,7 @@ export default async function PremiumPage() {
       </div>
 
       <InfoSection id="plans" eyebrow="Plans" title="Free or Premium" text="One plan, one price. Here is exactly what you get.">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <article className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
             <p className="eyebrow text-[10.5px] text-white/45">Free</p>
             <h3 className="mt-2 font-display text-[1.6rem] font-bold tracking-[-0.02em]">For everyone</h3>

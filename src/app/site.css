@@ -303,10 +303,10 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
     .cfs-sheet[open] { transform: translateY(100%); }
   }
 }
-/* Prev / next pe content halka slide */
+/* Prev / next pe content halka slide (left se: right wala shift phone pe page ko 10px chauda kar deta tha) */
 .cfs-swap { animation: cfs-swap 0.45s var(--ease-out-expo) both; }
 @keyframes cfs-swap {
-  from { opacity: 0; transform: translateX(10px); }
+  from { opacity: 0; transform: translateX(-10px); }
 }
 /* Player: dheere zoom (Ken Burns), play button ke charon taraf saans leti ring, scrub line bharti hai */
 .cfs-player-img { animation: cfs-kenburns 14s ease-out both; }

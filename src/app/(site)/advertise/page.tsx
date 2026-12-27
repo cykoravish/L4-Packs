@@ -85,7 +85,7 @@ export default async function AdvertisePage() {
       </InfoSection>
 
       <InfoSection id="placements" eyebrow="Placements" title="Where your brand shows up" text="Image, video or a simple card with your link. Every placement is tracked, and each one can be switched on or off per campaign.">
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Placement
             title="Pack page sponsor cards"
             text="A card in the sponsor column next to every pack list, on desktop and as a strip on phones."
@@ -112,7 +112,7 @@ export default async function AdvertisePage() {
       </InfoSection>
 
       <InfoSection eyebrow="How it works" title="From inquiry to live">
-        <ol className="grid gap-4 md:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {[
             { icon: <MousePointerClick />, t: "Send an inquiry", d: "Tell us about your brand, your audience and your budget." },
             { icon: <Power />, t: "We plan it together", d: "We suggest placements and dates, you send the creative." },

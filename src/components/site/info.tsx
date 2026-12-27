@@ -87,7 +87,7 @@ export function LegalPage({
         <p className="mt-4 font-mono text-[11.5px] text-white/45">Last updated {policiesUpdated}</p>
       </header>
 
-      <div className="shell mt-12 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
+      <div className="shell mt-12 grid grid-cols-1 gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
         <aside className="max-lg:hidden">
           <nav aria-label="On this page" className="sticky top-24">
             <p className="eyebrow text-[10px] text-white/35">On this page</p>

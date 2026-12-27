@@ -13,6 +13,7 @@ import { meterBars, packNumbers, unpackNumbers, perPeriod, resetIn, thisPeriod, 
 import { askDownload, startFile, type DownloadAnswer, type Meter } from "./downloads-client";
 import { useSiteData } from "./site-data";
 import { formatMb } from "@/lib/clips";
+import { mediaSrc } from "@/lib/media";
 import type { GatewaySponsor } from "@/lib/promo-rules";
 import { cn, countOf } from "@/lib/utils";
 import { trackPromo, usePromoView } from "./promo-track";
@@ -354,7 +355,7 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
                       <a href={link.url} target={link.external ? "_blank" : undefined} rel={link.external ? "noopener noreferrer" : undefined} className="text-white underline underline-offset-2">
                         {link.external ? `Open ${pack.hostName}` : "Download it here"}
                       </a>
-                      {link.external ? "." : ". The link works for 30 minutes and doesn't count again."}
+                      {link.external ? "." : ". The link works for 30 minutes and doesn't count again. If a download stops, press Resume in your browser."}
                     </>
                   ) : pack.kind === "external"
                       ? `This pack is hosted on ${pack.hostName}. It opens there in a new tab.`
@@ -510,7 +511,7 @@ function SponsorStage({
             <video
               ref={video}
               src={sponsor.video}
-              poster={sponsor.image ?? undefined}
+              poster={(sponsor.image && mediaSrc(sponsor.image, 1280)) || sponsor.image || undefined}
               muted={muted}
               playsInline
               preload="auto"
@@ -527,7 +528,7 @@ function SponsorStage({
               className="absolute inset-0 size-full object-cover"
             />
           ) : sponsor.video ? (
-            <video src={sponsor.video} poster={sponsor.image ?? undefined} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
+            <video src={sponsor.video} poster={(sponsor.image && mediaSrc(sponsor.image, 1280)) || sponsor.image || undefined} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
           ) : sponsor.image ? (
             <Image src={sponsor.image} alt="" fill preload sizes="(min-width: 1024px) 60vw, 100vw" className="cfs-player-img object-cover" />
           ) : (

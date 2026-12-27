@@ -13,7 +13,7 @@ import { getCatalog, getPackClips } from "@/db/queries/site";
 import { catalogIndex, packLabel, prebuiltPacks, type Pack } from "@/lib/catalog";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
-import { clipsLabel, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
+import { clipsLabel, describePack, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { ogImage, pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
 import { CreditLink } from "@/components/site/creator-bits";
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Pro
   const wide = !category.ambient && source.backdrop;
   return pageMeta({
     title: `${packLabel(pack)} — ${source.title}${pack.season ? ` ${pack.season}` : ""} [${pack.quality}]`,
-    description: pack.description,
+    description: pack.description || describePack(pack, source.title),
     path: `/pack/${pack.id}`,
     // preview: title ki wide backdrop (people / manga: character ka portrait)
     image: ogImage(wide ? source.backdrop : pack.image, `${pack.character} — ${source.title} pack on L4PACKS`),
@@ -214,7 +214,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                 </div>
               ) : (
                 // Scenepack / combined: chhota preview (≈60%) | info panel (≈40%), dono ki height barabar
-                <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
+                <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
                   <div className="cfh-in min-w-0 [animation-delay:60ms]">
                     <PackPreview image={pack.thumb} label={`${pack.character} ${rowTitle(pack)}`} duration={pack.duration} />
                     <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-white/55">{pack.description}</p>
@@ -225,7 +225,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
               )}
 
               {/* -------- Neeche: versions | sponsor rail (2xl pe bhi source aside ke saath, isliye main column mein) -------- */}
-              <div className="mt-16 grid gap-12 xl:grid-cols-[minmax(0,1fr)_256px] xl:gap-10 2xl:grid-cols-[minmax(0,1fr)_296px]">
+              <div className="mt-16 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_256px] xl:gap-10 2xl:grid-cols-[minmax(0,1fr)_296px]">
                 <div className="min-w-0 space-y-16">
                   <section aria-labelledby="versions-title">
                     {/* 2xl se chhote screens: source ek patli strip (aside wahan nahi hai) */}

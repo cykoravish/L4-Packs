@@ -40,7 +40,7 @@ export default async function AboutPage() {
       />
 
       <InfoSection eyebrow="Why L4" title="Built around how editors actually work">
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {[
             {
               icon: <Users />,
@@ -70,7 +70,7 @@ export default async function AboutPage() {
       </InfoSection>
 
       <InfoSection eyebrow="How it works" title="Three steps to your footage">
-        <ol className="relative grid gap-6 md:grid-cols-3 md:gap-4">
+        <ol className="relative grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-4">
           <span aria-hidden className="absolute top-5 right-[16%] left-[16%] hidden h-px bg-gradient-to-r from-accent-400/0 via-accent-400/40 to-accent-400/0 md:block" />
           {[
             { icon: <Search />, t: "Find a character", d: "Search a name or browse ten categories, from anime to athletes." },
@@ -90,7 +90,7 @@ export default async function AboutPage() {
       </InfoSection>
 
       <InfoSection eyebrow="The library" title="What you will find">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Explain
             title="Scenepacks"
             text="One video of a character's scenes, cut in order. Normal packs follow the story, parallel packs line up matching moments, and custom packs follow a theme like fights or quiet moments."

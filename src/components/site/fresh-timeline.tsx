@@ -125,7 +125,7 @@ export function FreshTimeline({ packs }: { packs: ListPack[] }) {
 
               {/* Right: tickets */}
               <div className="pb-14 lg:pl-8">
-                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {g.items.slice(0, shown).map(({ p }) => (
                     <li key={p.id} className={cn(collapsed && "max-sm:nth-[n+5]:hidden")}>
                       <PackTicket p={p} />
@@ -161,7 +161,7 @@ export function FreshTimeline({ packs }: { packs: ListPack[] }) {
         })}
 
         {groups.length > 0 && (
-          <div className="grid lg:grid-cols-[200px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)]">
             <div className="max-lg:hidden" />
             <div className="lg:pl-8">
               <Link

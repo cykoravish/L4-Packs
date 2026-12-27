@@ -169,7 +169,7 @@ export function CreatorApply() {
 
       {/* 2. Kya banate ho: ek hi type */}
       <Block n={2} title="What do you make?">
-        <div role="radiogroup" aria-label="What you make" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <div role="radiogroup" aria-label="What you make" className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {kinds.map(([id, k]) => {
             const on = kind === id;
             return (

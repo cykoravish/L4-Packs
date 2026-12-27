@@ -119,7 +119,7 @@ export function PreviewDialog({
           </div>
 
           {/* -------- Body -------- */}
-          <div key={pack.id} className="cfs-swap grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div key={pack.id} className="cfs-swap grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             {/* Player */}
             <div className="cfs-player group/player relative aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
               <Image

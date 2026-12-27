@@ -164,7 +164,7 @@ export function RequestComposer({
           </form>
 
           {(onSite.length > 0 || asked.length > 0) && (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {onSite.length > 0 && (
                 <Box title="Already on L4" hint="Open the packs">
                   {onSite.map((c) => (

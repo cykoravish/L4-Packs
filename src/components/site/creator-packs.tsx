@@ -68,7 +68,7 @@ export function CreatorPacks({ name, packs }: { name: string; packs: Pack[] }) {
       </div>
 
       {shown.length > 0 ? (
-        <ul key={`${type}-${sort}`} className="cfs-swap mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <ul key={`${type}-${sort}`} className="cfs-swap mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map(({ p }) => (
             <li key={p.id}>
               <PackTicket p={p} />
