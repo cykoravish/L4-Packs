@@ -944,15 +944,24 @@
      - **Open: a real $5 payment + a real cancel** (his card is blocked). "Premium is open" stays off until then or until he decides.
   - From 27 Dec: compare 1102 / 500 numbers (/admin/usage or Cloudflare analytics). Not tested on live: how long an admin change takes to show.
   3. Launch (Phase 9). The client said on 26 Dec "continue with the remaining launch work". Order:
-     a. Download delay: **fixed 27 Dec (committed, NOT deployed; no migration).** D1 runs in Singapore, one call is ~50 ms from Delhi (more from
+     a. Download delay: **fixed, LIVE 27 Dec 03:28 UTC (`4277783`, no migration).** D1 runs in Singapore, one call is ~50 ms from Delhi (more from
         far colos), and pass / redeem made 6-9 calls one after another. Now `load()` in `db/queries/downloads.ts` reads everything in one
         `db.batch`. **New read for the download decision = add it to that batch, no extra await.** Before, on live (Delhi, logged in, median):
-        pass 530 ms, meter 362 ms, session 113 ms. Measure again after the deploy. A removed clip is no longer counted as a download.
-     b. ZIP > 4 GB on live.
-     c. 1102 / 500 since the last deploy (26 Dec 14:15 UTC): 0 of ~660 requests on 27 Dec morning. The 504s on `.cache` / `.fetch` paths in
-        `min.mjs` are internal cache misses, not pages.
+        pass 530 ms, meter 362 ms, session 113 ms. After: pass 279 ms, meter 278 ms, session 108 ms. A removed clip is no longer counted as a download.
+     b. **ZIP > 4 GB: broke on live after 1.9 GB, fixed, LIVE 27 Dec 04:38 UTC, tested: 45 clips / 4.5 GB in 12 min, every CRC OK.** A part with 40 clips was cut by the free plan's CPU limit
+        (14 ms). `lib/download-core.ts` now: small parts (`planParts`: 8 clips / 500 MB, max 28 parts because of the 32 Worker runs limit), the ZIP is
+        always byte-identical (stamp = pack `created_at`) with a strong ETag + Range, so a broken download continues. Links start within 30 min,
+        a resume works for 12 h. **Chrome does not resume by itself, the user presses Resume** (hint on the download page).
+        The whole ZIP used at most 9.6 ms CPU in one run (limit 10), so ZIPs well over 5 GB can still break on the free plan. Test pack 1163 is in the trash (4.5 GB in R2).
+        Not tested: a single file of several GB (skipped on 27 Dec, Ravish wanted to finish). If it is cut: presigned R2 links (needs an R2 API key).
+     c. Error 1102 is not gone on Workers Free: heavy admin pages (/admin/discord, /admin/discord/team, /admin) fail now and then, more after a burst.
+        Only Workers Paid removes it. The 504s on `.cache` / `.fetch` paths in `min.mjs` are internal cache misses, not pages.
+     c2. Same batch (27 Dec, LIVE): security headers in `next.config.ts`, pack meta description fallback (`describePack`), sponsor video cover
+        image (raw `/media/img/..` = 404, use `mediaSrc()` outside next/image), phone overflow on /trending. **Grids: always write a base
+        `grid-cols-1`**, otherwise a long title widens the page on phones.
+     c3. Tests passed 27 Dec: guest security 23/23, SEO, DB restore, all admin + account pages, 25 public pages at 390 + 1440 (`wide.cjs`).
      d. Old site content: **no migration** (client, 26 Dec 23:01): "start completely fresh and upload everything again".
-     e. His final review, video sponsor upload, the real 7-day account deletion, Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
+     e. One client message only when all launch work is done (Ravish). His final review, video sponsor upload, the real 7-day account deletion, Workers Paid when his card works, 2 account tokens, Ravish back to `user`.
   - Team server, the join button and account delete + cancel: tested OK by the client on 26 Dec. His old account stays staff.
   - Build note: `next.config.ts` has `experimental.cpus: 2` (8 GB laptop OOM). If OOM again: close apps, or set 1.
   - Helper scripts (local only, gitignored) in `.wrangler/qa/`: `live.mjs` (opens all public pages twice + 404 + login), `min.mjs <ISO since>`
