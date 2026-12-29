@@ -25,12 +25,18 @@ export const MEDIA_URL = process.env.NEXT_PUBLIC_MEDIA_URL ?? "https://media.l4p
 const UPLOADS_URL = process.env.NEXT_PUBLIC_UPLOADS_URL ?? (process.env.NODE_ENV === "development" ? "/media" : "https://media.l4packs.com");
 const baseFor = (key: string) => (key.startsWith("img/") ? UPLOADS_URL : MEDIA_URL);
 
+/**
+ * Cast / crew ki photos R2 pe copy nahi hoti (import sirf URL rakhta hai), isliye seedha TMDB se. "h632" = TMDB ka profile photo
+ * size; mediaKey isi se pehchaanta hai ki yeh R2 pe nahi milegi. Pehle w780 tha aur site har photo R2 pe dhoondhti thi (404, 29 Dec).
+ */
+export const personPhoto = (url: string | null) => url?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+\//, "$1h632/") ?? null;
+
 export function mediaKey(src: string): string | null {
   let m = src.match(/^\/media\/(img\/[\w-]+)$/);
   if (m) return m[1];
-  m = src.match(/^https:\/\/image\.tmdb\.org\/t\/p\/[^/]+\/([\w-]+)\.\w+$/);
+  m = src.match(/^https:\/\/image\.tmdb\.org\/t\/p\/(?!h632\/)[^/]+\/([\w-]+)\.\w+$/);
   if (m) return `tmdb/${m[1]}`;
-  m = src.match(/^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/.+\/([\w-]+)\.\w+$/);
+  m = src.match(/^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/(?!staff\/).+\/([\w-]+)\.\w+$/);
   if (m) return `anilist/${m[1]}`;
   m = src.match(/^https:\/\/shared\.akamai\.steamstatic\.com\/.+\/apps\/(\d+)\/([\w-]+)\.\w+$/);
   if (m) return `steam/${m[1]}-${m[2]}`;

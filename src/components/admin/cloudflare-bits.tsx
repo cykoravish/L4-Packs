@@ -1,6 +1,6 @@
 import { Eye, MousePointerClick } from "lucide-react";
 import type { CloudflareResult } from "@/db/queries/cloudflare";
-import { planLimits, type UsageMeter } from "@/lib/cloudflare-usage";
+import { formatUsd, overCost, planLimits, type UsageMeter } from "@/lib/cloudflare-usage";
 import { cn, formatSize } from "@/lib/utils";
 import { Panel, StatCard } from "./admin-bits";
 import { BarChart, TopList } from "./bar-chart";
@@ -78,7 +78,7 @@ function TopBlock({ title, items }: { title: string; items: { name: string; view
   );
 }
 
-const levelStyle = { ok: "bg-accent-400/80", warn: "bg-amber-300", over: "bg-red-400" } as const;
+const levelStyle = { ok: "bg-accent-400/80", warn: "bg-amber-300", over: "bg-amber-300" } as const;
 const per = { month: "this month", total: "right now" } as const;
 /** 5.8 ghante = 5,777,123 ms: CPU time minute mein samajh aata hai */
 const minutes = (ms: number) => `${fmt(Math.round(ms / 60_000))} min`;
@@ -92,14 +92,17 @@ export function UsageMeterRow({ meter }: { meter: UsageMeter }) {
     <li className="py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
         <span className="text-[13.5px] font-medium">{info.label}</span>
-        <span className={cn("text-[13px] tabular-nums", meter.level === "ok" ? "text-white/70" : meter.level === "warn" ? "text-amber-200" : "text-red-300")}>
-          {show(meter.used)} of {show(meter.limit)} {per[info.per]} · {pct < 1 && meter.used > 0 ? "<1" : Math.round(pct)}%
+        <span className={cn("text-[13px] tabular-nums", meter.level === "ok" ? "text-white/70" : "text-amber-200")}>
+          {show(meter.used)} of {show(meter.limit)} {per[info.per]} · {pct < 1 && meter.used > 0 ? "<1" : Math.round((meter.used / meter.limit) * 100)}%
         </span>
       </div>
       <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
         <span className={cn("block h-full rounded-full", levelStyle[meter.level])} style={{ width: `${Math.max(pct, meter.used ? 1 : 0)}%` }} />
       </span>
-      <p className="mt-1.5 text-[12px] leading-snug text-white/45">{info.note}</p>
+      <p className="mt-1.5 text-[12px] leading-snug text-white/45">
+        {meter.level === "over" && <span className="font-medium text-amber-200">Extra so far: {formatUsd(overCost(meter))} a month. </span>}
+        {info.note}
+      </p>
     </li>
   );
 }

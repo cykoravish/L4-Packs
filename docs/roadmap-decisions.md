@@ -459,3 +459,23 @@ Tested OK: typo matching, filters that stay. New points:
 needed, show the paid limits, check the R2 billing warning, test error 1102 again.
 
 Go on with everything left in the Master Changes document. Existing uploads must not be affected. Waiting for his answer about the Clipper (14:57).
+
+## Client's 29 Dec review of the new design (Discord, 16:51 + 16:52, read at 19:05)
+
+Looks good, working fine: the redesign overall, mobile navigation, Performance Mode, download gateway, quick edit, Creator Kit. Don't change what works.
+
+Still to do:
+1. Desktop navbar slightly bigger, with some space from the top.
+2. The same smooth card animations everywhere (library cards, SFX folders, other cards), like the title posters.
+3. Homepage audio row: music only, no voice lines. Square artwork cards, horizontal slider on mobile.
+4. Source page: keep the new page, but bring back the earlier wide horizontal pack cards on desktop (mobile cards stay). Poster + details placed
+   like before. The sticky filter bar overlaps the content: fix.
+5. Poster status badges more distinctive and noticeable.
+6. Cast images don't load on the Captain America page (names do). Check the people pages too.
+7. Check: missing season filter, wrong file sizes, tutorial filters.
+8. Cloudflare: still shows 106% storage and 418 CPU-limit errors in 7 days. Verify the paid plan on production, look at fresh errors, test big ZIPs again.
+9. No minimum length for intros.
+10. Bulk overlays and SFX: go through the category / folder approach again. Upload permissions and approvals stay as they are.
+11. YouTube Clipper: he wrote "feasibility", no clear yes to our proposal of 14:57 yet.
+
+Already live before he read our 19:00 message: previews, search after Enter only, several characters, Discord pack post, bulk duplicates, public name.

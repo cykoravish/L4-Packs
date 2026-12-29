@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { MAX_CLIPS, MIN_CLIPS, type ClipFormat, type PackKind } from "@/lib/pack-rules";
-import { kits, type FileKit } from "@/lib/kit-rules";
+import { groupName, isGroupedKit, kits, type FileKit } from "@/lib/kit-rules";
 import { uploadKinds } from "@/lib/upload-rules";
 
 /**
@@ -14,14 +14,14 @@ const RIGHTS = "Only upload what you are allowed to share.";
 function packNotes(kind: PackKind | null, format: ClipFormat | null): string[] {
   if (!kind)
     return [
-      "ScenePack and Intro: at least 1 minute each.",
+      "ScenePack: at least 1 minute. Intro: any length.",
       `Clip Pack: at least ${MIN_CLIPS} clips, as separate files or in one combined video.`,
       "No watermarks, no burned-in subtitles.",
       RIGHTS,
     ];
   const files = `Files: ${types("pack-video")}. Files behind a Mega or Google Drive link are checked by the owner first.`;
   if (kind === "scenepack") return ["At least 1 minute long.", "Raw footage of the character you pick, no watermarks or burned-in subtitles.", files, RIGHTS];
-  if (kind === "intro") return ["Every intro is at least 1 minute long.", "Each video becomes its own Intro, they are never joined into a pack.", "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS];
+  if (kind === "intro") return ["Any length works.", "Each video becomes its own Intro, they are never joined into a pack.", "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS];
   if (format === "separate") return [`At least ${MIN_CLIPS} different clips in the pack, up to ${MAX_CLIPS}.`, "Clips are numbered by file name.", files, RIGHTS];
   if (format === "combined") return [`At least ${MIN_CLIPS} clips in the video.`, "Type the real clip count. It is checked during the review.", files, RIGHTS];
   return [`At least ${MIN_CLIPS} clips, as separate files or in one combined video.`, "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS];
@@ -43,7 +43,7 @@ export function KitNotes({ kind, bulk }: { kind: FileKit | "tutorial"; bulk: boo
   const tutorial = kind === "tutorial";
   return (
     <Notes
-      lines={[...kitNotes[kind], ...(tutorial ? [] : [`Files: ${types(kind)}.`, bulk ? `Add as many ${kits[kind].many} as you like.` : `One ${kits[kind].one} at a time.`]), tutorial ? "Credit goes to the YouTube channel." : RIGHTS]}
+      lines={[...kitNotes[kind], ...(bulk && kind !== "tutorial" && isGroupedKit(kind) ? [`Have them sorted in folders? Drop the whole folder, every sub-folder goes to the ${groupName[kind].toLowerCase()} with the same name.`] : []), ...(tutorial ? [] : [`Files: ${types(kind)}.`, bulk ? `Add as many ${kits[kind].many} as you like.` : `One ${kits[kind].one} at a time.`]), tutorial ? "Credit goes to the YouTube channel." : RIGHTS]}
     />
   );
 }

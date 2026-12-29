@@ -66,7 +66,7 @@ export function NavDropdown({
           setOpen((o) => !o);
         }}
         className={cn(
-          "flex h-9 items-center gap-1 rounded-full px-3 text-[13px] transition-colors hover:text-white",
+          "flex h-10 items-center gap-1 rounded-full px-3.5 text-[14px] transition-colors hover:text-white",
           open || active ? "bg-white/[0.08] text-white" : "text-white/65",
         )}
       >

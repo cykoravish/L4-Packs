@@ -1,11 +1,13 @@
+import { Check, RefreshCw, Scissors, Sparkles, type LucideIcon } from "lucide-react";
 import { typeLabel, type PackType, type SourceStatus } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
-const statusStyles: Record<SourceStatus, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-accent-400 text-on-accent" },
-  working: { label: "Working on it", className: "bg-ink-950/80 text-white/85" },
-  remaking: { label: "Remaking", className: "bg-ink-950/80 text-sky-200" },
-  completed: { label: "Completed", className: "bg-ink-950/80 text-emerald-200" },
+/** Har status ka apna bhara hua rang + nishaan: door se pehchaan mein aaye (client, 29 Dec) */
+const statusStyles: Record<SourceStatus, { label: string; icon: LucideIcon; className: string }> = {
+  new: { label: "New", icon: Sparkles, className: "bg-accent-400 text-on-accent" },
+  working: { label: "Working on it", icon: Scissors, className: "bg-amber-300 text-amber-950" },
+  remaking: { label: "Remaking", icon: RefreshCw, className: "bg-sky-300 text-sky-950" },
+  completed: { label: "Completed", icon: Check, className: "bg-emerald-400 text-emerald-950" },
 };
 
 export function StatusBadge({ status, className }: { status: SourceStatus; className?: string }) {
@@ -13,11 +15,12 @@ export function StatusBadge({ status, className }: { status: SourceStatus; class
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded px-1.5 py-[2px] font-mono text-[9px] font-medium tracking-[0.1em] uppercase backdrop-blur-sm",
+        "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] leading-none font-bold whitespace-nowrap shadow-[0_4px_14px_-2px_rgb(0_0_0/0.75)]",
         s.className,
         className,
       )}
     >
+      <s.icon aria-hidden className="size-3" strokeWidth={2.6} />
       {s.label}
     </span>
   );

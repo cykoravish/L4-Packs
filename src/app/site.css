@@ -78,7 +78,7 @@ body:has(.cfc-bar[data-on]) .cfp-dock[data-on] { transform: translateY(120%); op
   from { transform: translateY(8px); }
 }
 /* Kisi pack ke link se aaye (#p-<id>): woh card lime mein chamakta hai */
-.cfs-card:target { border-color: rgb(195 239 46 / 0.6); animation: cfs-flash 2.4s var(--ease-out-expo); }
+.cfs-anchor:target .cfs-card { border-color: rgb(195 239 46 / 0.6); animation: cfs-flash 2.4s var(--ease-out-expo); }
 @keyframes cfs-flash {
   from { background: rgb(195 239 46 / 0.22); }
 }
@@ -159,7 +159,7 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cfs-row-in, .cfs-card:target, .cfs-swap, .cfs-player-img, .cfs-play, .cfr-card, .cfr-shine { animation: none; }
+  .cfs-row-in, .cfs-anchor:target .cfs-card, .cfs-swap, .cfs-player-img, .cfs-play, .cfr-card, .cfr-shine { animation: none; }
   .cfs-modal, .cfs-modal::backdrop { transition: none; }
 }
 
@@ -301,9 +301,28 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
 }
 /* Pill header ke peeche: scroll hota content upar jhaanke nahi */
 .cfn-top::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 4.25rem;
+  content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--head) + 0.75rem);
   background: linear-gradient(#08090a 45%, transparent);
 }
+/* Pages ka pt-14 phone ke header jitna hai, desktop pe baaki jagah yahan se */
+.site-main { padding-top: calc(var(--head) - 56px); }
+/*
+ * Header ke neeche chipakne wali filter bar. Bar ke upar, bagal aur theek neeche page ka rang: list uske peeche se saaf
+ * nikal jaati hai, kinaaron se jhaankti nahi (client, 29 Dec).
+ */
+@media (min-width: 48rem) {
+  .stick-bar { position: sticky; top: var(--stick); }
+  .stick-bar::before {
+    content: ""; position: absolute; z-index: -1; inset: calc(var(--head) - var(--stick)) -0.75rem -1rem;
+    background: linear-gradient(#08090a calc(100% - 1rem), transparent);
+  }
+  body:has(.stick-bar) .cfn-top::before { height: var(--stick); background: linear-gradient(#08090a 88%, transparent); }
+  /* Page ke top pe patti nahi, warna title ka backdrop kat jaata */
+  @supports (animation-timeline: scroll()) {
+    body:has(.stick-bar) .cfn-top::before { animation: cfn-scrim linear both; animation-timeline: scroll(root); animation-range: 40px 260px; }
+  }
+}
+@keyframes cfn-scrim { from { opacity: 0; } }
 /* Sheet nav ke peeche se upar aati hai */
 .cfm-sheet { transition: translate 0.35s var(--ease-out-expo); }
 @starting-style { .cfm-sheet { translate: 0 40%; } }
@@ -319,9 +338,9 @@ html:has(.cfm-sheet) { overflow: hidden; }
 .legal-body strong { color: rgb(255 255 255 / 0.85); font-weight: 600; }
 
 /* ---------- Announcement patti (Phase 6, admin → Settings) ---------- */
-/* Fixed header ke theek neeche, page ke saath scroll (sticky toolbars top-14 pe hi rehte hain). main utna neeche khisakta hai. */
-.cf-announce { position: absolute; top: 4rem; inset-inline: 0; z-index: 40; height: 2.25rem; }
-html:not([data-announce-off]) body:has(.cf-announce) main.site-main { padding-top: 2.75rem; }
+/* Fixed header ke theek neeche, page ke saath scroll (sticky toolbars --stick pe hi rehte hain). main utna neeche khisakta hai. */
+.cf-announce { position: absolute; top: calc(var(--head) + 8px); inset-inline: 0; z-index: 40; height: 2.25rem; }
+html:not([data-announce-off]) body:has(.cf-announce) main.site-main { padding-top: calc(var(--head) - 56px + 2.75rem); }
 html[data-announce-off] .cf-announce { display: none; }
 
 /* ---------- Admin panel (Phase 1) ---------- */

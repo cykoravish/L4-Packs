@@ -10,20 +10,21 @@ import { Equalizer, formatSeconds, toTrack, waveBars } from "./audio-bits";
 import { CreditLink } from "./creator-bits";
 import { useKitDownload } from "./downloads-client";
 import { FolderArt } from "./kit-art";
+import { Row } from "./row";
 
 export type AudioPick = { item: KitAudio; kit: Track["kit"] };
 
 /**
- * Music, SFX aur voice lines ke cards, har jagah yahi: homepage, Creator Kit, search, creator profile. Saare dikhte cards ek
+ * Music, SFX aur voice lines ke cards, har jagah yahi: Creator Kit, search, creator profile. Saare dikhte cards ek
  * queue hain (neeche ke player ka agla / pichhla).
- * `limitPhone`: phone pe itne hi (homepage). `onArtist`: artist ke naam pe tap = usi ke gaane.
+ * `onArtist`: artist ke naam pe tap = usi ke gaane.
  */
-export function AudioCards({ picks, className = "sm:grid-cols-2 xl:grid-cols-4", limitPhone, onArtist, noTag }: { picks: AudioPick[]; className?: string; limitPhone?: boolean; onArtist?: (name: string) => void; /** SFX folder ke andar har card pe folder ka naam nahi */ noTag?: boolean }) {
+export function AudioCards({ picks, className = "sm:grid-cols-2 xl:grid-cols-4", onArtist, noTag }: { picks: AudioPick[]; className?: string; onArtist?: (name: string) => void; /** SFX folder ke andar har card pe folder ka naam nahi */ noTag?: boolean }) {
   const queue = picks.map((p) => toTrack(p.item, p.kit)).filter((t): t is Track => t !== null);
   return (
     <ul className={cn("grid grid-cols-1 gap-3", className)}>
       {picks.map((p) => (
-        <li key={p.item.id} className={cn("@container min-w-0", limitPhone && "max-sm:nth-[n+5]:hidden")}>
+        <li key={p.item.id} className="@container min-w-0">
           <AudioCard {...p} queue={queue} onArtist={onArtist} noTag={noTag} />
         </li>
       ))}
@@ -46,11 +47,11 @@ function AudioCard({ item, kit, queue, onArtist, noTag }: AudioPick & { queue: T
   const source = kit === "voice-line" ? item.source : undefined;
 
   return (
-    <article
-      data-tilt
+    <article data-tilt className="group h-full">
+      <div
       className={cn(
-        "group relative flex h-full gap-3.5 rounded-2xl border p-2.5 transition-colors @lg:gap-4 @lg:p-3",
-        current ? "border-accent-400/40 bg-[#12150b]" : "border-white/[0.08] bg-[#0e0f10] hover:bg-[#121314]",
+        "soft-frame relative flex h-full gap-3.5 rounded-2xl border p-2.5 @lg:gap-4 @lg:p-3",
+        current ? "border-accent-400/40 bg-[#12150b]" : "border-white/[0.08] bg-[#0e0f10] group-hover:bg-[#121314]",
       )}
     >
       <span aria-hidden className="poster-edge" />
@@ -63,9 +64,9 @@ function AudioCard({ item, kit, queue, onArtist, noTag }: AudioPick & { queue: T
         className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-ink-800 @lg:size-[116px]"
       >
         {item.image ? (
-          <Image src={item.image} alt="" fill sizes="160px" className="object-cover object-top transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105" />
+          <Image src={item.image} alt="" fill sizes="160px" className="poster-img object-cover object-top" />
         ) : (
-          <FolderArt name={item.title} index={item.tone} />
+          <FolderArt name={item.title} index={item.tone} className="poster-img" />
         )}
         <span className="absolute inset-0 bg-black/20" />
         {track && (
@@ -148,6 +149,77 @@ function AudioCard({ item, kit, queue, onArtist, noTag }: AudioPick & { queue: T
             <span className="hidden @lg:inline">{dl.error ? "Try again" : dl.done ? "Started" : "Download"}</span>
           </button>
         </div>
+      </div>
+      </div>
+    </article>
+  );
+}
+
+/** Homepage ki music row (client, 29 Dec): chaukor cover, side mein chalne wali line, phone pe swipe */
+export function MusicRow({ tracks }: { tracks: KitAudio[] }) {
+  const queue = tracks.map((t) => toTrack(t, "music")).filter((t): t is Track => t !== null);
+  return (
+    <Row id="music" title="Music" text="Press play here, it keeps playing while you browse." href="/music" linkLabel="All music">
+      {tracks.map((t, i) => (
+        <li key={t.id} className="w-[clamp(156px,14.5vw,224px)] shrink-0 snap-start">
+          <MusicTile item={t} queue={queue} tone={i} />
+        </li>
+      ))}
+    </Row>
+  );
+}
+
+function MusicTile({ item, queue, tone }: { item: KitAudio; queue: Track[]; /** Bina cover: har card ka rang alag */ tone: number }) {
+  const current = useAudio((s) => s.track?.id === item.id);
+  const playing = useAudio((s) => s.track?.id === item.id && !s.paused);
+  const progress = useProgress(item.id);
+  const dl = useKitDownload(item.id);
+  const track = toTrack(item, "music");
+  return (
+    <article data-tilt className="group">
+      <button
+        type="button"
+        onClick={() => track && play(track, queue, true)}
+        disabled={!track}
+        aria-label={`${playing ? "Pause" : "Play"} ${item.title}`}
+        title={track ? undefined : "No preview for this one, download it to listen"}
+        className="block w-full rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+      >
+        <span className={cn("poster-frame relative block aspect-square overflow-hidden rounded-2xl bg-ink-800 ring-1", current ? "ring-accent-400/60" : "ring-white/[0.08]")}>
+          {item.image ? (
+            <Image src={item.image} alt="" fill sizes="(min-width: 1024px) 230px, 170px" className="poster-img object-cover" />
+          ) : (
+            <FolderArt name={item.title} index={tone} className="poster-img" />
+          )}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent to-50%" />
+          {item.version && <span className="absolute top-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-accent-300">{item.version}</span>}
+          {track && (
+            <span className={cn("absolute right-2.5 bottom-2.5 grid size-11 place-items-center rounded-full transition-colors", current ? "bg-accent-400 text-on-accent" : "bg-black/75 text-white group-hover:bg-accent-400 group-hover:text-on-accent")}>
+              {playing ? <Equalizer /> : current ? <Pause className="size-4.5 fill-current" /> : <Play className="ml-0.5 size-4.5 fill-current" />}
+            </span>
+          )}
+          <span aria-hidden className="poster-glare" />
+          <span aria-hidden className="poster-edge" />
+          {current && <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 origin-left bg-accent-400" style={{ transform: `scaleX(${progress})` }} />}
+        </span>
+      </button>
+      <div className="mt-2.5 flex items-start gap-1">
+        <div className="min-w-0 flex-1">
+          <h3 className={cn("truncate text-[14px] font-semibold", current ? "text-accent-200" : "text-white/90")} title={item.title}>
+            {item.title}
+          </h3>
+          <p className="mt-0.5 truncate text-[12px] text-white/55">{dots(item.subtitle, item.seconds > 0 && formatSeconds(item.seconds))}</p>
+        </div>
+        <button
+          type="button"
+          onClick={dl.run}
+          disabled={dl.busy}
+          title={dl.error ?? "Download"}
+          aria-label={`Download ${item.title}`}
+          className={cn("-mt-1 -mr-1.5 grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-accent-400 hover:text-on-accent pointer-coarse:size-11", dl.error ? "text-rose-300" : "text-white/75")}
+        >
+          {dl.busy ? <LoaderCircle className="size-4 animate-spin" /> : dl.done ? <Check className="size-4" /> : <Download className="size-4" />}
+        </button>
       </div>
     </article>
   );

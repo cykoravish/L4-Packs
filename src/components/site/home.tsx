@@ -10,7 +10,7 @@ import { CfHeading } from "./cf";
 import { CharacterSearch } from "./character-search";
 import { FolderTile } from "./folder-tile";
 import { KitArt } from "./kit-art";
-import { cardFrame, CardText, KitCard } from "./library-card";
+import { CardText, KitCard, LibraryCard } from "./library-card";
 import { Row } from "./row";
 import { WaveText } from "./wave-text";
 
@@ -66,7 +66,7 @@ export function LibraryCarousel({ categories, art, kits }: { categories: Categor
 
 function CategoryCard({ c, image, first }: { c: Category; image?: string; first?: boolean }) {
   return (
-    <Link href={c.href} data-tilt className={cn(cardFrame, cardWidth)}>
+    <LibraryCard href={c.href} className={cardWidth}>
       {image ? (
         <Image
           src={image}
@@ -74,7 +74,7 @@ function CategoryCard({ c, image, first }: { c: Category; image?: string; first?
           fill
           priority={first}
           sizes="(min-width: 1024px) 460px, 320px"
-          className={cn("object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover/lib:scale-105", c.people && "object-top")}
+          className={cn("poster-img object-cover", c.people && "object-top")}
         />
       ) : (
         <span className="absolute inset-0 grid place-items-center pb-14 text-white/[0.09] transition-colors group-hover/lib:text-accent-400/40">
@@ -82,7 +82,7 @@ function CategoryCard({ c, image, first }: { c: Category; image?: string; first?
         </span>
       )}
       <CardText title={c.plural} meta={c.packs ? `${countOf(c.titles, "title")} · ${countOf(c.packs, "pack")}` : "Request the first pack"} icon={<CategoryIcon id={c.id} className="size-4" />} />
-    </Link>
+    </LibraryCard>
   );
 }
 
@@ -161,10 +161,11 @@ export function BrowseResources({ kits }: { kits: Resource[] }) {
       <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {kits.map((k) => (
           <li key={k.id}>
-            <Link href={k.href} data-tilt className="group relative flex h-full items-center gap-4 rounded-2xl border border-white/[0.08] bg-[#0e0f10] p-3 transition-colors hover:bg-[#121314]">
+            <Link href={k.href} data-tilt className="group block h-full outline-none">
+              <span className="soft-frame relative flex h-full items-center gap-4 rounded-2xl border border-white/[0.08] bg-[#0e0f10] p-3 group-hover:bg-[#121314] group-focus-visible:border-accent-400">
               <span aria-hidden className="poster-edge" />
               <span className="relative size-16 shrink-0 overflow-hidden rounded-xl">
-                <KitArt id={k.id} />
+                <KitArt id={k.id} className="poster-img" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3">
@@ -172,6 +173,7 @@ export function BrowseResources({ kits }: { kits: Resource[] }) {
                   <span className="shrink-0 text-[12px] text-white/45">{k.count ? kitCount(k.kind, k.count) : "Soon"}</span>
                 </span>
                 <span className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-white/55">{k.description}</span>
+              </span>
               </span>
             </Link>
           </li>

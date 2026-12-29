@@ -179,6 +179,25 @@ creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon
   - A preview is only recorded while the Chrome window is visible. Hidden or covered window = it waits (`b1d520e`; before that it saved frozen videos)
   - 11 Mega / Drive packs have none: choose the video in their edit form
 
+## Client's design review (29 Dec evening, built 29 Dec, no migration, not deployed yet)
+
+His list: end of `docs/roadmap-decisions.md`.
+
+- [x] Desktop navbar 60px high with 16px space above it. Heights are CSS variables: `--head` (page start), `--stick` (sticky bars, class `.stick-bar`)
+- [x] One card motion everywhere: `[data-tilt]` outside, `.poster-frame` (image cards) or `.soft-frame` (text cards) inside
+- [x] Homepage audio row = music only, square covers, slider (`MusicRow`)
+- [x] Source page: poster + facts on the left, wide pack cards on desktop, phone cards unchanged, sticky filter bar no longer covers content
+- [x] Status badges: filled colours + icon, always visible (they were hover only)
+- [x] Cast photos: they come straight from TMDB / AniList (`personPhoto`), they were never on our R2
+- [x] Season filter also lists episodes (a title with only "S1 EP1 / S1 EP2" had no filter)
+- [x] Tutorial topics are guessed from the title when none is set (`guessTopic`). The Level filter needs real levels (all 22 are Beginner)
+- [x] File sizes: all 48 live packs checked, nothing wrong found
+- [x] No minimum length for intros
+- [x] SFX, overlays, pictures, music: a whole folder can be dropped, sub-folders are matched to our folders by name (`FolderMap`, `lib/file-folders.ts`)
+- [x] Cloudflare page: extra cost instead of a red alarm, warning only for fresh CPU failures. Live 29 Dec: 0 failures in 20,941 requests
+- [ ] Big ZIP + one big single file again on live
+- [ ] YouTube Clipper: his decision
+
 ## Note for us
 
 On 4 Dec the owner of editpacks complained about copied structure. This document names editpacks again (bottom navigation,

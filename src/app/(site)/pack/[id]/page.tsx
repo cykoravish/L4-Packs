@@ -179,7 +179,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       <ViewBeacon kind="pack" id={pack.id} />
       <div className="relative isolate">
         {/* Backdrop: title page jaisa, saaf dikhe (client, 27 Dec) */}
-        <div aria-hidden className="absolute inset-x-0 -top-14 -z-10 h-[420px] overflow-hidden sm:h-[520px]">
+        <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[420px] overflow-hidden sm:h-[520px]">
           {category.ambient ? (
             <Image src={source.poster} alt="" fill sizes="640px" quality={50} className="scale-125 object-cover opacity-55 blur-2xl saturate-125" />
           ) : (
@@ -199,7 +199,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
 
           {/* 2xl+: source aside | baaki sab (hero + versions + sponsors). Chhote screens pe aside nahi, strip aata hai */}
           <div className="2xl:grid 2xl:grid-cols-[224px_minmax(0,1fr)] 2xl:gap-10">
-            <aside aria-label="Source" className="hidden 2xl:sticky 2xl:top-[72px] 2xl:mt-5 2xl:block 2xl:self-start">
+            <aside aria-label="Source" className="hidden 2xl:sticky 2xl:top-(--stick) 2xl:mt-5 2xl:block 2xl:self-start">
               <SourceCard source={source} category={category} packs={all.length} layout="aside" />
             </aside>
             <div className="min-w-0">
@@ -276,7 +276,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
 
                 {/* -------- Right: sponsor cards + promo banners (admin se on / off, Phase D) -------- */}
                 <div className="hidden xl:block">
-                  <div className="[@media(min-height:820px)]:sticky [@media(min-height:820px)]:top-[72px]">
+                  <div className="[@media(min-height:820px)]:sticky [@media(min-height:820px)]:top-(--stick)">
                     <PromoRail promos={promos} layout="rail" />
                   </div>
                 </div>

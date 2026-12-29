@@ -44,7 +44,7 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
   return (
     <div>
       {/* -------- Category chips: sticky, teeno sections ko filter karte hain -------- */}
-      <div className="shell z-30 md:sticky md:top-[62px]">
+      <div className="stick-bar shell z-30">
         <div className="-mx-1.5 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1.5 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl">
           <div role="group" aria-label="Category" className="cfs-chips no-scrollbar flex gap-1 overflow-x-auto">
             <KitChip on={filter === "all"} onClick={() => setFilter("all")} label="Everything" />

@@ -54,7 +54,7 @@ export function FreshTimeline({ packs }: { packs: ListPack[] }) {
               {/* Left: din ka label, lakeer pe ek dot (lg+). Aaj wala dot lime + pulse */}
               <div className="relative pb-4 lg:border-r lg:border-white/[0.08] lg:pr-8 lg:pb-14">
                 <span aria-hidden className={cn("absolute top-1.5 -right-[5px] hidden size-[9px] rounded-full ring-4 ring-[#08090a] lg:block", g.id === "today" ? "cfn-live bg-accent-400" : "bg-white/30")} />
-                <div className="lg:sticky lg:top-[170px]">
+                <div className="lg:sticky lg:top-[194px]">
                   <h2 id={`fresh-${g.id}`} className="font-display text-[1.35rem] leading-none font-bold tracking-[-0.025em]">
                     {g.label}
                   </h2>

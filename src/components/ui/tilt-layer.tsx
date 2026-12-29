@@ -30,7 +30,7 @@ export function TiltLayer() {
       current = target;
       if (!current) return;
 
-      const box = (current.querySelector(".poster-frame") ?? current).getBoundingClientRect();
+      const box = (current.querySelector(".poster-frame, .soft-frame") ?? current).getBoundingClientRect();
       const x = Math.min(1, Math.max(0, (last.clientX - box.left) / box.width));
       const y = Math.min(1, Math.max(0, (last.clientY - box.top) / box.height));
       current.style.setProperty("--rx", `${((0.5 - y) * 7).toFixed(2)}deg`);

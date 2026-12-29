@@ -59,8 +59,11 @@ export function CreatorCard({ creator, rank }: { creator: Creator; rank?: number
   return (
     <Link
       href={`/creators/${creator.slug}`}
-      className="group flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 transition-colors hover:border-accent-400/40 hover:bg-white/[0.035]"
+      data-tilt
+      className="group block h-full outline-none"
     >
+      <span className="soft-frame relative flex h-full items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 group-hover:bg-white/[0.035] group-focus-visible:border-accent-400">
+      <span aria-hidden className="poster-edge" />
       <span className="relative">
         <CreatorAvatar creator={creator} className="size-14 text-[56px] transition-transform duration-500 group-hover:scale-105" />
         {rank !== undefined && (
@@ -82,6 +85,7 @@ export function CreatorCard({ creator, rank }: { creator: Creator; rank?: number
           {t.kit > 0 && <span>{countOf(t.kit, "kit file")}</span>}
           <span>{countOf(t.downloads, "download")}</span>
         </span>
+      </span>
       </span>
     </Link>
   );

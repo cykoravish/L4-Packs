@@ -200,7 +200,7 @@ export function ClipLibrary({
       {aside ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
           {/* Right panel (phone pe upar): pack info + Full ZIP, neeche chune hue clips ka card */}
-          <aside className="cfh-in min-w-0 space-y-3 self-start [animation-delay:120ms] no-scrollbar lg:sticky lg:top-[72px] lg:order-2 lg:max-h-[calc(100svh-88px)] lg:overflow-y-auto">
+          <aside className="cfh-in min-w-0 space-y-3 self-start [animation-delay:120ms] no-scrollbar lg:sticky lg:top-(--stick) lg:order-2 lg:max-h-[calc(100svh-var(--stick)-16px)] lg:overflow-y-auto">
             {aside}
             <SelectionCard
               count={selected.size}

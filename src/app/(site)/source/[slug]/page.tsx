@@ -3,16 +3,17 @@ import { notFound } from "next/navigation";
 import { PosterCard } from "@/components/ui/poster-card";
 import { CfHeading } from "@/components/site/cf";
 import { SourcePacks, type CharacterHead } from "@/components/site/source-packs";
-import { TitleHeader } from "@/components/site/title-header";
+import { TitleAside, TitleBackdrop, TitleIntro, type TitleInfo } from "@/components/site/title-header";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { getCatalog, getCredits } from "@/db/queries/site";
 import { catalogIndex, characterSlug, describeSource } from "@/lib/catalog";
 import { ogImage, pageMeta } from "@/lib/seo";
-import { hoursSince, pluralIn } from "@/lib/utils";
+import { formatCount, hoursSince, pluralIn } from "@/lib/utils";
 
-// Title page (client, 27 Dec): upar backdrop + poster + facts + cast (TitleHeader), phir packs, bagal mein sponsors, aakhir mein related.
+// Title page. Phone: poster + naam, details, cast, packs. Desktop (client, 29 Dec: pehle jaisa): baayein poster + details jo saath
+// chalte hain, beech mein naam + cast + packs, daayein sponsors. Peeche saaf dikhta backdrop.
 // Deploy ka build saare pages live data se bana leta hai (scripts/deploy.mjs). Uske baad aaya naya: pehli visit pe, phir cache.
 // Admin change → "catalog" tag → naya.
 export const revalidate = 21600;
@@ -69,21 +70,39 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
 
   const credits = await getCredits(source.slug);
 
+  const info: TitleInfo = [
+    ["Category", category.label],
+    [category.people ? "Active since" : "Year", source.year ? String(source.year) : ""],
+    ["Genres", source.genres.join(", ")],
+    ["Packs", String(packs.length)],
+    [category.groupLabel, String(characters.length)],
+    ["Downloads", formatCount(source.downloads)],
+    ["Quality", qualities],
+    ["Last pack", updated],
+  ];
+
   return (
     // pt-14: header ki jagah
-    <div className="pt-14">
-      <TitleHeader source={source} category={category} packs={packs.length} characters={characters.length} qualities={qualities} updated={updated} blurb={blurb} credits={credits} />
+    <div className="relative isolate pt-14">
+      <TitleBackdrop source={source} category={category} />
 
-      {/* Packs poori chaudai mein; sponsors xl+ pe bagal ki patli rail, warna list ke neeche (client §21: title aur packs ke beech nahi) */}
-      <div className="shell relative mt-9 grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_256px] 2xl:grid-cols-[minmax(0,1fr)_296px] 2xl:gap-12">
-        <div id="packs" className="min-w-0 scroll-mt-20">
-          <SourcePacks packs={packs} characters={characters} sourceTitle={source.title} groupLabel={category.groupLabel} />
-          <div className="mt-12 xl:hidden">
-            <PromoRail promos={promos} layout="strip" />
+      <div className="shell grid grid-cols-[104px_minmax(0,1fr)] items-end gap-x-4 gap-y-5 pt-20 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-x-7 sm:pt-36 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-x-9 lg:pt-24 xl:grid-cols-[232px_minmax(0,1fr)_256px] 2xl:grid-cols-[272px_minmax(0,1fr)_296px] 2xl:gap-x-11">
+        <TitleAside source={source} category={category} info={info} />
+
+        {/* Phone pe iske bachche seedha grid mein (naam poster ke bagal, baaki poori chaudai); lg pe beech ka column */}
+        <div className="contents lg:block lg:min-w-0">
+          <TitleIntro source={source} category={category} packs={packs.length} characters={characters.length} info={info} blurb={blurb} credits={credits} />
+          <div id="packs" className="col-span-2 mt-4 min-w-0 scroll-mt-20 lg:mt-9">
+            <SourcePacks packs={packs} characters={characters} sourceTitle={source.title} groupLabel={category.groupLabel} />
+            {/* Sponsors xl+ pe bagal ki rail, warna list ke neeche (client §21: title aur packs ke beech nahi) */}
+            <div className="mt-12 xl:hidden">
+              <PromoRail promos={promos} layout="strip" />
+            </div>
           </div>
         </div>
-        <div className="hidden xl:block">
-          <div className="[@media(min-height:820px)]:sticky [@media(min-height:820px)]:top-[72px]">
+
+        <div className="hidden self-stretch xl:block">
+          <div className="[@media(min-height:820px)]:sticky [@media(min-height:820px)]:top-(--stick)">
             <PromoRail promos={promos} layout="rail" />
           </div>
         </div>

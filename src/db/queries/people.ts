@@ -2,6 +2,7 @@ import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { isPersonRef, MAX_PEOPLE, personRoles, uniquePeople, type PersonRole, type TitlePerson } from "@/lib/source-info";
+import { personPhoto } from "@/lib/media";
 import { slugify } from "@/lib/utils";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
@@ -34,7 +35,7 @@ export async function titlePeople(db: D1Database, slug: string): Promise<TitlePe
     )
     .bind(slug)
     .all<TitlePerson>();
-  return results;
+  return results.map((p) => ({ ...p, image: personPhoto(p.image) }));
 }
 
 /** Ek title ki poori list badalne wali queries, title ke apne batch mein jaati hain. Naye log yahin bante hain. */
@@ -119,7 +120,7 @@ export async function listPeople(actor: Actor, { q, page, twins }: { q: string; 
     )
     .bind(q, PEOPLE_PER_PAGE, (page - 1) * PEOPLE_PER_PAGE, twins ? 1 : 0)
     .all<Omit<PersonRow, "roles"> & { roles: string | null; total: number }>();
-  return { people: results.map((p): PersonRow => ({ ...p, roles: (p.roles?.split(",") ?? []) as PersonRole[] })), total: results[0]?.total ?? 0 };
+  return { people: results.map((p): PersonRow => ({ ...p, image: personPhoto(p.image), roles: (p.roles?.split(",") ?? []) as PersonRole[] })), total: results[0]?.total ?? 0 };
 }
 
 async function personById(db: D1Database, id: unknown) {

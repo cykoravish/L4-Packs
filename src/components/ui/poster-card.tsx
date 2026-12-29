@@ -49,7 +49,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
           className={cn("poster-img object-cover", category.people && "object-top")}
         />
 
-        {/* Hover: status upar, aur neeche se shade aur info panel (title, saal, characters, category, packs) upar aata hai */}
+        {/* Status hamesha upar dikhta hai. Hover: neeche se shade aur info panel (title, saal, characters, category, packs) upar aata hai */}
         <div className="poster-shade" />
         <div className="poster-info">
           <span className="poster-info-row inline-flex w-fit items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[9.5px] tracking-[0.12em] text-white/80 uppercase ring-1 ring-white/15 backdrop-blur-sm">
@@ -73,7 +73,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
         <div className="poster-glare" />
         <div className="poster-edge" />
         {source.status && (
-          <StatusBadge status={source.status} className={cn("poster-status absolute top-2", rank ? "right-2" : "left-2")} />
+          <StatusBadge status={source.status} className={cn("absolute top-2", rank ? "right-2" : "left-2")} />
         )}
         {rank !== undefined && (
           // Card se juda hua dark notch: top 3 lime mein, baaki white

@@ -14,6 +14,8 @@ const TMDB_WIDTHS = [92, 154, 185, 342, 500, 780, 1280];
 export default function imageLoader({ src, width }: { src: string; width: number; quality?: number }) {
   const r2 = mediaSrc(src, width);
   if (r2) return r2;
+  // Cast ki photo: TMDB ke profile sizes alag hote hain (w185, phir seedha h632)
+  if (src.startsWith("https://image.tmdb.org/t/p/h632/")) return width <= 185 ? src.replace("/h632/", "/w185/") : src;
   const tmdb = src.match(/^https:\/\/image\.tmdb\.org\/t\/p\/[^/]+\/(.+)$/);
   if (tmdb) {
     const size = TMDB_WIDTHS.find((w) => w >= width) ?? 1280;

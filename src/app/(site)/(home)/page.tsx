@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { AudioCards, type AudioPick } from "@/components/site/audio-card";
-import { CfHeading } from "@/components/site/cf";
+import { MusicRow } from "@/components/site/audio-card";
 import { BrowseResources, CategoryRows, HomeHero, LibraryCarousel, SfxFolders, TitleRow } from "@/components/site/home";
 import { TutorialRow } from "@/components/site/tutorial-grid";
 import { getCatalog, getHomeTitles, getKit, getSiteNav } from "@/db/queries/site";
@@ -37,19 +36,15 @@ function tutorialMix(all: KitTutorial[], limit: number) {
   return levels.flatMap((list, i) => list.slice(0, picks[i]));
 }
 
-// Order client ka (27 Dec §01 + §24): hero, Library, trending titles, audios, naye titles, tutorials, SFX, categories, resources.
+// Order client ka (27 Dec §01 + §24): hero, Library, trending titles, music, naye titles, tutorials, SFX, categories, resources.
 export default async function HomePage() {
   const [catalog, pinnedSlugs, kit, nav] = await Promise.all([getCatalog(), getHomeTitles(), getKit(), getSiteNav()]);
   const listed = catalog.sources.filter((s) => s.packs > 0);
   const trending = rankWeekly(listed, (s) => s.title);
   const newest = newestTitles(catalog, 14);
 
-  // Kam voice lines hon toh music hi zyada
-  const voice = byUse(kit.voice).slice(0, 4);
-  const audios: AudioPick[] = [
-    ...byUse(kit.music).slice(0, 8 - voice.length).map((item) => ({ item, kit: "music" as const })),
-    ...voice.map((item) => ({ item, kit: "voice-line" as const })),
-  ];
+  // Sirf music (client, 29 Dec): voice lines Creator Kit mein
+  const music = byUse(kit.music).slice(0, 14);
   const tutorials = tutorialMix(kit.tutorials, 9);
   const folders = sfxFolders(kit);
   const filled = folders.filter((f) => f.count > 0);
@@ -90,14 +85,7 @@ export default async function HomePage() {
             }))}
           />
         )}
-        {audios.length > 0 && (
-          <section className="shell">
-            <CfHeading title="Audios" text="Press play here, it keeps playing while you browse." href="/music" linkLabel="All music" />
-            <div className="mt-6">
-              <AudioCards picks={audios} limitPhone />
-            </div>
-          </section>
-        )}
+        {music.length > 0 && <MusicRow tracks={music} />}
         {newest.titles.length > 0 && (
           <TitleRow
             id="new"

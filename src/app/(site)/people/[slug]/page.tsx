@@ -75,7 +75,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[slug]">
     <div className="pt-14">
       <header className="shell relative isolate pt-8 pb-2 sm:pt-14">
         {/* Peeche unke pehle title ka backdrop */}
-        <div aria-hidden className="absolute inset-x-0 -top-14 -z-10 h-[340px] overflow-hidden sm:h-[420px]">
+        <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[340px] overflow-hidden sm:h-[420px]">
           <Image src={credits[0].source.backdrop} alt="" fill sizes="100vw" quality={60} className="object-cover object-[50%_25%] opacity-50" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#08090a] via-[#08090a]/70 to-[#08090a]/35" />
         </div>

@@ -7,7 +7,7 @@ import { FolderArt } from "./kit-art";
 export function FolderTile({ f, className }: { f: Folder; className?: string }) {
   const inside = (
     <>
-      <FolderArt name={f.label} index={f.tone} className="transition-transform duration-700 ease-(--ease-out-expo) group-hover/dir:scale-105" />
+      <FolderArt name={f.label} index={f.tone} className="poster-img" />
       <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 via-50% to-transparent" />
       <span className="absolute inset-x-3.5 bottom-3">
         <span className="block truncate font-display text-[1.05rem] leading-tight font-bold tracking-[-0.02em] text-white">{f.label}</span>
@@ -15,13 +15,16 @@ export function FolderTile({ f, className }: { f: Folder; className?: string }) 
       </span>
     </>
   );
-  const frame = cn("relative block aspect-square overflow-hidden rounded-2xl", className);
+  const frame = "relative block aspect-square overflow-hidden rounded-2xl";
   return f.count ? (
-    <Link href={`/sfx/${f.id}`} data-tilt className={cn(frame, "group/dir")}>
-      {inside}
-      <span aria-hidden className="poster-edge" />
+    <Link href={`/sfx/${f.id}`} data-tilt className={cn("group/dir block outline-none", className)}>
+      <span className={cn(frame, "poster-frame group-focus-visible/dir:ring-2 group-focus-visible/dir:ring-accent-400 group-active/dir:scale-[0.98]")}>
+        {inside}
+        <span aria-hidden className="poster-glare" />
+        <span aria-hidden className="poster-edge" />
+      </span>
     </Link>
   ) : (
-    <span className={cn(frame, "opacity-45 saturate-50")}>{inside}</span>
+    <span className={cn(frame, "opacity-45 saturate-50", className)}>{inside}</span>
   );
 }

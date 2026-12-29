@@ -51,7 +51,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         <SuspendedNote user={user} />
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
           <nav ref={navRef} aria-label="Account" className="cfs-chips no-scrollbar relative -mx-(--gutter) overflow-x-auto px-(--gutter) lg:mx-0 lg:overflow-visible lg:px-0">
-            <ul className="flex w-max gap-1 lg:sticky lg:top-24 lg:w-auto lg:flex-col">
+            <ul className="flex w-max gap-1 lg:sticky lg:top-28 lg:w-auto lg:flex-col">
               {accountLinks.map((l) => {
                 const Icon = accountIcons[l.key];
                 const on = pathname === l.href || (l.href !== "/account" && pathname.startsWith(l.href + "/"));

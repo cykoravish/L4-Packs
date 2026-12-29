@@ -3,12 +3,12 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { characterSlug, FALLBACK_POSTER, L4_TEAM, type Catalog, type Creator, type Credit, type Person, type Category, type CategoryId, type CharacterEntry, type Pack, type SiteNav, type Source } from "@/lib/catalog";
 import { withCounts, type KitAudio, type KitData, type KitTutorial } from "@/lib/kit-pages";
-import { versionOf, youtubeId, type GroupKind, type KitKind } from "@/lib/kit-rules";
+import { guessTopic, versionOf, youtubeId, type GroupKind, type KitKind } from "@/lib/kit-rules";
 import { AUDIO_PATH, PICTURE_PATH } from "@/lib/upload-rules";
 import type { Clip } from "@/lib/clips";
 import { autoTitle } from "@/lib/pack-meta";
 import { castName, formatLength } from "@/lib/pack-rules";
-import { previewUrl } from "@/lib/media";
+import { personPhoto, previewUrl } from "@/lib/media";
 import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { formatAgo, formatSize } from "@/lib/utils";
@@ -354,9 +354,9 @@ export const getCredits = cache(
         )
         .bind(slug)
         .all<Credit>();
-      return results;
+      return results.map((c) => ({ ...c, image: personPhoto(c.image) }));
     },
-    ["site-credits-v1"],
+    ["site-credits-v2"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
@@ -375,9 +375,9 @@ export const getPerson = cache(
         .all<{ name: string; kind: string; image: string | null; source: string; role: Credit["role"]; character: string }>();
       if (!results.length) return null;
       const { name, kind, image } = results[0];
-      return { slug, name, studio: kind === "studio", image, credits: results.map(({ source, role, character }) => ({ source, role, character })) };
+      return { slug, name, studio: kind === "studio", image: personPhoto(image), credits: results.map(({ source, role, character }) => ({ source, role, character })) };
     },
-    ["site-person-v1"],
+    ["site-person-v2"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
@@ -605,7 +605,8 @@ export const getKit = cache(async (): Promise<KitData> => {
         id: String(r.id),
         title: r.title,
         app: r.groupId ? (groupLabel.get(`tutorial:${r.groupId}`) ?? r.groupId) : "",
-        topic: r.topicId ? { id: r.topicId, label: groupLabel.get(`topic:${r.topicId}`) ?? r.topicId } : null,
+        // Topic na chuna ho toh title se: warna /tutorials ka Topic filter khaali rehta hai (client, 29 Dec)
+        topic: r.topicId ? { id: r.topicId, label: groupLabel.get(`topic:${r.topicId}`) ?? r.topicId } : (groups.find((g) => g.kind === "topic" && g.id === guessTopic(r.title)) ?? null),
         level: (level[0].toUpperCase() + level.slice(1)) as KitTutorial["level"],
         duration: r.seconds ? formatLength(r.seconds) : "",
         channel: r.artist ?? credit,

@@ -90,7 +90,7 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
           )}
 
           {groups.length > 0 && (
-            <div className="z-30 flex justify-center md:sticky md:top-[62px]">
+            <div className="stick-bar z-30 flex justify-center">
               <div role="group" aria-label="Result type" className="cfs-chips no-scrollbar max-w-full overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#0c0d0e] p-1 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)]">
                 <div className="flex w-max gap-1">
                   {[{ id: "all" as Tab, label: "All", count: found }, ...groups.map((g) => ({ ...g, count: g.items.length }))].map((g) => (

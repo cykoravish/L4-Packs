@@ -30,6 +30,7 @@ export function ogImage(src: string, alt: string): OgImage {
   if (src.startsWith("/") && !src.startsWith("/media/")) return DEFAULT_OG_IMAGE;
   const r2 = mediaOg(src);
   if (r2) return { url: r2, width: 1200, height: 630, alt };
+  // Cast ki photo (h632) TMDB ke kisi bhi size mein milti hai
   return { url: src.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+\//, "$1w780/"), alt };
 }
 

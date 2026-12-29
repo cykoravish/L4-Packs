@@ -35,11 +35,9 @@ export function Portrait({ name, image, sizes = "64px", className }: { name: str
         className,
       )}
     >
-      {image ? (
-        <Image src={image} alt="" fill sizes={sizes} className="object-cover object-[50%_15%]" />
-      ) : (
-        <span className="font-display text-[0.8em] font-extrabold tracking-[-0.04em] text-accent-200">{initials(name)}</span>
-      )}
+      {/* Bahar ki photo (TMDB) kisi ke internet pe na khule toh neeche se naam ke akshar dikhein */}
+      {(!image || image.startsWith("https://")) && <span className="font-display text-[0.8em] font-extrabold tracking-[-0.04em] text-accent-200">{initials(name)}</span>}
+      {image && <Image src={image} alt="" fill sizes={sizes} className="object-cover object-[50%_15%]" />}
     </span>
   );
 }

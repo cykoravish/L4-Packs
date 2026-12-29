@@ -110,25 +110,27 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit, kind: 
                 countView("resource", p.id);
               }}
               aria-label={`Open ${p.title}`}
-              suppressHydrationWarning
-              className={cn(
-                "cfp-tile group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] sm:mb-4",
-                p.transparent ? "checker" : "img-skeleton",
-              )}
-              style={{ ["--i" as string]: Math.min(i, 12), aspectRatio: strip ? 0.8 : tileRatio(p) }}
+              data-tilt
+              className="cfp-tile group mb-3 block w-full break-inside-avoid outline-none sm:mb-4"
+              style={{ ["--i" as string]: Math.min(i, 12) }}
             >
+              <span
+                suppressHydrationWarning
+                className={cn("poster-frame relative block overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] group-focus-visible:ring-2 group-focus-visible:ring-accent-400", p.transparent ? "checker" : "img-skeleton")}
+                style={{ aspectRatio: strip ? 0.8 : tileRatio(p) }}
+              >
               <Image
                 src={p.image}
                 alt=""
                 fill
                 sizes={tall(p) ? "(min-width: 1024px) 20vw, 50vw" : "(min-width: 1024px) 25vw, 50vw"}
-                className={cn("object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105", p.people && "object-top")}
+                className={cn("poster-img object-cover", p.people && "object-top")}
               />
               {p.animated && (
                 <>
                   {/* Still WebP neeche placeholder; asli GIF lazy (paas aane pe hi utarti hai). Reduced motion = sirf still */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.animated} alt="" loading="lazy" decoding="async" className={cn("absolute inset-0 size-full object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105 motion-reduce:hidden", p.people && "object-top")} />
+                  <img src={p.animated} alt="" loading="lazy" decoding="async" className={cn("poster-img absolute inset-0 size-full object-cover motion-reduce:hidden", p.people && "object-top")} />
                   <span className="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white/85 backdrop-blur-sm">GIF</span>
                 </>
               )}
@@ -144,6 +146,9 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit, kind: 
               </span>
               <span className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 max-md:hidden pointer-coarse:hidden">
                 <Maximize2 className="size-3.5" />
+              </span>
+              <span aria-hidden className="poster-glare" />
+              <span aria-hidden className="poster-edge" />
               </span>
             </button>
           ))}

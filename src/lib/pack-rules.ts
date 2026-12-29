@@ -25,14 +25,14 @@ export const MAX_CLIPS = 500;
 /** Link wale pack ka sabse bada size. 700.6 MB galti se 700.6 GB likha gaya tha (29 Dec), isliye had */
 export const MAX_LINK_GB = 100;
 
-/** Client ke minimums (27 Dec): ScenePack aur Intro 60 second, clip pack 10 clips. Pehle se pade packs pe nahi lagte */
+/** Client ke minimums (27 Dec): ScenePack 60 second, clip pack 10 clips, Intro kitna bhi chhota (29 Dec). Pehle se pade packs pe nahi lagte */
 export const MIN_SECONDS = 60;
 export const MIN_CLIPS = 10;
 /** Kya kam hai, form aur server dono yahi dikhate hain. null = theek (length pata na ho toh owner dekhta hai) */
 export function belowMinimum(p: { type: PackKind; seconds: number | null; clips: number }): string | null {
   if (p.type === "clippack") return p.clips < MIN_CLIPS ? `A clip pack needs at least ${MIN_CLIPS} clips. This one has ${p.clips}.` : null;
-  if (p.seconds === null || p.seconds >= MIN_SECONDS) return null;
-  return `${p.type === "intro" ? "An intro" : "A ScenePack"} must be at least 1 minute long. This one is ${formatLength(Math.floor(p.seconds))}.`;
+  if (p.type === "intro" || p.seconds === null || p.seconds >= MIN_SECONDS) return null;
+  return `A ScenePack must be at least 1 minute long. This one is ${formatLength(Math.floor(p.seconds))}.`;
 }
 
 export const PACK_TITLE_MAX = 80;

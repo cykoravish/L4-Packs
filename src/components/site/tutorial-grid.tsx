@@ -109,13 +109,15 @@ export function TutorialGrid({ tutorials, topics: allTopics = [], limit }: { tut
 
 function TutorialCard({ t, onOpen }: { t: Tutorial; onOpen: (t: Tutorial) => void }) {
   return (
-    <button type="button" onClick={() => {
+    <button type="button" data-tilt onClick={() => {
         onOpen(t);
         countView("resource", t.id);
       }} className="group block w-full text-left outline-none">
-      <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] transition-shadow group-hover:ring-accent-400/50 group-focus-visible:ring-2 group-focus-visible:ring-accent-400">
-        <Image src={t.image} alt="" fill sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105" />
+      <span suppressHydrationWarning className="poster-frame img-skeleton relative block aspect-video overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] group-focus-visible:ring-2 group-focus-visible:ring-accent-400">
+        <Image src={t.image} alt="" fill sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="poster-img object-cover" />
         <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+        <span aria-hidden className="poster-glare" />
+        <span aria-hidden className="poster-edge" />
         <span className="absolute top-1/2 left-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 backdrop-blur-sm transition-[scale,background-color,color] duration-300 group-hover:scale-110 group-hover:bg-accent-400 group-hover:text-on-accent">
           <Play className="ml-0.5 size-5 fill-current" />
         </span>

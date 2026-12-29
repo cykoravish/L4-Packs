@@ -5,6 +5,7 @@ import { ArrowLeftRight, Image as ImageIcon, ImagePlus, Pause, Play, X } from "l
 import { checkKitDuplicates, saveKit } from "@/app/admin/upload/actions";
 import { Field, Segmented } from "@/components/site/form-bits";
 import { probeAudio, type AudioProbe } from "@/lib/audio-probe";
+import { folderKey, folderOf } from "@/lib/file-folders";
 import { checkFile, frameImage, ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
 import {
   groupName,
@@ -27,6 +28,7 @@ import { probeOverlay, probePicture, type PictureProbe } from "@/lib/picture-pro
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn } from "@/lib/utils";
 import { FileUploads } from "./file-uploads";
+import { FolderMap, GroupOfFile } from "./folder-map";
 import { APPROVAL_NOTE, DEMO_NOTE, DoneCard, field, SaveBox } from "./form-steps";
 import { GroupPick } from "./group-pick";
 import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
@@ -41,6 +43,8 @@ import { KitNotes } from "./upload-notes";
 /** Haath se badla hua. Jo na badla ho woh file se aata hai */
 type Edit = {
   title?: string;
+  /** Sirf is file ka folder / genre */
+  groupId?: string;
   artist?: string;
   length?: string;
   /** Music ka cover, ya us overlay ka preview jo browser nahi khol paaya. null = hata diya */
@@ -53,6 +57,8 @@ type Edit = {
 const CHUNK = 20;
 const start = {
   groupId: null as string | null,
+  /** Computer ka folder → site ka folder, haath se chuna ya abhi banaya */
+  folders: {} as Record<string, string>,
   source: null as UploadSource | null,
   character: null as PickedCharacter | null,
   artist: "",
@@ -141,6 +147,22 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
   const read = useProbes<AudioProbe | PictureProbe>(files, overlay ? probeOverlay : picture ? probePicture : probeAudio);
   const { source, character } = draft;
 
+  // ---------- Kaunsi file kis folder mein: file ka apna, phir uska computer wala folder, phir upar chuna hua
+  const [made, setMade] = useState<KitGroup[]>([]);
+  const allGroups = [...groups, ...made.filter((m) => !groups.some((g) => g.id === m.id))];
+  const byKey = new Map(allGroups.map((g) => [folderKey(g.label), g.id]));
+  const groupOfFolder = (folder: string) => draft.folders[folder] ?? byKey.get(folderKey(folder)) ?? null;
+  const groupOf = (item: UploadItem) => {
+    if (!grouped) return null;
+    const folder = folderOf(item.file);
+    return draft.edits[item.id]?.groupId ?? (folder ? groupOfFolder(folder) : draft.groupId);
+  };
+  const counts = new Map<string, number>();
+  if (grouped) for (const f of files) if (folderOf(f.file)) counts.set(folderOf(f.file), (counts.get(folderOf(f.file)) ?? 0) + 1);
+  const found = [...counts].map(([folder, count]) => ({ folder, count, groupId: groupOfFolder(folder) })).sort((a, b) => a.folder.localeCompare(b.folder, undefined, { numeric: true }));
+  /** Har file folder se aayi: upar ka ek folder chunna bekaar */
+  const allFromFolders = files.length > 0 && [...counts.values()].reduce((n, c) => n + c, 0) === files.length;
+
   // ---------- Har file ki details: haath ka likha, warna file se
   const rows = files.map((item) => {
     const e = draft.edits[item.id] ?? {};
@@ -180,22 +202,28 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
   // ---------- Duplicate check
   const query =
     rows.length
-      ? JSON.stringify([draft.groupId, source?.id ?? null, character?.id ?? null, character?.name ?? "", rows.map((r) => [r.title.trim(), r.artist.trim(), r.item.state === "done" ? r.item.uploadId : ""])])
+      ? JSON.stringify([source?.id ?? null, character?.id ?? null, character?.name ?? "", rows.map((r) => [r.title.trim(), r.artist.trim(), r.item.state === "done" ? r.item.uploadId : "", groupOf(r.item)])])
       : null;
   const [checked, setChecked] = useState<{ query: string; list: KitDuplicate[] } | null>(null);
   const [checkAgain, setCheckAgain] = useState(0);
   useEffect(() => {
     if (!query) return;
     let live = true;
-    const [groupId, sourceId, characterId, newCharacter, items] = JSON.parse(query) as [string | null, number | null, number | null, string, [string, string, string][]];
+    const [sourceId, characterId, newCharacter, items] = JSON.parse(query) as [number | null, number | null, string, [string, string, string, string | null][]];
     const timer = setTimeout(async () => {
       const list: KitDuplicate[] = [];
-      for (let from = 0; from < items.length && live; from += MAX_KIT) {
-        const part = items.slice(from, from + MAX_KIT).map(([title, artist, uploadId]) => ({ title, artist, uploadId }));
+      // Ek sawaal mein ek hi folder: naam ka duplicate folder ke andar dekha jaata hai
+      const asks = [...new Set(items.map((i) => i[3]))].flatMap((groupId) => {
+        const mine = items.flatMap((i, n) => (i[3] === groupId ? [n] : []));
+        return Array.from({ length: Math.ceil(mine.length / MAX_KIT) }, (_, n) => ({ groupId, mine: mine.slice(n * MAX_KIT, (n + 1) * MAX_KIT) }));
+      });
+      for (const { groupId, mine } of asks) {
+        if (!live) return;
+        const part = mine.map((n) => ({ title: items[n][0], artist: items[n][1], uploadId: items[n][2] }));
         const r = await checkKitDuplicates({ kind, groupId, sourceId, characterId, newCharacter, items: part }).catch(() => null);
         // Fail ho toh chup: save karte waqt server phir bhi check karta hai
         if (!r?.ok) return;
-        list.push(...(r.value ?? []).map((d) => ({ ...d, item: d.item + from })));
+        list.push(...(r.value ?? []).map((d) => ({ ...d, item: mine[d.item] })));
       }
       if (live) setChecked({ query, list });
     }, 500);
@@ -214,7 +242,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
   const total = files.reduce((n, f) => n + f.file.size, 0);
   const percent = total ? Math.floor((files.reduce((n, f) => n + f.sent, 0) / total) * 100) : 0;
   const todo = [
-    grouped && !draft.groupId && `Choose the ${groupName[grouped].toLowerCase()}`,
+    grouped && (files.length ? files.some((f) => !groupOf(f)) : !draft.groupId) && (counts.size ? `Choose the ${groupName[grouped].toLowerCase()} of every file` : `Choose the ${groupName[grouped].toLowerCase()}`),
     kind === "voice-line" && !source && "Pick the title",
     kind === "voice-line" && source && !character && (source.people ? "Name the role or moment" : "Pick the character"),
     !files.length && `Add the ${kits[kind].many}`,
@@ -247,9 +275,8 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
     try {
       const photo = await storeNewPhoto(character);
       if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
-      const common: Omit<KitInput, "items"> = {
+      const common: Omit<KitInput, "items" | "groupId"> = {
         kind,
-        groupId: draft.groupId,
         sourceId: source?.id ?? null,
         characterId: character?.id ?? null,
         newCharacter: character?.name ?? "",
@@ -259,14 +286,16 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
         duplicateNote: draft.note,
       };
       const send = async (part: { row: (typeof rows)[number]; item: KitItem }[]) => {
-        const r = await saveKit({ ...common, items: part.map((p) => p.item) });
+        const r = await saveKit({ ...common, groupId: groupOf(part[0].row.item), items: part.map((p) => p.item) });
         if (!r.ok) return r.message;
         done[r.value!.status] += r.value!.count;
         forgetUploads(part.map((p) => p.row.item.id));
         return null;
       };
 
-      const parts = [rows.filter((r) => !twins.has(r.item.id)), rows.filter((r) => twins.has(r.item.id))].flatMap((list) =>
+      // Har hissa ek hi folder ka (server ek request mein ek folder leta hai)
+      const perGroup = (list: typeof rows) => [...new Set(list.map((r) => groupOf(r.item)))].map((g) => list.filter((r) => groupOf(r.item) === g));
+      const parts = [rows.filter((r) => !twins.has(r.item.id)), rows.filter((r) => twins.has(r.item.id))].flatMap(perGroup).flatMap((list) =>
         Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, n) => list.slice(n * CHUNK, (n + 1) * CHUNK)),
       );
       let prepared = 0;
@@ -353,7 +382,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
     <KitNotes kind={kind} bulk={bulk} />
     <fieldset disabled={busy !== null} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5">
-        {grouped && <GroupPick kind={grouped} groups={groups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId, allow: false, note: "" })} />}
+        {grouped && !allFromFolders && <GroupPick kind={grouped} groups={allGroups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId, allow: false, note: "" })} />}
         {titled && (
           <div className="grid items-start gap-4 sm:grid-cols-2">
             <SourcePick use={titled} optional={picture} value={source} onPick={(s) => set({ source: s, character: null, allow: false, note: "" })} />
@@ -390,6 +419,30 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
             kind={kind}
             multiple={bulk}
             label={labels[kind]}
+            folders={grouped !== null}
+            between={
+              grouped &&
+              found.length > 0 && (
+                <FolderMap
+                  kind={grouped}
+                  found={found}
+                  groups={allGroups}
+                  canAdd={canManage}
+                  onPick={(picks) => {
+                    setMade((m) => [...m, ...picks.flatMap((p) => p.group ?? [])]);
+                    setDraft((d) => {
+                      const next = { ...d.folders };
+                      for (const { folder, group } of picks) {
+                        if (group) next[folder] = group.id;
+                        else delete next[folder];
+                      }
+                      return { ...d, folders: next, allow: false, note: "" };
+                    });
+                    setError(null);
+                  }}
+                />
+              )
+            }
             row={(item) => {
               const r = byId.get(item.id);
               if (!r) return { body: null };
@@ -478,6 +531,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
                         Transparent background
                       </label>
                     )}
+                    {grouped && files.length > 1 && <GroupOfFile kind={grouped} name={name} groups={allGroups} value={groupOf(item)} onPick={(groupId) => edit(item.id, { groupId })} />}
                     {refused[item.id] && (
                       <p role="alert" className="mt-2 text-[12px] leading-snug text-rose-200">
                         Not saved: {refused[item.id]}

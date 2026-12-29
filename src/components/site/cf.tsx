@@ -90,11 +90,12 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
       // Pack pages zyadatar prerender nahi hote: unka prefetch Worker CPU khaata hai, isliye band
       {...(href ? {} : { prefetch: false })}
       data-tilt
-      className="group relative flex gap-3.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 transition-colors hover:bg-white/[0.035]"
+      className="group block h-full outline-none"
     >
+      <span className="soft-frame relative flex h-full gap-3.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-2.5 group-hover:bg-white/[0.035] group-focus-visible:border-accent-400">
       <span aria-hidden className="poster-edge" />
       <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-xl bg-ink-800 sm:w-[68px]">
-        <Image src={p.image} alt="" fill sizes="96px" className="object-cover object-top transition-transform duration-500 group-hover:scale-105" />
+        <Image src={p.image} alt="" fill sizes="96px" className="poster-img object-cover object-top" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col py-0.5">
         <span className="flex items-center justify-between gap-2 text-[12px] text-white/50">
@@ -111,6 +112,7 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
           <span className="shrink-0">{p.clips ? countOf(p.clips, "clip") : p.fps ? `${p.fps} fps` : p.duration}</span>
           <span className="shrink-0">{meta ?? formatGb(p.sizeGb)}</span>
         </span>
+      </span>
       </span>
     </Link>
   );

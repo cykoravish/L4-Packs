@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, CircleAlert, CloudUpload, Pause, Play, RotateCcw, X } from "lucide-react";
+import { Check, CircleAlert, CloudUpload, FolderUp, Pause, Play, RotateCcw, X } from "lucide-react";
+import { fromDrop, fromPicker } from "@/lib/file-folders";
 import { uploadKinds, type UnfinishedUpload, type UploadKind } from "@/lib/upload-rules";
 import { addFiles, pauseUploads, removeUploads, resumeUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn, formatSize } from "@/lib/utils";
@@ -20,9 +21,13 @@ type FileUploadsProps = {
   label: string;
   /** Har file ke saath form ki apni cheezein: `lead` baayin taraf (play button, preview), `body` neeche (naam…) */
   row?: (item: UploadItem) => { lead?: React.ReactNode; body: React.ReactNode };
+  /** Poora folder bhi chuna / drop kiya ja sakta hai; kaunsi file kis folder ki thi: folderOf() */
+  folders?: boolean;
+  /** Dropzone aur list ke beech */
+  between?: React.ReactNode;
 };
 
-export function FileUploads({ scope, kind, multiple = false, label, row }: FileUploadsProps) {
+export function FileUploads({ scope, kind, multiple = false, label, row, folders = false, between }: FileUploadsProps) {
   const { items: added, speed } = useUploads(scope);
   // Clips ka number naam ke order se banta hai (byName), list bhi wahi dikhaye
   const items = useMemo(() => (kind === "clip" ? byName(added) : added), [added, kind]);
@@ -31,6 +36,11 @@ export function FileUploads({ scope, kind, multiple = false, label, row }: FileU
   const add = (list: FileList | null) => {
     const files = [...(list ?? [])];
     if (files.length) addFiles(scope, kind, multiple ? files : files.slice(0, 1));
+  };
+  const [empty, setEmpty] = useState(false);
+  const addFolder = (files: File[]) => {
+    setEmpty(!files.length);
+    if (files.length) addFiles(scope, kind, files);
   };
 
   return (
@@ -45,7 +55,9 @@ export function FileUploads({ scope, kind, multiple = false, label, row }: FileU
           onDrop={(e) => {
             e.preventDefault();
             setOver(false);
-            add(e.dataTransfer.files);
+            const inside = folders && multiple ? fromDrop(e.dataTransfer, types) : null;
+            if (inside) inside.then(addFolder, () => setEmpty(true));
+            else add(e.dataTransfer.files);
           }}
           className={cn(
             "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 text-center transition-colors focus-within:border-accent-400/60",
@@ -69,7 +81,26 @@ export function FileUploads({ scope, kind, multiple = false, label, row }: FileU
           {!items.length && <span className="mt-1 text-[12px] text-white/50">{types.map((t) => t.toUpperCase()).join(", ")}</span>}
         </label>
       )}
+      {folders && multiple && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-white/50">
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-white/12 px-3 text-white/85 transition-colors focus-within:border-accent-400/60 hover:border-white/30 hover:text-white">
+            <FolderUp className="size-4" /> Choose a whole folder
+            <input
+              type="file"
+              // React ke types mein nahi hai, par har bada browser samajhta hai
+              {...({ webkitdirectory: "" } as object)}
+              className="sr-only"
+              onChange={(e) => {
+                addFolder(fromPicker(e.target.files, types));
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {empty ? <span role="alert" className="text-amber-200">No {types.map((t) => t.toUpperCase()).join(", ")} files in that folder.</span> : "Sub-folders are matched by name."}
+        </div>
+      )}
       <Unfinished kind={kind} items={items} />
+      {between}
       {items.length > 1 && <Summary items={items} speed={speed} />}
       {items.length > 0 && (
         <ul

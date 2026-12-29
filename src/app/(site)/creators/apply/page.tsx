@@ -37,7 +37,7 @@ export default function ApplyPage() {
       <div className="shell mt-10 grid grid-cols-1 items-start gap-8 pb-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-12">
         <CreatorApply />
 
-        <aside className="cfh-in space-y-4 [animation-delay:120ms] lg:sticky lg:top-[72px]">
+        <aside className="cfh-in space-y-4 [animation-delay:120ms] lg:sticky lg:top-(--stick)">
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5">
             <p className="font-mono text-[10px] tracking-[0.16em] text-accent-300 uppercase">What you get</p>
             <ul className="mt-4 space-y-4">

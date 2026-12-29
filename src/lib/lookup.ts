@@ -1,5 +1,6 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { personPhoto } from "./media";
 import { CAST_IMPORT, plainText, uniquePeople, type FoundCharacter, type FoundTitle, type Lookup, type TitleFacts, type TitlePerson } from "./source-info";
 import { slugify } from "./utils";
 
@@ -97,7 +98,7 @@ export async function tmdbFacts(ref: string): Promise<Lookup<TitleFacts>> {
   const d = await tmdb<TmdbFacts>(`/${kind}/${id}`, { append_to_response: credits });
   if (d === "no-token") return noToken;
   if (!d) return down("TMDB");
-  const person = (p: TmdbPerson, role: TitlePerson["role"], character = ""): TitlePerson => ({ ref: `tmdb:${p.id}`, name: p.name, role, character, image: image(p.profile_path, "w780") });
+  const person = (p: TmdbPerson, role: TitlePerson["role"], character = ""): TitlePerson => ({ ref: `tmdb:${p.id}`, name: p.name, role, character, image: personPhoto(image(p.profile_path, "w780")) });
   return {
     ok: true,
     items: [

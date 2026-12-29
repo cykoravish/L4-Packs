@@ -30,6 +30,20 @@ export const kitCount = (kind: KitKind, n: number) => `${n} ${n === 1 ? kits[kin
 
 /** Ek request mein itni files. Form isse zyada ko hisson mein bhejta hai, ginti ki koi had nahi (client, 27 Dec) */
 export const MAX_KIT = 50;
+
+/** Tutorial ka topic title ke shabdon se, jab admin ne na chuna ho. Kram zaroori: "glitch text" = text, "shake transition" = transition */
+const topicWords: [string, RegExp][] = [
+  ["transitions", /transition|time ?slice/],
+  ["velocity", /twixtor|velocity|speed ?ramp|slow ?mo|time ?remap/],
+  ["text", /\btext|title|typograph|lyric|caption/],
+  ["colour", /\bcc\b|colou?r|grading|saturat/],
+  ["masking", /mask|rotoscop|tracking|cut ?out/],
+  ["audio-sync", /audio|beat|sync/],
+  ["export", /quality|export|render|upscal|4k/],
+  ["effects", /effect|glitch|shake|blur|glow|border|ripple|zoom|diffusion|flash/],
+  ["basics", /basic|beginner|full .*edit|how to edit|edit (alight|tutorial)/],
+];
+export const guessTopic = (title: string) => topicWords.find(([, words]) => words.test(title.toLowerCase()))?.[0] ?? null;
 /** Waveform ki itni bars, har ek 0-100 */
 export const PEAKS = 56;
 

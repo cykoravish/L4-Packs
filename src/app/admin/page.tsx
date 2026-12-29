@@ -25,7 +25,7 @@ import { downloadTotals, viewTotals } from "@/db/queries/downloads";
 import { readCloudflareReport } from "@/db/queries/cloudflare";
 import { backupHealth } from "@/db/queries/backups";
 import { premiumProblem } from "@/db/queries/premium";
-import { planLimits } from "@/lib/cloudflare-usage";
+import { formatUsd, overCost, planLimits, SMALL_COST } from "@/lib/cloudflare-usage";
 
 /**
  * Overview (client spec §8). Creator panel (upload karne wala, owner nahi) mein yahi page "My analytics" hai (client, 18 Dec):
@@ -56,8 +56,9 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
     owner ? null : teamInvite(actor),
   ]);
   // Cloudflare plan mein shaamil hisse ke paas (80%+) ya pichle 7 din mein CPU had se 1% se zyada pages fail
-  const cfLimits = cloudflare?.ok ? cloudflare.report.usage.meters.filter((m) => m.level !== "ok") : [];
-  const cfFailed = cloudflare?.ok && cloudflare.report.usage.failed > cloudflare.report.usage.requests * 0.01 ? cloudflare.report.usage.failed : 0;
+  // (shaamil se thoda upar = kuch cent: woh sirf Cloudflare usage page pe). Purane fail ginti mein nahi: sirf aaj + kal
+  const cfLimits = cloudflare?.ok ? cloudflare.report.usage.meters.filter((m) => m.level === "warn" || overCost(m) >= SMALL_COST) : [];
+  const cfFailed = cloudflare?.ok && cloudflare.report.usage.failedNow > 5 ? cloudflare.report.usage.failedNow : 0;
 
   return (
     <>
@@ -80,8 +81,8 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
 
       {(cfLimits.length > 0 || cfFailed > 0) && (
         <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
-          {cfLimits.length > 0 && <>Cloudflare plan: {cfLimits.map((m) => `${planLimits[m.key].label} at ${Math.round((m.used / m.limit) * 100)}%`).join(", ")}. </>}
-          {cfFailed > 0 && <>{cfFailed.toLocaleString("en-US")} page loads failed on the CPU limit in the last 7 days. </>}
+          {cfLimits.length > 0 && <>Cloudflare plan: {cfLimits.map((m) => `${planLimits[m.key].label} at ${Math.round((m.used / m.limit) * 100)}%${m.level === "over" ? ` (${formatUsd(overCost(m))} extra a month)` : ""}`).join(", ")}. </>}
+          {cfFailed > 0 && <>{cfFailed.toLocaleString("en-US")} page loads failed on the CPU limit since yesterday. </>}
           <Link href="/admin/usage" className="font-medium underline underline-offset-2">
             Open Cloudflare usage
           </Link>

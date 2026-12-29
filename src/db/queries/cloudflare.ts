@@ -152,6 +152,7 @@ function toReport(a: Account, now: Date): CloudflareReport {
       meters: (Object.keys(planLimits) as UsageKey[]).map((key) => ({ key, used: used[key], limit: planLimits[key].limit, level: usageLevel(used[key], planLimits[key].limit) })),
       days: workerDays,
       failed: workerDays.reduce((s, d) => s + d.failed, 0),
+      failedNow: [...workerDays].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2).reduce((s, d) => s + d.failed, 0),
       requests: workerDays.reduce((s, d) => s + d.requests, 0),
       cpuP50: Math.max(0, ...a.cpu.map((c) => c.quantiles.cpuTimeP50)) / 1000,
       cpuP99: Math.max(0, ...a.cpu.map((c) => c.quantiles.cpuTimeP99)) / 1000,

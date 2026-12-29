@@ -95,7 +95,7 @@ export function KitChip({ on, onClick, label, count }: { on: boolean; onClick: (
 /** Kit lists ka toolbar: search + (optional) select, neeche chips. Source page jaisa look. */
 export function KitToolbar({ search, controls, chips }: { search: React.ReactNode; controls?: React.ReactNode; chips?: React.ReactNode }) {
   return (
-    <div className="@container z-30 -mx-1.5 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1.5 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl md:sticky md:top-[62px]">
+    <div className="stick-bar @container z-30 -mx-1.5 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1.5 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl">
       <div className="flex flex-wrap items-center gap-1.5">
         {search}
         {controls}

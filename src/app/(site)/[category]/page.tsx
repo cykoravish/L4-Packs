@@ -47,7 +47,7 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
       <header className="relative isolate">
         {/* Peeche sabse zyada download hone wale title ki art (people / manga: blurred poster) */}
         {lead && (
-          <div aria-hidden className="absolute inset-x-0 -top-14 -z-10 h-[340px] overflow-hidden">
+          <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[340px] overflow-hidden">
             {category.ambient ? (
               <Image src={lead.poster} alt="" fill sizes="320px" quality={60} className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
             ) : (

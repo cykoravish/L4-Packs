@@ -3,7 +3,7 @@ import { AdminHeading, Panel } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { CloudflareMissing, updatedAgo, UsageMeterRow } from "@/components/admin/cloudflare-bits";
 import { readCloudflareReport } from "@/db/queries/cloudflare";
-import { planLimits } from "@/lib/cloudflare-usage";
+import { formatUsd, overCost, planLimits } from "@/lib/cloudflare-usage";
 import { requireAdmin } from "@/lib/guard";
 import { cn, formatSize } from "@/lib/utils";
 
@@ -58,8 +58,8 @@ function Report({ report }: { report: Extract<Awaited<ReturnType<typeof readClou
     <div className="mt-6 space-y-4">
       {over.length > 0 && (
         <p className="rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
-          {over.some((m) => m.level === "over") ? "Above what the plan includes" : "Close to what the plan includes"}: {over.map((m) => planLimits[m.key].label).join(", ")}. The site keeps working; Cloudflare bills only
-          the part above it. The price is next to each line below.
+          {over.some((m) => m.level === "over") ? "Above what the plan includes" : "Close to what the plan includes"}: {over.map((m) => `${planLimits[m.key].label}${m.level === "over" ? ` (${formatUsd(overCost(m))} a month)` : ""}`).join(", ")}. The
+          site and uploads keep working, Cloudflare bills only the part above it.
         </p>
       )}
 
@@ -78,9 +78,9 @@ function Report({ report }: { report: Extract<Awaited<ReturnType<typeof readClou
             text="A request that uses too much computer time is stopped and the visitor sees a Cloudflare error (1102). The paid plan allows 30 seconds per request, so this should stay at 0."
           >
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className={cn("font-display text-[1.75rem] font-bold tabular-nums", u.failed > 0 ? "text-amber-200" : "")}>{fmt(u.failed)}</span>
+              <span className={cn("font-display text-[1.75rem] font-bold tabular-nums", u.failedNow > 0 ? "text-amber-200" : "")}>{fmt(u.failedNow)}</span>
               <span className="text-[13px] text-white/60">
-                of {fmt(u.requests)} requests in 7 days ({failedShare < 0.1 && u.failed ? "<0.1" : failedShare.toFixed(1)}%)
+                today and yesterday. {fmt(u.failed)} of {fmt(u.requests)} requests in 7 days ({failedShare < 0.1 && u.failed ? "<0.1" : failedShare.toFixed(1)}%)
               </span>
             </p>
             <p className="mt-1 text-[12.5px] text-white/50">
