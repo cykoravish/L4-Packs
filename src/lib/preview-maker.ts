@@ -64,6 +64,18 @@ async function buffered(v: HTMLVideoElement, until: number) {
   }
 }
 
+/** Tab chhupa hai (ya Chrome ke upar doosri window): browser frames nahi deta, isliye saamne aane tak ruko */
+const visible = () =>
+  new Promise<void>((done) => {
+    const check = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", check);
+      done();
+    };
+    document.addEventListener("visibilitychange", check);
+    check();
+  });
+
 /** `until` second tak chalao aur har frame `draw`. false = atak gaya */
 function play(v: HTMLVideoElement, rec: MediaRecorder, until: number, draw: () => void) {
   return new Promise<boolean>((done) => {
@@ -109,12 +121,28 @@ function play(v: HTMLVideoElement, rec: MediaRecorder, until: number, draw: () =
       requestAnimationFrame(tick);
     };
     document.addEventListener("visibilitychange", seen);
-    if (document.hidden) return requestAnimationFrame(tick);
+    if (document.hidden) {
+      // Isi pal chhup gaya: recorder chalta raha toh jama hua lamba preview banta hai (live pe 53 s ka bana tha, 29 Dec)
+      if (rec.state === "recording") rec.pause();
+      return requestAnimationFrame(tick);
+    }
     v.play().then(() => requestAnimationFrame(tick), () => finish(false));
   });
 }
 
-async function record(parts: Part[], look: Look): Promise<Blob | null> {
+/** Aakhri jaanch: hisson ke jod se lamba preview matlab beech mein jama hua hai. WebM length nahi batata, woh pass */
+async function rightLength(blob: Blob, sum: number) {
+  const got = await open(new File([blob], "preview", { type: blob.type }));
+  if (!got) return false;
+  const seconds = got.v.duration;
+  got.close();
+  return !Number.isFinite(seconds) || seconds <= sum + 2;
+}
+
+/** Kharab nikla toh ek baar aur */
+const record = async (parts: Part[], look: Look) => (await recordOnce(parts, look)) ?? (await recordOnce(parts, look));
+
+async function recordOnce(parts: Part[], look: Look): Promise<Blob | null> {
   const type = typeof MediaRecorder === "undefined" ? undefined : TYPES.find((t) => MediaRecorder.isTypeSupported(t));
   if (!type) return null;
   const canvas = document.createElement("canvas");
@@ -144,6 +172,7 @@ async function record(parts: Part[], look: Look): Promise<Blob | null> {
         if (!(await there)) continue;
       }
       await buffered(v, from + (whole ? sum : part.seconds));
+      await visible();
       if (!rec) {
         // Encoder ko even numbers chahiye
         canvas.width = Math.min(look.width, v.videoWidth) & ~1;
@@ -169,7 +198,7 @@ async function record(parts: Part[], look: Look): Promise<Blob | null> {
     rec.stop();
     await stopped;
     const blob = new Blob(chunks, { type: type.split(";")[0] });
-    return blob.size > 2000 ? blob : null;
+    return blob.size > 2000 && (await rightLength(blob, sum)) ? blob : null;
   } catch {
     return null;
   } finally {
