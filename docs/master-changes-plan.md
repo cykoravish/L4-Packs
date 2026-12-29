@@ -175,7 +175,9 @@ creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon
 - [x] Bulk duplicates: "Publish all anyway" in the form, one checkbox in approvals
 - [x] Creator's public name (Account → Settings), old credits change too
 - Checked 29 Dec: tsc, build, 2609 KiB gzip, Worker start about 500 ms (3 runs), the flows in the browser on a copy of the live data
-- [ ] On live: "Make previews" (29 Dec: stopped the first run, slow internet gave frozen previews; now each part is downloaded before it is recorded, and clips are saved 5 at a time), then check one real pack post
+- [x] On live, 29 Dec 18:51: all 28 old R2 packs and every clip have a preview, checked on the live site. Real pack posts checked too (5 GTA VI packs = 1 post)
+  - A preview is only recorded while the Chrome window is visible. Hidden or covered window = it waits (`b1d520e`; before that it saved frozen videos)
+  - 11 Mega / Drive packs have none: choose the video in their edit form
 
 ## Note for us
 
