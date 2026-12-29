@@ -2,39 +2,43 @@ import { ChevronRight, LayoutGrid } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ResourceIcon } from "@/components/ui/category-icon";
 import { kitPages as resources, type ResourceId } from "@/lib/kit-pages";
-import { cn } from "@/lib/utils";
+import { cn, statLabel } from "@/lib/utils";
+import { CenterActive } from "./center-active";
 
-// Creator kit (music, SFX, voice lines, pictures, overlays, tutorials) ke saare pages ka shared header + tabs.
+// Creator Kit (music, SFX, voice lines, pictures, overlays, tutorials) ke saare pages ka shared header + tabs.
 
 type KitId = ResourceId | "all";
 
-/** Upar breadcrumb, lime icon tile + naam, ek line text, chhote stats; neeche kit ke tabs */
-export function KitHeader({ active, title, text, stats }: { active: KitId; title: string; text: string; stats: { value: string | number; label: string }[] }) {
+/** Chhota header: breadcrumb, icon + naam, ek line text (+ ginti), neeche kit ke tabs. `crumb`: SFX folder ka naam */
+export function KitHeader({ active, title, text, stats = [], crumb }: { active: KitId; title: string; text: string; stats?: { value: string | number; label: string }[]; crumb?: string }) {
+  // Khaali kit mein "0 lines, 0 characters" nahi
+  const shown = stats.filter((s) => s.value !== 0);
   return (
-    <header className="shell pt-8 sm:pt-12">
+    <header className="shell pt-8 sm:pt-10">
       <div className="cfh-in">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] text-white/45">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] text-white/60">
           <Link href="/" className="hover:text-white">Home</Link>
           <ChevronRight className="size-3.5" />
-          {active === "all" ? <span className="text-white/70">Creator kit</span> : <Link href="/resources" className="hover:text-white">Creator kit</Link>}
+          {active === "all" ? <span className="text-white/70">Creator Kit</span> : <Link href="/resources" className="hover:text-white">Creator Kit</Link>}
+          {crumb && active !== "all" && (
+            <>
+              <ChevronRight className="size-3.5" />
+              <Link href={`/${active}`} className="hover:text-white">{resources.find((r) => r.id === active)!.label}</Link>
+            </>
+          )}
         </nav>
-        <div className="mt-5 flex items-center gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent-400 text-on-accent shadow-[0_14px_40px_-12px_rgb(195_239_46/0.45)] sm:size-14">
-            {active === "all" ? <LayoutGrid className="size-6 sm:size-7" /> : <ResourceIcon id={active} className="size-6 sm:size-7" />}
+        <div className="mt-4 flex items-center gap-3.5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-400 text-on-accent sm:size-12">
+            {active === "all" ? <LayoutGrid className="size-6" /> : <ResourceIcon id={active} className="size-6" />}
           </span>
-          <h1 className="font-display text-[clamp(2.2rem,5vw,3.6rem)] leading-[0.95] font-extrabold tracking-[-0.045em]">{title}</h1>
+          <h1 className="live-head min-w-0 font-display text-[clamp(1.9rem,4.4vw,3rem)] leading-none font-extrabold tracking-[-0.04em]">{title}</h1>
         </div>
-        <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/60">{text}</p>
-        <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11.5px] text-white/50">
-          {stats.map((s) => (
-            <div key={s.label} className="flex gap-1.5">
-              <dt className="order-2">{s.label}</dt>
-              <dd className="text-white">{s.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <p className="mt-3 max-w-2xl text-[14.5px] leading-relaxed text-white/60">
+          {text}
+          {shown.length > 0 && <span className="text-white/45"> {shown.map((s) => `${s.value} ${statLabel(s.value, s.label)}`).join(" · ")}</span>}
+        </p>
       </div>
-      <div className="cfh-in mt-8 [animation-delay:120ms]">
+      <div className="cfh-in mt-5 [animation-delay:120ms]">
         <KitNav active={active} />
       </div>
     </header>
@@ -42,10 +46,11 @@ export function KitHeader({ active, title, text, stats }: { active: KitId; title
 }
 
 /** Kit ke pages ke beech tabs (asli links), phone pe side-scroll */
-export function KitNav({ active }: { active: KitId }) {
+export function KitNav({ active }: { active?: KitId }) {
   const tabs: { id: KitId; label: string; href: string }[] = [{ id: "all", label: "Overview", href: "/resources" }, ...resources];
   return (
-    <nav aria-label="Creator kit" className="cfs-chips no-scrollbar -mx-(--gutter) overflow-x-auto px-(--gutter)">
+    <nav aria-label="Creator Kit" className="cfs-chips no-scrollbar -mx-(--gutter) overflow-x-auto px-(--gutter)">
+      <CenterActive />
       <div className="flex w-max gap-1 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/70 p-1 backdrop-blur-xl">
         {tabs.map((t) => {
           const on = t.id === active;
@@ -55,7 +60,7 @@ export function KitNav({ active }: { active: KitId }) {
               href={t.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "flex h-9 items-center gap-2 rounded-xl px-3 text-[13px] whitespace-nowrap transition-colors",
+                "flex h-9 items-center gap-2 rounded-xl px-3 text-[13px] whitespace-nowrap transition-colors pointer-coarse:h-11",
                 on ? "bg-accent-400 font-semibold text-on-accent" : "text-white/60 hover:bg-white/[0.04] hover:text-white",
               )}
             >
@@ -77,7 +82,7 @@ export function KitChip({ on, onClick, label, count }: { on: boolean; onClick: (
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] whitespace-nowrap transition-colors",
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] whitespace-nowrap transition-colors pointer-coarse:h-10",
         on ? "bg-accent-400 font-semibold text-on-accent" : "bg-white/[0.04] text-white/65 ring-1 ring-white/[0.06] hover:text-white",
       )}
     >
@@ -91,7 +96,7 @@ export function KitChip({ on, onClick, label, count }: { on: boolean; onClick: (
 export function KitToolbar({ search, controls, chips }: { search: React.ReactNode; controls?: React.ReactNode; chips?: React.ReactNode }) {
   return (
     <div className="@container z-30 -mx-1.5 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1.5 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl md:sticky md:top-[62px]">
-      <div className="flex items-center gap-1.5 max-sm:flex-wrap">
+      <div className="flex flex-wrap items-center gap-1.5">
         {search}
         {controls}
       </div>

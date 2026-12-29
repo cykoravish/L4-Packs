@@ -36,7 +36,7 @@ export function UserMenu() {
         aria-label="Log in with Discord"
       >
         <DiscordIcon className={cn("size-4", busy && "animate-pulse")} />
-        <span>{busy ? "Opening…" : "Log in"}</span>
+        <span className="whitespace-nowrap">{busy ? "Opening…" : "Log in"}</span>
       </button>
     );
   }

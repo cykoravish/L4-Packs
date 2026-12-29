@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 // `next dev` / `next build` mein bhi Cloudflare bindings (env.DB = local D1) mil jaayein
-initOpenNextCloudflareForDev();
+// L4_DEV_STATE: QA ke waqt local D1 ki jagah koi aur folder (jaise live data ki copy)
+initOpenNextCloudflareForDev(process.env.L4_DEV_STATE ? { persist: { path: process.env.L4_DEV_STATE } } : undefined);
 
 const nextConfig: NextConfig = {
   // cacheComponents band hai: Cloudflare (OpenNext) pe abhi hang hota hai (opennextjs-cloudflare PR #1318).
@@ -18,6 +19,8 @@ const nextConfig: NextConfig = {
       { source: "/lab/c/source/:slug", destination: "/source/:slug", permanent: true },
       // Upload ab admin panel mein hai (15 Dec)
       { source: "/account/uploads/new", destination: "/admin/upload/pack", permanent: false },
+      // SFX folder ka ab apna page hai (29 Dec)
+      { source: "/sfx", has: [{ type: "query", key: "folder", value: "(?<folder>[a-z0-9-]+)" }], destination: "/sfx/:folder", permanent: false },
       { source: "/lab/:path*", destination: "/", permanent: true },
     ];
   },

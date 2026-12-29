@@ -5,6 +5,7 @@ import { can } from "@/lib/permissions";
 import { queueRequestDms } from "@/lib/discord/notify";
 import { addRequestCore, setVoteCore, type AddResult, type NewRequest } from "@/lib/request-core";
 import { DONE_DAYS, isRequestStatus, packIdFrom, statusLabel, type RequestKind, type RequestStatus } from "@/lib/request-rules";
+import { statsDay } from "@/lib/stats-rules";
 import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
@@ -27,6 +28,8 @@ type PublicRow = {
   status: RequestStatus;
   priority: number;
   pack_id: number | null;
+  /** Is mahine (IST) kitne members ne +1 kiya, asli votes */
+  month: number;
   created_at: string;
 };
 
@@ -34,20 +37,24 @@ type PublicRow = {
 export const listRequests = unstable_cache(
   async () => {
     const db = await getDb();
+    // Mahine ki pehli tareekh, raat 12 baje IST, DB ke UTC format mein
+    const month = new Date(`${statsDay().slice(0, 7)}-01T00:00:00+05:30`).toISOString().slice(0, 19).replace("T", " ");
     const { results } = await db
       .prepare(
-        `SELECT r.id, r.title, r.source_name, c.label AS category_label, r.kind, r.votes, r.status, r.priority, r.pack_id, r.created_at
+        `SELECT r.id, r.title, r.source_name, c.label AS category_label, r.kind, r.votes, r.status, r.priority, r.pack_id, r.created_at,
+                coalesce(m.n, 0) AS month
          FROM requests r LEFT JOIN categories c ON c.id = r.category_id
+         LEFT JOIN (SELECT request_id, count(*) AS n FROM request_votes WHERE created_at >= ?2 GROUP BY request_id) m ON m.request_id = r.id
          WHERE r.status IN ('open', 'in-progress') OR (r.status = 'done' AND r.done_at >= datetime('now', ?1))
          ORDER BY r.priority DESC, r.votes DESC, r.id DESC
          LIMIT 300`,
       )
-      .bind(`-${DONE_DAYS} days`)
+      .bind(`-${DONE_DAYS} days`, month)
       .all<PublicRow>();
     const now = Date.now();
     return results.map(({ created_at, ...r }) => ({ ...r, ago: formatAgo(now - parseDbTime(created_at).getTime()) }));
   },
-  ["requests-list-v2"],
+  ["requests-list-v3"],
   // Website / admin se kuch badla toh tag turant naya karata hai. 30 min sirf Discord ke votes aur "3h ago" ke liye:
   // har minute naya page banana Workers Free ki CPU kha jaata tha (26 Dec)
   { tags: [REQUESTS_TAG], revalidate: 1800 },

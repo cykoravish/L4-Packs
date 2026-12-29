@@ -16,7 +16,7 @@ const lists: [GroupKind, string][] = [
   ["topic", "Tutorial topics"],
 ];
 
-/** Creator kit ki saari lists ek jagah: naam theek karo ya naya jodo (client §12) */
+/** Creator Kit ki saari lists ek jagah: naam theek karo ya naya jodo (client §12) */
 export default async function GenresPage() {
   const groups = await listAllKitGroups(await requireAdmin("content.manage"));
   return (

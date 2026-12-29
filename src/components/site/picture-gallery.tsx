@@ -14,7 +14,8 @@ import { countView } from "./view-beacon";
 
 type Picture = KitPicture;
 import { filterText } from "@/lib/text-match";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
+import { CreditLink } from "./creator-bits";
 import { KitChip, KitToolbar } from "./kit";
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
 import { ClearFilters } from "./empty-list";
@@ -41,16 +42,18 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit, kind: 
   const { values, set, active, clear } = useUrlState(defaults);
   const kind = oneOf(values.type, groups.map(([id]) => id), "all");
   const category = oneOf(values.category, pictureCategories.map((c) => c.id), "all" as CategoryId | "all");
-  const formats = overlays ? [...new Set(pictures.map((p) => p.format).filter(Boolean))].sort() : [];
+  const formats = [...new Set(pictures.map((p) => p.format).filter(Boolean))].sort();
   const format = oneOf(values.format, formats, "all");
   const seeThrough = overlays ? pictures.filter((p) => p.transparent).length : 0;
   const alpha = values.alpha === "1" && seeThrough > 0;
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const list = filterText(pictures, values.q, (p) => `${p.title} ${p.source?.title ?? ""} ${p.groupLabel}`).filter(
+  const list = filterText(pictures, values.q, (p) => `${p.title} ${p.source?.title ?? ""} ${p.groupLabel} ${p.format} ${p.credit}`).filter(
     (p) => (kind === "all" || p.group === kind) && (category === "all" || p.source?.category === category) && (format === "all" || p.format === format) && (!alpha || p.transparent),
   );
   const shown = limit ? pictures.slice(0, limit) : list;
+  // Chhoti jhalak (hub): barabar tiles, warna masonry mein khaali jagah bachti hai
+  const strip = limit !== undefined && shown.length <= 6;
   const index = openId ? shown.findIndex((p) => p.id === openId) : -1;
 
   return (
@@ -58,17 +61,28 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit, kind: 
       {!limit && (
         <div className="mb-6">
           <KitToolbar
-            search={<ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder={`Search ${many}…`} />}
+            search={<ToolbarSearch className={cn(formats.length > 1 && pictureCategories.length > 0 && "max-sm:basis-full")} value={values.q} onChange={(q) => set({ q })} placeholder={`Search ${many}…`} />}
             controls={
-              formats.length > 1 ? (
-                <ToolbarSelect label="Format" value={format} onChange={(v) => set({ format: v })} options={[["all", "All formats"], ...formats.map((f) => [f, f] as [string, string])]} className={cn("flex", format !== "all" && "ring-accent-400/50")} />
-              ) : pictureCategories.length > 0 && <ToolbarSelect
-                label="Category"
-                value={category}
-                onChange={(v) => set({ category: v })}
-                options={[["all", "All categories"], ...pictureCategories.map((c) => [c.id, c.plural] as [string, string])]}
-                className={cn("flex max-w-[44%]", category !== "all" && "ring-accent-400/50")}
-              />
+              <>
+                {pictureCategories.length > 0 && (
+                  <ToolbarSelect
+                    label="From"
+                    value={category}
+                    onChange={(v) => set({ category: v })}
+                    options={[["all", "Any title"], ...pictureCategories.map((c) => [c.id, c.plural] as [string, string])]}
+                    className={cn("flex max-sm:flex-1 [&>select]:w-full", category !== "all" && "ring-accent-400/50")}
+                  />
+                )}
+                {formats.length > 1 && (
+                  <ToolbarSelect
+                    label="Format"
+                    value={format}
+                    onChange={(v) => set({ format: v })}
+                    options={[["all", "All formats"], ...formats.map((f) => [f, f] as [string, string])]}
+                    className={cn("flex max-sm:flex-1 [&>select]:w-full", format !== "all" && "ring-accent-400/50")}
+                  />
+                )}
+              </>
             }
             chips={
               <>
@@ -86,7 +100,7 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit, kind: 
 
       {shown.length > 0 ? (
         // CSS columns = masonry: har tile apni shape mein, bina JS ke
-        <div className={cn("columns-2 gap-3 sm:columns-3 sm:gap-4", limit ? "lg:columns-5 2xl:columns-6" : "lg:columns-4 xl:columns-5 2xl:columns-6")}>
+        <div className={strip ? "grid grid-cols-2 gap-x-3 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-6" : "columns-2 gap-3 sm:columns-3 sm:gap-4 lg:columns-4 xl:columns-5 2xl:columns-6"}>
           {shown.map((p, i) => (
             <button
               key={p.id}
@@ -101,7 +115,7 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit, kind: 
                 "cfp-tile group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] sm:mb-4",
                 p.transparent ? "checker" : "img-skeleton",
               )}
-              style={{ ["--i" as string]: Math.min(i, 12), aspectRatio: tileRatio(p) }}
+              style={{ ["--i" as string]: Math.min(i, 12), aspectRatio: strip ? 0.8 : tileRatio(p) }}
             >
               <Image
                 src={p.image}
@@ -123,11 +137,12 @@ export function PictureGallery({ pictures, groups: allGroups = [], limit, kind: 
                   <Play className="size-2.5 fill-current" /> {p.duration || "Video"}
                 </span>
               )}
-              <span className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/10 to-transparent p-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 max-md:opacity-100 max-md:from-black/70">
+              <span className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/10 to-transparent p-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 max-md:opacity-100 max-md:from-black/70 pointer-coarse:opacity-100">
                 <span className="truncate text-[13px] font-semibold text-white">{p.title}</span>
-                <span className="mt-0.5 font-mono text-[10px] text-white/60 max-sm:hidden">{[p.groupLabel, p.resolution, overlays && p.format].filter(Boolean).join(" · ")}</span>
+                {/* Phone pe bhi: type, format, size (client, 27 Dec) */}
+                <span className="mt-0.5 truncate text-[11px] text-white/70">{[p.groupLabel, p.format, p.size].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 max-md:hidden">
+              <span className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 max-md:hidden pointer-coarse:hidden">
                 <Maximize2 className="size-3.5" />
               </span>
             </button>
@@ -210,8 +225,8 @@ function PictureDialog({ one, picture, onClose, onStep, position }: { one: strin
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 sm:px-5">
             <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
               <p className="truncate font-display text-[17px] font-bold tracking-[-0.015em]">{p.title}</p>
-              <p className="mt-1 font-mono text-[11px] text-white/50">
-                {[p.groupLabel, p.resolution, p.duration, p.format, p.transparent && "Transparent", p.size].filter(Boolean).join(" · ")} · ↓ {formatCount(p.downloads)}
+              <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
+                {[p.groupLabel, p.resolution, p.duration, p.format, p.transparent && "Transparent", p.size].filter(Boolean).join(" · ")} · {countOf(p.downloads, "download")} · by <CreditLink name={p.credit} slug={p.creatorSlug} badge={false} className="text-white/70" />
                 {p.source?.listed && (
                   <>
                     {" · "}

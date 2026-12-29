@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMeta({
 
 export const revalidate = 21600;
 
-// Creator kit → Overlays (client §10, 27 Dec): Pictures wali gallery, filters: category, format, transparent
+// Creator Kit → Overlays (client §10, 27 Dec): Pictures wali gallery, filters: category, format, transparent
 export default async function Page() {
   const { overlays, groups } = await getKit();
   const used = new Set(overlays.map((o) => o.group)).size;
@@ -30,7 +30,7 @@ export default async function Page() {
           { value: used, label: used === 1 ? "category" : "categories" },
         ]}
       />
-      <div className="shell mt-10">
+      <div className="shell mt-8">
         <PictureGallery kind="overlay" pictures={overlays} groups={groups.overlay} />
       </div>
     </div>

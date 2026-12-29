@@ -4,7 +4,8 @@ import { MorphLayer, PageTransition } from "./page-transition";
 import { NavProgress } from "./nav-progress";
 import { AudioDock } from "@/components/audio/audio-dock";
 import { SearchPalette } from "@/components/site/search-palette";
-import { CfBackground } from "@/components/site/cf";
+import { BottomNav } from "@/components/site/bottom-nav";
+import { Effects } from "@/components/site/effects";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { TiltLayer } from "@/components/ui/tilt-layer";
@@ -27,7 +28,7 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
   if (nav.site.maintenance.on) return <Maintenance site={nav.site} />;
   return (
     <SiteDataProvider value={nav}>
-      <CfBackground />
+      <Effects />
       <NavProgress />
       <Suspense>
         <UrlWatcher />
@@ -41,6 +42,7 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
       <SearchPalette />
       {/* Music / SFX / voice lines ka player: page badlo, bajta rahe (client, 18 Dec) */}
       <AudioDock />
+      <BottomNav />
       {/* Poster cards ka tilt / glare / edge light (client ko pasand hai, 7 Dec) */}
       <TiltLayer />
       <ImageLoadLayer />

@@ -1,10 +1,11 @@
 "use client";
 
-import { shownCategories, useSiteData } from "./site-data";
+import { shownCategories, useSiteData, useSocial } from "./site-data";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, Search } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CategoryIcon, ResourceIcon } from "@/components/ui/category-icon";
+import { DiscordIcon } from "@/components/ui/brand-icons";
 import { cn, formatCount, openSearch } from "@/lib/utils";
 import { discoverLinks } from "./site-nav";
 
@@ -65,18 +66,18 @@ export function NavDropdown({
           setOpen((o) => !o);
         }}
         className={cn(
-          "flex h-9 items-center gap-1 rounded-lg px-3 text-[13px] transition-colors hover:text-white",
-          open ? "bg-white/[0.05] text-white" : active ? "text-white" : "text-white/60",
+          "flex h-9 items-center gap-1 rounded-full px-3 text-[13px] transition-colors hover:text-white",
+          open || active ? "bg-white/[0.08] text-white" : "text-white/65",
         )}
       >
         {label}
         <ChevronDown className={cn("size-3.5 opacity-60 transition-transform duration-300", open && "rotate-180")} />
       </button>
-      {/* pt-2 = trigger aur panel ke beech hover ka pul, mouse beech mein gire toh band na ho */}
+      {/* pt-3 = trigger aur panel ke beech hover ka pul, mouse beech mein gire toh band na ho */}
       <div
         onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}
         className={cn(
-          "absolute top-full z-50 pt-2 transition-[opacity,translate,visibility] duration-300 ease-(--ease-out-expo)",
+          "absolute top-full z-50 pt-3 transition-[opacity,translate,visibility] duration-300 ease-(--ease-out-expo)",
           align === "start" ? "-left-2" : "left-1/2 -translate-x-1/2",
           open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-1 opacity-0",
         )}
@@ -87,9 +88,10 @@ export function NavDropdown({
   );
 }
 
-/** Browse: 10 categories (2 columns) + Discover links + niche search / request ki patti */
+/** Browse: 10 categories (2 columns) + Discover links + neeche search / Discord / request ki patti */
 export function BrowsePanel() {
   const categories = shownCategories(useSiteData());
+  const { discordLink } = useSocial();
   return (
     <div className="w-[min(760px,calc(100vw-48px))]">
       <div className="grid grid-cols-[minmax(0,1fr)_224px]">
@@ -140,7 +142,15 @@ export function BrowsePanel() {
             Ctrl K
           </kbd>
         </button>
-        <Link href="/request" className="group/req ml-auto flex items-center gap-1.5 font-medium text-accent-300 hover:text-accent-200">
+        <Link
+          href={discordLink.href}
+          {...(discordLink.external ? { target: "_blank", rel: "noreferrer" } : {})}
+          className="ml-auto flex items-center gap-1.5 text-white/55 transition-colors hover:text-white"
+        >
+          <DiscordIcon className="size-3.5" />
+          Discord
+        </Link>
+        <Link href="/request" className="group/req ml-3 flex items-center gap-1.5 font-medium text-accent-300 hover:text-accent-200">
           Request a pack
           <ArrowRight className="size-3.5 transition-transform group-hover/req:translate-x-0.5" />
         </Link>
@@ -149,7 +159,7 @@ export function BrowsePanel() {
   );
 }
 
-/** Creator kit: 5 kits, ek line ka description + file count */
+/** Creator Kit: 6 kits, ek line ka description + file count */
 export function KitPanel() {
   const { kits: resources } = useSiteData();
   return (
@@ -179,7 +189,7 @@ export function KitPanel() {
         href="/resources"
         className="group/all flex items-center justify-between border-t border-white/[0.07] bg-black/20 px-5 py-3 text-[12.5px] text-white/55 transition-colors hover:text-white"
       >
-        Everything in the creator kit
+        Everything in the Creator Kit
         <ArrowRight className="size-3.5 transition-transform group-hover/all:translate-x-0.5" />
       </Link>
     </div>

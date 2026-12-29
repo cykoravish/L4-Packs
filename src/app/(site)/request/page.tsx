@@ -23,20 +23,20 @@ export default async function RequestPage() {
   return (
     // pt-14: fixed header ki jagah
     <div className="pt-14">
-      <div className="shell pt-8 sm:pt-12">
-        <nav aria-label="Breadcrumb" className="cfh-in flex items-center gap-1.5 text-[12.5px] text-white/45">
+      <div className="shell pt-8 sm:pt-10">
+        <nav aria-label="Breadcrumb" className="cfh-in flex items-center gap-1.5 text-[12.5px] text-white/60">
           <Link href="/" className="hover:text-white">Home</Link>
           <ChevronRight className="size-3.5" />
           <span className="text-white/70">Requests</span>
         </nav>
         <div className="cfh-in mx-auto mt-6 max-w-3xl text-center">
-          <h1 className="font-display text-[clamp(2.2rem,5vw,3.6rem)] leading-[0.95] font-extrabold tracking-[-0.045em] text-balance">
+          <h1 className="live-head font-display text-[clamp(1.9rem,4.4vw,3rem)] leading-none font-extrabold tracking-[-0.04em] text-balance">
             Can&apos;t find them? <span className="text-accent-300">Ask.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-white/60">
             Type the character. If they&apos;re already here we&apos;ll show you, if someone asked first you can +1 it, and if not, it goes in the queue.
           </p>
-          <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 font-mono text-[11.5px] text-white/50">
+          <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[13px] text-white/55">
             <span><span className="text-white">{count("open")}</span> queued</span>
             <span><span className="text-white">{count("in-progress")}</span> cutting now</span>
             <span><span className="text-white">{count("done")}</span> dropped</span>

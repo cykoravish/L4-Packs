@@ -113,7 +113,7 @@ export default async function TermsPage() {
           title: "Creators and uploads",
           body: (
             <ul>
-              <li>Only people we approve can upload, and we check uploads before they go live.</li>
+              <li>Only people we approve can upload. We check uploads before they go live, except from creators we trust to publish directly. We can still check those later.</li>
               <li>Only upload what you are allowed to share. You are responsible for your uploads.</li>
               <li>You let us store, show and share your uploads on L4Packs, and edit their details.</li>
               <li>We can refuse or remove any upload, or take away upload access.</li>

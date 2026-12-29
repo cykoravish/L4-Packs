@@ -68,7 +68,7 @@ export function CharacterSearch({ chips, align = "center" }: { chips: string[]; 
           className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/35 sm:text-[17px]"
         />
         <kbd className="hidden rounded-md border border-white/10 px-2 py-1 font-mono text-[11px] text-white/40 sm:block">/</kbd>
-        <button className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-400 text-on-accent transition-colors hover:bg-accent-300 sm:size-11">
+        <button aria-label="Search" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-400 text-on-accent transition-colors hover:bg-accent-300 sm:size-11">
           <ArrowRight className="size-4.5" />
         </button>
       </form>
@@ -126,7 +126,7 @@ export function CharacterSearch({ chips, align = "center" }: { chips: string[]; 
               inputRef.current?.focus();
             }}
             className={cn(
-              "h-7 rounded-full border border-white/10 px-3 text-[12px] text-white/65 transition-colors hover:border-accent-400/50 hover:text-white",
+              "h-9 rounded-full border border-white/10 px-3 text-[12px] sm:pointer-fine:h-7 text-white/65 transition-colors hover:border-accent-400/50 hover:text-white",
               query === c && "border-accent-400/60 text-white",
             )}
           >

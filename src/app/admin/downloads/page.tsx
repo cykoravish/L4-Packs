@@ -19,7 +19,7 @@ const PATH = "/admin/downloads";
 const filters: [DownloadFilter, string][] = [
   ["all", "Everything"],
   ["packs", "Packs"],
-  ["kit", "Creator kit"],
+  ["kit", "Creator Kit"],
   ["not-counted", "Not counted for creators"],
 ];
 const isFilter = (v: unknown): v is DownloadFilter => filters.some(([f]) => f === v);
@@ -56,7 +56,7 @@ export default async function DownloadsPage({ searchParams }: PageProps<"/admin/
         <StatCard icon={<CalendarDays />} label="Last 7 days" value={totals.week} note="Including today" />
         <StatCard icon={<Download />} label="All time" value={totals.all} note="Since downloads went live" />
         <StatCard icon={<Package />} label="Packs" value={totals.packs} note="Videos, clips, ZIPs, links" />
-        <StatCard icon={<Music />} label="Creator kit" value={totals.kit} note="Music, SFX, voice lines, pictures, overlays" />
+        <StatCard icon={<Music />} label="Creator Kit" value={totals.kit} note="Music, SFX, voice lines, pictures, overlays" />
         <StatCard icon={<Users />} label="Members" value={totals.members} note="Who downloaded anything" />
       </div>
 

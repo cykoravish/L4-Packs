@@ -181,7 +181,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
       text: d.status === "published" ? "published a pack:" : "sent a pack for approval:",
       note: [d.kind, d.duplicate && (d.status === "published" ? "Duplicate allowed" : "Duplicate, asked for an exception")].filter(Boolean).join(". "),
     };
-  // Creator kit (queries/kit.ts)
+  // Creator Kit (queries/kit.ts)
   if (action === "kit.create")
     return {
       text: d.status === "published" ? `published ${d.what}:` : `sent ${d.what} for approval:`,

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { findFeatured, saveHomepage } from "@/app/admin/content/actions";
 import { primaryBtn } from "@/components/site/button-styles";
-import { featuredSlots, type FeaturedItem, type FeaturedSlot } from "@/lib/content-rules";
+import { MAX_FEATURED, type FeaturedItem } from "@/lib/content-rules";
 import { cn } from "@/lib/utils";
 import { Panel } from "./admin-bits";
 import { PickBox, PickThumb } from "./pick-box";
@@ -13,10 +13,9 @@ import { DoneNote } from "./user-controls";
 
 const small = "grid size-9 place-items-center rounded-lg text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-20 disabled:hover:bg-transparent";
 
-/** Homepage ki ek list: jodo, hatao, upar / neeche, phir Save. Save se pehle kuch nahi badalta. */
-export function FeaturedEditor({ slot, saved }: { slot: FeaturedSlot; saved: FeaturedItem[] }) {
+/** Homepage ke titles: jodo, hatao, upar / neeche, phir Save. Save se pehle kuch nahi badalta. */
+export function FeaturedEditor({ saved }: { saved: FeaturedItem[] }) {
   const router = useRouter();
-  const info = featuredSlots[slot];
   const [items, setItems] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -29,7 +28,7 @@ export function FeaturedEditor({ slot, saved }: { slot: FeaturedSlot; saved: Fea
     let live = true;
     const timer = setTimeout(
       async () => {
-        const r = await findFeatured(slot, query).catch(() => null);
+        const r = await findFeatured(query).catch(() => null);
         if (live) setFound({ query, items: (r?.ok && r.value) || [], failed: !r?.ok });
       },
       query ? 250 : 0,
@@ -38,7 +37,7 @@ export function FeaturedEditor({ slot, saved }: { slot: FeaturedSlot; saved: Fea
       live = false;
       clearTimeout(timer);
     };
-  }, [slot, query]);
+  }, [query]);
 
   const change = (next: FeaturedItem[]) => {
     setDone(null);
@@ -54,7 +53,7 @@ export function FeaturedEditor({ slot, saved }: { slot: FeaturedSlot; saved: Fea
   async function save() {
     setBusy(true);
     setError(null);
-    const r = await saveHomepage(slot, items.map((i) => i.id)).catch(() => null);
+    const r = await saveHomepage(items.map((i) => i.id)).catch(() => null);
     setBusy(false);
     if (!r?.ok) return setError(r?.message ?? "Couldn't reach the server. Check your connection and try again.");
     setDone(r.message);
@@ -63,7 +62,7 @@ export function FeaturedEditor({ slot, saved }: { slot: FeaturedSlot; saved: Fea
 
   const options = (found?.items ?? []).filter((f) => !items.some((i) => i.id === f.id));
   return (
-    <Panel title={`${info.label} (${items.length})`} text={info.text}>
+    <Panel title={`Titles (${items.length})`} text={`Pick up to ${MAX_FEATURED}, in the order you want.`}>
       {items.length > 0 && (
         <ol className="mb-4 divide-y divide-white/[0.06]">
           {items.map((i, n) => (
@@ -90,10 +89,10 @@ export function FeaturedEditor({ slot, saved }: { slot: FeaturedSlot; saved: Fea
           ))}
         </ol>
       )}
-      {items.length < info.max ? (
+      {items.length < MAX_FEATURED ? (
         <PickBox
-          label={info.add}
-          placeholder={info.placeholder}
+          label="Add a title"
+          placeholder="Search a title"
           query={query}
           onQuery={setQuery}
           loading={found?.query !== query}
@@ -112,7 +111,7 @@ export function FeaturedEditor({ slot, saved }: { slot: FeaturedSlot; saved: Fea
         {dirty && (
           <>
             <button type="button" disabled={busy} onClick={save} className={cn(primaryBtn, "h-10")}>
-              {busy ? "Saving…" : `Save ${info.label.toLowerCase()}`}
+              {busy ? "Saving…" : "Save titles"}
             </button>
             <button type="button" disabled={busy} onClick={() => change(saved)} className="h-10 px-2 text-[13.5px] text-white/65 hover:text-white">
               Discard

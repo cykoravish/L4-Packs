@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Download, Heart, Link2, Play } from "lucide-react";
+import { Check, Download, Heart, Link2 } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { authClient } from "@/lib/auth-client";
 import { cn, countOf, formatGb } from "@/lib/utils";
@@ -72,7 +72,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
     >
       <Download className="size-4.5 transition-transform group-hover:translate-y-px" />
       {info.action}
-      <span className="font-mono text-[12px] opacity-60">{formatGb(info.sizeGb)}</span>
+      <span className={cn("font-mono text-[12px] opacity-60", big && "max-[430px]:hidden")}>{formatGb(info.sizeGb)}</span>
     </Link>
   );
 
@@ -129,13 +129,13 @@ export function PackDownload({ info }: { info: DockInfo }) {
             aria-hidden={!dock}
           >
             <div className="mx-auto flex max-w-[880px] items-center gap-3 rounded-2xl border border-white/10 bg-[#111213]/95 p-2 pr-2.5 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.95)] backdrop-blur-xl">
-              <span className="relative h-12 w-8 shrink-0 overflow-hidden rounded-md bg-ink-800">
+              <span className="relative aspect-video h-10 shrink-0 max-[430px]:hidden overflow-hidden rounded-md bg-ink-800">
                 <Image
                   src={info.image}
                   alt=""
                   fill
                   sizes="96px"
-                  className="object-cover object-top"
+                  className="object-cover"
                 />
               </span>
               <span className="min-w-0 flex-1">
@@ -147,75 +147,11 @@ export function PackDownload({ info }: { info: DockInfo }) {
                   {info.clips ? ` · ${countOf(info.clips, "clip")}` : ""} · {formatGb(info.sizeGb)}
                 </span>
               </span>
-              <a
-                href="#preview"
-                tabIndex={dock ? undefined : -1}
-                className="hidden h-10 items-center gap-1.5 rounded-xl border border-white/12 px-3.5 text-[13px] text-white/75 transition-colors hover:text-white sm:inline-flex"
-              >
-                <Play className="size-3.5" /> Preview
-              </a>
               {mainButton(false)}
             </div>
           </div>,
           document.body,
         )}
     </>
-  );
-}
-
-/** 16:9 preview: poora frame + play. Asli preview clips uploads ke baad; tab tak sach batata hai. */
-export function PackPreview({
-  image,
-  label,
-  duration,
-}: {
-  image: string;
-  label: string;
-  duration: string;
-}) {
-  const [tapped, setTapped] = useState(false);
-  return (
-    <div
-      id="preview"
-      className="cfp-player group relative aspect-video scroll-mt-24 overflow-hidden rounded-2xl bg-ink-900 ring-1 ring-white/10"
-    >
-      <Image
-        src={image}
-        alt={`${label} preview frame`}
-        fill
-        preload
-        sizes="(min-width: 1024px) 60vw, 100vw"
-        className="cfp-player-img object-cover"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25" />
-      <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] text-white/80 uppercase backdrop-blur-sm">
-        <span className="size-1.5 rounded-full bg-accent-400" /> Preview
-      </span>
-      <button
-        type="button"
-        onClick={() => setTapped(true)}
-        aria-label={`Play ${label} preview`}
-        className="absolute top-1/2 left-1/2 grid size-[72px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-accent-400 text-on-accent shadow-[0_0_0_10px_rgb(195_239_46/0.15),0_20px_50px_-10px_rgb(0_0_0/0.8)] transition-transform duration-300 hover:scale-105 active:scale-95"
-      >
-        <Play className="ml-1 size-7 fill-current" />
-      </button>
-      {/* Neeche ki patti: progress + time */}
-      <div className="absolute inset-x-4 bottom-3.5 flex items-center gap-3 font-mono text-[11px] text-white/70">
-        <span>0:00</span>
-        <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/15">
-          <span className="absolute inset-y-0 left-0 w-0 rounded-full bg-accent-400 transition-[width] duration-[1.5s] group-hover:w-[18%]" />
-        </span>
-        <span>{duration}</span>
-      </div>
-      <p
-        aria-live="polite"
-        className={cn(
-          "absolute inset-x-4 top-[64%] text-center text-[13px] text-white/90 transition-opacity",
-          tapped ? "opacity-100" : "opacity-0",
-        )}
-      >
-        The preview plays here once uploads go live.
-      </p>
-    </div>
   );
 }

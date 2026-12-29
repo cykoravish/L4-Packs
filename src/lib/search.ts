@@ -1,4 +1,6 @@
-import { sourceLine, type Category, type CharacterEntry, type Pack, type Source } from "./catalog";
+import { sourceLine, typeLabel, type Category, type CharacterEntry, type Pack, type Source } from "./catalog";
+import { kitTabs, type KitItems } from "./kit-pages";
+import { processingLabel } from "./pack-meta";
 import { matchRank, parseQuery } from "./text-match";
 import { formatCount, formatGb } from "./utils";
 
@@ -14,6 +16,8 @@ export type SearchIndex = {
   titles: Source[];
   characters: CharacterEntry[];
   packs: Pack[];
+  /** Creator Kit: music, SFX, voice lines, pictures, overlays, tutorials */
+  kit: KitItems;
 };
 
 export type SearchGroup = "Titles" | "Characters" | "Packs";
@@ -28,7 +32,17 @@ export type SearchResult = {
   meta?: string;
 };
 
-const packText = (p: Pack) => `${p.character} ${p.sourceTitle} ${p.title}`;
+const packName = (p: Pack) => `${p.character} ${p.sourceTitle} ${p.title}`;
+/** Naam ke alawa jis se dhoondh sakte ho: "4k", "clip pack", "upscaled", "s1 ep2" */
+const packTags = (p: Pack) => [typeLabel[p.type], p.customType, p.quality, p.season, processingLabel(p), p.fps ? `${p.fps}fps` : ""].filter(Boolean).join(" ");
+/** Lists ke filter box ke liye: naam + tags ek saath ("gojo 4k") */
+export const packText = (p: Pack) => `${packName(p)} ${packTags(p)}`;
+/** Kit ki kisi bhi file ka text: naam, artist / character, title, genre / folder / app, creator */
+function kitText(x: KitItems[keyof KitItems][number]): string {
+  if ("videoId" in x) return `${x.title} ${x.app} ${x.topic?.label ?? ""} ${x.channel} ${x.level}`;
+  if ("ratio" in x) return `${x.title} ${x.source?.title ?? ""} ${x.groupLabel} ${x.format} ${x.credit}`;
+  return `${x.title} ${x.subtitle} ${x.source?.title ?? ""} ${x.tags.join(" ")} ${x.version} ${x.credit}`;
+}
 
 /**
  * Teeno groups (titles, characters, packs) ek hi faisla maante hain: kahin bhi seedha match ho toh galat spelling wale nahi,
@@ -39,7 +53,7 @@ function isFuzzy(index: SearchIndex, query: string): boolean {
   if (last && last.index === index && last.query === query) return last.fuzzy;
   const q = parseQuery(query);
   const hit = (t: string) => matchRank(t, q!, false) !== null;
-  const fuzzy = q !== null && !index.titles.some((s) => hit(s.title)) && !index.characters.some((c) => hit(c.name)) && !index.packs.some((p) => hit(packText(p)));
+  const fuzzy = q !== null && !index.titles.some((s) => hit(s.title)) && !index.characters.some((c) => hit(c.name)) && !index.packs.some((p) => hit(packText(p))) && !kitTabs.some((k) => index.kit[k.id].some((x) => hit(kitText(x))));
   last = { index, query, fuzzy };
   return fuzzy;
 }
@@ -47,22 +61,29 @@ function isFuzzy(index: SearchIndex, query: string): boolean {
 /** Sirf galat spelling wale results? Page "Did you mean" jaisa line dikhata hai */
 export const onlySimilar = (index: SearchIndex, query: string) => isFuzzy(index, query);
 
-/** Jo mile, sabse sahi pehle, phir sabse zyada downloads */
-function find<T extends { downloads: number }>(index: SearchIndex, items: T[], query: string, textOf: (item: T) => string): T[] {
+/** Jo mile, sabse sahi pehle, phir sabse zyada downloads. `moreOf`: naam + tags; sirf inse mila toh naam wale ke neeche */
+function find<T extends object>(index: SearchIndex, items: T[], query: string, textOf: (item: T) => string, moreOf?: (item: T) => string): T[] {
   const q = parseQuery(query);
   if (!q) return [];
   const fuzzy = isFuzzy(index, query);
+  // Tutorials ke downloads nahi hote
+  const used = (x: T) => ("downloads" in x ? Number(x.downloads) : 0);
   return items
-    .map((item) => ({ item, rank: matchRank(textOf(item), q, fuzzy) }))
+    .map((item) => {
+      const rank = matchRank(textOf(item), q, fuzzy);
+      if (rank !== null || !moreOf) return { item, rank };
+      const more = matchRank(moreOf(item), q, fuzzy);
+      return { item, rank: more === null ? null : more + 4 };
+    })
     .filter((r): r is { item: T; rank: number } => r.rank !== null)
-    .sort((a, b) => a.rank - b.rank || b.item.downloads - a.item.downloads)
+    .sort((a, b) => a.rank - b.rank || used(b.item) - used(a.item))
     .map((r) => r.item);
 }
 
 /** Titles, naam pe. Khaali query = is hafte ke top titles */
 export function searchTitles(index: SearchIndex, query: string, limit = Infinity): Source[] {
   if (!query.trim()) return [...index.titles].sort((a, b) => b.week - a.week || b.downloads - a.downloads).slice(0, limit);
-  return find(index, index.titles, query, (s) => s.title).slice(0, limit);
+  return find(index, index.titles, query, (s) => s.title, (s) => `${s.title} ${s.genres.join(" ")}`).slice(0, limit);
 }
 
 /**
@@ -73,9 +94,16 @@ export function searchCharacterEntries(index: SearchIndex, query: string): Chara
   return find(index, index.characters, query, (c) => c.name).filter((c, i, list) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
 }
 
-/** Packs, character ya title ke naam pe */
+/** Packs: character ya title ke naam pe, phir tags pe (quality, type, season) */
 export function searchPacks(index: SearchIndex, query: string, limit = Infinity): Pack[] {
-  return find(index, index.packs, query, packText).slice(0, limit);
+  return find(index, index.packs, query, packName, packText).slice(0, limit);
+}
+
+/** Creator Kit ki saari lists, har ek mein jo mila */
+export function searchKit(index: SearchIndex, query: string): KitItems {
+  const pick = <T extends KitItems[keyof KitItems][number]>(list: T[]) => find(index, list, query, (x) => x.title, kitText);
+  const { music, sfx, voice, pictures, overlays, tutorials } = index.kit;
+  return { music: pick(music), sfx: pick(sfx), voice: pick(voice), pictures: pick(pictures), overlays: pick(overlays), tutorials: pick(tutorials) };
 }
 
 /** Hero search ka dropdown: thode characters, titles, packs ek list mein */

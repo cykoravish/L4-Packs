@@ -940,7 +940,19 @@
     the live database, so a migration always comes first. A real upload with the new forms is not tested on live yet. Still to do:
     Admin → Sources → Cast & crew → "Fill missing details", bulk upload switched on for creators who need it, topics + levels on the 22 tutorials.
     Details: Batch 1 in the plan.
-  - Two tight limits, check both in every batch: Worker size (2983 of 3072 KiB on the free plan) and Worker start (~480 ms locally,
+  - **Batch 2 (new look, navigation, homepage) is built, NOT deployed (29 Dec, no migration).** Centred pill header, phone bottom nav
+    (`site/bottom-nav.tsx`, height in `--bottom-nav`; every fixed bottom bar must sit on it), particles + cursor (`site/effects.tsx`),
+    Performance Mode (`html[data-perf]`, `useMotion()`), home = titles only, no characters (`site/home.tsx`), admin "spotlight" removed.
+    Home page file is now `(site)/(home)/page.tsx`.
+  - **Batch 3 (title page, pack page, people, quick edit, gateway) and Batch 4 (Creator Kit, lists, search, requests, creators) are built,
+    NOT deployed (29 Dec, no migration).** Details and open points: the plan.
+    - Quick edit on public pages: `lib/quick-edit.ts` + `db/queries/quick-edit.ts` + `/api/quick-edit`; the page stays static, buttons load in the browser.
+    - People: `/people/[slug]`. SFX folders: `/sfx/<folder>`. Search index also has the Creator Kit (`searchKit`).
+    - List filters live in the URL: `useUrlState`. Tab rows on phones: `<CenterActive>`. Shared cards: `library-card`, `audio-card`, `pack-filters`.
+    - `scripts/patch-worker.mjs` `shareChunks()` removes duplicate code from the Worker (3358 → about 2600 KiB).
+  - Local QA with real packs: `bash .wrangler/qa/dev.sh` (port 3100, `dev.sh stop` ends it;
+    a copy of the live DB, private). Never point the dev server at the live DB: pages write views.
+  - Two tight limits, check both in every batch: Worker size (2598 of 3072 KiB on the free plan after Batch 4) and Worker start (~480 ms locally,
     `npx wrangler check startup`). **Never turn `minify` on:** ~670 ms, and Cloudflare refused the deploy with 10021 (29 Dec).
   - Don't run a local build together with `wrangler d1 --local` or browser tests: the build fails or everything hangs (8 GB laptop).
   - 1102 after the last fix (27 Dec 05:00 UTC to 28 Dec): 3 of 977 requests, no page errors, but hardly any admin use in that time.

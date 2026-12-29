@@ -1,4 +1,4 @@
-/** Creator kit uploads ke rules, browser aur server dono ke liye. Asli rok: db/queries/kit.ts */
+/** Creator Kit uploads ke rules, browser aur server dono ke liye. Asli rok: db/queries/kit.ts */
 
 import type { PackStatus } from "./pack-rules";
 
@@ -63,6 +63,16 @@ export function trackFromFile(name: string, order: TrackOrder): { title: string;
   const artist = (order === "title-first" ? parts.pop() : parts.shift())!;
   return { title: parts.join(" - ").trim().slice(0, 120), artist: artist.trim().slice(0, 80) };
 }
+
+const versions: [string, RegExp][] = [
+  ["Sped up", /\b(sped|speed)[\s-]?up\b|\bnightcore\b/i],
+  ["Slowed", /\bslowed\b|\breverb\b/i],
+  ["Instrumental", /\binstrumental\b/i],
+  ["Acapella", /\ba\s?cappella\b|\bacapella\b/i],
+  ["Remix", /\bremix\b/i],
+];
+/** Gaane ka version naam se ("Metamorphosis (slowed + reverb)" → "Slowed"), kuch na likha ho toh "" = original */
+export const versionOf = (title: string) => versions.find(([, re]) => re.test(title))?.[0] ?? "";
 
 /** Kisi bhi shakal ka YouTube link → video id */
 export function youtubeId(link: string): string | null {

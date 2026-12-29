@@ -8,4 +8,4 @@ export const operator = { name: "Abhishek Kumar", brand: "L4XYVS", country: "Ind
 
 
 /** Policy pages ki "Last updated" date */
-export const policiesUpdated = "25 Dec 2026";
+export const policiesUpdated = "29 Dec 2026";

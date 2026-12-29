@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { pageMeta } from "@/lib/seo";
-import { kitPages } from "@/lib/kit-pages";
-import { getKit } from "@/db/queries/site";
+import { SfxHome } from "@/components/site/audio-kit";
 import { KitHeader } from "@/components/site/kit";
-import { SfxBrowser } from "@/components/site/audio-kit";
+import { getKit } from "@/db/queries/site";
+import { kitPages, sfxFolders } from "@/lib/kit-pages";
+import { pageMeta } from "@/lib/seo";
 
 const resource = kitPages.find((k) => k.id === "sfx")!;
 
@@ -13,12 +13,13 @@ export const metadata: Metadata = pageMeta({
   path: "/sfx",
 });
 
-// ISR: admin change pe "catalog" tag turant naya karta hai
+// ISR: admin change pe "catalog" tag naya karta hai
 export const revalidate = 21600;
 
-// Creator kit → SFX (naya design, 12 Dec): folder chips, sounds folder-wise groups mein
+// Creator Kit → SFX (client §09, 27 Dec): rangeen folders, har folder ka apna page (/sfx/<folder>)
 export default async function Page() {
   const kit = await getKit();
+  const folders = sfxFolders(kit);
   return (
     <div className="pt-14">
       <KitHeader
@@ -26,12 +27,12 @@ export default async function Page() {
         title="Sound effects"
         text={resource.description}
         stats={[
-          { value: kit.sfx.length, label: kit.sfx.length === 1 ? "sound" : "sounds" },
-          { value: new Set(kit.sfx.map((s) => s.group)).size, label: new Set(kit.sfx.map((s) => s.group)).size === 1 ? "folder" : "folders" },
+          { value: kit.sfx.length, label: "sounds" },
+          { value: folders.filter((f) => f.count).length, label: "folders" },
         ]}
       />
-      <div className="shell mt-10">
-        <SfxBrowser items={kit.sfx} groups={kit.groups.sfx} />
+      <div className="shell mt-8">
+        <SfxHome items={kit.sfx} folders={folders} />
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ desktop and phone. "Now" = what the code / live data showed on 28 Dec.
 
 ## Limits to watch
 
-- **Worker size: 2983 KiB gzip of 3072 (free plan)** after Batch 1, minify off (it slows the Worker start, see below). Paid plan = 10 MB. Run
+- **Worker size: 2598 KiB gzip of 3072 (free plan)** after Batch 4 (2983 after Batch 1), minify off (it slows the Worker start, see below). Paid plan = 10 MB. Run
   `node scripts/deploy.mjs --check` in every batch, delete replaced components in the same batch.
 - Pages must stay cheap to render (10 ms CPU): cached catalog only, no per-visitor rendering on public pages.
 - The client is about to upload everything fresh. Upload rules, Intros, statuses and cast data come before the visual work, so
@@ -67,44 +67,65 @@ What to know:
 
 ## Batch 2: design system, navigation, home
 
-- [ ] §02 Dark + lime, no gradient background; cursor particles; own cursor animation; animated headings, buttons, cards
-- [ ] §25 Performance Mode toggle (footer + settings), kept across pages and reloads; reduced motion; lighter on touch
-- [ ] §03 Desktop: centred compact pill: logo, Premium, Home, Creator Kit, Audios, Tools (Coming Soon), Browse, search, account;
+- [x] §02 Dark + lime, no gradient background; cursor particles; own cursor animation; animated headings, buttons, cards
+- [x] §25 Performance Mode toggle (footer + settings), kept across pages and reloads; reduced motion; lighter on touch
+- [x] §03 Desktop: centred compact pill: logo, Premium, Home, Creator Kit, Audios, Tools (Coming Soon), Browse, search, account;
       "Approved layout" also lists Requests
-- [ ] §03 / §21 Phone: bottom navigation Home | Browse | Search | Creator Kit | Account / More, safe area, keyboard; replaces the menu.
+- [x] §03 / §21 Phone: bottom navigation Home | Browse | Search | Creator Kit | Account / More, safe area, keyboard; replaces the menu.
       Must not collide with the audio dock, clip bar, pack dock
-- [ ] §03 Footer: visual category shortcuts, Creator Kit grid, big interactive L4PACKS.COM, Performance Mode
-- [ ] §01 / §24 Home order: compact hero + one search → library carousel (categories + kit, arrows, swipe) → ranked Trending Titles
+- [x] §03 Footer: visual category shortcuts, Creator Kit grid, big interactive L4PACKS.COM, Performance Mode
+- [x] §01 / §24 Home order: compact hero + one search → library carousel (categories + kit, arrows, swipe) → ranked Trending Titles
       (Top 10 with enough data) → audios → New This Week (titles) → tutorials → SFX folders → category rows → Browse Resources
-- [ ] §01 / §29 No characters on the homepage (Trending Characters, character wall, spotlight). Admin → Homepage "spotlight" changes too
-- [ ] §04 Smaller, equal title cards, 2:3, keep the animation, status on hover (visible on touch)
-- [ ] §19 Skeletons match the layout; entrance effects never hide loaded content
+- [x] §01 / §29 No characters on the homepage (Trending Characters, character wall, spotlight). Admin → Homepage "spotlight" changes too
+- [x] §04 Smaller, equal title cards, 2:3, keep the animation, status on hover (visible on touch)
+- [x] §19 Skeletons match the layout; entrance effects never hide loaded content
+
+Built 29 Dec (no migration). Notes:
+- Effects: `site/effects.tsx` (one canvas + crop-frame cursor + `.live-head` headings), `wave-text.tsx`, `perf-mode.tsx`. All off with Performance
+  Mode or reduced motion; particles stand still on touch and stop on slow computers.
+- Bars at the bottom sit on `--bottom-nav` (docks, clip bar, audio player). A new fixed bottom bar must use it too.
+- Rows with few titles share one line on the homepage; kits without files come after the filled ones.
+- Not tested: a real iPhone / Android, and a computer with a slow GPU.
 
 ## Batch 3: title page, pack page, people, gateway
 
-- [ ] Title page: visible backdrop, compact poster + title, one line of facts, short overview + "More info", cast / director chips +
+- [x] Title page: visible backdrop, compact poster + title, one line of facts, short overview + "More info", cast / director chips +
       strip + "View all", tabs All / ScenePacks / Clip Packs / Intros with counts, related titles last
-- [ ] §05 / §29 Square character portraits in the selector and group headings, with name, count, selected state
-- [ ] §05 Larger pack cards, better sort + filters, season; phone filter sheet with Apply / Clear; fix the clipped metadata (§29)
-- [ ] §06 Quick edit (status, title, description, pack, title details) in dialogs on the page; server checks permission + category +
+- [x] §05 / §29 Square character portraits in the selector and group headings, with name, count, selected state
+- [x] §05 Larger pack cards, better sort + filters, season; phone filter sheet with Apply / Clear; fix the clipped metadata (§29)
+- [x] §06 Quick edit (status, title, description, pack, title details) in dialogs on the page; server checks permission + category +
       approval. The page is static: load the edit buttons in the browser
-- [ ] Pack page per type: ScenePack preview first; separate clips = grid + sticky panel, phone one sticky bar above the bottom nav;
+- [x] Pack page per type: ScenePack preview first; separate clips = grid + sticky panel, phone one sticky bar above the bottom nav;
       combined + Intro without clip controls
-- [ ] People pages: actor / voice actor / director → titles + packs; roles kept apart; no empty or duplicate pages
-- [ ] §13 Gateway: sponsor on top, pack details below. Logic unchanged
+- [x] People pages: actor / voice actor / director → titles + packs; roles kept apart; no empty or duplicate pages
+- [x] §13 Gateway: sponsor on top, pack details below. Logic unchanged
+
+Built 29 Dec (no migration). Notes:
+- Quick edit: `lib/quick-edit.ts` (rules), `db/queries/quick-edit.ts`, `/api/quick-edit`, `site/quick-edit-*.tsx`. The page stays static, the buttons load
+  in the browser; the server checks everything again.
+- People: `/people/[slug]`, in the sitemap only when the person has published packs.
+- No pack has a preview video and the upload form has no field for one: the preview shows the thumbnail. Open question for Ravish.
 
 ## Batch 4: Creator Kit and lists
 
-- [ ] Hub: heading → 6 category cards → recent / trending highlights with "View all"
-- [ ] §08 Music: cover cards, search song / artist / creator, style chips, version, tags; 2 columns wide, 1 on phones; trending
-- [ ] Voice lines: same cards, title + character filter, language + source tag optional
-- [ ] §09 SFX: square colourful folders with counts → folder page, breadcrumb
-- [ ] Pictures: type, size and format visible on touch; Overlays gallery with type / format / transparency filter
-- [ ] Tutorials: software + difficulty + topic
-- [ ] §19 Search page: tabs All, ScenePacks, Clip Packs, Intros, Music, SFX, Pictures, Overlays…; title posters first; tags
-- [ ] Category pages, All packs, Fresh, Trending: same filters and facts
-- [ ] Requests: Most Requested This Month (real votes); test request #4 removed. Creators: labels, resource tabs
-- [ ] Premium, Support, About, Contact, policies: compact pass
+- [x] Hub: heading → 6 category cards → recent / trending highlights with "View all"
+- [x] §08 Music: cover cards, search song / artist / creator, style chips, version, tags; 2 columns wide, 1 on phones; trending
+- [x] Voice lines: same cards, title + character filter, language + source tag optional
+- [x] §09 SFX: square colourful folders with counts → folder page, breadcrumb
+- [x] Pictures: type, size and format visible on touch; Overlays gallery with type / format / transparency filter
+- [x] Tutorials: software + difficulty + topic
+- [x] §19 Search page: tabs All, ScenePacks, Clip Packs, Intros, Music, SFX, Pictures, Overlays…; title posters first; tags
+- [x] Category pages, All packs, Fresh, Trending: same filters and facts
+- [x] Requests: Most Requested This Month (real votes). Creators: labels, resource tabs
+- [ ] Test request #4 on live: delete it in Admin → Requests (Ravish / client)
+- [x] Premium, Support, About, Contact, policies: compact pass
+
+Built 29 Dec (no migration). Notes:
+- Search covers the Creator Kit too (`searchKit`, sent by `/api/search-index`). List filters live in the URL (`useUrlState`).
+- SFX folders are pages: `/sfx/<folder>`; the old `/sfx?folder=x` redirects.
+- "Most requested this month" shows only with 3 or more requests that have 2+ votes this month.
+- /trending keeps its characters, but they come last (titles → packs → characters).
+- Left out: language and mood tags for audio (optional in his text, there is no data for them).
 
 ## Batch 5: YouTube Clipper (§30)
 
@@ -115,11 +136,16 @@ What to know:
 
 ## Batch 6: QA (§21, §22, §28, §23)
 
-- [ ] 320, 360, 390, 430, 768, 1024, 1440; landscape; reduced motion; keyboard; slow network; real iOS + Android (Ravish / client)
-- [ ] Full path: search → title → character → clips → login → gateway → download; quota, Premium and owner bypass
-- [ ] §31 tests: 59 / 60 s, 9 / 10 clips, combined count, short SFX, mixed bulk, account without bulk permission
+- [x] 320, 360, 390, 430, 768, 1024, 1440; landscape; reduced motion; keyboard; slow network (29 Dec, Chrome)
+- [ ] Real iPhone (Safari), real Android, Firefox (Ravish / client)
+- [x] Full path: search → title → pack → clips → login → gateway → download; quota, Premium and owner bypass (local copy, 390 + 1280)
+- [x] §31 tests: 59 / 60 s, 9 / 10 clips, combined count, short SFX, mixed bulk, account without bulk permission (Batch 1 + 29 Dec)
 - [ ] Test data: backup, list for the client, delete only after his OK, reset test analytics
-- [ ] Policies match the real behaviour (approval rules, analytics, Premium)
+- [x] Policies match the real behaviour: Terms (trusted creators publish directly), Privacy (scrambled IP for downloads, Discord bot data)
+
+29 Dec notes: scripts `.wrangler/qa/matrix.cjs` (every page at every width), `kbd.cjs`, `path6.cjs`, `dl6-test.cjs`. Reduced motion and
+Performance Mode leave an empty, still canvas on the page, that is fine. On a slow phone network (1.6 Mbit) the homepage's biggest image shows after
+about 4.7 s in the dev server, layout shift 0.001.
 
 ## Must not change
 

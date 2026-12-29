@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMeta({
 // ISR: admin change pe "catalog" tag turant naya karta hai
 export const revalidate = 21600;
 
-// Creator kit → Tutorials (naya, client 5 Dec): admin YouTube links daalta hai, yahan cards + popup player
+// Creator Kit → Tutorials (naya, client 5 Dec): admin YouTube links daalta hai, yahan cards + popup player
 export default async function Page() {
   const kit = await getKit();
   return (
@@ -28,10 +28,9 @@ export default async function Page() {
         stats={[
           { value: kit.tutorials.length, label: kit.tutorials.length === 1 ? "tutorial" : "tutorials" },
           { value: new Set(kit.tutorials.map((t) => t.app)).size, label: "apps" },
-          { value: "Beginner → Advanced", label: "" },
         ]}
       />
-      <div className="shell mt-10">
+      <div className="shell mt-8">
         <TutorialGrid tutorials={kit.tutorials} topics={kit.groups.topic} />
       </div>
     </div>

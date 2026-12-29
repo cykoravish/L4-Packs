@@ -5,9 +5,9 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { FreshTimeline } from "@/components/site/fresh-timeline";
 import { PageHeader } from "@/components/site/page-header";
 import { getCatalog } from "@/db/queries/site";
-import { catalogIndex } from "@/lib/catalog";
+import { catalogIndex, newestTitles } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
-import { cn, hoursSince } from "@/lib/utils";
+import { cn, countOf, hoursSince } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
   title: "Fresh drops",
@@ -21,14 +21,14 @@ export const revalidate = 21600;
 
 export default async function NewPage() {
   const catalog = await getCatalog();
-  const { getCategory, findSource } = catalogIndex(catalog);
+  const { getCategory } = catalogIndex(catalog);
   // Timeline sirf pichle 30 din dikhati hai, toh utne hi packs page ke saath jaate hain
   const packs = catalog.packs.map((p) => ({ ...p, hours: hoursSince(p.published) })).filter((p) => p.hours < 24 * 30);
   const today = packs.filter((p) => p.hours < 24).length;
   const week = packs.filter((p) => p.hours < 24 * 7).length;
-  // Is hafte jin titles mein naye packs aaye (sabse naya pehle)
-  const newThisWeek = [...new Set(packs.filter((p) => p.hours < 24 * 7).map((p) => p.sourceSlug))].map((slug) => findSource(slug)!);
-  const titles = newThisWeek.slice(0, 4);
+  // Naye titles (purane title mein naya pack aana "naya title" nahi)
+  const newest = newestTitles(catalog, Infinity);
+  const titles = newest.titles.slice(0, 3).map((t) => t.source);
 
   return (
     // pt-14: fixed header ki jagah
@@ -41,17 +41,17 @@ export default async function NewPage() {
             Fresh <span className="text-accent-300">drops</span>
           </>
         }
-        text="Every new pack, day by day, straight from the cutting room. New ones land every day, so check back often."
+        text="Every new pack from the last 30 days, newest first."
         stats={[
           { value: today, label: "today" },
           { value: week, label: "this week" },
-          { value: newThisWeek.length, label: "new titles" },
+          ...(newest.fresh ? [{ value: newest.titles.length, label: "new titles" }] : []),
         ]}
         aside={
           titles.length > 0 && (
-          <aside aria-label="New titles this week" className="rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-1.5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur-xl">
-            <p className="flex items-center justify-between px-2.5 pt-2 pb-2.5 font-mono text-[10.5px] tracking-[0.14em] text-white/45 uppercase">
-              New titles this week <Sparkles className="size-3.5 text-accent-300" />
+          <aside aria-label={newest.fresh ? "New titles this week" : "Newest titles"} className="rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-1.5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur-xl">
+            <p className="flex items-center justify-between px-2.5 pt-2 pb-2.5 text-[13px] font-semibold text-white/80">
+              {newest.fresh ? "New titles this week" : "Newest titles"} <Sparkles className="size-3.5 text-accent-300" />
             </p>
             <ul>
               {titles.map((s) => {
@@ -65,10 +65,9 @@ export default async function NewPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-white/90 group-hover:text-white">{s.title}</span>
                         <span className="block truncate text-[11.5px] text-white/45">
-                          {category.label} · {s.packs} packs
+                          {category.label} · {countOf(s.packs, "pack")}
                         </span>
                       </span>
-                      <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[10px] text-accent-300">NEW</span>
                     </Link>
                   </li>
                 );
@@ -79,7 +78,7 @@ export default async function NewPage() {
         }
       />
 
-      <div className="mt-10">
+      <div className="mt-8">
         <FreshTimeline packs={packs} />
       </div>
     </div>

@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { characterSlug, FALLBACK_POSTER, L4_TEAM, type Catalog, type Creator, type Category, type CategoryId, type CharacterEntry, type Pack, type SiteNav, type Source } from "@/lib/catalog";
+import { characterSlug, FALLBACK_POSTER, L4_TEAM, type Catalog, type Creator, type Credit, type Person, type Category, type CategoryId, type CharacterEntry, type Pack, type SiteNav, type Source } from "@/lib/catalog";
 import { withCounts, type KitAudio, type KitData, type KitTutorial } from "@/lib/kit-pages";
-import { youtubeId, type GroupKind, type KitKind } from "@/lib/kit-rules";
+import { versionOf, youtubeId, type GroupKind, type KitKind } from "@/lib/kit-rules";
 import { AUDIO_PATH, PICTURE_PATH } from "@/lib/upload-rules";
 import type { Clip } from "@/lib/clips";
 import { autoTitle } from "@/lib/pack-meta";
@@ -21,7 +21,7 @@ import { parseDbTime } from "../types";
  * Tags aur umar: lib/site-cache.ts.
  */
 type CategoryRow = { id: CategoryId; slug: string; label: string; plural: string; description: string; groupLabel: string; people: number; ambient: number };
-type SourceRow = { id: number; slug: string; title: string; category: CategoryId; year: number | null; description: string; poster: string | null; backdrop: string | null; status: Source["status"] | null };
+type SourceRow = { genres: string; id: number; slug: string; title: string; category: CategoryId; year: number | null; description: string; poster: string | null; backdrop: string | null; status: Source["status"] | null };
 type CharacterRow = { id: number; sourceId: number; name: string; image: string | null; sort: number };
 type PackRow = {
   id: number;
@@ -75,7 +75,7 @@ const loadRaw = cache(
           `SELECT id, slug, label, plural, description, group_label AS groupLabel, people, ambient FROM categories ORDER BY sort_order, id`,
         ),
         db.prepare(
-          `SELECT id, slug, title, category_id AS category, year, description, poster_url AS poster, backdrop_url AS backdrop, stage AS status
+          `SELECT id, slug, title, category_id AS category, year, description, poster_url AS poster, backdrop_url AS backdrop, stage AS status, genres
            FROM sources WHERE published = 1 ORDER BY title COLLATE NOCASE`,
         ),
         db.prepare(
@@ -121,7 +121,7 @@ const loadRaw = cache(
         uploaders: uploaders.results as UploaderRow[],
       };
     },
-    ["site-catalog-v2"],
+    ["site-catalog-v3"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
@@ -135,13 +135,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
   const now = Date.now();
   const sourceById = new Map(raw.sources.map((s) => [s.id, s]));
   const characterById = new Map(raw.characters.map((c) => [c.id, c]));
-  const uploaderById = new Map(raw.uploaders.map((u) => [u.id, u]));
-  const creatorSlugFor = (r: PackRow, credit: string) => {
-    const u = r.uploaderId ? uploaderById.get(r.uploaderId) : undefined;
-    // Owner ka upload: "L4 Team" credit = team profile; kisi aur ka naam likha ho toh link nahi
-    if (!u || u.role === "owner") return credit === L4_TEAM.name ? L4_TEAM.slug : null;
-    return uploaderSlug(u);
-  };
+  const slugFor = creatorSlugs(raw.uploaders);
 
   const packs: Pack[] = [];
   for (const r of raw.packs) {
@@ -178,17 +172,18 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       fps: r.fps ?? 0,
       credit: r.credit || r.uploader || L4_TEAM.name,
       creatorId: r.uploaderId,
-      creatorSlug: creatorSlugFor(r, r.credit || r.uploader || L4_TEAM.name),
+      creatorSlug: slugFor(r.uploaderId, r.credit || r.uploader || L4_TEAM.name),
       host: r.host,
       description: r.description,
     });
   }
 
   // Title ke totals + kin characters ke packs hain
-  const perSource = new Map<number, { packs: number; downloads: number; week: number; prev: number; names: Set<string> }>();
+  const perSource = new Map<number, { packs: number; downloads: number; week: number; prev: number; names: Set<string>; types: Set<Pack["type"]> }>();
   for (const r of raw.packs) {
-    const t = perSource.get(r.sourceId) ?? { packs: 0, downloads: 0, week: 0, prev: 0, names: new Set<string>() };
+    const t = perSource.get(r.sourceId) ?? { packs: 0, downloads: 0, week: 0, prev: 0, names: new Set<string>(), types: new Set<Pack["type"]>() };
     t.packs += 1;
+    t.types.add(r.type);
     t.downloads += r.downloads;
     t.week += r.week;
     t.prev += r.prev;
@@ -207,9 +202,11 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       poster,
       backdrop: s.backdrop ?? poster,
       description: s.description,
+      genres: JSON.parse(s.genres) as string[],
       // Admin ke kram mein (characters query sort_order se aati hai)
       characters: t ? raw.characters.filter((c) => c.sourceId === s.id && t.names.has(c.name)).map((c) => c.name) : [],
       packs: t?.packs ?? 0,
+      types: t ? [...t.types] : [],
       downloads: t?.downloads ?? 0,
       week: t?.week ?? 0,
       prevWeek: t?.prev ?? 0,
@@ -247,6 +244,17 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
 
 /** "ravi-cuts-nv9t2h": naam (padhne ko) + id ka tukda (naam same ho ya badle, phir bhi alag / mil jaaye) */
 export const uploaderSlug = (u: { id: string; name: string }) => `${characterSlug(u.name) || "creator"}-${u.id.slice(0, 6).toLowerCase()}`;
+
+/** Pack / kit file ka credit kis creator profile pe jaata hai (null = link nahi) */
+function creatorSlugs(uploaders: UploaderRow[]) {
+  const byId = new Map(uploaders.map((u) => [u.id, u]));
+  return (uploaderId: string | null, credit: string) => {
+    const u = uploaderId ? byId.get(uploaderId) : undefined;
+    // Owner ka upload: "L4 Team" credit = team profile; kisi aur ka naam likha ho toh link nahi
+    if (!u || u.role === "owner") return credit === L4_TEAM.name ? L4_TEAM.slug : null;
+    return uploaderSlug(u);
+  };
+}
 
 const hueOf = (id: string) => {
   let h = 2166136261;
@@ -316,30 +324,73 @@ function characterEntries(raw: Raw, packs: Pack[], characterById: Map<number, Ch
     .map(({ prev, ...e }, i) => ({ ...e, move: prev > 0 && e.week > 0 ? prevRank.get(e.key)! - i : 0 }));
 }
 
-export type HomeFeatured = { spotlight: string[]; library: string[] };
+/** Site pe dikhne wala title: khud published, aur kam se kam ek published pack */
+const LISTED = "s.published = 1 AND EXISTS (SELECT 1 FROM packs k WHERE k.source_id = s.id AND k.status = 'published' AND k.deleted_at IS NULL)";
 
-/** Admin ki homepage picks (character keys "slug:characterSlug" + title slugs). Khaali = sabse zyada downloads. */
-export const getHomeFeatured = cache(
+/** Ek title ke log: admin ke kram mein */
+export const getCredits = cache(
   unstable_cache(
-    async (): Promise<HomeFeatured> => {
+    async (slug: string): Promise<Credit[]> => {
+      const { results } = await (await getDb())
+        .prepare(
+          `SELECT p.slug, p.name, p.image_url AS image, x.role, x.character
+           FROM sources s JOIN source_people x ON x.source_id = s.id JOIN people p ON p.id = x.person_id WHERE s.slug = ?1 ORDER BY x.sort_order`,
+        )
+        .bind(slug)
+        .all<Credit>();
+      return results;
+    },
+    ["site-credits-v1"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
+);
+
+/** Ek insaan / studio. Koi title site pe nahi = null (khaali page nahi, client §Cast) */
+export const getPerson = cache(
+  unstable_cache(
+    async (slug: string): Promise<Person | null> => {
+      const { results } = await (await getDb())
+        .prepare(
+          `SELECT p.name, p.kind, p.image_url AS image, s.slug AS source, x.role, x.character
+           FROM people p JOIN source_people x ON x.person_id = p.id JOIN sources s ON s.id = x.source_id
+           WHERE p.slug = ?1 AND ${LISTED} ORDER BY s.year DESC, s.title COLLATE NOCASE`,
+        )
+        .bind(slug)
+        .all<{ name: string; kind: string; image: string | null; source: string; role: Credit["role"]; character: string }>();
+      if (!results.length) return null;
+      const { name, kind, image } = results[0];
+      return { slug, name, studio: kind === "studio", image, credits: results.map(({ source, role, character }) => ({ source, role, character })) };
+    },
+    ["site-person-v1"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
+);
+
+/** Jinka page hai (sitemap, deploy ka build): sabse zyada titles wale pehle */
+export const listPersonSlugs = cache(
+  unstable_cache(
+    async (): Promise<string[]> => {
+      const { results } = await (await getDb())
+        .prepare(`SELECT p.slug FROM people p JOIN source_people x ON x.person_id = p.id JOIN sources s ON s.id = x.source_id WHERE ${LISTED} GROUP BY p.id ORDER BY count(DISTINCT s.id) DESC, p.id LIMIT 5000`)
+        .all<{ slug: string }>();
+      return results.map((r) => r.slug);
+    },
+    ["site-people-v1"],
+    { tags: SITE_TAGS, revalidate: SITE_TTL },
+  ),
+);
+
+/** Admin ki homepage picks (title slugs, order mein): apni category ki row mein sabse pehle. Khaali = sabse zyada downloads. */
+export const getHomeTitles = cache(
+  unstable_cache(
+    async (): Promise<string[]> => {
       const db = await getDb();
       const { results } = await db
-        .prepare(
-          `SELECT f.slot, coalesce(cs.slug || ':' || c.name, s.slug) AS ref FROM featured f
-           LEFT JOIN characters c ON c.id = f.character_id LEFT JOIN sources cs ON cs.id = c.source_id
-           LEFT JOIN sources s ON s.id = f.source_id
-           ORDER BY f.slot, f.sort_order, f.id`,
-        )
-        .all<{ slot: "spotlight" | "library"; ref: string }>();
-      return {
-        spotlight: results.filter((r) => r.slot === "spotlight").map((r) => {
-          const i = r.ref.indexOf(":");
-          return `${r.ref.slice(0, i)}:${characterSlug(r.ref.slice(i + 1))}`;
-        }),
-        library: results.filter((r) => r.slot === "library").map((r) => r.ref),
-      };
+        .prepare(`SELECT s.slug FROM featured f JOIN sources s ON s.id = f.source_id WHERE f.slot = 'library' ORDER BY f.sort_order, f.id`)
+        .all<{ slug: string }>();
+      return results.map((r) => r.slug);
     },
-    ["site-featured-v1"],
+    ["site-home-titles-v1"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
@@ -374,7 +425,7 @@ export const getPackClips = cache(
   ),
 );
 
-/* ---------------- Creator kit (music, SFX, voice lines, pictures, tutorials) ---------------- */
+/* ---------------- Creator Kit (music, SFX, voice lines, pictures, tutorials) ---------------- */
 
 type KitRow = {
   id: number;
@@ -399,6 +450,7 @@ type KitRow = {
   fileKey: string | null;
   publishedAt: string | null;
   createdAt: string;
+  uploaderId: string | null;
   uploader: string | null;
   downloads: number;
 };
@@ -412,7 +464,7 @@ const loadKit = cache(
           `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.topic_id AS topicId, r.transparent, r.level, r.width, r.height,
                   r.source_id AS sourceId, r.character_id AS characterId, r.duration_seconds AS seconds, r.peaks, r.size_bytes AS size,
                   r.credit, r.image_url AS image, r.host, r.external_url AS url, r.file_key AS fileKey, r.published_at AS publishedAt, r.created_at AS createdAt,
-                  u.name AS uploader, coalesce(d.downloads, 0) AS downloads
+                  r.uploaded_by AS uploaderId, u.name AS uploader, coalesce(d.downloads, 0) AS downloads
            FROM resources r
            LEFT JOIN users u ON u.id = r.uploaded_by
            LEFT JOIN (SELECT resource_id, sum(downloads) AS downloads FROM resource_downloads GROUP BY resource_id) d ON d.resource_id = r.id
@@ -423,7 +475,7 @@ const loadKit = cache(
       ]);
       return { rows: rows.results as KitRow[], groups: groups.results as { kind: GroupKind; id: string; label: string }[] };
     },
-    ["site-kit-v4"],
+    ["site-kit-v5"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
@@ -438,7 +490,7 @@ function parsePeaks(text: string | null) {
   }
 }
 
-/** Creator kit ke 6 pages ka data. Titles / characters catalog se (jo published hain) */
+/** Creator Kit ke 6 pages ka data. Titles / characters catalog se (jo published hain) */
 export const getKit = cache(async (): Promise<KitData> => {
   const [{ rows, groups }, catalog, raw] = await Promise.all([loadKit(), getCatalog(), loadRaw()]);
   const now = Date.now();
@@ -448,6 +500,7 @@ export const getKit = cache(async (): Promise<KitData> => {
   const peopleCats = new Set(catalog.categories.filter((c) => c.people).map((c) => c.id));
   const categoryLabel = new Map(catalog.categories.map((c) => [c.id, c.label]));
   const groupLabel = new Map(groups.map((g) => [`${g.kind}:${g.id}`, g.label]));
+  const slugFor = creatorSlugs(raw.uploaders);
 
   const kit: KitData = {
     music: [],
@@ -470,6 +523,7 @@ export const getKit = cache(async (): Promise<KitData> => {
     const published = parseDbTime(r.publishedAt ?? r.createdAt).getTime();
     const ago = formatAgo(now - published);
     const credit = r.credit || r.uploader || L4_TEAM.name;
+    const creatorSlug = slugFor(r.uploaderId, credit);
     const s = r.sourceId ? sourceById.get(r.sourceId) : undefined;
     // Title abhi site pe nahi (hidden / pending): voice line / title wali picture bhi nahi dikhti. Bina title ki picture dikhti hai
     if ((r.kind === "voice-line" && !s) || (r.kind === "picture" && r.sourceId && !s)) continue;
@@ -485,6 +539,9 @@ export const getKit = cache(async (): Promise<KitData> => {
         seconds: Math.max(0, Math.round(r.seconds ?? 0)),
         size: r.size ? formatSize(r.size) : "—",
         credit,
+        creatorSlug,
+        version: r.kind === "music" ? versionOf(r.title) : "",
+        tone: r.kind === "voice-line" ? 0 : Math.max(0, kit.groups[r.kind].findIndex((g) => g.id === r.groupId)),
         ago,
         published,
         downloads: r.downloads,
@@ -520,6 +577,8 @@ export const getKit = cache(async (): Promise<KitData> => {
         transparent: r.transparent === 1,
         resolution: r.width && r.height ? `${r.width} × ${r.height}` : "",
         size: r.size ? formatSize(r.size) : "—",
+        credit,
+        creatorSlug,
         ago,
         downloads: r.downloads,
       });
@@ -535,6 +594,7 @@ export const getKit = cache(async (): Promise<KitData> => {
         channel: r.artist ?? credit,
         image: r.image,
         videoId: youtubeId(r.url) ?? "",
+        creatorSlug,
         ago,
       });
     }

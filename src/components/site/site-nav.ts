@@ -1,7 +1,8 @@
+import type { Category } from "@/lib/catalog";
 import { Gem, History, Settings, Upload, UserRound } from "lucide-react";
 
 /**
- * Header, mobile menu aur footer ke links ek jagah (12 Dec, client ka navbar + footer round).
+ * Header, phone ki bottom nav aur footer ke links ek jagah (12 Dec, client ka navbar + footer round).
  * Naya page bane toh link yahin jodo, teeno jagah apne aap aa jayega.
  */
 
@@ -17,7 +18,15 @@ export const discoverLinks: NavLink[] = [
   { label: "Creators", href: "/creators", note: "The people cutting the packs" },
 ];
 
-/** L4 ke baare mein (footer + mobile menu) */
+/** Phone ke "More" mein sabse upar */
+export const moreLinks: NavLink[] = [
+  { label: "Your account", href: "/account", note: "Downloads, saved packs, settings" },
+  { label: "L4 Premium", href: "/premium", note: "Unlimited downloads, no wait" },
+  { label: "Request a pack", href: "/request", note: "Vote or add to the queue" },
+  { label: "Audios", href: "/music", note: "Music and voice lines" },
+];
+
+/** L4 ke baare mein (footer + phone ka More) */
 export const companyLinks: NavLink[] = [
   { label: "L4 Premium", href: "/premium" },
   { label: "Support us", href: "/support" },
@@ -33,6 +42,12 @@ export const legalLinks: NavLink[] = [
   { label: "Digital delivery", href: "/delivery" },
   { label: "DMCA", href: "/dmca" },
 ];
+
+const browsePaths = ["/trending", "/new", "/packs", "/creators", "/source/", "/pack/"];
+/** Kaunsa menu item jale: header aur phone ki bottom nav dono yahi use karte hain */
+export const inBrowse = (path: string, categories: Pick<Category, "href">[]) => categories.some((c) => path === c.href) || browsePaths.some((p) => path.startsWith(p));
+export const inAudios = (path: string) => path === "/music" || path === "/voice-lines";
+export const inKit = (path: string) => ["/resources", "/pictures", "/overlays", "/tutorials"].includes(path) || path.startsWith("/sfx");
 
 /** User menu: account pages (step 5 mein bante hain) */
 export const accountLinks: (NavLink & { key: "profile" | "downloads" | "uploads" | "subscription" | "settings" })[] = [

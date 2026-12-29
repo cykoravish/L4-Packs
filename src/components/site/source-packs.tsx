@@ -1,137 +1,150 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
-import { Download, Play, Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Download, Expand, Heart, LayoutGrid, SlidersHorizontal, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { packTypes, type Pack, type PackType } from "@/lib/catalog";
+import { authClient } from "@/lib/auth-client";
+import { packTypes, typeLabel, type Pack, type PackType } from "@/lib/catalog";
 import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
 import { filterText } from "@/lib/text-match";
-import { cn, formatCount, formatGb, countOf } from "@/lib/utils";
-import { PreviewDialog } from "./preview-dialog";
-import { ToolbarSelect } from "./toolbar";
-import { oneOf, useUrlState } from "./use-url-state";
-import { Avatar, cropFor, rowTitle, type CharacterHead, type ListPack } from "./pack-bits";
+import { cn, countOf, dots, formatGb } from "@/lib/utils";
 import { CreditLink } from "./creator-bits";
+import { toggleSaved, useSavedIds } from "./downloads-client";
+import { Portrait, rowTitle, type CharacterHead, type ListPack } from "./pack-bits";
+import { PreviewDialog } from "./preview-dialog";
+import { QuickEditPack } from "./quick-edit-button";
+import { ToolbarSearch, ToolbarSelect } from "./toolbar";
+import { oneOf, useUrlState } from "./use-url-state";
 
 export type { CharacterHead, ListPack } from "./pack-bits";
 
-type Sort = "newest" | "downloads" | "season";
-const sortLabels: [Sort, string][] = [
+const sortLabels = [
   ["newest", "Newest"],
   ["downloads", "Most downloaded"],
   ["season", "By season"],
-];
-const typeLabels: ["all" | PackType, string][] = [["all", "All"], ...packTypes];
-const defaults = { q: "", type: "all", season: "all", character: "all", sort: "newest" };
+  ["longest", "Longest"],
+  ["largest", "Largest file"],
+] as [string, string][];
+const defaults = { q: "", type: "all", season: "all", quality: "all", audio: "all", character: "all", sort: "newest" };
+const typeTabs: ["all" | PackType, string][] = [["all", "All"], ...packTypes];
+
+/** Ek character ke itne packs, phir "Show all": 9 characters x 7 packs warna bahut lamba page */
+const FIRST = 6;
 
 /** "S2 EP5" → "S2" (season filter episodes ko saath rakhta hai) */
 const seasonOf = (p: Pack) => p.season?.split(" EP")[0];
+/** "1:02:11" → seconds ("—" = 0) */
+const lengthOf = (p: Pack) => p.duration.split(":").reduce((n, x) => n * 60 + (Number(x) || 0), 0);
+const compare: Record<string, (a: ListPack, b: ListPack) => number> = {
+  newest: (a, b) => a.hours - b.hours,
+  downloads: (a, b) => b.downloads - a.downloads || a.hours - b.hours,
+  season: (a, b) => (a.season ?? "~").localeCompare(b.season ?? "~", undefined, { numeric: true }),
+  longest: (a, b) => lengthOf(b) - lengthOf(a),
+  largest: (a, b) => b.sizeGb - a.sizeGb,
+};
 
 /**
- * Concept C source page ki pack list (client, 8 Dec; refine 10 Dec):
- * - ek patla toolbar (desktop: search + type + season + sort; phone: search + "Filters" sheet)
- * - characters ki avatar chips (filter)
- * - har character ki chhoti heading ke neeche ~56px ki compact rows, units ke saath ("60 fps", "3.8 GB")
- *   taaki column heads ki zaroorat na pade. List ek container hai: jagah ho toh details columns
- *   mein, kam ho toh title ke neeche ek line mein (container query, screen size nahi).
- * - Preview ek popup mein (prev / next ke saath); Download = /download/<id> (sponsor gateway page).
+ * Title page ke packs (client, 27 Dec §05): All / ScenePacks / Clip Packs / Intros tabs ginti ke saath, characters ki
+ * badi chaukor photo se chunna, aur har character ke neeche bade cards. Cards ka grid list ki chaudai dekhta hai (container
+ * query): phone pe thumbnail baayein, badi screen pe 2-3 cards ek line mein. Filters URL mein.
  */
-export function SourcePacks({
-  packs,
-  characters,
-  sourceTitle,
-  groupLabel,
-}: {
-  packs: ListPack[];
-  characters: CharacterHead[];
-  sourceTitle: string;
-  groupLabel: string;
-}) {
-  // Filters URL mein: refresh, Back aur share pe wahi (client, 26 Dec). Character = uska slug
-  const { values, set, active: activeCount, clear: reset } = useUrlState(defaults);
-  const query = values.q;
+export function SourcePacks({ packs, characters, sourceTitle, groupLabel }: { packs: ListPack[]; characters: CharacterHead[]; sourceTitle: string; groupLabel: string }) {
+  const { values, set, active, clear } = useUrlState(defaults);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
+  const { data: session } = authClient.useSession();
+  const saved = useSavedIds(!!session);
 
-  const seasons = [...new Set(packs.map(seasonOf).filter(Boolean) as string[])].sort((a, b) =>
-    a.localeCompare(b, undefined, { numeric: true }),
-  );
-  const type = oneOf(values.type, typeLabels.map(([t]) => t), "all");
-  const season = oneOf(values.season, seasons, "all");
+  const seasons = [...new Set(packs.flatMap((p) => seasonOf(p) ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const qualities = [...new Set(packs.map((p) => p.quality))];
+  const audios = [...new Set(packs.flatMap((p) => p.audio ?? []))];
+  const type = oneOf(values.type, typeTabs.map(([t]) => t), "all");
   const sort = oneOf(values.sort, sortLabels.map(([s]) => s), "newest");
-  const character = characters.find((c) => c.slug === values.character)?.name ?? "all";
-  // Sirf wahi types jinke packs is title mein hain
-  const types = new Set(packs.map((p) => p.type));
-  const setType = (v: "all" | PackType) => set({ type: v });
-  const setSeason = (v: string) => set({ season: v });
-  const setSort = (v: Sort) => set({ sort: v });
-  const setCharacter = (name: string) => set({ character: characters.find((c) => c.name === name)?.slug ?? "all" });
+  const character = characters.find((c) => c.slug === values.character) ?? null;
+  // Sirf wahi filters jinme sach mein chunne ko kuch hai
+  const filters = [
+    { key: "season" as const, label: "Season", options: [["all", "All seasons"], ...seasons.map((s) => [s, s])] as [string, string][] },
+    { key: "quality" as const, label: "Quality", options: [["all", "Any quality"], ...qualities.map((q) => [q, q])] as [string, string][] },
+    { key: "audio" as const, label: "Audio", options: [["all", "Sub and dub"], ...audios.map((a) => [a, a === "dub" ? "Dub" : "Sub"])] as [string, string][] },
+  ]
+    .filter((f) => f.options.length > 2)
+    .map((f) => ({ ...f, value: oneOf(values[f.key], f.options.map(([v]) => v), "all") }));
 
-  const filtered = filterText(packs, query, (p) => `${p.character} ${p.title} ${p.season ?? ""} ${p.description} ${p.quality}`)
-    .filter((p) => (type === "all" || p.type === type) && (season === "all" || seasonOf(p) === season) && (character === "all" || p.character === character))
-    .sort((a, b) =>
-      sort === "downloads"
-        ? b.downloads - a.downloads
-        : sort === "season"
-          ? (a.season ?? "").localeCompare(b.season ?? "", undefined, { numeric: true })
-          : a.hours - b.hours,
-    );
-  const groups = characters
-    .map((c) => ({ ...c, items: filtered.filter((p) => p.character === c.name) }))
-    .filter((g) => g.items.length);
-  // Popup ka prev / next isi order mein chalta hai (jaise list mein dikh raha hai)
+  // Tab ki ginti: baaki saare filters lagne ke baad kitne hain
+  const matches = filterText(packs, values.q, (p) => `${p.character} ${p.title} ${p.season ?? ""} ${p.description} ${p.quality}`)
+    .filter((p) => !character || p.character === character.name)
+    .filter((p) => filters.every((f) => f.value === "all" || (f.key === "season" ? seasonOf(p) : p[f.key]) === f.value));
+  const countFor = (t: "all" | PackType) => (t === "all" ? matches.length : matches.filter((p) => p.type === t).length);
+  const shown = matches.filter((p) => type === "all" || p.type === type).sort(compare[sort]);
+  const groups = characters.map((c) => ({ ...c, items: shown.filter((p) => p.character === c.name) })).filter((g) => g.items.length);
+  // Popup ka prev / next isi order mein (jaise list mein dikh raha hai)
   const ordered = groups.flatMap((g) => g.items);
-  const active = activeCount > 0;
-  const sheetCount = Number(type !== "all") + Number(season !== "all") + Number(sort !== "newest");
-  // Filter badalne pe rows dobara stagger ke saath aati hain (search typing pe nahi)
-  const listKey = `${type}|${season}|${character}|${sort}`;
-
-  const openPreview = (id: string) => {
-    setPreviewId(id);
-    setPreviewOpen(true);
-  };
+  const sheetCount = filters.filter((f) => f.value !== "all").length + Number(sort !== "newest");
 
   const preview = previewId ? (packs.find((p) => p.id === previewId) ?? null) : null;
   const previewIndex = preview ? ordered.findIndex((p) => p.id === preview.id) : -1;
 
+  // Link kisi ek pack ka (#p-1177): woh "Show all" ke andar chhupa ho toh kholo, phir wahan le jao
+  useEffect(() => {
+    const id = /^#p-(\d+)$/.exec(window.location.hash)?.[1];
+    const slug = id && packs.find((p) => p.id === id)?.characterSlug;
+    if (!slug) return;
+    const timer = window.setTimeout(() => {
+      setOpen((o) => new Set(o).add(slug));
+      window.setTimeout(() => document.getElementById(`p-${id}`)?.scrollIntoView({ block: "center" }), 60);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [packs]);
+
   return (
     <div>
-      {/* -------- Toolbar -------- */}
-      <div className="cfs-toolbar @container z-30 -mx-1.5 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1.5 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl md:sticky md:top-[62px]">
-        <div className="flex items-center gap-1.5">
-          <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-white/[0.04] px-3 ring-1 ring-white/[0.06] transition-shadow focus-within:ring-accent-400/50">
-            <Search className="size-[15px] shrink-0 text-white/45" />
-            <span className="sr-only">Search packs</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => set({ q: e.target.value })}
-              placeholder={`Search ${sourceTitle} packs…`}
-              className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-white/35 [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query && (
-              <button type="button" onClick={() => set({ q: "" })} aria-label="Clear search" className="grid size-6 place-items-center rounded-md text-white/50 hover:text-white">
-                <X className="size-3.5" />
-              </button>
-            )}
-          </label>
+      {/* -------- Type tabs -------- */}
+      <div role="tablist" aria-label="Pack type" className="no-scrollbar -mx-(--gutter) flex gap-6 overflow-x-auto border-b border-white/10 px-(--gutter) sm:mx-0 sm:gap-8 sm:px-0">
+        {typeTabs.map(([t, label]) => {
+          const n = countFor(t);
+          const on = type === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              disabled={!n && !on}
+              onClick={() => set({ type: t })}
+              className={cn(
+                "relative flex h-12 shrink-0 items-center gap-2 text-[14.5px] font-semibold whitespace-nowrap transition-colors disabled:text-white/30",
+                on ? "text-white after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent-400" : "text-white/60 enabled:hover:text-white",
+              )}
+            >
+              {label}
+              <span className={cn("font-mono text-[11.5px] font-medium", on ? "text-accent-300" : "text-white/40")}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
 
-          {/* Desktop: sab controls isi line mein */}
-          <Segmented value={type} types={types} onChange={setType} className="hidden @min-[720px]:flex" />
-          {seasons.length > 1 && (
-            <ToolbarSelect
-              label="Season"
-              value={season}
-              onChange={setSeason}
-              options={[["all", "All seasons"], ...seasons.map((s) => [s, s] as [string, string])]}
-              className="hidden @min-[720px]:flex"
-            />
-          )}
-          <ToolbarSelect label="Sort" value={sort} onChange={(v) => setSort(v as Sort)} options={sortLabels} className="hidden @min-[720px]:flex" />
+      {/* -------- Characters: badi chaukor photo -------- */}
+      {characters.length > 1 && (
+        <div role="group" aria-label={groupLabel} className="no-scrollbar -mx-(--gutter) mt-5 flex snap-x scroll-px-(--gutter) items-start gap-3 overflow-x-auto px-(--gutter) py-1 sm:mx-0 sm:scroll-px-1 sm:px-1">
+          <CharacterCard on={!character} onClick={() => set({ character: "all" })} label={`All ${groupLabel.toLowerCase()}`} count={packs.length} />
+          {characters.map((c) => (
+            <CharacterCard key={c.name} on={character === c} onClick={() => set({ character: character === c ? "all" : c.slug })} label={c.name} count={c.count} image={c.image} />
+          ))}
+        </div>
+      )}
 
-          {/* Phone: ek button, baaki filters neeche se sheet mein */}
+      {/* -------- Search, filters, sort -------- */}
+      <div className="@container z-30 mt-5 md:sticky md:top-[64px]">
+        <div className="flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0c0d0e] p-1.5 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)]">
+          <ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder={`Search ${sourceTitle} packs…`} className="max-md:h-11" />
+          {filters.map((f) => (
+            <ToolbarSelect key={f.key} label={f.label} value={f.value} onChange={(v) => set({ [f.key]: v })} options={f.options} className="hidden @min-[640px]:flex" />
+          ))}
+          <ToolbarSelect label="Sort" value={sort} onChange={(v) => set({ sort: v })} options={sortLabels} className="hidden @min-[640px]:flex" />
+          {/* Phone: ek button, filters neeche se sheet mein */}
           <button
             type="button"
             onClick={() => {
@@ -139,87 +152,75 @@ export function SourcePacks({
               sheet.current?.focus();
             }}
             className={cn(
-              "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12.5px] ring-1 transition-colors @min-[720px]:hidden",
-              sheetCount ? "bg-accent-400/12 text-white ring-accent-400/50" : "bg-white/[0.04] text-white/75 ring-white/[0.06]",
+              "inline-flex h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[13px] ring-1 transition-colors @min-[640px]:hidden",
+              sheetCount ? "bg-accent-400/12 text-white ring-accent-400/50" : "bg-white/[0.04] text-white/80 ring-white/[0.06]",
             )}
           >
-            <SlidersHorizontal className="size-3.5" /> Filters
-            {sheetCount > 0 && (
-              <span className="grid size-4 place-items-center rounded-full bg-accent-400 font-mono text-[9.5px] font-bold text-on-accent">{sheetCount}</span>
-            )}
+            <SlidersHorizontal className="size-4" /> Filters
+            {sheetCount > 0 && <span className="grid size-4.5 place-items-center rounded-full bg-accent-400 font-mono text-[10px] font-bold text-on-accent">{sheetCount}</span>}
           </button>
-        </div>
-
-        {/* Character chips: tap = sirf uske packs */}
-        <div className="cfs-chips no-scrollbar mt-1.5 flex gap-1 overflow-x-auto">
-          <CharacterChip on={character === "all"} onClick={() => setCharacter("all")} label={`All ${groupLabel.toLowerCase()}`} count={packs.length} />
-          {characters.map((c) => (
-            <CharacterChip
-              key={c.name}
-              on={character === c.name}
-              onClick={() => setCharacter(character === c.name ? "all" : c.name)}
-              label={c.name}
-              count={c.count}
-              image={c.image}
-            />
-          ))}
         </div>
       </div>
 
-      <p className="mt-3 flex h-5 items-center justify-between px-0.5 font-mono text-[10.5px] text-white/40">
-        <span>
-          {filtered.length} of {packs.length} packs
-        </span>
-        {active && (
-          <button type="button" onClick={reset} className="text-accent-300 hover:text-accent-200">
+      <p className="mt-3 flex min-h-6 items-center justify-between gap-3 px-0.5 text-[12.5px] text-white/50" aria-live="polite">
+        {shown.length === packs.length ? countOf(packs.length, "pack") : `${shown.length} of ${countOf(packs.length, "pack")}`}
+        {active > 0 && (
+          <button type="button" onClick={clear} className="-my-2 min-h-10 text-accent-300 hover:text-accent-200">
             Clear filters
           </button>
         )}
       </p>
 
-      {/* -------- Grouped list -------- */}
-      <div key={listKey} className="cfs-list @container mt-2 space-y-5">
-        {groups.map((g, gi) => {
-          // Stagger poori list mein chalta hai (har group pe 0 se nahi), max ~0.4s
-          const offset = groups.slice(0, gi).reduce((n, x) => n + x.items.length + 1, 0);
+      {/* -------- Groups -------- */}
+      <div className="@container mt-3 space-y-11">
+        {groups.map((g) => {
+          const all = character || open.has(g.slug) || g.items.length <= FIRST + 1;
+          const items = all ? g.items : g.items.slice(0, FIRST);
           return (
-            <section key={g.name} id={`c-${g.slug}`} aria-label={`${g.name} packs`} className="cfs-group scroll-mt-48">
-              <header className="cfs-row-in flex items-center gap-2.5 pb-1.5" style={{ ["--i" as string]: Math.min(offset, 14) }}>
-                <Avatar name={g.name} image={g.image} className="size-8 text-[13px]" />
-                <h2 className="truncate font-display text-[15.5px] leading-none font-bold tracking-[-0.015em] text-white">{g.name}</h2>
-                <span className="shrink-0 font-mono text-[10.5px] text-white/35">
-                  {g.items.length} {g.items.length === 1 ? "pack" : "packs"}
-                </span>
-                <span aria-hidden className="h-px min-w-6 flex-1 bg-gradient-to-r from-white/[0.12] to-transparent" />
+            <section key={g.name} id={`c-${g.slug}`} aria-label={`${g.name} packs`} className="scroll-mt-32">
+              <header className="flex items-center gap-3.5">
+                <Portrait name={g.name} image={g.image} sizes="128px" className="size-14 rounded-2xl text-[20px] sm:size-16" />
+                <div className="min-w-0">
+                  <h2 className="font-display text-[1.25rem] leading-tight font-bold tracking-[-0.02em] text-white sm:text-[1.4rem]">{g.name}</h2>
+                  <p className="mt-0.5 text-[12.5px] text-white/50">{countOf(g.items.length, "pack")}</p>
+                </div>
               </header>
-
-              <ul className="divide-y divide-white/[0.05]">
-                {g.items.map((p, i) => (
-                  <PackRow
+              <ul className="mt-4 grid grid-cols-1 gap-2.5 @lg:grid-cols-2 @lg:gap-4 @4xl:grid-cols-3">
+                {items.map((p) => (
+                  <PackCard
                     key={p.id}
                     p={p}
-                    character={g.name}
-                    order={Math.min(offset + i + 1, 14)}
-                    onPreview={() => openPreview(p.id)}
+                    saved={!!saved?.includes(Number(p.id))}
+                    onSave={() => void toggleSaved(Number(p.id), !!session)}
+                    onPreview={() => {
+                      setPreviewId(p.id);
+                      setPreviewOpen(true);
+                    }}
                   />
                 ))}
               </ul>
+              {!all && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(new Set(open).add(g.slug))}
+                  className="mt-4 inline-flex h-11 items-center gap-2 rounded-full border border-white/12 px-5 text-[13px] font-medium text-white/85 transition-colors hover:border-accent-400/50 hover:text-white"
+                >
+                  Show all {g.items.length} {g.name} packs
+                </button>
+              )}
             </section>
           );
         })}
 
         {groups.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-            <p className="font-display text-[18px] font-bold text-white">No packs match these filters</p>
-            <p className="mt-1.5 text-[13.5px] text-white/50">Try another filter, or request what you need.</p>
-            <div className="mt-5 flex justify-center gap-2">
-              <button type="button" onClick={reset} className="inline-flex h-10 items-center rounded-xl border border-white/12 px-5 text-[13px] text-white/85 hover:border-white/25">
+          <div className="rounded-3xl border border-dashed border-white/12 px-6 py-14 text-center">
+            <p className="font-display text-[20px] font-bold text-white">No packs match these filters</p>
+            <p className="mt-1.5 text-[13.5px] text-white/55">Try another filter, or request what you need.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={clear} className="inline-flex h-11 items-center rounded-xl border border-white/12 px-5 text-[13px] text-white/85 hover:border-white/25">
                 Clear filters
               </button>
-              <Link
-                href={`/request?q=${encodeURIComponent(query || sourceTitle)}`}
-                className="inline-flex h-10 items-center rounded-xl bg-accent-400 px-5 text-[13px] font-semibold text-on-accent"
-              >
+              <Link href={`/request?q=${encodeURIComponent(values.q || sourceTitle)}`} className="inline-flex h-11 items-center rounded-xl bg-accent-400 px-5 text-[13px] font-semibold text-on-accent">
                 Request a pack
               </Link>
             </div>
@@ -230,55 +231,47 @@ export function SourcePacks({
       {/* -------- Phone: filter sheet -------- */}
       <dialog
         ref={sheet}
+        aria-label="Filters"
         onClick={(e) => e.target === e.currentTarget && sheet.current?.close()}
         tabIndex={-1}
-        className="cfs-modal cfs-sheet m-auto w-full max-w-lg rounded-3xl border border-white/10 outline-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:border-b-0 bg-[#0e0f10] p-0 text-white"
+        className="cfs-modal cfs-sheet m-auto w-full max-w-lg rounded-3xl border border-white/10 bg-[#0e0f10] p-0 text-white outline-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:border-b-0"
       >
-        <div className="px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/15" />
-          <div className="mt-4 flex items-center justify-between">
-            <p className="font-display text-[1.15rem] font-bold tracking-[-0.02em]">Filters</p>
-            <button type="button" onClick={() => sheet.current?.close()} aria-label="Close filters" className="grid size-8 place-items-center rounded-full bg-white/[0.06] text-white/70">
+        <div className="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between">
+            <p className="font-display text-[1.25rem] font-bold tracking-[-0.02em]">Filters</p>
+            <button type="button" onClick={() => sheet.current?.close()} aria-label="Close filters" className="grid size-11 place-items-center rounded-full bg-white/[0.06] text-white/70">
               <X className="size-4" />
             </button>
           </div>
-
-          <SheetGroup title="Type">
-            <Segmented value={type} types={types} onChange={setType} className="flex w-full [&>button]:flex-1" />
-          </SheetGroup>
-          {seasons.length > 1 && (
-            <SheetGroup title="Season">
-              <div className="flex flex-wrap gap-1.5">
-                {["all", ...seasons].map((s) => (
-                  <Pill key={s} on={season === s} onClick={() => setSeason(s)}>
-                    {s === "all" ? "All seasons" : s}
-                  </Pill>
+          {[...filters, { key: "sort" as const, label: "Sort by", options: sortLabels, value: sort }].map((f) => (
+            <fieldset key={f.key} className="mt-5">
+              <legend className="mb-2 text-[13px] font-medium text-white/60">{f.label}</legend>
+              <div className="flex flex-wrap gap-2">
+                {f.options.map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={f.value === v}
+                    onClick={() => set({ [f.key]: v })}
+                    className={cn("h-11 rounded-full px-4 text-[13px] transition-colors", f.value === v ? "bg-accent-400 font-semibold text-on-accent" : "text-white/75 ring-1 ring-white/12")}
+                  >
+                    {label}
+                  </button>
                 ))}
               </div>
-            </SheetGroup>
-          )}
-          <SheetGroup title="Sort by">
-            <div className="flex flex-wrap gap-1.5">
-              {sortLabels.map(([v, l]) => (
-                <Pill key={v} on={sort === v} onClick={() => setSort(v)}>
-                  {l}
-                </Pill>
-              ))}
-            </div>
-          </SheetGroup>
-
-          <div className="mt-6 flex gap-2">
-            <button type="button" onClick={reset} className="h-11 rounded-xl border border-white/12 px-5 text-[13.5px] text-white/80">
-              Reset
+            </fieldset>
+          ))}
+          <div className="mt-7 flex gap-2">
+            <button type="button" onClick={clear} className="h-12 rounded-xl border border-white/12 px-5 text-[13.5px] text-white/80">
+              Clear
             </button>
-            <button type="button" onClick={() => sheet.current?.close()} className="h-11 flex-1 rounded-xl bg-accent-400 text-[13.5px] font-semibold text-on-accent">
-              Show {filtered.length} {filtered.length === 1 ? "pack" : "packs"}
+            <button type="button" onClick={() => sheet.current?.close()} className="h-12 flex-1 rounded-xl bg-accent-400 text-[14px] font-semibold text-on-accent">
+              Show {countOf(shown.length, "pack")}
             </button>
           </div>
         </div>
       </dialog>
 
-      {/* -------- Preview popup -------- */}
       <PreviewDialog
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
@@ -296,202 +289,101 @@ export function SourcePacks({
   );
 }
 
-/* ---------------- Row ---------------- */
+/* ---------------- Pack card ---------------- */
 
-function PackRow({
-  p,
-  character,
-  order,
-  onPreview,
-}: {
-  p: ListPack;
-  character: string;
-  order: number;
-  onPreview: () => void;
-}) {
-  const stat = "hidden font-mono text-[11.5px] whitespace-nowrap text-white/70 @3xl:block";
+function PackCard({ p, saved, onSave, onPreview }: { p: ListPack; saved: boolean; onSave: () => void; onPreview: () => void }) {
+  const name = rowTitle(p);
+  const tag = "rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-white";
   return (
     <li
       id={`p-${p.id}`}
-      className="cfs-row cfs-row-in cfs-cols group/row relative grid scroll-mt-48 items-center gap-x-3 rounded-lg px-1.5 py-1.5"
-      style={{ ["--i" as string]: order }}
+      className="cfs-card group/pk relative flex scroll-mt-32 gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0d0e] p-2 transition-colors hover:border-white/20 @lg:flex-col @lg:gap-0 @lg:p-0"
     >
-      {/* Thumbnail: tap = preview popup */}
+      {/* Tasveer = popup (badi tasveer + details), naam = pack ka page. Download sirf apne button se */}
       <button
         type="button"
         onClick={onPreview}
-        aria-label={`Preview ${rowTitle(p)}`}
+        aria-label={`Quick look: ${name}`}
         suppressHydrationWarning
-        className="img-skeleton relative aspect-video w-full overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]"
+        className="img-skeleton relative aspect-video w-[132px] shrink-0 self-start overflow-hidden rounded-xl bg-ink-800 @lg:w-full @lg:rounded-b-none"
       >
-        <Image
-          src={p.thumb}
-          alt=""
-          fill
-          sizes="96px"
-          className="scale-[1.35] object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover/row:scale-[1.45]"
-          style={{ objectPosition: cropFor(p.id) }}
-        />
-        <span className="absolute inset-0 grid place-items-center bg-black/20 transition-colors group-hover/row:bg-black/5">
-          <span className="grid size-6 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 transition-[scale,background-color,color] duration-300 group-hover/row:scale-110 group-hover/row:bg-accent-400 group-hover/row:text-on-accent">
-            <Play className="ml-px size-2.5 fill-current" />
+        <Image src={p.thumb} alt="" fill sizes="(min-width: 640px) 380px, 140px" className="object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover/pk:scale-105" />
+        <span className={cn(tag, "absolute top-2 left-2 hidden @lg:block", p.type !== "scenepack" && "bg-white text-black")}>{typeLabel[p.type]}</span>
+        <span className="absolute right-1.5 bottom-1.5 flex gap-1 @lg:right-2 @lg:bottom-2">
+          <span className={cn(tag, "hidden text-accent-300 @lg:block")}>{p.quality}</span>
+          {p.duration !== "—" && <span className={tag}>{p.duration}</span>}
+        </span>
+        <span aria-hidden className="absolute inset-0 hidden place-items-center opacity-0 transition-opacity group-hover/pk:opacity-100 @lg:grid">
+          <span className="grid size-10 place-items-center rounded-full bg-accent-400 text-on-accent">
+            <Expand className="size-4" />
           </span>
         </span>
-        <span className="absolute right-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 font-mono text-[9px] leading-[1.5] text-white/90 @3xl:hidden">{p.duration}</span>
       </button>
 
-      {/* Title + details. Kam jagah pe saari details yahin ek line mein */}
-      <div className="min-w-0">
-        {/* Title = pack page (poori details, clip library); thumbnail = jaldi wala preview popup */}
-        <p className="truncate text-[13.5px] leading-tight font-semibold text-white">
-          <Link href={`/pack/${p.id}`} className="underline-offset-2 transition-colors hover:text-accent-200 hover:underline">
-            {rowTitle(p)}
+      <div className="flex min-w-0 flex-1 flex-col @lg:p-3.5">
+        <p className="line-clamp-2 text-[14px] leading-snug font-semibold text-white @lg:text-[15px]">
+          <Link href={`/pack/${p.id}`} title={name} className="transition-colors hover:text-accent-200">
+            {name}
           </Link>
         </p>
-        {/* Kam jagah: specs ek line mein (columns chaudi list mein dikhte hain) */}
-        <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/55 @3xl:hidden">
-          <span className="font-semibold text-accent-300">{p.quality}</span>
-          {p.clips ? ` · ${countOf(p.clips, "clip")}` : ""}{p.fps ? ` · ${p.fps} fps` : ""} · {formatGb(p.sizeGb)} · ↓ {formatCount(p.downloads)}
+        <p className="mt-1 text-[12px] leading-snug text-white/65 @lg:mt-1.5 @lg:text-[12.5px]">
+          <span className="font-semibold text-accent-300 @lg:hidden">{p.quality} · </span>
+          {dots(p.fps ? `${p.fps} fps` : null, formatGb(p.sizeGb), p.clips ? countOf(p.clips, "clip") : null, p.type !== "scenepack" && processingLabel(p, true), p.audio && (p.audio === "dub" ? "Dub" : "Sub"))}
         </p>
-        {/* Tags (SUB / DUB, Mega / Drive) yahan, taaki title kabhi na kate */}
-        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] leading-snug whitespace-nowrap text-white/40">
-          {/* Clip pack: processing + "pick clips" (alag files). Scenepack pe clip count nahi (client spec) */}
-          {p.type !== "scenepack" && p.processing !== "raw" && <Tag lime>{processingLabel(p, true)}</Tag>}
-          {hasClipLibrary(p) && <Tag>Pick clips</Tag>}
-          {p.audio && <Tag>{p.audio}</Tag>}
-          {p.host !== "r2" && <Tag>{p.host === "mega" ? "MEGA" : "DRIVE"}</Tag>}
-          <span className="truncate">
-            by <CreditLink name={p.credit} slug={p.creatorSlug} className="text-white/65" badge={false} />
-            {/* Clip count chaudi list mein yahan; patli list mein upar wali meta line mein */}
-            {p.clips && <span className="hidden @3xl:inline"> · {countOf(p.clips, "clip")}</span>} · {p.ago}
-          </span>
+        <p className="mt-1 truncate text-[12px] text-white/45">
+          <CreditLink name={p.credit} slug={p.creatorSlug} className="text-white/70" badge={false} /> · {p.ago}
+          {p.downloads > 0 && ` · ${countOf(p.downloads, "download")}`}
         </p>
-      </div>
-
-      {/* Columns (jab list chaudi ho) */}
-      <span className="hidden @3xl:block">
-        <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-accent-300">{p.quality}</span>
-      </span>
-      <span className={stat}>{p.fps ? `${p.fps} fps` : "—"}</span>
-      <span className={stat}>{p.duration}</span>
-      <span className={stat}>{formatGb(p.sizeGb)}</span>
-      <span className={stat}>↓ {formatCount(p.downloads)}</span>
-
-      {/* Actions */}
-      <div className="flex items-center justify-end gap-1">
-        <button
-          type="button"
-          onClick={onPreview}
-          title="Preview"
-          className="hidden h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] text-white/70 ring-1 ring-white/10 transition-colors hover:text-white hover:ring-white/25 @3xl:inline-flex"
-        >
-          <Play className="size-3.5" />
-          <span className="hidden @4xl:inline">Preview</span>
-        </button>
-        {/* Download = sponsor gateway page (client spec §6); prefetch nahi, har pack ka page alag hai */}
-        <Link
-          href={`/download/${p.id}`}
-          prefetch={false}
-          aria-label={`Download ${character} ${rowTitle(p)}`}
-          className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg bg-accent-400 px-2 text-[12px] font-semibold text-on-accent transition-colors hover:bg-accent-300 @xl:h-8 @xl:min-w-[98px] @xl:px-3"
-        >
-          <Download className="size-3.5" />
-          <span className="hidden @xl:inline">Download</span>
-        </Link>
+        <div className="mt-auto flex items-center gap-1.5 pt-2.5 @lg:pt-3.5">
+          <Link
+            href={`/download/${p.id}`}
+            prefetch={false}
+            aria-label={`Download ${name}`}
+            className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-white/[0.08] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-accent-400 hover:text-on-accent"
+          >
+            <Download className="size-4 shrink-0" /> {p.host === "r2" ? "Download" : p.host === "mega" ? "Get on Mega" : "Get on Drive"}
+          </Link>
+          {hasClipLibrary(p) && (
+            <Link href={`/pack/${p.id}#clips`} className="inline-flex h-10 items-center rounded-xl px-3 text-[12.5px] whitespace-nowrap text-white/85 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30">
+              Pick clips
+            </Link>
+          )}
+          <button
+            type="button"
+            aria-pressed={saved}
+            aria-label={saved ? `Remove ${name} from saved` : `Save ${name}`}
+            onClick={onSave}
+            className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 transition-colors", saved ? "bg-accent-400/10 text-accent-300 ring-accent-400/50" : "text-white/65 ring-white/12 hover:text-white hover:ring-white/30")}
+          >
+            <Heart className={cn("size-4", saved && "fill-current")} />
+          </button>
+          <QuickEditPack id={Number(p.id)} creatorId={p.creatorId} compact />
+        </div>
       </div>
     </li>
   );
 }
 
-/* ---------------- Small parts ---------------- */
-
-function Tag({ lime, children }: { lime?: boolean; children: React.ReactNode }) {
+/** Character chunna: 1:1 photo, naam, ginti. Chuna hua = lime border + tick */
+function CharacterCard({ on, onClick, label, count, image }: { on: boolean; onClick: () => void; label: string; count: number; image?: string | null }) {
   return (
-    <span
-      className={cn(
-        "shrink-0 rounded border px-1 py-px font-mono text-[9px] font-medium tracking-wide uppercase",
-        lime ? "border-accent-400/25 text-accent-300/90" : "border-white/10 text-white/55",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Segmented({ value, types, onChange, className }: { value: "all" | PackType; types: ReadonlySet<PackType>; onChange: (v: "all" | PackType) => void; className?: string }) {
-  return (
-    <div role="radiogroup" aria-label="Pack type" className={cn("h-9 shrink-0 items-center rounded-xl bg-white/[0.04] p-1 ring-1 ring-white/[0.06]", className)}>
-      {typeLabels.filter(([t]) => t === "all" || t === value || types.has(t)).map(([t, l]) => (
-        <button
-          key={t}
-          type="button"
-          role="radio"
-          aria-checked={value === t}
-          onClick={() => onChange(t)}
-          className={cn(
-            "h-full rounded-lg px-3 text-[12.5px] transition-[background-color,color]",
-            value === t ? "bg-accent-400 font-semibold text-on-accent" : "text-white/60 hover:text-white",
-          )}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SheetGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-5">
-      <p className="mb-2 font-mono text-[10px] tracking-[0.14em] text-white/40 uppercase">{title}</p>
-      {children}
-    </div>
-  );
-}
-
-function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "h-9 rounded-full px-3.5 text-[12.5px] transition-colors",
-        on ? "bg-accent-400 font-semibold text-on-accent" : "text-white/70 ring-1 ring-white/10",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function CharacterChip({
-  on,
-  onClick,
-  label,
-  count,
-  image,
-}: {
-  on: boolean;
-  onClick: () => void;
-  label: string;
-  count: number;
-  image?: string | null;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "flex h-8 shrink-0 items-center gap-1.5 rounded-full py-1 pr-2.5 text-[12px] whitespace-nowrap transition-[background-color,color,box-shadow] active:scale-[0.97]",
-        image !== undefined ? "pl-1" : "pl-3",
-        on ? "bg-accent-400/12 text-white ring-1 ring-accent-400/50" : "text-white/60 ring-1 ring-white/[0.06] hover:text-white hover:ring-white/20",
-      )}
-    >
-      {image !== undefined && <Avatar name={label} image={image} className="size-6 text-[11px]" />}
-      {label}
-      <span className={cn("font-mono text-[10px]", on ? "text-accent-300" : "text-white/35")}>{count}</span>
+    <button type="button" aria-pressed={on} onClick={onClick} className="group/ch w-[84px] shrink-0 snap-start text-left sm:w-[96px]">
+      <span className={cn("relative block rounded-2xl ring-1 transition-shadow", on ? "ring-2 ring-accent-400" : "ring-white/10 group-hover/ch:ring-white/35")}>
+        {image === undefined ? (
+          <span className="grid aspect-square place-items-center rounded-2xl bg-white/[0.05] text-white/70">
+            <LayoutGrid className="size-7" strokeWidth={1.6} />
+          </span>
+        ) : (
+          <Portrait name={label} image={image} sizes="192px" className="aspect-square w-full rounded-2xl text-[26px] ring-0" />
+        )}
+        {on && (
+          <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-accent-400 text-on-accent">
+            <Check className="size-3" strokeWidth={3.2} />
+          </span>
+        )}
+      </span>
+      <span className={cn("mt-2 line-clamp-2 text-[12.5px] leading-tight font-medium", on ? "text-white" : "text-white/75 group-hover/ch:text-white")}>{label}</span>
+      <span className="mt-0.5 block text-[11.5px] text-white/45">{countOf(count, "pack")}</span>
     </button>
   );
 }

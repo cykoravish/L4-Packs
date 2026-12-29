@@ -2,7 +2,7 @@ import type { CategoryId } from "./catalog";
 import type { KitKind } from "./kit-rules";
 
 /**
- * Creator kit ke 6 public pages (nav, homepage, /resources). Naam + text yahin, ginti D1 se
+ * Creator Kit ke 6 public pages (nav, homepage, /resources). Naam + text yahin, ginti D1 se
  * (db/queries/site.ts `getCatalog().kitCounts`). URL id ("voice-lines") aur DB kind ("voice-line") alag hain.
  */
 export type ResourceId = "voice-lines" | "music" | "sfx" | "pictures" | "overlays" | "tutorials";
@@ -50,6 +50,12 @@ export type KitAudio = {
   /** "4.2 MB" */
   size: string;
   credit: string;
+  /** Credit kis creator profile pe jaata hai; null = sirf naam */
+  creatorSlug: string | null;
+  /** Music: "Slowed", "Sped up"… naam se pata chalta hai; "" = original */
+  version: string;
+  /** Bina cover wale card ka rang: folder / genre ka number (admin ka kram) */
+  tone: number;
   ago: string;
   /** Publish ka waqt (ms), "Newest" sort ke liye */
   published: number;
@@ -90,6 +96,8 @@ export type KitPicture = {
   /** "3840 × 2160" */
   resolution: string;
   size: string;
+  credit: string;
+  creatorSlug: string | null;
   ago: string;
   downloads: number;
 };
@@ -110,6 +118,8 @@ export type KitTutorial = {
   image: string;
   /** YouTube video id (popup player) */
   videoId: string;
+  /** Kisne add kiya (creator profile) */
+  creatorSlug: string | null;
   ago: string;
 };
 
@@ -122,3 +132,29 @@ export type KitData = {
   tutorials: KitTutorial[];
   groups: { music: KitGroup[]; sfx: KitGroup[]; picture: KitGroup[]; overlay: KitGroup[]; tutorial: KitGroup[]; topic: KitGroup[] };
 };
+
+/** Sirf files, bina groups ke (search index, creator profile) */
+export type KitItems = Omit<KitData, "groups">;
+
+/** Search aur creator profile ke tabs. id = KitItems ki key */
+export const kitTabs: { id: keyof KitItems; label: string; href: string }[] = [
+  { id: "music", label: "Music", href: "/music" },
+  { id: "sfx", label: "SFX", href: "/sfx" },
+  { id: "voice", label: "Voice lines", href: "/voice-lines" },
+  { id: "pictures", label: "Pictures", href: "/pictures" },
+  { id: "overlays", label: "Overlays", href: "/overlays" },
+  { id: "tutorials", label: "Tutorials", href: "/tutorials" },
+];
+
+/** SFX folder ginti ke saath. `tone`: admin ke kram mein number, isi se rang */
+export type Folder = KitGroup & { count: number; tone: number };
+
+/** Bhare hue folders pehle (sabse zyada sounds wala upar), phir khaali */
+export function sfxFolders(kit: Pick<KitData, "sfx" | "groups">): Folder[] {
+  return kit.groups.sfx
+    .map((g, tone) => ({ id: g.id, label: g.label, tone, count: kit.sfx.filter((s) => s.group === g.id).length }))
+    .sort((a, b) => b.count - a.count || a.tone - b.tone);
+}
+
+/** Sabse zyada downloads pehle, barabar ho toh naya */
+export const byUse = <T extends { downloads: number; published: number }>(list: readonly T[]) => [...list].sort((a, b) => b.downloads - a.downloads || b.published - a.published);

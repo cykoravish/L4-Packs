@@ -26,17 +26,17 @@ export const initials = (name: string) =>
 /** Pack ka poora naam: "Denji - ScenePack · S1 EP2". Season uploader ne naam mein khud likha ho toh dobara nahi */
 export const rowTitle = (p: Pick<Pack, "title" | "season">) => (p.season && !p.title.toLowerCase().includes(p.season.toLowerCase()) ? `${p.title} · ${p.season}` : p.title);
 
-/** Character ki gol photo; asli portrait na ho toh lime monogram */
-export function Avatar({ name, image, className }: { name: string; image: string | null; className?: string }) {
+/** Character / actor ki chaukor photo (client, 27 Dec: chhote gol chehre nahi); photo na ho toh lime monogram */
+export function Portrait({ name, image, sizes = "64px", className }: { name: string; image: string | null; sizes?: string; className?: string }) {
   return (
     <span
       className={cn(
-        "relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-[linear-gradient(160deg,rgb(195_239_46/0.22),rgb(255_255_255/0.04))] ring-1 ring-white/10",
+        "relative grid shrink-0 place-items-center overflow-hidden rounded-xl bg-[linear-gradient(160deg,rgb(195_239_46/0.22),rgb(255_255_255/0.04))] ring-1 ring-white/10",
         className,
       )}
     >
       {image ? (
-        <Image src={image} alt="" fill sizes="64px" className="object-cover object-top" />
+        <Image src={image} alt="" fill sizes={sizes} className="object-cover object-[50%_15%]" />
       ) : (
         <span className="font-display text-[0.8em] font-extrabold tracking-[-0.04em] text-accent-200">{initials(name)}</span>
       )}

@@ -570,7 +570,7 @@ const toCharacter = (r: EditRow) =>
   r.newName !== null ? { id: null, name: r.newName, image: r.newImage } : r.characterId !== null ? { id: r.characterId, name: r.characterName!, image: r.characterImage } : null;
 
 /** null = hai hi nahi, ya is bande ko badalne ka haq nahi */
-export async function getPackEdit(actor: Actor, id: number): Promise<(PackEdit & { reason: string | null }) | null> {
+export async function getPackEdit(actor: Actor, id: number, quick = false): Promise<(PackEdit & { reason: string | null }) | null> {
   const db = await getDb();
   const r = await db
     .prepare(
@@ -584,7 +584,7 @@ export async function getPackEdit(actor: Actor, id: number): Promise<(PackEdit &
         quality: Quality; fps: number | null; clips: number; title: string | null; description: string; credit: string; thumb: string | null; seconds: number | null; link: string | null; size: number | null; host: string;
       }
     >();
-  if (!r || !r.byId || !canEdit(actor, r)) return null;
+  if (!r || !r.byId || !canEdit(actor, r, quick)) return null;
   return {
     ref: `pack-${id}`,
     id,

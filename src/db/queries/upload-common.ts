@@ -151,12 +151,13 @@ export async function readyFiles(db: D1Database, actor: Actor, kind: UploadKind,
 /* ---------------- Edit ---------------- */
 
 /** Owner koi bhi upload badal sakta hai; uploader sirf apna, approve hone se pehle */
-export const canEdit = (actor: Actor, u: { byId: string | null; status: PackStatus }) =>
-  isOwner(actor) || (u.byId === actor.id && (u.status === "pending" || u.status === "rejected"));
+/** `quick`: site ke page se chhota edit (sirf details, files wahi). Tab uploader apna live pack bhi badal sakta hai (client, 27 Dec §06) */
+export const canEdit = (actor: Actor, u: { byId: string | null; status: PackStatus }, quick = false) =>
+  isOwner(actor) || (u.byId === actor.id && (u.status === "pending" || u.status === "rejected" || (quick && u.status === "published")));
 export const changed = () => invalid("This upload was changed or reviewed in the meantime. Reload the page to see it.");
 
-export function mustEdit<T extends { byId: string | null; status: PackStatus; version: string }>(actor: Actor, u: T | null, version: unknown): asserts u is T {
-  if (!u || !u.byId || !canEdit(actor, u)) throw invalid("This upload can't be edited any more.");
+export function mustEdit<T extends { byId: string | null; status: PackStatus; version: string }>(actor: Actor, u: T | null, version: unknown, quick = false): asserts u is T {
+  if (!u || !u.byId || !canEdit(actor, u, quick)) throw invalid("This upload can't be edited any more.");
   if (u.version !== version) throw changed();
 }
 /** updated_at millisecond tak: ek hi second ke do badlav bhi alag dikhein */

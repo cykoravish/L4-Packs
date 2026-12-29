@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMeta({
 // ISR: admin change pe "catalog" tag turant naya karta hai
 export const revalidate = 21600;
 
-// Creator kit → Pictures (client ne 5 Dec ko wapas maanga; naya design 12 Dec): masonry gallery + bada view
+// Creator Kit → Pictures (client ne 5 Dec ko wapas maanga; naya design 12 Dec): masonry gallery + bada view
 export default async function Page() {
   const kit = await getKit();
   return (
@@ -30,7 +30,7 @@ export default async function Page() {
           { value: new Set(kit.pictures.map((p) => p.group)).size, label: new Set(kit.pictures.map((p) => p.group)).size === 1 ? "category" : "categories" },
         ]}
       />
-      <div className="shell mt-10">
+      <div className="shell mt-8">
         <PictureGallery pictures={kit.pictures} groups={kit.groups.picture} />
       </div>
     </div>

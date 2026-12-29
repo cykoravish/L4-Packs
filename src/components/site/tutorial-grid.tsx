@@ -11,6 +11,7 @@ import { filterText } from "@/lib/text-match";
 import { cn } from "@/lib/utils";
 import { countView } from "./view-beacon";
 import { KitChip, KitToolbar } from "./kit";
+import { Row } from "./row";
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
 import { ClearFilters } from "./empty-list";
 import { oneOf, useUrlState } from "./use-url-state";
@@ -81,26 +82,8 @@ export function TutorialGrid({ tutorials, topics: allTopics = [], limit }: { tut
       {list.length > 0 ? (
         <ul className="grid grid-cols-1 gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {list.map((t, i) => (
-            <li key={t.id} className="cft-card" style={{ ["--i" as string]: Math.min(i, 12) }}>
-              <button type="button" onClick={() => {
-                setOpen(t);
-                countView("resource", t.id);
-              }} className="group block w-full text-left outline-none">
-                <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] transition-shadow group-hover:ring-accent-400/50 group-focus-visible:ring-2 group-focus-visible:ring-accent-400">
-                  <Image src={t.image} alt="" fill sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105" />
-                  <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                  <span className="absolute top-1/2 left-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 backdrop-blur-sm transition-[scale,background-color,color] duration-300 group-hover:scale-110 group-hover:bg-accent-400 group-hover:text-on-accent">
-                    <Play className="ml-0.5 size-5 fill-current" />
-                  </span>
-                  <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white/90">{t.app}</span>
-                  {t.duration && <span className="absolute right-2 bottom-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white/90">{t.duration}</span>}
-                </span>
-                <span className="mt-3 line-clamp-2 block text-[14.5px] leading-snug font-semibold text-white/90 transition-colors group-hover:text-accent-200">{t.title}</span>
-                <span className="mt-1 flex items-center gap-2 font-mono text-[10.5px] text-white/45">
-                  <Level level={t.level} />
-                  {[t.topic?.label, t.channel, t.ago].filter(Boolean).join(" · ")}
-                </span>
-              </button>
+            <li key={t.id} className={cn("cft-card", limit === 4 && "lg:max-2xl:nth-[4]:hidden")} style={{ ["--i" as string]: Math.min(i, 12) }}>
+              <TutorialCard t={t} onOpen={setOpen} />
             </li>
           ))}
         </ul>
@@ -124,15 +107,56 @@ export function TutorialGrid({ tutorials, topics: allTopics = [], limit }: { tut
   );
 }
 
+function TutorialCard({ t, onOpen }: { t: Tutorial; onOpen: (t: Tutorial) => void }) {
+  return (
+    <button type="button" onClick={() => {
+        onOpen(t);
+        countView("resource", t.id);
+      }} className="group block w-full text-left outline-none">
+      <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/[0.07] transition-shadow group-hover:ring-accent-400/50 group-focus-visible:ring-2 group-focus-visible:ring-accent-400">
+        <Image src={t.image} alt="" fill sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105" />
+        <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+        <span className="absolute top-1/2 left-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 backdrop-blur-sm transition-[scale,background-color,color] duration-300 group-hover:scale-110 group-hover:bg-accent-400 group-hover:text-on-accent">
+          <Play className="ml-0.5 size-5 fill-current" />
+        </span>
+        <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white/90">{t.app}</span>
+        {t.duration && <span className="absolute right-2 bottom-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white/90">{t.duration}</span>}
+      </span>
+      <span className="mt-3 line-clamp-2 block text-[14.5px] leading-snug font-semibold text-white/90 transition-colors group-hover:text-accent-200">{t.title}</span>
+      <span className="mt-1 flex items-center gap-2 text-[12px] text-white/55">
+        <Level level={t.level} />
+        {[t.topic?.label, t.channel, t.ago].filter(Boolean).join(" · ")}
+      </span>
+    </button>
+  );
+}
+
+/** Homepage ki row: Beginner se Advanced (page khud chunta hai) */
+export function TutorialRow({ tutorials }: { tutorials: Tutorial[] }) {
+  const [open, setOpen] = useState<Tutorial | null>(null);
+  return (
+    <>
+      <Row title="Tutorials" text="From your first cut to advanced effects." href="/tutorials" linkLabel="All tutorials">
+        {tutorials.map((t) => (
+          <li key={t.id} className="w-[clamp(248px,24vw,350px)] shrink-0 snap-start">
+            <TutorialCard t={t} onOpen={setOpen} />
+          </li>
+        ))}
+      </Row>
+      <TutorialDialog tutorial={open} onClose={() => setOpen(null)} />
+    </>
+  );
+}
+
 function Level({ level }: { level: Tutorial["level"] }) {
   return (
-    <span className={cn("rounded px-1.5 py-px text-[9.5px] tracking-wider uppercase", level === "Beginner" ? "bg-accent-400/12 text-accent-300" : level === "Intermediate" ? "bg-sky-400/10 text-sky-200" : "bg-rose-400/10 text-rose-200")}>
+    <span className={cn("rounded px-1.5 py-px text-[11px]", level === "Beginner" ? "bg-accent-400/12 text-accent-300" : level === "Intermediate" ? "bg-sky-400/10 text-sky-200" : "bg-rose-400/10 text-rose-200")}>
       {level}
     </span>
   );
 }
 
-/** Popup player: YouTube embed (youtube-nocookie), sirf popup khulne pe load hota hai */
+/** Popup player: YouTube embed (youtube-nocookie), sirf popup khulne pe load hota hai. Khud play nahi hota (client, 27 Dec) */
 function TutorialDialog({ tutorial, onClose }: { tutorial: Tutorial | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -157,9 +181,9 @@ function TutorialDialog({ tutorial, onClose }: { tutorial: Tutorial | null; onCl
             {t.videoId ? (
               <iframe
                 key={t.videoId}
-                src={`https://www.youtube-nocookie.com/embed/${t.videoId}?autoplay=1&rel=0`}
+                src={`https://www.youtube-nocookie.com/embed/${t.videoId}?rel=0`}
                 title={t.title}
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allow="encrypted-media; picture-in-picture; fullscreen"
                 allowFullScreen
                 className="absolute inset-0 size-full"
               />
@@ -176,7 +200,7 @@ function TutorialDialog({ tutorial, onClose }: { tutorial: Tutorial | null; onCl
           </div>
           <div className="p-4 sm:px-5">
             <p className="font-display text-[17px] font-bold tracking-[-0.015em]">{t.title}</p>
-            <p className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-white/50">
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px] text-white/55">
               <Level level={t.level} /> {[t.app, t.duration, t.channel].filter(Boolean).join(" · ")}
             </p>
           </div>

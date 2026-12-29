@@ -104,7 +104,7 @@ export default async function AboutPage() {
             label="Browse clip packs"
           />
           <Explain
-            title="Creator kit"
+            title="Creator Kit"
             text="Music, SFX, voice lines, pictures, overlays and tutorials: the pieces around the footage that finish an edit."
             href="/resources"
             label="Open the creator kit"

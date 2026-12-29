@@ -6,8 +6,10 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PosterCard } from "@/components/ui/poster-card";
 import { CfHeading } from "@/components/site/cf";
 import { ClipLibrary } from "@/components/site/clip-library";
-import { Avatar, cropFor, rowTitle } from "@/components/site/pack-bits";
-import { PackDownload, PackPreview } from "@/components/site/pack-download";
+import { Portrait, rowTitle } from "@/components/site/pack-bits";
+import { PackDownload } from "@/components/site/pack-download";
+import { PreviewFrame } from "@/components/site/preview-frame";
+import { QuickEditPack } from "@/components/site/quick-edit-button";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getCatalog, getPackClips } from "@/db/queries/site";
 import { catalogIndex, prebuiltPacks, typeLabel, type Pack } from "@/lib/catalog";
@@ -15,7 +17,7 @@ import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { clipsLabel, describePack, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { ogImage, pageMeta } from "@/lib/seo";
-import { cn, formatCount, formatGb } from "@/lib/utils";
+import { cn, countOf, dots, formatCount, formatGb, pluralIn } from "@/lib/utils";
 import { CreditLink } from "@/components/site/creator-bits";
 import { SourceCard } from "@/components/site/source-card";
 import { ReportPack } from "@/components/site/report-pack";
@@ -90,54 +92,38 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
 
   const library = clips.length > 0;
 
-  // "Cut by L4 Team · ↓ 5.1k · 4d ago"
-  const credit = (
-    <p className="mt-2 text-[11.5px] text-white/45">
-      Cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/75" />
-      {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}
-    </p>
+  // Naam sabse upar (client, 27 Dec: breadcrumb → naam + character → preview → download)
+  const head = (
+    <header className="cfh-in mt-5 flex items-start gap-4 sm:gap-5">
+      <Link href={`/source/${source.slug}#c-${pack.characterSlug}`} aria-label={`${pack.character}: all packs`} className="group shrink-0">
+        <Portrait name={pack.character} image={portrait} sizes="160px" className="size-16 rounded-2xl text-[24px] transition-shadow group-hover:ring-accent-400/60 sm:size-[84px]" />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <h1 className="font-display text-[clamp(1.45rem,3vw,2.5rem)] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance wrap-anywhere">{rowTitle(pack)}</h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-white/60 sm:text-[13.5px]">
+          <Link href={`/source/${source.slug}`} className="font-medium text-white/90 hover:text-accent-300">{source.title}</Link>
+          {" · "}cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/90" /> · {pack.ago}{pack.downloads > 0 && ` · ${countOf(pack.downloads, "download")}`}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {chips.map((c) => (
+            <span key={c.text} className={cn("rounded-md px-2 py-1 text-[11.5px] leading-none font-medium", c.lime ? "bg-accent-400/14 text-accent-300" : "text-white/70 ring-1 ring-white/12")}>
+              {c.text}
+            </span>
+          ))}
+        </div>
+      </div>
+    </header>
   );
 
-  // Info panel (popup jaisa): character, chips, title, specs, download. Preview wale packs mein description
-  // preview ke neeche jaati hai (panel chhota rahe), clip library wale mein panel ke andar.
+  const description = pack.description && <p className="max-w-2xl text-[14px] leading-relaxed text-white/65">{pack.description}</p>;
+
   const panel = (
-    <div className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e]/90 p-5 shadow-[0_40px_100px_-40px_rgb(0_0_0/0.9)]", !library && "cfh-in [animation-delay:120ms] sm:p-6")}>
-      <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
-      <Link href={`/source/${source.slug}#c-${pack.characterSlug}`} className="group flex items-center gap-3">
-        <Avatar name={pack.character} image={portrait} className="size-10 text-[15px]" />
-        <span className="min-w-0">
-          <span className="block truncate text-[14.5px] leading-tight font-semibold group-hover:text-accent-300">{pack.character}</span>
-          <span className="block truncate text-[12.5px] text-white/45">{source.title}</span>
-        </span>
-      </Link>
-
-      <div className="mt-4 flex flex-wrap items-center gap-1.5">
-        {chips.map((c) => (
-          <span
-            key={c.text}
-            className={cn(
-              "rounded-md px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide uppercase",
-              c.lime ? "bg-accent-400/12 text-accent-300" : "text-white/60 ring-1 ring-white/10",
-            )}
-          >
-            {c.text}
-          </span>
-        ))}
-      </div>
-      <h1 className="mt-3 font-display text-[clamp(1.5rem,2.3vw,1.9rem)] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance">{rowTitle(pack)}</h1>
-      {library && (
-        <>
-          {/* Phone pe description nahi: clips jaldi dikhein (client: bina scroll ke chunna shuru) */}
-          <p className="mt-2 text-[13px] leading-relaxed text-white/55 max-lg:hidden">{pack.description}</p>
-          {credit}
-        </>
-      )}
-
-      <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]">
+    <div className={cn("relative min-w-0 rounded-3xl border border-white/10 bg-[#0c0d0e] p-5", !library && "cfh-in [animation-delay:120ms] sm:p-6")}>
+      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]">
         {specs.map(([l, v]) => (
-          <div key={l} className="bg-[#0f1011] px-3 py-2.5">
-            <dt className="font-mono text-[9px] tracking-[0.14em] text-white/40 uppercase">{l}</dt>
-            <dd className={cn("mt-1 text-[14px] leading-tight font-semibold", l === "Quality" ? "text-accent-300" : "text-white")}>{v}</dd>
+          <div key={l} className="bg-[#0f1011] px-3 py-3">
+            <dt className="text-[11px] text-white/50">{l}</dt>
+            <dd className={cn("mt-0.5 text-[14.5px] leading-tight font-semibold", l === "Quality" ? "text-accent-300" : "text-white")}>{v}</dd>
           </div>
         ))}
       </dl>
@@ -146,8 +132,8 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
         <PackDownload
           info={{
             character: pack.character,
-            label: `${rowTitle(pack)}`,
-            image: pack.image,
+            label: rowTitle(pack),
+            image: pack.thumb,
             sizeGb: pack.sizeGb,
             quality: pack.quality,
             clips: pack.clips,
@@ -157,15 +143,17 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           }}
         />
         {external && (
-          <p className="-mt-1 flex items-start gap-2 text-[12px] leading-snug text-white/45">
+          <p className="-mt-1 flex items-start gap-2 text-[12px] leading-snug text-white/50">
             <ExternalLink className="mt-px size-3.5 shrink-0" />
             Hosted on {external}. Your download opens there after our download page.
           </p>
         )}
       </div>
-      {/* Kharab file / galat pack: chhota sa link, panel ke neeche */}
-      <div className="mt-4 border-t border-white/[0.06] pt-3">
-        <ReportPack packId={Number(pack.id)} label={`${rowTitle(pack)}`} external={!!external} />
+      {/* Phone pe description nahi: clips jaldi dikhein (client: bina scroll ke chunna shuru) */}
+      {library && description && <div className="mt-4 max-lg:hidden">{description}</div>}
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
+        <ReportPack packId={Number(pack.id)} label={rowTitle(pack)} external={!!external} />
+        <QuickEditPack id={Number(pack.id)} creatorId={pack.creatorId} />
       </div>
     </div>
   );
@@ -177,28 +165,23 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
     <div className="pt-14 [--shell-max:1320px] 2xl:[--shell-max:1640px]">
       <ViewBeacon kind="pack" id={pack.id} />
       <div className="relative isolate">
-        {/* Peeche faded backdrop (people / manga: blurred poster) */}
-        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[620px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
+        {/* Backdrop: title page jaisa, saaf dikhe (client, 27 Dec) */}
+        <div aria-hidden className="absolute inset-x-0 -top-14 -z-10 h-[420px] overflow-hidden sm:h-[520px]">
           {category.ambient ? (
-            <Image src={source.poster} alt="" fill sizes="320px" quality={50} className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
+            <Image src={source.poster} alt="" fill sizes="640px" quality={50} className="scale-125 object-cover opacity-55 blur-2xl saturate-125" />
           ) : (
-            <Image src={pack.thumb} alt="" fill sizes="100vw" quality={60} className="scale-110 object-cover opacity-25 blur-sm" style={{ objectPosition: cropFor(pack.id) }} />
+            <Image src={source.backdrop} alt="" fill sizes="100vw" quality={60} className="object-cover object-[50%_25%] opacity-60" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#08090a]/40 via-[#08090a]/80 to-[#08090a]" />
-          <div className="cfh-grid absolute inset-0" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#08090a] via-[#08090a]/70 to-[#08090a]/35" />
         </div>
 
-        <div className="shell pt-6 sm:pt-10">
-          <nav aria-label="Breadcrumb" className="cfh-in flex flex-wrap items-center gap-1.5 text-[12.5px] text-white/45">
+        <div className="shell pt-8 sm:pt-14">
+          <nav aria-label="Breadcrumb" className="cfh-in flex flex-wrap items-center gap-1.5 text-[12.5px] text-white/60">
             <Link href="/" className="hover:text-white">Home</Link>
             <ChevronRight className="size-3.5" />
             <Link href={category.href} className="hover:text-white">{category.plural}</Link>
             <ChevronRight className="size-3.5" />
             <Link href={`/source/${source.slug}`} className="hover:text-white">{source.title}</Link>
-            <ChevronRight className="size-3.5" />
-            <Link href={`/source/${source.slug}#c-${pack.characterSlug}`} className="text-white/70 hover:text-white">
-              {pack.character}
-            </Link>
           </nav>
 
           {/* 2xl+: source aside | baaki sab (hero + versions + sponsors). Chhote screens pe aside nahi, strip aata hai */}
@@ -207,18 +190,18 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
               <SourceCard source={source} category={category} packs={all.length} layout="aside" />
             </aside>
             <div className="min-w-0">
+              {head}
               {library ? (
                 // Separate clips (client, 12 Dec): bada preview nahi. Library left, info + downloads right.
-                <div className="mt-5">
-                  <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${rowTitle(pack)}`} aside={panel} />
+                <div className="mt-6">
+                  <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={rowTitle(pack)} aside={panel} />
                 </div>
               ) : (
                 // Scenepack / combined: chhota preview (≈60%) | info panel (≈40%), dono ki height barabar
-                <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
+                <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
                   <div className="cfh-in min-w-0 [animation-delay:60ms]">
-                    <PackPreview image={pack.thumb} label={rowTitle(pack)} duration={pack.duration} />
-                    <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-white/55">{pack.description}</p>
-                    {credit}
+                    <PreviewFrame image={pack.thumb} video={pack.preview} label={rowTitle(pack)} duration={pack.duration} quality={pack.quality} preload sizes="(min-width: 1024px) 60vw, 100vw" />
+                    {description && <div className="mt-4">{description}</div>}
                   </div>
                   {panel}
                 </div>
@@ -244,22 +227,21 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                             <Link
                               href={`/pack/${v.id}`}
                               aria-current={on ? "page" : undefined}
-                              className={cn("group flex items-center gap-3 rounded-lg px-1.5 py-2 transition-colors", on ? "bg-accent-400/[0.06]" : "hover:bg-white/[0.03]")}
+                              className={cn("group flex items-center gap-3.5 rounded-xl px-2 py-2.5 transition-colors", on ? "bg-accent-400/[0.06]" : "hover:bg-white/[0.03]")}
                             >
-                              <span suppressHydrationWarning className="img-skeleton relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]">
-                                <Image src={v.thumb} alt="" fill sizes="96px" className="scale-[1.35] object-cover" style={{ objectPosition: cropFor(v.id) }} />
+                              <span suppressHydrationWarning className="img-skeleton relative aspect-video w-[104px] shrink-0 overflow-hidden rounded-lg sm:w-32 bg-ink-800 ring-1 ring-white/[0.07]">
+                                <Image src={v.thumb} alt="" fill sizes="140px" className="object-cover" />
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className={cn("block truncate text-[13.5px] font-semibold", on ? "text-accent-300" : "text-white group-hover:text-accent-200")}>
+                                <span className={cn("line-clamp-2 text-[14px] leading-snug font-semibold", on ? "text-accent-300" : "text-white group-hover:text-accent-200")}>
                                   {rowTitle(v)}
                                 </span>
-                                <span className="mt-0.5 block truncate font-mono text-[10.5px] text-white/45">
-                                  {v.quality} · {clipsLabel(v) ?? (v.fps ? `${v.fps} fps` : v.duration)} · {formatGb(v.sizeGb)} · ↓ {formatCount(v.downloads)}
-                                  {v.audio && ` · ${v.audio.toUpperCase()}`}
+                                <span className="mt-1 block text-[12px] leading-snug text-white/55">
+                                  {dots(v.quality, clipsLabel(v) ?? (v.fps ? `${v.fps} fps` : null), v.duration !== "—" && v.duration, formatGb(v.sizeGb), v.audio && (v.audio === "dub" ? "Dub" : "Sub"))}
                                 </span>
                               </span>
                               {on ? (
-                                <span className="font-mono text-[10px] tracking-[0.14em] text-accent-300">VIEWING</span>
+                                <span className="shrink-0 text-[12px] font-medium text-accent-300">This pack</span>
                               ) : (
                                 <ChevronRight className="size-4 text-white/30 transition-transform group-hover:translate-x-0.5 group-hover:text-white/70" />
                               )}
@@ -294,8 +276,8 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       {/* -------- Related titles -------- */}
       {related.length > 0 && (
       <section className="shell mt-24">
-        <CfHeading title={`More ${category.plural.toLowerCase()}`} text="Titles editors are cutting right now." href={category.href} linkLabel={`All ${category.plural.toLowerCase()}`} />
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+        <CfHeading title={`More ${pluralIn(category.plural)}`} text="Titles editors are cutting right now." href={category.href} linkLabel={`All ${pluralIn(category.plural)}`} />
+        <div className="poster-grid mt-6">
           {related.map((s) => (
             <PosterCard key={s.slug} source={s} fluid showCategory={false} />
           ))}

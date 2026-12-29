@@ -1,204 +1,19 @@
 "use client";
 
-import Image from "next/image";
-import { ArrowRight, AudioWaveform, Check, Download, Folder, Info, LoaderCircle, Music, Pause, Play } from "lucide-react";
-import { useKitDownload } from "./downloads-client";
-import { IntentLink as Link } from "@/components/ui/intent-link";
-import { play, useAudio, useProgress, type Track } from "@/components/audio/audio-store";
-import type { CategoryId } from "@/lib/catalog";
-import type { KitAudio, KitGroup } from "@/lib/kit-pages";
+import type { Folder, KitAudio, KitGroup } from "@/lib/kit-pages";
 import { filterText } from "@/lib/text-match";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
+import { AudioCards } from "./audio-card";
+import { ClearFilters, EmptyList, ShowMore } from "./empty-list";
+import { FolderTile } from "./folder-tile";
 import { KitChip, KitToolbar } from "./kit";
 import { useSiteData } from "./site-data";
-
-type AudioItem = KitAudio;
-type Kit = Track["kit"];
-
-/** Row → player ka track. Mega / Drive wali file ka src nahi, woh queue mein nahi aati */
-const toTrack = (item: AudioItem, kit: Kit): Track | null =>
-  item.src ? { id: item.id, title: item.title, subtitle: item.subtitle, src: item.src, image: item.image, kit } : null;
-const tracksOf = (items: AudioItem[], kit: Kit) => items.map((i) => toTrack(i, kit)).filter((t): t is Track => t !== null);
-
-const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
-/** Purani files (waveform ke bina): har baar same naqli bars (0.15–1), id se */
-function fakeWave(id: string, bars: number) {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  let a = h >>> 0;
-  const r = () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return Array.from({ length: bars }, (_, i) => Math.min(1, Math.max(0.15, (Math.sin((i / bars) * Math.PI) * 0.45 + 0.35) * (0.55 + r() * 0.9))));
-}
-
-/** Waveform ki bars 0–1: asli peaks (upload pe bane) ko `bars` mein, warna naqli */
-function waveBars(item: AudioItem, bars: number) {
-  const p = item.peaks;
-  if (!p?.length) return fakeWave(item.id, bars);
-  const max = Math.max(1, ...p);
-  return Array.from({ length: bars }, (_, i) => Math.max(0.08, p[Math.min(p.length - 1, Math.floor((i / bars) * p.length))] / max));
-}
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
-import { ClearFilters } from "./empty-list";
-import { oneOf, useUrlState } from "./use-url-state";
+import { oneOf, pageOf, useUrlState } from "./use-url-state";
 
-/* ---------------- Ek audio row ---------------- */
-
-/**
- * Music / SFX / voice lines ki ek line (source page ki rows jaisi compact): play button (voice lines
- * mein character ki photo), title + details, waveform (lg+), length, Download.
- * Play = asli audio (R2 se, /api/kit/audio). Mega / Drive wali file ka player nahi, sirf download.
- * `queue`: poori dikhti list, usi order mein: neeche ke player ka agla / pichhla (client, 18 Dec).
- */
-export function AudioLine({ item, kit, queue, icon, order = 0 }: { item: AudioItem; kit: Kit; queue?: AudioItem[]; icon?: React.ReactNode; order?: number }) {
-  const current = useAudio((s) => s.track?.id === item.id);
-  const isPlaying = useAudio((s) => s.track?.id === item.id && !s.paused);
-  const dl = useKitDownload(item.id);
-
-  const toggle = () => {
-    const track = toTrack(item, kit);
-    if (track) play(track, tracksOf(queue ?? [item], kit), kit === "music");
-  };
-  const playable = Boolean(item.src);
-
-  return (
-    <li
-      className={cn(
-        "cfs-row cfs-row-in group/row relative grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-1.5 py-1.5 @3xl:grid-cols-[40px_minmax(0,1fr)_220px_44px_auto] @6xl:grid-cols-[40px_minmax(0,1fr)_280px_44px_auto]",
-        current && "bg-accent-400/[0.05]",
-      )}
-      style={{ ["--i" as string]: Math.min(order, 14) }}
-    >
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={!playable}
-        title={playable ? undefined : "No preview for this one, download it to listen"}
-        aria-label={`${isPlaying ? "Pause" : "Play"} ${item.title}`}
-        className={cn(
-          "relative grid size-10 place-items-center overflow-hidden text-white/70 ring-1 transition-colors",
-          item.image ? "rounded-lg" : "rounded-full",
-          current ? "bg-accent-400 text-on-accent ring-accent-400" : "bg-white/[0.05] ring-white/[0.08] group-hover/row:text-white",
-        )}
-      >
-        {item.image && <Image src={item.image} alt="" fill sizes="48px" className="object-cover object-top" />}
-        <span className={cn("relative grid size-full place-items-center", item.image && (current ? "bg-black/55" : "bg-black/35"))}>
-          {isPlaying ? <Equalizer /> : current ? <Pause className="size-3.5 fill-current" /> : item.image ? <Play className="ml-0.5 size-3.5 fill-current text-white" /> : (icon ?? <Play className="ml-0.5 size-3.5 fill-current" />)}
-        </span>
-      </button>
-
-      <div className="min-w-0">
-        <p className={cn("truncate text-[13.5px] leading-tight font-semibold", current ? "text-accent-200" : "text-white")}>{item.title}</p>
-        <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/50">
-          <span className="text-white/70">{item.subtitle}</span>
-          <span className="@3xl:hidden"> · {formatSeconds(item.seconds)}</span> · {item.size}
-          <span className="max-sm:hidden"> · ↓ {formatCount(item.downloads)} · {item.ago}</span>
-        </p>
-      </div>
-
-      <Waveform item={item} playing={current} />
-      <span className="hidden text-right font-mono text-[11px] text-white/55 @3xl:block">{formatSeconds(item.seconds)}</span>
-
-      <button
-        type="button"
-        onClick={dl.run}
-        disabled={dl.busy}
-        aria-label={`Download ${item.title}`}
-        title={dl.error}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/[0.05] px-2.5 text-[12.5px] font-medium text-white/85 ring-1 ring-white/[0.08] transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400 sm:px-3.5"
-      >
-        {dl.busy ? <LoaderCircle className="size-4 animate-spin" /> : dl.done ? <Check className="size-4" /> : <Download className="size-4" />}
-        <span className="max-sm:hidden">{dl.error ? "Try again" : dl.done ? "Started" : "Download"}</span>
-      </button>
-    </li>
-  );
-}
-
-/** Play ke time clip ki length tak bars lime se bharti hain (sirf chaudi list mein: @3xl+) */
-function Waveform({ item, playing }: { item: AudioItem; playing: boolean }) {
-  const bars = waveBars(item, 56);
-  const progress = useProgress(item.id);
-  const shape = (
-    <span className="flex h-full w-full items-center justify-between">
-      {bars.map((h, i) => (
-        <span key={i} className="w-[2px] shrink-0 rounded-full bg-current" style={{ height: `${Math.round(h * 100)}%` }} />
-      ))}
-    </span>
-  );
-  return (
-    <div aria-hidden className="relative hidden h-7 text-white/[0.14] @3xl:block">
-      {shape}
-      {/* Lime hissa audio ke asli time ke saath (timeupdate ~4 baar / sec, transition se smooth) */}
-      <div
-        className={cn("absolute inset-y-0 left-0 overflow-hidden text-accent-300 transition-[width] duration-300 ease-linear", !playing && "w-0")}
-        style={playing ? { width: `${progress * 100}%` } : undefined}
-      >
-        <span className="block h-full w-[220px] @6xl:w-[280px]">{shape}</span>
-      </div>
-    </div>
-  );
-}
-
-/** "Now playing": teen uchhalti bars */
-function Equalizer() {
-  return (
-    <span className="flex h-3.5 items-end gap-[3px]">
-      {[0, 1, 2].map((i) => (
-        <span key={i} className="eq-bar w-[3px] rounded-full bg-current" style={{ animationDelay: `${i * 0.18}s` }} />
-      ))}
-    </span>
-  );
-}
-
-/** Rows ka container: halki border, beech mein patli lines. @container: row apni list ki width dekhti hai */
-export function AudioList({ children }: { children: React.ReactNode }) {
-  return <ul className="@container divide-y divide-white/[0.05] rounded-2xl border border-white/[0.07] bg-white/[0.015] p-1.5">{children}</ul>;
-}
-
-function GroupHead({ icon, title, meta, href, linkLabel }: { icon: React.ReactNode; title: string; meta: string; href?: string; linkLabel?: string }) {
-  return (
-    <header className="mb-3 flex items-center gap-2.5">
-      {icon}
-      <h2 className="truncate font-display text-[15.5px] leading-none font-bold tracking-[-0.015em] text-white">{title}</h2>
-      <span className="shrink-0 font-mono text-[10.5px] text-white/35">{meta}</span>
-      <span aria-hidden className="h-px min-w-6 flex-1 bg-gradient-to-r from-white/[0.12] to-transparent" />
-      {href && (
-        <Link href={href} className="inline-flex shrink-0 items-center gap-1 text-[12.5px] text-white/55 hover:text-accent-300">
-          {linkLabel} <ArrowRight className="size-3.5" />
-        </Link>
-      )}
-    </header>
-  );
-}
-
-// none = kit me abhi ek bhi file nahi (filter ka masla nahi), to "clear filters" ka matlab nahi
-function Empty({ query, onReset, none }: { query: string; onReset: () => void; none?: boolean }) {
-  if (none)
-    return (
-      <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-        <p className="font-display text-[18px] font-bold text-white">Nothing here yet</p>
-        <p className="mt-1.5 text-[13.5px] text-white/50">New files drop here soon.</p>
-      </div>
-    );
-  return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-      <p className="font-display text-[18px] font-bold text-white">{query ? `Nothing for “${query}”` : "Nothing here yet"}</p>
-      <p className="mt-1.5 text-[13.5px] text-white/50">Try another word or filter.</p>
-      <button type="button" onClick={onReset} className="mt-5 inline-flex h-9 items-center rounded-xl border border-white/12 px-4 text-[13px] text-white/80 hover:border-white/25 hover:text-white">
-        Clear filters
-      </button>
-    </div>
-  );
-}
-
-const musicDefaults = { q: "", genre: "all", sort: "trending" };
-const sfxDefaults = { q: "", folder: "all" };
-const voiceDefaults = { q: "", category: "all" };
+/** Do cards ek line mein (chaudi screen), phone pe ek (client, 27 Dec) */
+const twoCols = "mt-5 lg:grid-cols-2";
+const PAGE = 24;
 
 type Sort = "trending" | "newest" | "az";
 const sortLabels: [Sort, string][] = [
@@ -206,156 +21,187 @@ const sortLabels: [Sort, string][] = [
   ["newest", "Newest"],
   ["az", "A–Z"],
 ];
-const sorter = (sort: Sort) => (a: AudioItem, b: AudioItem) =>
-  sort === "trending" ? b.downloads - a.downloads : sort === "newest" ? b.published - a.published : a.title.localeCompare(b.title);
+const sorter = (sort: Sort) => (a: KitAudio, b: KitAudio) =>
+  sort === "trending" ? b.downloads - a.downloads || b.published - a.published : sort === "newest" ? b.published - a.published : a.title.localeCompare(b.title);
+const sortOf = (v: string) => oneOf(v, sortLabels.map(([s]) => s), "trending");
 
-/** Sirf wahi groups jinme kuch hai */
-const usedGroups = (groups: KitGroup[], items: AudioItem[]) => groups.filter((g) => items.some((i) => i.group === g.id));
+/** Ek hi baar har value, naam ke kram mein */
+const unique = (list: (string | undefined)[]) => [...new Set(list.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
+const options = (all: string, list: string[]): [string, string][] => [["all", all], ...list.map((v) => [v, v] as [string, string])];
+const sel = "flex flex-1 sm:flex-none [&>select]:w-full";
+const lit = (on: boolean) => cn(sel, on && "ring-accent-400/50");
+
+/** List khaali: ya toh kit mein abhi kuch nahi, ya filters ki wajah se */
+function Nothing({ none, what, query, onClear }: { none: boolean; what: string; query: string; onClear: () => void }) {
+  return none ? (
+    <EmptyList title={`No ${what} yet`} text="The first ones are on the way. Tell us what you'd use." query="" />
+  ) : (
+    <EmptyList title={query ? `No ${what} for “${query}”` : `No ${what} match these filters`} text="Try another word, or ask for it." query={query} onClear={onClear} />
+  );
+}
 
 /* ---------------- /music ---------------- */
 
-export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; groups: KitGroup[] }) {
+const musicDefaults = { q: "", genre: "all", version: "all", sort: "trending", page: "1" };
+
+export function MusicBrowser({ items: music, groups }: { items: KitAudio[]; groups: KitGroup[] }) {
   const { values, set, active, clear } = useUrlState(musicDefaults);
-  const musicKinds = usedGroups(groups, music);
-  const kind = oneOf(values.genre, musicKinds.map((k) => k.id), "all");
-  const sort = oneOf(values.sort, sortLabels.map(([s]) => s), "trending");
-  const list = filterText(music, values.q, (m) => `${m.title} ${m.subtitle}`).filter((m) => kind === "all" || m.group === kind).sort(sorter(sort));
+  // Sirf wahi genres jinme kuch hai
+  const genres = groups.filter((g) => music.some((m) => m.group === g.id));
+  const genre = oneOf(values.genre, genres.map((k) => k.id), "all");
+  const versions = unique(music.map((m) => m.version));
+  const version = oneOf(values.version, ["Original", ...versions], "all");
+  const sort = sortOf(values.sort);
+  const limit = PAGE * pageOf(values.page);
+  const list = filterText(music, values.q, (m) => `${m.title} ${m.subtitle} ${m.credit} ${m.tags.join(" ")} ${m.version}`)
+    .filter((m) => (genre === "all" || m.group === genre) && (version === "all" || (m.version || "Original") === version))
+    .sort(sorter(sort));
 
   return (
     <div>
       <KitToolbar
-        search={<ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder="Search tracks or artists…" />}
-        controls={<ToolbarSelect label="Sort" value={sort} onChange={(v) => set({ sort: v })} options={sortLabels} className="flex" />}
+        search={<ToolbarSearch className="max-sm:basis-full" value={values.q} onChange={(q) => set({ q })} placeholder="Search a song, artist or creator…" />}
+        controls={
+          <>
+            {versions.length > 0 && <ToolbarSelect label="Version" value={version} onChange={(v) => set({ version: v })} options={options("All versions", ["Original", ...versions])} className={lit(version !== "all")} />}
+            <ToolbarSelect label="Sort" value={sort} onChange={(v) => set({ sort: v })} options={sortLabels} className={sel} />
+          </>
+        }
         chips={
           <>
-            <KitChip on={kind === "all"} onClick={() => set({ genre: "all" })} label="All genres" count={music.length} />
-            {musicKinds.map((k) => (
-              <KitChip key={k.id} on={kind === k.id} onClick={() => set({ genre: k.id })} label={k.label} count={music.filter((m) => m.group === k.id).length} />
+            <KitChip on={genre === "all"} onClick={() => set({ genre: "all" })} label="All genres" count={music.length} />
+            {genres.map((k) => (
+              <KitChip key={k.id} on={genre === k.id} onClick={() => set({ genre: k.id })} label={k.label} count={music.filter((m) => m.group === k.id).length} />
             ))}
             {active > 0 && <ClearFilters count={active} onClear={clear} />}
           </>
         }
       />
-      <p className="mt-4 flex items-center gap-2 px-1 text-[12.5px] text-white/50">
-        <Info className="size-3.5 shrink-0 text-accent-300" /> Credit the artists in your edits.
-      </p>
-      <div className="mt-3">
-        {list.length > 0 ? (
-          <AudioList>
-            {list.map((m, i) => (
-              <AudioLine key={m.id} item={m} kit="music" queue={list} icon={<Music className="size-4" />} order={i} />
-            ))}
-          </AudioList>
-        ) : (
-          <Empty none={music.length === 0} query={values.q.trim()} onReset={clear} />
-        )}
-      </div>
+      {list.length > 0 ? (
+        <>
+          <AudioCards className={twoCols} picks={list.slice(0, limit).map((item) => ({ item, kit: "music" }))} onArtist={(q) => set({ q })} />
+          <ShowMore left={list.length - limit} onMore={() => set({ page: String(limit / PAGE + 1) })} />
+          <p className="mt-6 text-[12.5px] text-white/50">Credit the artist when you post your edit.</p>
+        </>
+      ) : (
+        <Nothing none={music.length === 0} what="tracks" query={values.q.trim()} onClear={clear} />
+      )}
     </div>
   );
 }
 
 /* ---------------- /sfx ---------------- */
 
-export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioItem[]; groups: KitGroup[] }) {
-  const { values, set, active, clear } = useUrlState(sfxDefaults);
-  const sfxFolders = usedGroups(allFolders, sfx);
-  const folder = oneOf(values.folder, sfxFolders.map((f) => f.id), "all");
-  // Folder ka naam bhi chale ("whoosh" likho toh us folder ki saari sounds)
-  const found = filterText(sfx, values.q, (s) => `${s.title} ${s.subtitle}`);
-  const groups = sfxFolders
-    .filter((f) => folder === "all" || f.id === folder)
-    .map((f) => ({ ...f, items: found.filter((s) => s.group === f.id) }))
-    .filter((g) => g.items.length > 0);
-  const queue = groups.flatMap((g) => g.items);
+const sfxDefaults = { q: "", sort: "trending", page: "1" };
+const soundText = (s: KitAudio) => `${s.title} ${s.subtitle} ${s.credit}`;
 
+/** Folder ke andar (ya poori SFX mein) dhoondhna + cards */
+function SoundList({ items, url, inFolder }: { items: KitAudio[]; inFolder?: boolean; url: ReturnType<typeof useUrlState<keyof typeof sfxDefaults>> }) {
+  const { values, set, clear } = url;
+  const limit = PAGE * pageOf(values.page);
+  const list = filterText(items, values.q, soundText).sort(sorter(sortOf(values.sort)));
+  return list.length > 0 ? (
+    <>
+      <AudioCards noTag={inFolder} className="mt-5 sm:grid-cols-2 xl:grid-cols-3" picks={list.slice(0, limit).map((item) => ({ item, kit: "sfx" }))} />
+      <ShowMore left={list.length - limit} onMore={() => set({ page: String(limit / PAGE + 1) })} />
+    </>
+  ) : (
+    <Nothing none={items.length === 0} what="sounds" query={values.q.trim()} onClear={clear} />
+  );
+}
+
+const SoundToolbar = ({ url, placeholder, sort }: { url: ReturnType<typeof useUrlState<keyof typeof sfxDefaults>>; placeholder: string; sort: boolean }) => (
+  <KitToolbar
+    search={<ToolbarSearch value={url.values.q} onChange={(q) => url.set({ q })} placeholder={placeholder} />}
+    controls={sort && <ToolbarSelect label="Sort" value={sortOf(url.values.sort)} onChange={(v) => url.set({ sort: v })} options={sortLabels} className="flex" />}
+  />
+);
+
+/** /sfx: pehle rangeen folders; kuch likho toh saare folders ki sounds (client §09: folder aur track cards mix nahi) */
+export function SfxHome({ items, folders }: { items: KitAudio[]; folders: Folder[] }) {
+  const url = useUrlState(sfxDefaults);
+  const searching = url.values.q.trim() !== "";
   return (
     <div>
-      <KitToolbar
-        search={<ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder="Search sound effects…" />}
-        chips={
-          <>
-            <KitChip on={folder === "all"} onClick={() => set({ folder: "all" })} label="All folders" count={sfx.length} />
-            {sfxFolders.map((f) => (
-              <KitChip key={f.id} on={folder === f.id} onClick={() => set({ folder: f.id })} label={f.label} count={sfx.filter((s) => s.group === f.id).length} />
-            ))}
-            {active > 0 && <ClearFilters count={active} onClear={clear} />}
-          </>
-        }
-      />
-      <div className="mt-7 space-y-8">
-        {groups.map((g) => (
-          <section key={g.id} aria-label={g.label}>
-            <GroupHead
-              icon={<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-400/10 text-accent-300"><Folder className="size-4" /></span>}
-              title={g.label}
-              meta={`${g.items.length} ${g.items.length === 1 ? "sound" : "sounds"}`}
-            />
-            <AudioList>
-              {g.items.map((s, i) => (
-                <AudioLine key={s.id} item={s} kit="sfx" queue={queue} icon={<AudioWaveform className="size-4" />} order={i} />
-              ))}
-            </AudioList>
-          </section>
-        ))}
-        {groups.length === 0 && <Empty none={sfx.length === 0} query={values.q.trim()} onReset={clear} />}
-      </div>
+      <SoundToolbar url={url} placeholder="Search every folder…" sort={searching} />
+      {searching ? (
+        <SoundList items={items} url={url} />
+      ) : (
+        <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          {folders.map((f) => (
+            <li key={f.id}>
+              <FolderTile f={f} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** /sfx/<folder>: us folder ki sounds */
+export function SfxFolder({ items, label }: { items: KitAudio[]; label: string }) {
+  const url = useUrlState(sfxDefaults);
+  return (
+    <div>
+      {items.length > 0 && <SoundToolbar url={url} placeholder={`Search in ${label}…`} sort />}
+      <SoundList items={items} url={url} inFolder />
     </div>
   );
 }
 
 /* ---------------- /voice-lines ---------------- */
 
-export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
+const voiceDefaults = { q: "", category: "all", title: "all", character: "all", sort: "newest", page: "1" };
+
+export function VoiceBrowser({ items: lines }: { items: KitAudio[] }) {
   const { values, set, active, clear } = useUrlState(voiceDefaults);
   const { categories } = useSiteData();
-  const categoryOf = (v: AudioItem) => v.source!.category;
-  const cats = [...new Set(voiceLines.map(categoryOf))];
-  const category = oneOf(values.category, cats, "all" as CategoryId | "all");
-  const list = filterText(voiceLines, values.q, (v) => `${v.title} ${v.character ?? ""} ${v.source!.title}`).filter((v) => category === "all" || categoryOf(v) === category);
-  // Title ke hisaab se groups, jis order mein pehli baar aaye
-  const groups = [...new Set(list.map((v) => v.source!.slug))].map((slug) => {
-    const lines = list.filter((v) => v.source!.slug === slug);
-    return { source: lines[0].source!, lines };
-  });
-  const queue = groups.flatMap((g) => g.lines);
+  const cats = categories.filter((c) => lines.some((v) => v.source!.category === c.id));
+  const category = oneOf(values.category, cats.map((c) => c.id as string), "all");
+  const inCategory = lines.filter((v) => category === "all" || v.source!.category === category);
+  const titles = unique(inCategory.map((v) => v.source!.title));
+  const title = oneOf(values.title, titles, "all");
+  // Characters sirf chune hue title ke
+  const names = unique(inCategory.filter((v) => title === "all" || v.source!.title === title).map((v) => v.character));
+  const character = oneOf(values.character, names, "all");
+  const limit = PAGE * pageOf(values.page);
+  const list = filterText(inCategory, values.q, (v) => `${v.title} ${v.character ?? ""} ${v.source!.title} ${v.credit}`)
+    .filter((v) => (title === "all" || v.source!.title === title) && (character === "all" || v.character === character))
+    .sort(sorter(sortOf(values.sort)));
 
   return (
     <div>
       <KitToolbar
-        search={<ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder="Search a line, character or title…" />}
-        chips={
+        search={<ToolbarSearch className="max-md:basis-full" value={values.q} onChange={(q) => set({ q })} placeholder="Search a line, character or title…" />}
+        controls={
           <>
-            <KitChip on={category === "all"} onClick={() => set({ category: "all" })} label="Everything" count={voiceLines.length} />
-            {cats.map((c) => (
-              <KitChip key={c} on={category === c} onClick={() => set({ category: c })} label={categories.find((k) => k.id === c)?.plural ?? c} count={voiceLines.filter((v) => categoryOf(v) === c).length} />
-            ))}
-            {active > 0 && <ClearFilters count={active} onClear={clear} />}
+            {titles.length > 1 && <ToolbarSelect label="Title" value={title} onChange={(v) => set({ title: v, character: "all" })} options={options("All titles", titles)} className={cn(lit(title !== "all"), "sm:max-w-48")} />}
+            {names.length > 1 && <ToolbarSelect label="Character" value={character} onChange={(v) => set({ character: v })} options={options("All characters", names)} className={cn(lit(character !== "all"), "sm:max-w-48")} />}
+            {lines.length > 0 && <ToolbarSelect label="Sort" value={sortOf(values.sort)} onChange={(v) => set({ sort: v })} options={sortLabels} className={sel} />}
           </>
         }
-      />
-      <div className="mt-7 space-y-8">
-        {groups.map(({ source, lines }) => (
-          <section key={source.slug} aria-label={source.title}>
-            <GroupHead
-              icon={
-                <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-7 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/10">
-                  <Image src={source.poster} alt="" fill sizes="48px" className="object-cover" />
-                </span>
-              }
-              title={source.title}
-              meta={`${lines.length} ${lines.length === 1 ? "line" : "lines"}`}
-              href={source.listed ? `/source/${source.slug}` : undefined}
-              linkLabel="Packs"
-            />
-            <AudioList>
-              {lines.map((v, i) => (
-                <AudioLine key={v.id} item={v} kit="voice-line" queue={queue} order={i} />
+        chips={
+          (cats.length > 1 || active > 0) && (
+            <>
+              <KitChip on={category === "all"} onClick={() => set({ category: "all", title: "all", character: "all" })} label="Everything" count={lines.length} />
+              {cats.map((c) => (
+                <KitChip key={c.id} on={category === c.id} onClick={() => set({ category: c.id, title: "all", character: "all" })} label={c.plural} count={lines.filter((v) => v.source!.category === c.id).length} />
               ))}
-            </AudioList>
-          </section>
-        ))}
-        {groups.length === 0 && <Empty none={voiceLines.length === 0} query={values.q.trim()} onReset={clear} />}
-      </div>
+              {active > 0 && <ClearFilters count={active} onClear={clear} />}
+            </>
+          )
+        }
+      />
+      {list.length > 0 ? (
+        <>
+          <p className="mt-4 px-1 text-[12.5px] text-white/50">{countOf(list.length, "line")}, clipped clean with no music under them.</p>
+          <AudioCards className={twoCols} picks={list.slice(0, limit).map((item) => ({ item, kit: "voice-line" }))} />
+          <ShowMore left={list.length - limit} onMore={() => set({ page: String(limit / PAGE + 1) })} />
+        </>
+      ) : (
+        <Nothing none={lines.length === 0} what="voice lines" query={values.q.trim()} onClear={clear} />
+      )}
     </div>
   );
 }

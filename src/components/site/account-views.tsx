@@ -10,6 +10,7 @@ import { authClient, setWantsDiscordJoin, signInWithDiscord, wantsDiscordJoin } 
 import { ageLabel, hoursSince, type DownloadEntry } from "@/lib/account-data";
 import { useSiteData } from "./site-data";
 import { useAccountData, useMeterView } from "./downloads-client";
+import { PerfToggle } from "./perf-mode";
 import { meterBars, packNumbers, perPeriod, resetIn, resetText, thisPeriod } from "@/lib/download-rules";
 import { packTypes, type PackType } from "@/lib/catalog";
 
@@ -229,7 +230,7 @@ export function DownloadsView() {
             {packTypes.map(([t, label]) => (
               <KitChip key={t} on={type === t} onClick={() => setType(t)} label={label} />
             ))}
-            <KitChip on={type === "kit"} onClick={() => setType("kit")} label="Creator kit" />
+            <KitChip on={type === "kit"} onClick={() => setType("kit")} label="Creator Kit" />
           </div>
         </div>
       </div>
@@ -493,6 +494,10 @@ export function SettingsView() {
             <p className="truncate font-mono text-[11.5px] text-white/45">{user.email}</p>
           </div>
         </div>
+      </Panel>
+
+      <Panel title="This device">
+        <PerfToggle />
       </Panel>
 
       <Panel title="Connected account">

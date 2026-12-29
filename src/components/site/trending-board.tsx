@@ -19,8 +19,8 @@ export type Chart = { weekly: boolean; characters: CharacterEntry[]; titles: Cha
 export type TrendingCharts = Partial<Record<Filter, Chart>>;
 
 /**
- * /trending ka "is hafte ka chart": upar category chips (sab sections pe lagte hain), phir top characters,
- * titles ka chart (rank, upar/neeche, downloads ki bar) aur sabse zyada download hue packs.
+ * /trending ka "is hafte ka chart": upar category chips (sab sections pe lagte hain), phir titles ka chart
+ * (rank, upar/neeche, downloads ki bar), sabse zyada download hue packs, aakhir mein top characters.
  */
 export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
   const { categories } = useSiteData();
@@ -56,7 +56,7 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
       </div>
 
       {/* key: filter badalne pe sections phir se fade-in (cfs-swap) */}
-      <div key={filter} className="cfs-swap mt-12 space-y-16">
+      <div key={filter} className="cfs-swap mt-9 space-y-14">
         {/* Chart khali (launch ke shuru me): ek saaf message, khali jagah nahi */}
         {topCharacters.length + titles.length + topPacks.length === 0 && (
           <section className="shell">
@@ -66,22 +66,9 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
             </div>
           </section>
         )}
-        {topCharacters.length > 0 && (
-          <section className="shell">
-            <CfHeading title={`Top ${label}${group}`} text={weekly ? "Ranked by downloads in the last 7 days. Arrows show the move since the week before." : "No downloads this week yet, so this is the all-time ranking."} />
-            <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-              {topCharacters.map((c, i) => (
-                <li key={c.key} className="max-sm:nth-[n+7]:hidden">
-                  <CharacterCard c={c} rank={i + 1} weekly={weekly} />
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-
         {titles.length > 0 && (
           <section className="shell">
-            <CfHeading title={`The ${label}title chart`} text={`${countOf(titles.length, "title")}, ranked by downloads ${span}.`} />
+            <CfHeading title={cat ? `Top ${cat.plural}` : "Top titles"} text={weekly ? "Ranked by downloads in the last 7 days. Arrows show the move since the week before." : "No downloads this week yet, so this is the all-time ranking."} />
             <TitleChart titles={titles} weekly={weekly} />
           </section>
         )}
@@ -92,10 +79,23 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
             <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {topPacks.map((p) => (
                 <li key={p.id}>
-                  <PackTicket p={p} meta={weekly ? `${formatCount(p.week)} this week` : `${formatCount(p.downloads)} dl`} />
+                  <PackTicket p={p} meta={weekly ? `${formatCount(p.week)} this week` : countOf(p.downloads, "download")} />
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {topCharacters.length > 0 && (
+          <section className="shell">
+            <CfHeading title={`Top ${label}${group}`} text={`Ranked by downloads ${span}.`} />
+            <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+              {topCharacters.map((c, i) => (
+                <li key={c.key} className="max-sm:nth-[n+7]:hidden">
+                  <CharacterCard c={c} rank={i + 1} weekly={weekly} />
+                </li>
+              ))}
+            </ol>
           </section>
         )}
       </div>

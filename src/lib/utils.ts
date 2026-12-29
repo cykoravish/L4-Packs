@@ -14,6 +14,15 @@ export function countOf(n: number, one: string, many = `${one}s`) {
   return `${formatCount(n)} ${n === 1 ? one : many}`;
 }
 
+/** Vaakya ke beech category ka naam: "anime", "movies", par "TV series" aur "K-Pop" jaise hain waise */
+export const pluralIn = (plural: string) => (/^[A-Z][a-z]+$/.test(plural) ? plural.toLowerCase() : plural.replace(/ [A-Z]/g, (m) => m.toLowerCase()));
+
+/** Card ke numbers: "4K · 24 fps · 446.6 MB" mein khaali cheezein hatao */
+export const dots = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+
+/** Stat ke neeche ka shabd: 1 ho toh "packs" → "pack", "new titles" → "new title" */
+export const statLabel = (value: string | number, label: string) => (String(value) === "1" ? label.replace(/(\w{2,}[^s])s$/, "$1") : label);
+
 function trim(n: number) {
   return n >= 100 ? Math.round(n).toString() : n.toFixed(1).replace(/\.0$/, "");
 }

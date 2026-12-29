@@ -6,7 +6,7 @@ import { ArrowUpRight, Download, Layers } from "lucide-react";
 import type { Source } from "@/lib/catalog";
 import { useCategory } from "@/components/site/site-data";
 import { POSTER_SIZES, posterFrameClass } from "./poster-frame";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf, formatCount } from "@/lib/utils";
 import { StatusBadge } from "./badges";
 
 type PosterCardProps = {
@@ -17,12 +17,14 @@ type PosterCardProps = {
   fluid?: boolean;
   /** Top 10 row: card ke top-left kone pe rank ka notch (status badge tab top-right chala jaata hai) */
   rank?: number;
+  /** Naam ke neeche ki line, jaise "12 downloads this week". Khaali = category, packs, downloads */
+  meta?: string;
   /** Default /source/<slug>; zaroorat ho toh koi aur page (jaise kisi pack ka anchor) */
   href?: string;
 };
 
 /** 2:3 poster card used in every source row and grid. Width comes from --poster-w so everything matches. */
-export function PosterCard({ source, className, showCategory = true, fluid = false, rank, href }: PosterCardProps) {
+export function PosterCard({ source, className, showCategory = true, fluid = false, rank, meta, href }: PosterCardProps) {
   const category = useCategory(source.category);
 
   return (
@@ -47,7 +49,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
           className={cn("poster-img object-cover", category.people && "object-top")}
         />
 
-        {/* Hover: neeche se shade aur info panel (title, saal, characters, category, packs) upar aata hai */}
+        {/* Hover: status upar, aur neeche se shade aur info panel (title, saal, characters, category, packs) upar aata hai */}
         <div className="poster-shade" />
         <div className="poster-info">
           <span className="poster-info-row inline-flex w-fit items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[9.5px] tracking-[0.12em] text-white/80 uppercase ring-1 ring-white/15 backdrop-blur-sm">
@@ -61,7 +63,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
             {source.characters.join(", ")}
           </p>
           <div className="poster-info-row mt-2.5 flex items-center justify-between">
-            <span className="font-mono text-[10.5px] text-white/85">{source.packs} packs</span>
+            <span className="font-mono text-[10.5px] text-white/85">{countOf(source.packs, "pack")}</span>
             <span className="grid size-7 place-items-center rounded-full bg-accent-400 text-on-accent shadow-[0_6px_18px_-4px_rgb(195_239_46/0.6)]">
               <ArrowUpRight className="size-3.5 transition-transform duration-500 ease-(--ease-spring) group-hover/card:rotate-45" />
             </span>
@@ -71,7 +73,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
         <div className="poster-glare" />
         <div className="poster-edge" />
         {source.status && (
-          <StatusBadge status={source.status} className={cn("poster-badge absolute top-2", rank ? "right-2" : "left-2")} />
+          <StatusBadge status={source.status} className={cn("poster-status absolute top-2", rank ? "right-2" : "left-2")} />
         )}
         {rank !== undefined && (
           // Card se juda hua dark notch: top 3 lime mein, baaki white
@@ -96,7 +98,10 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
         <h3 className="truncate text-[13.5px] font-medium text-white/90 transition-colors duration-300 group-hover/card:text-accent-200">
           {source.title}
         </h3>
-        {/* @container: patle cards (phone pe 3-column grid) mein downloads chhupta hai, warna line agle card mein ghusti thi */}
+        {meta ? (
+          <p className="mt-1 truncate text-[12px] text-white/50">{meta}</p>
+        ) : (
+        /* @container: patle cards (phone pe 3-column grid) mein downloads chhupta hai, warna line agle card mein ghusti thi */
         <div className="@container mt-1 flex items-center gap-2.5 overflow-hidden font-mono text-[10.5px] whitespace-nowrap text-white/40">
           {showCategory || category.people || !source.year ? <span>{category.label}</span> : <span>{source.year}</span>}
           <span className="inline-flex items-center gap-1">
@@ -108,6 +113,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
             {formatCount(source.downloads)}
           </span>
         </div>
+        )}
       </div>
     </Link>
   );

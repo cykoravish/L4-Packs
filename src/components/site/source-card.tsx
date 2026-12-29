@@ -4,13 +4,14 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { StatusBadge } from "@/components/ui/badges";
 import { posterFrameClass } from "@/components/ui/poster-frame";
 import type { Category, Source } from "@/lib/catalog";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf, formatCount } from "@/lib/utils";
 
 // Pack page ka source section (client, 12 Dec): poster, naam, year, category + "View all packs" button.
 // "aside" = 2xl+ pe left column (sticky), "strip" = chhote screens pe ek patli horizontal card.
 // Morph name yahan nahi lagate: dono layouts ek saath DOM mein hain (ek hidden), duplicate naam transition tod deta.
 export function SourceCard({ source, category, packs, layout, className }: { source: Source; category: Category; packs: number; layout: "aside" | "strip"; className?: string }) {
   const href = `/source/${source.slug}`;
+  const all = packs === 1 ? "See the title" : `All ${packs} packs`;
   const facts = [
     { label: "Category", value: category.label },
     { label: category.people ? "Active since" : "Released", value: source.year ? String(source.year) : "—" },
@@ -39,7 +40,7 @@ export function SourceCard({ source, category, packs, layout, className }: { sou
           : "h-9 shrink-0 px-3.5 text-[12.5px] text-accent-300 ring-1 ring-accent-400/30 hover:bg-accent-400/10",
       )}
     >
-      {layout === "aside" ? `All ${packs} packs` : <><span className="max-sm:hidden">All {packs} packs</span><span className="sm:hidden">All packs</span></>}
+      {layout === "aside" ? all : <><span className="max-sm:hidden">{all}</span><span className="sm:hidden">All packs</span></>}
       <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
     </Link>
   );
@@ -56,7 +57,7 @@ export function SourceCard({ source, category, packs, layout, className }: { sou
           <p className="mt-1 truncate font-mono text-[11px] text-white/45">
             {/* Phone pe category nahi (upar "From the anime" mein hai), warna "14 packs" kat jaata */}
             <span className="max-sm:hidden">{category.label} · </span>
-            {source.year ? `${source.year} · ` : ""}{packs} packs
+            {source.year ? `${source.year} · ` : ""}{countOf(packs, "pack")}
           </p>
         </div>
         {button}

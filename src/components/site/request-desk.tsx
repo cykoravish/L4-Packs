@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { RequestListItem } from "@/db/queries/requests";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { RequestStatus } from "@/lib/request-rules";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf, formatCount } from "@/lib/utils";
 import { CfHeading } from "./cf";
 import { RequestComposer } from "./request-composer";
 
@@ -82,13 +82,31 @@ export function RequestDesk({ requests: initial }: { requests: RequestListItem[]
   // Priority pehle, phir votes (server bhi yahi order deta hai)
   const byLane = (id: Lane) => requests.filter((r) => r.status === id).sort((a, b) => b.priority - a.priority || votes(b) - votes(a));
 
+  // Is mahine sabse zyada maange gaye (client, 27 Dec). Ek vote = khud maangne wala, isliye kam se kam 2; 3 se kam hon toh hissa nahi
+  const wanted = requests.filter((r) => (r.status === "open" || r.status === "in-progress") && r.month >= 2).sort((a, b) => b.month - a.month || votes(b) - votes(a));
+  // Poori lines (3 ya 6), akela card nahi
+  const top = wanted.slice(0, wanted.length >= 6 ? 6 : 3);
+
   return (
     <>
       <Suspense fallback={<Skeleton className="mx-auto h-16 max-w-3xl rounded-2xl" />}>
         <RequestComposer requests={requests} onPlusOne={(id) => !voted.has(id) && vote(id, true)} onAdded={onAdded} />
       </Suspense>
 
-      <section className="mt-20">
+      {wanted.length >= 3 && (
+        <section className="mt-14">
+          <CfHeading title="Most requested this month" text="Ranked by the members who asked for it since the 1st." />
+          <ol className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {top.map((r, i) => (
+              <li key={r.id}>
+                <Card r={r} rank={i + 1} votes={votes(r)} on={voted.has(r.id)} onVote={() => toggle(r.id)} note={`${countOf(r.month, "member")} this month`} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <section className="mt-14">
         <CfHeading id="queue" title="The queue" text="Every request, from your idea to a finished pack." />
         {error && (
           <p role="alert" className="mt-4 rounded-xl bg-rose-400/10 px-3.5 py-2.5 text-[13px] text-rose-200">
@@ -144,15 +162,15 @@ export function RequestDesk({ requests: initial }: { requests: RequestListItem[]
   );
 }
 
-function Card({ r, rank, votes, on, onVote }: { r: RequestListItem; rank: number; votes: number; on: boolean; onVote: () => void }) {
+function Card({ r, rank, votes, on, onVote, note }: { r: RequestListItem; rank: number; votes: number; on: boolean; onVote: () => void; note?: string }) {
   // "Toji Fushiguro — Hidden Inventory arc" → naam "Toji Fushiguro", detail "Hidden Inventory arc"
   const [name, detail] = r.title.split(" — ");
-  const meta = [r.source_name, r.category_label, r.ago].filter(Boolean).join(" · ");
+  const meta = [note, r.source_name, r.category_label, !note && r.ago].filter(Boolean).join(" · ");
 
   return (
     <div
       className={cn(
-        "relative flex items-center gap-3 overflow-hidden rounded-xl border border-white/[0.06] bg-[#0e0f10] p-3 transition-colors",
+        "relative flex h-full items-center gap-3 overflow-hidden rounded-xl border border-white/[0.06] bg-[#0e0f10] p-3 transition-colors",
         r.status === "open" && "hover:border-white/15",
       )}
     >
@@ -193,7 +211,7 @@ function Card({ r, rank, votes, on, onVote }: { r: RequestListItem; rank: number
           )}
         </p>
         {detail && <p className="truncate text-[12px] text-white/55">{detail}</p>}
-        <p className="mt-0.5 truncate font-mono text-[10.5px] text-white/40">{meta}</p>
+        <p className="mt-0.5 truncate text-[12px] text-white/50">{meta}</p>
         {r.status === "in-progress" && (
           <span aria-hidden className="mt-2 block h-1 overflow-hidden rounded-full bg-white/[0.06]">
             <span className="cfq-bar block h-full w-2/5 rounded-full bg-amber-300/80" />

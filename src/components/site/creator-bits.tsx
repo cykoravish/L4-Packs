@@ -2,7 +2,7 @@ import { BadgeCheck } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { L4Mark } from "@/components/ui/l4-mark";
 import { creatorRoleLabel, type Creator } from "@/lib/catalog";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
 
 /**
  * Creators ke chhote pieces (12 Dec, client point 5): card = avatar, naam, role, verified badge,
@@ -45,7 +45,7 @@ export function RoleChip({ creator }: { creator: Pick<Creator, "role"> }) {
   return (
     <span
       className={cn(
-        "rounded-md px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] uppercase",
+        "rounded-md px-1.5 py-0.5 text-[11px]",
         creator.role === "creator" ? "bg-white/[0.06] text-white/55" : "bg-accent-400/12 text-accent-300",
       )}
     >
@@ -77,18 +77,10 @@ export function CreatorCard({ creator, rank }: { creator: Creator; rank?: number
         <span className="mt-1 flex">
           <RoleChip creator={creator} />
         </span>
-        <span className="mt-2.5 flex gap-4 font-mono text-[11px] text-white/45">
-          <span>
-            <span className="text-white/85">{formatCount(t.packs)}</span> packs
-          </span>
-          {t.kit > 0 && (
-            <span>
-              <span className="text-white/85">{formatCount(t.kit)}</span> kit
-            </span>
-          )}
-          <span>
-            <span className="text-white/85">{formatCount(t.downloads)}</span> downloads
-          </span>
+        <span className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-white/60">
+          {t.packs > 0 && <span>{countOf(t.packs, "pack")}</span>}
+          {t.kit > 0 && <span>{countOf(t.kit, "kit file")}</span>}
+          <span>{countOf(t.downloads, "download")}</span>
         </span>
       </span>
     </Link>

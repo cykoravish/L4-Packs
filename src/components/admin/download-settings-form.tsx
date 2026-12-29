@@ -142,7 +142,7 @@ export function DownloadSettingsForm({ settings }: { settings: DownloadSettings 
           </div>
         </Panel>
 
-        <Panel title="Creator kit downloads" text="Music, SFX, voice lines, pictures and overlays. Members always need to log in. Off = free and unlimited, straight to the file. You and Premium members skip both.">
+        <Panel title="Creator Kit downloads" text="Music, SFX, voice lines, pictures and overlays. Members always need to log in. Off = free and unlimited, straight to the file. You and Premium members skip both.">
           <div className="grid gap-1">
             {kitTypes.map(([k, label]) => {
               const rule = draft.kit[k];

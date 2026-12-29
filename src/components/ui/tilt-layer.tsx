@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
+import { useMotion } from "@/components/site/perf-mode";
 
 /**
  * Page ke saare `[data-tilt]` cards ke liye ek hi pointer listener (har card pe alag hook nahi).
  * Hovered card pe --rx / --ry (tilt) aur --mx / --my (glare ki jagah) likhta hai; baaki kaam
- * globals.css (.poster-frame, .poster-glare) karta hai. Touch aur reduced motion pe band rehta hai.
+ * globals.css (.poster-frame, .poster-glare) karta hai. Touch, Performance Mode aur reduced motion pe band rehta hai.
  */
 export function TiltLayer() {
+  const motion = useMotion();
   useEffect(() => {
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (!fine.matches || calm.matches) return;
+    if (!motion || !fine.matches) return;
 
     let current: HTMLElement | null = null;
     let frame = 0;
@@ -55,7 +56,7 @@ export function TiltLayer() {
       document.documentElement.removeEventListener("pointerleave", onLeave);
       if (current) reset(current);
     };
-  }, []);
+  }, [motion]);
 
   return null;
 }

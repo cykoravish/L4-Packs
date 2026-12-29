@@ -33,34 +33,11 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 
-  --animate-kenburns: kenburns 14s ease-out forwards;
-  --animate-aurora: aurora 18s ease-in-out infinite alternate;
   --animate-shimmer: shimmer 2.8s linear infinite;
-  --animate-fade-up: fade-up 0.7s var(--ease-out-expo) both;
-
-  @keyframes kenburns {
-    from { transform: scale(1.12); }
-    to { transform: scale(1.02); }
-  }
-  @keyframes aurora {
-    0% { transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1); }
-    50% { transform: translate3d(4%, 6%, 0) rotate(8deg) scale(1.08); }
-    100% { transform: translate3d(8%, -2%, 0) rotate(-6deg) scale(0.96); }
-  }
   @keyframes shimmer {
     from { background-position: 200% 0; }
     to { background-position: -200% 0; }
   }
-  @keyframes fade-up {
-    from { opacity: 0; transform: translateY(16px); filter: blur(6px); }
-    to { opacity: 1; transform: translateY(0); filter: blur(0); }
-  }
-}
-
-/* Used by plain CSS classes below, so defined outside @theme */
-@keyframes progress {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
 }
 
 /* ------------------------------------------------------------------
@@ -99,8 +76,10 @@
      capped only on very wide monitors. */
   --gutter: 1rem;
   --shell-max: 2400px;
-  /* One poster width for every row on the site: ~132px on phones → ~190px at 1440 → ~233px at 1920 */
-  --poster-w: clamp(132px, calc(9vw + 60px), 252px);
+  /* Har row aur grid ke title cards ek hi size (client, 27 Dec §04: chhote): ~136px phone, ~156px 1440 pe, ~180px 1920 pe */
+  --poster-w: clamp(136px, calc(5vw + 84px), 184px);
+  /* Phone ki bottom nav ki unchai: jahan nav hai wahan site.css badalta hai */
+  --bottom-nav: 0px;
 }
 
 @media (min-width: 640px) {
@@ -176,22 +155,14 @@ body {
   width: 100%;
   max-width: var(--shell-max);
   margin-inline: auto;
-  padding-inline: var(--gutter);
+  /* env: phone landscape mein notch */
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px));
 }
 
 /* Padding for full-bleed horizontal rows so the first card lines up with .shell content */
 @utility rail-pad {
   padding-inline: max(var(--gutter), calc((100% - var(--shell-max)) / 2 + var(--gutter)));
   scroll-padding-inline: max(var(--gutter), calc((100% - var(--shell-max)) / 2 + var(--gutter)));
-}
-
-/* "Ghost" display text: faint top-lit fill. (A text-stroke outline shows the
-   overlapping contours of the variable display font, so we use a fill instead.) */
-@utility text-ghost {
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.26) 0%, rgb(255 255 255 / 0.04) 85%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 
 @utility bg-accent-gradient {
@@ -215,49 +186,20 @@ body {
   color: var(--color-accent-300);
 }
 
-/* Film grain overlay */
-@utility grain {
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.07;
-    mix-blend-mode: overlay;
-    /* fade out at the bottom so the section blends into the page (no visible edge) */
-    mask-image: linear-gradient(to bottom, black 60%, transparent);
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  }
-}
-
-/* ------------------------------------------------------------------
-   Scroll reveal (driven by <Reveal />)
-------------------------------------------------------------------- */
-[data-reveal] {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 0.8s var(--ease-out-expo),
-    transform 0.8s var(--ease-out-expo);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-[data-reveal="visible"] {
-  opacity: 1;
-  transform: none;
-}
-
 /* Responsive poster grid: as many --poster-w columns as fit, stretched to fill the row.
    A plain class (not @utility) on purpose: a new @utility isn't picked up by a running
    `next dev` until restart, and then every card renders full-width and blurry. */
 @layer components {
   .poster-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--poster-w), 1fr));
+    /* Phone pe hamesha 2 (client, 27 Dec §21) */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 0.75rem;
     row-gap: 1.5rem;
   }
   @media (min-width: 640px) {
     .poster-grid {
+      grid-template-columns: repeat(auto-fill, minmax(var(--poster-w), 1fr));
       column-gap: 1rem;
       row-gap: 1.75rem;
     }
@@ -275,15 +217,9 @@ body {
   to { height: 100%; }
 }
 
+/* Aate waqt halka khisakna. Kabhi opacity 0 se nahi: jo load ho chuka woh chhupa nahi rehna chahiye (client, 27 Dec §19) */
 @keyframes card-in {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { transform: translateY(14px); }
 }
 
 /* ------------------------------------------------------------------
@@ -337,7 +273,8 @@ body {
     opacity 0.35s var(--ease-out-expo),
     translate 0.6s var(--ease-out-expo);
 }
-.poster-badge {
+.poster-badge,
+.poster-status {
   transition: opacity 0.4s var(--ease-out-expo);
 }
 /* Border pe roshni jo pointer ke saath chalti hai (mask se sirf 1px ki kinaar dikhti hai) */
@@ -404,36 +341,15 @@ body {
   [data-tilt]:hover .poster-badge {
     opacity: 0;
   }
-}
-
-/* ------------------------------------------------------------------
-   Rails + grids: screen pe aate hi cards ek ke baad ek fade-up
-------------------------------------------------------------------- */
-/* Rail (JS: data-cards on the rail root) — heading ka accent bar bhi neeche se ugta hai */
-[data-cards="pending"] .rail-track > * {
-  opacity: 0;
-  transform: translateY(18px);
-}
-[data-cards="pending"] .heading-bar {
-  scale: 1 0;
-}
-[data-cards="visible"] .heading-bar {
-  animation: bar-grow 0.7s var(--ease-out-expo) both;
-}
-[data-cards="visible"] .rail-track > * {
-  animation: card-in 0.8s var(--ease-out-expo) both;
-}
-[data-cards="visible"] .rail-track > :nth-child(2) { animation-delay: 50ms; }
-[data-cards="visible"] .rail-track > :nth-child(3) { animation-delay: 100ms; }
-[data-cards="visible"] .rail-track > :nth-child(4) { animation-delay: 150ms; }
-[data-cards="visible"] .rail-track > :nth-child(5) { animation-delay: 200ms; }
-[data-cards="visible"] .rail-track > :nth-child(6) { animation-delay: 250ms; }
-[data-cards="visible"] .rail-track > :nth-child(7) { animation-delay: 300ms; }
-[data-cards="visible"] .rail-track > :nth-child(8) { animation-delay: 350ms; }
-[data-cards="visible"] .rail-track > :nth-child(n + 9) { animation-delay: 400ms; }
-@keyframes bar-grow {
-  from { scale: 1 0; }
-  to { scale: 1 1; }
+  /* Title ka status mouse le jaane pe (client, 27 Dec §04). Touch pe hamesha dikhta hai */
+  [data-tilt]:not(:hover, :focus-visible) .poster-status {
+    opacity: 0;
+  }
+  /* Keyboard se card pe aao toh bhi wahi jaankari */
+  [data-tilt]:focus-visible :is(.poster-shade, .poster-info-row) {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
 /* Grids aur lists: bina JS ke, scroll se chalne wali animation (jo browser support nahi karte, wahan seedha dikhte hain) */
@@ -448,17 +364,6 @@ body {
   }
 }
 
-/* Background glows ke drift (.cfbg-glow, app/site.css) */
-@keyframes drift-a {
-  to { transform: translate3d(18vw, 14vh, 0) scale(1.15); }
-}
-@keyframes drift-b {
-  to { transform: translate3d(-14vw, 22vh, 0) scale(0.9); }
-}
-@keyframes drift-c {
-  to { transform: translate3d(-16vw, -18vh, 0) scale(1.1); }
-}
-
 /* ------------------------------------------------------------------
    Page transitions (<PageTransition />, <MorphLayer />, React <ViewTransition>)
 ------------------------------------------------------------------- */
@@ -470,17 +375,20 @@ body {
   animation: vt-out 0.18s ease-in both;
 }
 ::view-transition-new(.page-in) {
-  animation: vt-in 0.45s var(--ease-out-expo) 0.08s both;
+  animation: vt-in 0.35s var(--ease-out-expo) both;
 }
 /* navbar apni jagah tika rahe, sirf page badle */
-::view-transition-group(site-header) {
+::view-transition-group(site-header),
+::view-transition-group(site-nav) {
   animation: none;
   z-index: 100;
 }
-::view-transition-old(site-header) {
+::view-transition-old(site-header),
+::view-transition-old(site-nav) {
   display: none;
 }
-::view-transition-new(site-header) {
+::view-transition-new(site-header),
+::view-transition-new(site-nav) {
   animation: none;
 }
 /* card → detail page wala poster morph */
@@ -496,8 +404,7 @@ body {
   to { opacity: 0; filter: blur(4px); }
 }
 @keyframes vt-in {
-  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
-  to { opacity: 1; transform: none; filter: blur(0); }
+  from { opacity: 0.4; transform: translateY(12px); }
 }
 @keyframes vt-soften {
   35% { filter: blur(2px); }
@@ -522,15 +429,6 @@ body {
   transform: translateX(120%);
 }
 
-/* Hero slide progress */
-.progress-run {
-  transform-origin: left;
-  animation: progress var(--slide-duration, 7s) linear forwards;
-}
-.progress-paused .progress-run {
-  animation-play-state: paused;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -540,16 +438,29 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  [data-reveal] {
-    opacity: 1;
-    transform: none;
-  }
   ::view-transition-old(*),
   ::view-transition-new(*),
   ::view-transition-group(*) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
+}
+
+/* ------------------------------------------------------------------
+   Performance Mode (html[data-perf], site/perf-mode.tsx): sajawat band, par loading ke nishaan, player ki bars aur
+   buttons ka jawab chalta rahe. Blur bhi band: kamzor GPU pe sabse mehnga wahi hai.
+------------------------------------------------------------------- */
+html[data-perf] { scroll-behavior: auto; }
+html[data-perf] :is(*, *::before, *::after):not(.animate-spin, .animate-pulse, .animate-shimmer, .nav-progress, .eq-bar, .cfs-chips) {
+  animation: none !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  backdrop-filter: none !important;
+}
+html[data-perf]::view-transition-group(*),
+html[data-perf]::view-transition-old(*),
+html[data-perf]::view-transition-new(*) {
+  animation: none !important;
 }
 
 /* ------------------------------------------------------------------

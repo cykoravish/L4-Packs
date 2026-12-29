@@ -73,7 +73,7 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh, mod
         ) : (
           <>
             {Object.keys(packs).length > 0 && <PermissionGroup title="ScenePacks, Clip Packs and Intros" labels={packs} on={onAll} set={set} all />}
-            {Object.keys(kit).length > 0 && <PermissionGroup title="Creator kit" labels={kit} on={onAll} set={set} />}
+            {Object.keys(kit).length > 0 && <PermissionGroup title="Creator Kit" labels={kit} on={onAll} set={set} />}
             {Object.keys(trust).length > 0 && <PermissionGroup title="Uploading" labels={trust} on={onAll} set={set} />}
           </>
         )}

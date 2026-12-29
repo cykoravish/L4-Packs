@@ -247,7 +247,7 @@ function apply(): Panel {
         description: "Cut packs or make kit files for thousands of editors. Approved creators upload straight from the website and see their own downloads.",
         fields: [
           { name: "Scenepacks and clip packs", value: "Pick the categories you cut from (anime, movies, series, games…)." },
-          { name: "Creator kit", value: "Music, SFX, voice lines, pictures, overlays or tutorials." },
+          { name: "Creator Kit", value: "Music, SFX, voice lines, pictures, overlays or tutorials." },
           { name: "What we look for", value: "Clean, high quality cuts · correct names and credits · uploading regularly" },
         ],
       }),

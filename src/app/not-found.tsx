@@ -3,17 +3,18 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { SiteShell } from "@/components/layout/site-shell";
 import { CategoryNav } from "@/components/site/category-nav";
 import { CharacterSearch } from "@/components/site/character-search";
-import { CfHeading, CharacterCard } from "@/components/site/cf";
+import { CfHeading } from "@/components/site/cf";
+import { PosterCard } from "@/components/ui/poster-card";
 import { getCatalog } from "@/db/queries/site";
 import { rankWeekly } from "@/lib/catalog";
 import { popularNames } from "@/lib/search";
 
 // Root not-found (site) layout ke bahar render hota hai, isliye SiteShell khud lagata hai.
 // Naya design (12 Dec): editor wala "missing frame" (timecode 00:04:04, timeline mein khaali jagah),
-// hero wali search, phir trending characters + categories taaki visitor site pe hi rahe.
+// hero wali search, phir trending titles + categories taaki visitor site pe hi rahe.
 export default async function NotFound() {
-  const { characters } = await getCatalog();
-  const ranked = rankWeekly(characters, (c) => c.name);
+  const { characters, sources } = await getCatalog();
+  const ranked = rankWeekly(sources.filter((s) => s.packs > 0), (s) => s.title);
   const trending = ranked.items.slice(0, 6);
 
   return (
@@ -45,7 +46,7 @@ export default async function NotFound() {
             </div>
           </div>
 
-          <h1 className="cfh-in mt-10 font-display text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.05] text-balance font-extrabold tracking-[-0.04em] [animation-delay:80ms]">
+          <h1 className="live-head cfh-in mt-10 font-display text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.05] text-balance font-extrabold tracking-[-0.04em] [animation-delay:80ms]">
             This page didn&apos;t make <span className="text-accent-300">the cut</span>
           </h1>
           <p className="cfh-in mt-3 max-w-md text-[15px] leading-relaxed text-white/55 [animation-delay:120ms]">
@@ -69,11 +70,11 @@ export default async function NotFound() {
         <div className="mt-20 space-y-14">
           {trending.length > 0 && (
           <section className="shell">
-            <CfHeading title={ranked.weekly ? "Trending right now" : "Top characters"} text="Maybe you were looking for one of these." href="/trending" linkLabel="This week's chart" />
+            <CfHeading title={ranked.weekly ? "Trending titles" : "Top titles"} text="Maybe you were looking for one of these." href="/trending" linkLabel="Full chart" />
             <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-              {trending.map((c, i) => (
-                <li key={c.key}>
-                  <CharacterCard c={c} rank={i + 1} weekly={ranked.weekly} />
+              {trending.map((s, i) => (
+                <li key={s.slug}>
+                  <PosterCard source={s} rank={i + 1} fluid />
                 </li>
               ))}
             </ol>

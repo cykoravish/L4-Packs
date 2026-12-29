@@ -4,103 +4,78 @@ import { usePathname } from "next/navigation";
 import { Gem, Search } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { Logo } from "@/components/ui/logo";
-import { DiscordIcon } from "@/components/ui/brand-icons";
 import { UserMenu } from "@/components/layout/user-menu";
 import { cn, openSearch } from "@/lib/utils";
-import { MobileMenu } from "./mobile-menu";
-import { useSiteData, useSocial } from "./site-data";
 import { BrowsePanel, KitPanel, NavDropdown } from "./nav-menus";
-
-const browsePaths = ["/trending", "/new", "/packs", "/creators", "/source/", "/pack/"];
-const kitPaths = ["/resources", "/music", "/sfx", "/voice-lines", "/pictures", "/overlays", "/tutorials"];
+import { useSiteData } from "./site-data";
+import { inAudios, inBrowse, inKit } from "./site-nav";
 
 /**
- * Site header (12 Dec redesign, client: "too basic"). Fixed h-14, isliye har page upar `pt-14`.
- * Desktop (lg+): Browse ▾ (10 categories + Discover) · Fresh · Creator kit ▾ · Requests, right mein
- * search, Discord, Premium, account. lg se neeche sab MobileMenu ki sheet mein.
+ * Site header (client, 27 Dec §03): beech mein tairti chhoti pill. Upar 8px + 48px = 56px, isliye pages ka `pt-14` aur
+ * sticky toolbars wahi rehte hain. lg se neeche sirf logo, Premium aur account; baaki sab neeche ki BottomNav mein.
  */
 export function SiteHeader() {
   const pathname = usePathname();
   const { categories } = useSiteData();
-  const { discordLink } = useSocial();
-  const inBrowse =
-    categories.some((c) => pathname === c.href) || browsePaths.some((p) => pathname.startsWith(p) && p !== "/new");
 
   return (
     // site-header naam: page transition ke dauraan header apni jagah tika rehta hai
-    <header
-      style={{ viewTransitionName: "site-header" }}
-      className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#08090a]/85 backdrop-blur-xl"
-    >
-      <div className="shell flex h-14 items-center gap-3 lg:gap-6">
+    <header style={{ viewTransitionName: "site-header" }} className="cfn-top pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-2">
+      <div className="pointer-events-auto relative mx-auto flex h-12 w-full items-center gap-1 rounded-full border border-white/10 bg-[#101112]/95 pr-1.5 pl-3 shadow-[0_18px_40px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl lg:w-fit">
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex">
-          <NavDropdown label="Browse" active={inBrowse} align="start">
+        <nav aria-label="Main" className="ml-2 hidden items-center lg:flex">
+          <TopLink href="/" on={pathname === "/"}>
+            Home
+          </TopLink>
+          <NavDropdown label="Browse" active={inBrowse(pathname, categories)} align="start">
             <BrowsePanel />
           </NavDropdown>
-          <TopLink href="/new" pathname={pathname}>
-            <span aria-hidden className="size-1.5 rounded-full bg-accent-400 shadow-[0_0_8px] shadow-accent-400/70" />
-            Fresh
-          </TopLink>
-          <NavDropdown label="Creator kit" active={kitPaths.includes(pathname)}>
+          <NavDropdown label="Creator Kit" active={inKit(pathname)}>
             <KitPanel />
           </NavDropdown>
-          <TopLink href="/request" pathname={pathname}>
+          <TopLink href="/music" on={inAudios(pathname)}>
+            Audios
+          </TopLink>
+          <TopLink href="/request" on={pathname === "/request"}>
             Requests
           </TopLink>
+          {/* Tools abhi nahi bane: link nahi, bas batata hai */}
+          <span className="flex h-9 cursor-default items-center gap-1.5 px-3 text-[13px] text-white/45">
+            Tools
+            <span className="rounded-full bg-white/[0.08] px-1.5 py-px text-[10.5px] text-white/60">Coming soon</span>
+          </span>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1 lg:ml-1">
           <button
             type="button"
             onClick={() => openSearch()}
             aria-label="Search"
-            className="flex h-9 items-center gap-2 rounded-xl px-2.5 text-white/70 transition-colors hover:text-white lg:w-40 lg:border lg:border-white/10 lg:bg-white/[0.03] lg:pr-1.5 lg:pl-3 lg:hover:border-white/20 xl:w-52"
+            title="Search (Ctrl K)"
+            className="hidden size-9 place-items-center rounded-full text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white lg:grid"
           >
             <Search className="size-4" />
-            <span className="hidden flex-1 text-left text-[12.5px] lg:block">Search…</span>
-            <kbd className="hidden rounded-md border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] text-white/55 lg:block">
-              Ctrl K
-            </kbd>
           </button>
           <Link
-            href={discordLink.href}
-            {...(discordLink.external ? { target: "_blank", rel: "noreferrer" } : {})}
-            aria-label="L4 Discord community"
-            title="Discord community"
-            className="hidden size-9 place-items-center rounded-xl text-white/65 transition-colors hover:bg-[#5865f2]/15 hover:text-[#8f98ff] sm:grid"
-          >
-            <DiscordIcon className="size-[18px]" />
-          </Link>
-          <Link
             href="/premium"
-            className={cn(
-              "cfm-premium hidden h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold sm:flex",
-              pathname === "/premium" && "is-on",
-            )}
+            className={cn("cfm-premium flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold min-[360px]:px-3.5", pathname === "/premium" && "is-on")}
           >
             <Gem className="size-3.5" />
-            Premium
+            <span className="max-[359px]:sr-only">Premium</span>
           </Link>
-          <span aria-hidden className="mx-1 hidden h-5 w-px bg-white/10 sm:block" />
           <UserMenu />
-          <MobileMenu pathname={pathname} />
         </div>
       </div>
     </header>
   );
 }
 
-function TopLink({ href, pathname, children }: { href: string; pathname: string; children: React.ReactNode }) {
-  const on = pathname === href;
+function TopLink({ href, on, children }: { href: string; on: boolean; children: React.ReactNode }) {
   return (
     <Link
       href={href}
       aria-current={on ? "page" : undefined}
-      className={cn(
-        "flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] transition-colors hover:bg-white/[0.04] hover:text-white",
-        on ? "text-white" : "text-white/60",
-      )}
+      className={cn("flex h-9 items-center rounded-full px-3 text-[13px] transition-colors hover:text-white", on ? "bg-white/[0.08] text-white" : "text-white/65")}
     >
       {children}
     </Link>

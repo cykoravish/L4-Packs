@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckSquare, ChevronLeft, ChevronRight, Download, FileArchive, Play, Square, X } from "lucide-react";
+import { Check, CheckSquare, ChevronLeft, ChevronRight, Download, Expand, FileArchive, Square, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { Clip } from "@/lib/clips";
 import { formatMb } from "@/lib/clips";
 import { cn } from "@/lib/utils";
+import { PreviewFrame } from "./preview-frame";
 
 const CLIP_PAGE = 24;
 
@@ -84,14 +85,14 @@ export function ClipLibrary({
               Clip library
             </h2>
             <p className="mt-2 text-[13.5px] text-white/50">
-              {clips.length} clips, each its own file. Preview any clip, then grab just the ones you need.
+              {clips.length} clips, each its own file. Tick the ones you need, or take the full ZIP.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setSelected(allSelected ? new Set() : new Set(clips.map((c) => c.n)))}
-              className="inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[12.5px] text-white/75 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30"
+              className="inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-[13px] text-white/75 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30"
             >
               {allSelected ? <Square className="size-3.5" /> : <CheckSquare className="size-3.5" />}
               {allSelected ? "Deselect all" : "Select all"}
@@ -104,7 +105,7 @@ export function ClipLibrary({
           </div>
         </div>
 
-        <p className="mt-3 font-mono text-[11px] text-white/35 max-lg:hidden">Tip: shift + click to select a range.</p>
+        <p className="mt-3 text-[12px] text-white/40 max-lg:hidden">Tip: shift + click to select a range.</p>
 
         <ul className={cn("mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3", aside ? "xl:grid-cols-4" : "lg:grid-cols-4 2xl:grid-cols-5")}>
           {clips.slice(0, shown).map((c) => {
@@ -137,7 +138,7 @@ export function ClipLibrary({
                     <span className="absolute right-2 bottom-2 rounded bg-black/65 px-1 font-mono text-[10px] text-white/90">{c.duration}</span>
                     <span className="absolute inset-0 grid place-items-center opacity-0 transition-opacity duration-300 group-hover/clip:opacity-100">
                       <span className="grid size-10 place-items-center rounded-full bg-accent-400 text-on-accent">
-                        <Play className="ml-0.5 size-4 fill-current" />
+                        <Expand className="size-4" />
                       </span>
                     </span>
                   </button>
@@ -149,26 +150,28 @@ export function ClipLibrary({
                     aria-label={`Select clip ${pad(c.n)}`}
                     onClick={(e) => toggle(c.n, e.shiftKey)}
                     className={cn(
-                      "absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-lg transition-[background-color,color,box-shadow]",
-                      on ? "bg-accent-400 text-on-accent" : "bg-black/55 text-transparent ring-1 ring-white/40 backdrop-blur-sm hover:ring-white/80",
+                      "group/tick absolute top-0 right-0 grid size-11 place-items-center",
                     )}
                   >
-                    <Check className="size-4" strokeWidth={3} />
+                    {/* Dikhne mein 28px, chhune ki jagah 44px */}
+                    <span className={cn("grid size-7 place-items-center rounded-lg transition-[background-color,color,box-shadow]", on ? "bg-accent-400 text-on-accent" : "bg-black/60 text-transparent ring-1 ring-white/45 group-hover/tick:ring-white/90")}>
+                      <Check className="size-4" strokeWidth={3} />
+                    </span>
                   </button>
                 </div>
                 <div className="mt-2 flex items-center gap-2 px-0.5">
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium text-white">Clip {pad(c.n)}</span>
-                    <span className="block font-mono text-[10.5px] text-white/45">{formatMb(c.sizeMb)}</span>
+                    <span className="block text-[11.5px] text-white/50">{formatMb(c.sizeMb)}</span>
                   </span>
                   <Link
                     href={clipsHref([c.n])}
                     prefetch={false}
                     aria-label={`Download clip ${pad(c.n)}`}
                     title="Download this clip"
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-white/70 ring-1 ring-white/12 transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400"
+                    className="grid size-10 shrink-0 place-items-center rounded-lg text-white/70 ring-1 ring-white/12 transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400"
                   >
-                    <Download className="size-3.5" />
+                    <Download className="size-4" />
                   </Link>
                 </div>
               </li>
@@ -221,7 +224,7 @@ export function ClipLibrary({
               {selected.size} {selected.size === 1 ? "clip" : "clips"} selected
               <span className="font-normal text-white/50"> · {formatMb(selectedMb)}</span>
             </span>
-            <span className="block truncate font-mono text-[10.5px] text-white/40">
+            <span className="block truncate text-[11.5px] text-white/50">
               {selected.size === 1 ? "Original file" : "One ZIP, original quality"}. Counts as 1 download.
             </span>
           </span>
@@ -329,23 +332,7 @@ function ClipDialog({
           </div>
 
           <div key={clip.n} className="cfs-swap p-4 sm:p-5">
-            <div className="relative aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
-              <Image src={clip.thumb ?? thumb} alt="" fill sizes="(min-width: 900px) 820px, 100vw" className={cn("cfs-player-img object-cover", !clip.thumb && "scale-[1.6]")} style={clip.thumb ? undefined : { objectPosition: clip.crop }} />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
-              <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[11px] font-semibold backdrop-blur-sm">{pad(clip.n)}</span>
-              <div className="absolute inset-0 grid place-items-center">
-                <span className="cfs-play grid size-14 place-items-center rounded-full bg-accent-400 text-on-accent">
-                  <Play className="ml-1 size-5 fill-current" />
-                </span>
-              </div>
-              <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 px-3.5 pb-3 text-white/85">
-                <span className="font-mono text-[10.5px] text-white/70">00:00 / {clip.duration}</span>
-                <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/15">
-                  <span className="cfs-scrub absolute inset-y-0 left-0 w-0 rounded-full bg-accent-400" />
-                </span>
-              </div>
-            </div>
-            <p className="mt-3 text-center text-[12px] text-white/40">The clip plays here once uploads go live.</p>
+            <PreviewFrame image={clip.thumb ?? thumb} label={`clip ${pad(clip.n)}`} duration={clip.duration} imageClass={clip.thumb ? undefined : "scale-[1.6]"} position={clip.thumb ? undefined : clip.crop} sizes="(min-width: 900px) 820px, 100vw" />
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="mr-auto font-mono text-[12px] text-white/55">
@@ -382,7 +369,7 @@ function RoundButton({ label, onClick, disabled, children }: { label: string; on
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="grid size-9 place-items-center rounded-full bg-white/5 text-white/75 ring-1 ring-white/8 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
+      className="grid size-10 place-items-center rounded-full bg-white/5 text-white/75 ring-1 ring-white/8 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
     >
       {children}
     </button>

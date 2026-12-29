@@ -41,7 +41,7 @@ export type GatewayPack = {
   /** Mega / Google Drive (sirf external) */
   hostName?: string;
   clipCount?: number;
-  /** Creator kit file (`/download/kit-<id>`): resource id, wapas jaane ka page, size text */
+  /** Creator Kit file (`/download/kit-<id>`): resource id, wapas jaane ka page, size text */
   kitId?: number;
   back?: string;
   sizeText?: string;
@@ -175,13 +175,14 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
   const period = ` ${thisPeriod[meter?.period ?? settings.freePeriod]}`;
 
   return (
-    // --shell-max 1240px: client (12 Dec) chahta hai poora page desktop screen mein aaye, sponsor stage itna bada na ho
-    <div className="shell pt-6 pb-10 [--shell-max:1240px] sm:pt-10">
+    // Ek column (client, 27 Dec §13): sponsor upar, pack ki details uske neeche. Stage ki height ki had taaki desktop pe
+    // dono ek hi screen mein aayein
+    <div className="shell pt-6 pb-10 [--shell-max:1080px] sm:pt-8">
       <Link href={pack.back ?? `/pack/${pack.id}`} className="inline-flex items-center gap-1.5 text-[12.5px] text-white/50 transition-colors hover:text-white">
         <ArrowLeft className="size-3.5" /> {pack.kitId ? `Back to ${pack.sourceTitle.toLowerCase()}` : "Back to pack"}
       </Link>
 
-      <div className={cn("mt-5 grid gap-6 lg:gap-8", gateway && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
+      <div className="mt-4 grid grid-cols-1 gap-5">
         {/* -------- Sponsor stage -------- */}
         {gateway && sponsor && (
           <section aria-label="Sponsor" className="cfh-in min-w-0">
@@ -196,7 +197,6 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
               onPaused={setPaused}
               onFail={() => setVideoFailed(true)}
             />
-            <p className="mt-3 text-center text-[12px] text-white/35">Sponsors keep every pack free. Thanks for waiting a few seconds.</p>
           </section>
         )}
 
@@ -205,39 +205,46 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
           aria-label="Your download"
           className={cn("cfh-in flex min-w-0 flex-col gap-4 [animation-delay:80ms]", !gateway && "mx-auto w-full max-w-[460px]")}
         >
-          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e]/90 p-5 sm:p-6">
+          <div className={cn("relative overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e] p-5 sm:p-6", gateway && "md:grid md:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] md:items-center md:gap-x-10")}>
+            <div className="min-w-0">
             <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
-            <p className="font-mono text-[10px] tracking-[0.16em] text-white/40 uppercase">You&apos;re downloading</p>
-            <div className="mt-3 flex gap-3.5">
-              <span className="relative grid aspect-[2/3] w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-ink-800 ring-1 ring-white/10">
-                {pack.image ? <Image src={pack.image} alt="" fill sizes="96px" className="object-cover object-top" /> : <FileIcon className="size-5 text-white/40" />}
+            <p className="text-[12.5px] text-white/50">You&apos;re downloading</p>
+            <div className="mt-2.5 flex items-center gap-4">
+              <span className="relative grid aspect-square w-[72px] shrink-0 place-items-center overflow-hidden rounded-xl bg-ink-800 ring-1 ring-white/10">
+                {pack.image ? <Image src={pack.image} alt="" fill sizes="144px" className="object-cover object-[50%_15%]" /> : <FileIcon className="size-5 text-white/40" />}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-semibold">{pack.character}</span>
-                <span className="block truncate text-[12.5px] text-white/50">
-                  {pack.sourceTitle} · {pack.title}
-                </span>
-                <span className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-accent-400/12 px-2 py-0.5 font-mono text-[10.5px] text-accent-300">
+                <span className="line-clamp-2 text-[16px] leading-snug font-semibold">{pack.kitId ? pack.character : pack.title}</span>
+                <span className="mt-0.5 block truncate text-[13px] text-white/55">{pack.kitId ? pack.title : pack.sourceTitle}</span>
+                <span className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-accent-400/12 px-2 py-0.5 text-[11.5px] font-medium text-accent-300">
                   {what.icon}
                   {what.label}
                 </span>
               </span>
             </div>
-            {what.detail && <p className="mt-3 font-mono text-[11px] leading-relaxed break-words text-white/45">{what.detail}</p>}
+            {what.detail && <p className={cn("mt-3 text-[12px] leading-relaxed break-words text-white/55", gateway && "max-md:hidden")}>{what.detail}</p>}
+            {/* Phone pe ek line, taaki Download button bina scroll ke dikhe */}
+            {gateway && (
+              <p className="mt-3 text-[12.5px] text-white/60 md:hidden">
+                {what.size} · {pack.quality} · {counts ? "counts as 1 download" : "free"}
+              </p>
+            )}
 
-            <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]">
+            <dl className={cn("mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]", gateway && "max-md:hidden")}>
               {[
                 ["Size", what.size],
                 ["Quality", pack.quality],
                 ["Counts as", counts ? "1 download" : "Free"],
               ].map(([l, v]) => (
                 <div key={l} className="bg-[#0f1011] px-3 py-2.5">
-                  <dt className="font-mono text-[9px] tracking-[0.14em] text-white/40 uppercase">{l}</dt>
+                  <dt className="text-[11px] text-white/50">{l}</dt>
                   <dd className={cn("mt-1 text-[13.5px] font-semibold whitespace-nowrap", l === "Quality" ? "text-accent-300" : "text-white")}>{v}</dd>
                 </div>
               ))}
             </dl>
+            </div>
 
+            <div className="min-w-0">
             {access === "guest" ? (
               // Guest (client, 12 Dec): download ke liye Discord login zaroori. Browse / preview bina login ke.
               <div className="mt-5">
@@ -365,8 +372,10 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
                 </p>
               </>
             )}
+            </div>
           </div>
 
+          <div className={cn("grid grid-cols-1 gap-4", gateway && "md:grid-cols-2")}>
           {/* Free downloads (guest ko upar hi login dikhta hai, yahan nahi). Kit file jo gini nahi jaati: meter bekaar */}
           {access !== "guest" && counts && (
             <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
@@ -401,9 +410,11 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
                 <span className="block text-[13.5px] font-semibold">{access === "limit" ? "Keep downloading with Premium" : "Skip the wait with Premium"}</span>
                 <span className="block text-[12px] text-white/50">No sponsor screen, no limits, every download in one click.</span>
               </span>
-              {!premiumOpen && <span className="shrink-0 font-mono text-[10px] tracking-[0.12em] text-accent-300 uppercase">Soon</span>}
+              {!premiumOpen && <span className="shrink-0 text-[12px] font-medium text-accent-300">Soon</span>}
             </Link>
           )}
+          </div>
+          {gateway && <p className="text-center text-[12px] text-white/45">Sponsors keep every pack free. Thanks for waiting a few seconds.</p>}
         </section>
       </div>
     </div>
@@ -457,6 +468,9 @@ function Steps({ phase }: { phase: Phase }) {
   );
 }
 
+/** Sponsor ki image / video hamesha poori 16:9. Badi screen pe height ki had: neeche pack ki details bhi usi screen mein aayein */
+const stageSize = "aspect-video w-full lg:h-[min(438px,36vw,max(240px,calc(100svh-460px)))] lg:w-auto";
+
 /**
  * Sponsor ka bada hissa. Poora card sponsor ka link (nayi tab, click gina jaata hai). Video sponsor: loop nahi, controls
  * nahi (aage nahi badha sakte), aawaz ka button; countdown video ke time se (`onLeft`). Autoplay ruk jaaye toh "Play".
@@ -504,9 +518,9 @@ function SponsorStage({
         target={sponsor.href.startsWith("/") ? undefined : "_blank"}
         rel="sponsored noopener"
         onClick={() => trackPromo("gateway", sponsor.id, "click")}
-        className="group relative block overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e] transition-colors hover:border-white/20"
+        className="group relative block overflow-hidden rounded-3xl border border-white/10 bg-[#0c0d0e] transition-colors hover:border-white/20 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center"
       >
-        <span suppressHydrationWarning className="img-skeleton relative block aspect-video overflow-hidden bg-ink-900 lg:max-h-[calc(100svh-300px)] lg:min-h-[300px]">
+        <span suppressHydrationWarning className={cn("img-skeleton relative block overflow-hidden bg-ink-900", stageSize)}>
           {sponsor.video && videoMode ? (
             <video
               ref={video}
@@ -536,15 +550,14 @@ function SponsorStage({
               <L4Mark className="h-[38%] w-auto opacity-25" />
             </span>
           )}
-          <span className="absolute inset-0 hidden bg-gradient-to-t from-black/85 via-black/10 to-black/20 sm:block" />
-          <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[10px] tracking-[0.14em] text-white/80 uppercase backdrop-blur-sm">
+          <span className="absolute top-3 left-3 rounded-md bg-black/70 px-2 py-1 text-[11.5px] leading-none font-medium text-white/90">
             {sponsor.label}
           </span>
         </span>
-        {/* Phone: text image ke neeche; badi screen: image ke upar */}
-        <span className="relative block p-4 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-7">
-          <span className="block max-w-xl font-display text-[clamp(1.2rem,2.6vw,2rem)] leading-tight font-bold tracking-[-0.025em] text-white">{sponsor.title}</span>
-          {sponsor.text && <span className="mt-2 hidden max-w-xl text-[13.5px] leading-relaxed text-white/70 sm:block">{sponsor.text}</span>}
+        {/* Text image ke upar nahi (safed ad pe padha nahi jaata tha): phone pe neeche, badi screen pe bagal mein */}
+        <span className="block p-4 sm:p-6 lg:px-8">
+          <span className="block max-w-xl font-display text-[clamp(1.2rem,1.7vw,1.7rem)] leading-tight break-words font-bold tracking-[-0.025em] text-white">{sponsor.title}</span>
+          {sponsor.text && <span className="mt-2 hidden max-w-xl text-[14px] leading-relaxed text-white/65 sm:block">{sponsor.text}</span>}
           <span className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-[13px] font-semibold text-black transition-transform group-hover:-translate-y-0.5 sm:mt-4">
             {sponsor.cta} <ArrowUpRight className="size-3.5" />
           </span>
@@ -556,7 +569,7 @@ function SponsorStage({
           type="button"
           onClick={() => setMuted((m) => !m)}
           aria-label={muted ? "Turn sound on" : "Turn sound off"}
-          className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-black/60 text-white/85 backdrop-blur-sm transition-colors hover:bg-black/80 hover:text-white"
+          className="absolute top-2 right-2 z-10 grid size-11 place-items-center rounded-full bg-black/60 text-white/85 transition-colors hover:bg-black/80 hover:text-white lg:right-auto lg:left-2 lg:top-auto lg:bottom-2"
         >
           {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
         </button>
@@ -565,7 +578,7 @@ function SponsorStage({
         <button
           type="button"
           onClick={() => video.current?.play().catch(() => onFail())}
-          className="absolute inset-x-0 top-0 z-10 grid aspect-video place-items-center bg-black/40 lg:max-h-[calc(100svh-300px)] lg:min-h-[300px]"
+          className={cn("absolute top-0 left-0 z-10 grid place-items-center rounded-3xl bg-black/40", stageSize)}
         >
           <span className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-black">
             <Play className="size-4 fill-current" /> Play to unlock your download

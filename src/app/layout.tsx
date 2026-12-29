@@ -4,6 +4,7 @@ import { preconnect } from "react-dom";
 import "./globals.css";
 import "./site.css";
 import { MEDIA_URL } from "@/lib/media";
+import { PERF_SCRIPT } from "@/lib/perf-mode";
 import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 // Fonts project ke andar hi hain (src/app/fonts, latin variable woff2). Pehle next/font/google tha:
@@ -73,12 +74,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      // Announcement patti ka inline script paint se pehle data-announce-off laga sakta hai (site/announcement.tsx)
+      // Inline scripts paint se pehle data-perf / data-announce-off laga sakte hain
       suppressHydrationWarning
       className={`${bricolage.variable} ${geist.variable} ${geistMono.variable} antialiased`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: STYLE_GUARD }} />
+        <script dangerouslySetInnerHTML={{ __html: PERF_SCRIPT + STYLE_GUARD }} />
       </head>
       <body className="min-h-dvh overflow-x-clip">
         {children}

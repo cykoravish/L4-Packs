@@ -30,8 +30,9 @@ export default function PrivacyPage() {
             <ul>
               <li><strong>When you log in with Discord:</strong> your Discord ID, name, profile picture and email address. We never see your Discord password.</li>
               <li><strong>While you are logged in:</strong> the IP address and browser of each login, so your account stays secure.</li>
-              <li><strong>When you download:</strong> what you downloaded and when, for your history and the free limit.</li>
+              <li><strong>When you download:</strong> what you downloaded and when, for your history and the free limit. We also keep a scrambled version of your IP address, to spot fake downloads.</li>
               <li><strong>When you take part:</strong> your requests, votes, reports, applications and uploads.</li>
+              <li><strong>When you use our Discord server:</strong> your roles there, what you send through our bot (requests, applications, support tickets with their chat) and any moderation action, such as a warning. The bot checks messages for spam but doesn&apos;t save them.</li>
               <li><strong>When you write to us:</strong> your name, email address and message. We also keep a scrambled version of your IP address for a short time to stop spam.</li>
               <li><strong>When you connect Patreon:</strong> your Patreon ID and name, your tier on our page, whether it is active and the next payment date. You pay on Patreon, so we never receive your card details.</li>
             </ul>
@@ -88,7 +89,7 @@ export default function PrivacyPage() {
               <p>These services can store data in countries other than yours. We keep:</p>
               <ul>
                 <li>your account and history until you delete your account,</li>
-                <li>messages for as long as we need them to help you,</li>
+                <li>messages and support tickets for as long as we need them to help you,</li>
                 <li>payment records for as long as tax and accounting law requires,</li>
                 <li>a record of bans and serious abuse, so they can&apos;t be avoided by deleting an account.</li>
               </ul>

@@ -267,8 +267,9 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
 /**
  * Maujooda pack badlo. Creator sirf apna, aur sirf jab tak approve nahi hua; save karte hi wapas approval mein.
  * Owner koi bhi, status waisa hi rehta hai. Files: ya wahi, ya poori nayi (purani tab delete ho jaati hain).
+ * `quick` (sirf server se, db/queries/quick-edit.ts): files wahi, isliye uploader apna live pack bhi.
  */
-export async function updatePack(actor: Actor, raw: PackInput): Promise<{ id: number; status: PackStatus }> {
+export async function updatePack(actor: Actor, raw: PackInput, quick = false): Promise<{ id: number; status: PackStatus }> {
   const db = await getDb();
   const id = Number(raw?.edit?.id) || 0;
   const cur = await db
@@ -278,10 +279,12 @@ export async function updatePack(actor: Actor, raw: PackInput): Promise<{ id: nu
     )
     .bind(id)
     .first<Current & { status: PackStatus; byId: string | null; version: string }>();
-  mustEdit(actor, cur, raw.edit?.version);
+  mustEdit(actor, cur, raw.edit?.version, quick);
   const p = await cleanPack(db, actor, raw, cur);
   // Waiting / rejected tha aur creator seedha publish kar sakta hai: theek karke save = live
-  const direct = !p.owner && !p.isDuplicate && !p.unverified && p.s.published === 1 && (await publishesDirect(db, actor));
+  // Live pack ki length / link owner dekh chuka hai, aur quick mein woh badle nahi
+  const checked = !p.unverified || (quick && cur.status === "published");
+  const direct = !p.owner && !p.isDuplicate && checked && p.s.published === 1 && (await publishesDirect(db, actor));
   const status = p.owner ? cur.status : direct ? "published" : "pending";
   const live = status === "published" || status === "hidden";
   const stamp = changeStamp();
@@ -314,7 +317,7 @@ export async function updatePack(actor: Actor, raw: PackInput): Promise<{ id: nu
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb, status,
           p.owner && p.isDuplicate ? 1 : 0, !p.owner && p.isDuplicate ? p.note : null, stamp, cur.version, cur.status, p.isDuplicate ? 1 : 0, JSON.stringify(p.clipRows), p.character.image, p.title,
         ),
-      auditAfterChange(db, actor, { action: "upload.edit", targetType: "pack", targetId: String(id), targetLabel: p.label, details: { again: cur.status === "rejected" && !p.owner, files: replaced } }),
+      auditAfterChange(db, actor, { action: "upload.edit", targetType: "pack", targetId: String(id), targetLabel: p.label, details: { again: cur.status === "rejected" && !p.owner, files: replaced && !quick } }),
       // Neeche ke sab kaam tabhi jab upar wala badlav hua ho (updated_at = hamara stamp)
       ...(replaced || !p.separate ? [db.prepare("DELETE FROM pack_clips WHERE pack_id = ?1 AND EXISTS (SELECT 1 FROM packs WHERE id = ?1 AND updated_at = ?2)").bind(id, stamp)] : []),
       ...(newFiles ? [insertClips(db, id, p.clipRows, stamp)] : []),

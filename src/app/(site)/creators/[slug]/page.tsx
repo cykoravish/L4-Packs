@@ -4,10 +4,11 @@ import { ChevronRight } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { CfHeading } from "@/components/site/cf";
 import { CreatorAvatar, CreatorCard, RoleChip, VerifiedBadge } from "@/components/site/creator-bits";
-import { CreatorPacks } from "@/components/site/creator-packs";
-import { getCatalog } from "@/db/queries/site";
+import { CreatorWork } from "@/components/site/creator-work";
+import { getCatalog, getKit } from "@/db/queries/site";
+import type { KitItems } from "@/lib/kit-pages";
 import { pageMeta } from "@/lib/seo";
-import { formatCount } from "@/lib/utils";
+import { countOf, dots } from "@/lib/utils";
 
 export const revalidate = 21600;
 export async function generateStaticParams() {
@@ -19,12 +20,21 @@ export async function generateStaticParams() {
  * (`moved` = naya slug, page wahan bhej deta hai).
  */
 async function findCreator(slug: string) {
-  const { creators, packs } = await getCatalog();
+  const [{ creators, packs }, { groups: _groups, ...kit }] = await Promise.all([getCatalog(), getKit()]);
   const exact = creators.find((c) => c.slug === slug);
   const tail = slug.slice(slug.lastIndexOf("-") + 1);
   const creator = exact ?? (tail.length === 6 ? creators.find((c) => c.slug.endsWith(`-${tail}`)) : undefined);
   if (!creator) return null;
-  return { creator, creators, moved: !exact, packs: packs.filter((p) => p.creatorSlug === creator.slug) };
+  const own = <T extends { creatorSlug: string | null }>(list: T[]) => list.filter((x) => x.creatorSlug === creator.slug);
+  const theirs: KitItems = {
+    music: own(kit.music),
+    sfx: own(kit.sfx),
+    voice: own(kit.voice),
+    pictures: own(kit.pictures),
+    overlays: own(kit.overlays),
+    tutorials: own(kit.tutorials),
+  };
+  return { creator, creators, moved: !exact, packs: own(packs), kit: theirs };
 }
 
 export async function generateMetadata({ params }: PageProps<"/creators/[slug]">): Promise<Metadata> {
@@ -33,22 +43,21 @@ export async function generateMetadata({ params }: PageProps<"/creators/[slug]">
   if (!c) return {};
   return pageMeta({
     title: `${c.name} · Creator`,
-    description: `Every scenepack and clip pack cut by ${c.name} on L4PACKS.`,
+    description: `Everything ${c.name} has published on L4PACKS: packs, music, SFX and more.`,
     path: `/creators/${c.slug}`,
   });
 }
 
 /**
  * Creator profile (12 Dec, client point 5): upar avatar, naam, verified, role, packs + downloads;
- * neeche us creator ke saare packs. Background ka halka rang creator ke avatar se.
+ * neeche unka saara kaam (packs aur Creator Kit, alag tabs mein). Background ka halka rang creator ke avatar se.
  */
 export default async function CreatorPage({ params }: PageProps<"/creators/[slug]">) {
   const { slug } = await params;
   const found = await findCreator(slug);
   if (!found) notFound();
   if (found.moved) permanentRedirect(`/creators/${found.creator.slug}`);
-  const { creator, creators, packs } = found;
-  const t = creator;
+  const { creator, creators, packs, kit } = found;
   const others = creators.filter((c) => c.slug !== creator.slug).slice(0, 4);
 
   return (
@@ -74,36 +83,28 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[slug
             <CreatorAvatar creator={creator} className="size-20 text-[80px] shadow-[0_18px_50px_-18px_rgb(0_0_0/0.9)] sm:size-24 sm:text-[96px]" />
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
-                <h1 className="truncate font-display text-[clamp(1.9rem,4.4vw,3rem)] leading-none font-extrabold tracking-[-0.04em]">
+                <h1 className="live-head truncate font-display text-[clamp(1.9rem,4.4vw,3rem)] leading-none font-extrabold tracking-[-0.04em]">
                   {creator.name}
                 </h1>
                 {creator.verified && <VerifiedBadge className="size-6 sm:size-7" />}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <RoleChip creator={creator} />
-                <dl className="flex gap-5 font-mono text-[12px] text-white/50">
-                  <div className="flex gap-1.5">
-                    <dd className="text-white">{formatCount(t.packs)}</dd>
-                    <dt>packs</dt>
-                  </div>
-                  <div className="flex gap-1.5">
-                    <dd className="text-white">{formatCount(t.downloads)}</dd>
-                    <dt>downloads</dt>
-                  </div>
-                </dl>
+                <p className="text-[13.5px] text-white/70">
+                  {dots(creator.packs > 0 && countOf(creator.packs, "pack"), creator.kit > 0 && countOf(creator.kit, "kit file"), countOf(creator.downloads, "download"))}
+                </p>
               </div>
-              {creator.verified && <p className="mt-3 text-[12.5px] text-white/45">Verified creator: approved by L4.</p>}
             </div>
           </div>
         </div>
       </header>
 
-      <section className="shell cfh-in mt-10 [animation-delay:120ms]">
-        <CreatorPacks name={creator.name} packs={packs} />
+      <section className="shell cfh-in mt-8 [animation-delay:120ms]">
+        <CreatorWork name={creator.name} packs={packs} kit={kit} />
       </section>
 
       {others.length > 0 && (
-      <section className="shell mt-20">
+      <section className="shell mt-16">
         <CfHeading title="More creators" href="/creators" linkLabel="All creators" />
         <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {others.map((c) => (

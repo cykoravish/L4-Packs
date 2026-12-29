@@ -14,7 +14,7 @@ import { cn, formatCount, countOf } from "@/lib/utils";
 import { useSearchIndex } from "./search-index";
 import { useSiteData } from "./site-data";
 import { KitChip } from "./kit";
-import { Avatar } from "./pack-bits";
+import { Portrait } from "./pack-bits";
 
 type Kind = RequestKind;
 const kinds = requestKinds;
@@ -93,7 +93,7 @@ export function RequestComposer({
       onAdded(
         known
           ? { ...known, votes: body.votes ?? known.votes }
-          : { id: body.id, title: query.trim(), source_name: title.trim(), category_label: label, kind, votes: body.votes ?? 1, status: "open", priority: 0, pack_id: null, ago: "just now" },
+          : { id: body.id, title: query.trim(), source_name: title.trim(), category_label: label, kind, votes: body.votes ?? 1, status: "open", priority: 0, pack_id: null, month: 1, ago: "just now" },
         !!body.merged,
       );
       setMerged(!!body.merged);
@@ -172,7 +172,7 @@ export function RequestComposer({
                 <Box title="Already on L4" hint="Open the packs">
                   {onSite.map((c) => (
                     <Link key={c.key} href={c.href} className="group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.045]">
-                      <Avatar name={c.name} image={c.portrait ? c.image : null} className="size-9 text-[12px]" />
+                      <Portrait name={c.name} image={c.portrait ? c.image : null} className="size-9 text-[12px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-white">{c.name}</span>
                         <span className="block truncate text-[11.5px] text-white/45">{c.sourceTitle} · {countOf(c.packs, "pack")}</span>
@@ -182,7 +182,7 @@ export function RequestComposer({
                   ))}
                   {onSiteTitles.map((s) => (
                     <Link key={s.slug} href={`/source/${s.slug}`} className="group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.045]">
-                      <Avatar name={s.title} image={s.poster} className="size-9 text-[12px]" />
+                      <Portrait name={s.title} image={s.poster} className="size-9 text-[12px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-white">{s.title}</span>
                         <span className="block truncate text-[11.5px] text-white/45">Title · {countOf(s.packs, "pack")}</span>

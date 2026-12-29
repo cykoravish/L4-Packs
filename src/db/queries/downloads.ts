@@ -267,7 +267,7 @@ export async function redeemPass(actor: Actor, token: unknown, ipHash: string): 
   return { ok: true, url: `${DL_PATH}?t=${encodeURIComponent(await signDownload(env, ticket, LINK_MINUTES))}`, external: false, meter };
 }
 
-/* ---------------- Creator kit file (music, SFX, voice line, picture) ---------------- */
+/* ---------------- Creator Kit file (music, SFX, voice line, picture) ---------------- */
 
 type KitRow = { id: number; title: string | null; kind: FileKit; host: string; file_key: string | null; external_url: string | null };
 

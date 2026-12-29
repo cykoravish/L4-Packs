@@ -73,7 +73,7 @@ export function AccessEditor({ userId, name, role, permissions, fresh }: Props) 
         <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
           <PermissionGroup title="ScenePacks, Clip Packs and Intros" labels={packPermissions} on={draft} set={set} all />
           <div className="grid content-start gap-y-5">
-            <PermissionGroup title="Creator kit" labels={resourcePermissions} on={draft} set={set} />
+            <PermissionGroup title="Creator Kit" labels={resourcePermissions} on={draft} set={set} />
             <PermissionGroup title="Uploading" labels={trustPermissions} on={draft} set={set} hint="Trusted creators still wait when an upload is a duplicate, a link or for a new title." />
             <PermissionGroup title="Can manage" labels={staffPermissions} on={draft} set={set} />
           </div>

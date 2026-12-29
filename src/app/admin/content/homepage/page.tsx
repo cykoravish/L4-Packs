@@ -7,17 +7,16 @@ import { requireAdmin } from "@/lib/guard";
 
 export const metadata: Metadata = { title: "Homepage" };
 
-/** Homepage pe kya aage dikhe. Khaali chhodo toh site sabse zyada download hone wale khud dikhati hai. */
+/** Homepage ki category rows mein kaunse titles pehle. Trending, naye titles aur baaki rows khud banti hain. */
 export default async function HomepagePage() {
   await requireAdmin("content.manage");
-  const { spotlight, library } = await listFeatured();
+  const saved = await listFeatured();
   return (
     <>
       <BackLink href="/admin/content">All content</BackLink>
-      <AdminHeading title="Homepage" text="Choose what visitors see first. An empty list fills itself with the most downloaded. Your choices show up once the site runs on real content." />
-      <div className="mt-6 grid items-start gap-4 xl:grid-cols-2">
-        <FeaturedEditor slot="spotlight" saved={spotlight} />
-        <FeaturedEditor slot="library" saved={library} />
+      <AdminHeading title="Homepage" text="Titles you pick here come first in their category on the homepage. The rest are sorted by downloads." />
+      <div className="mt-6 max-w-2xl">
+        <FeaturedEditor saved={saved} />
       </div>
     </>
   );

@@ -35,6 +35,22 @@ export function EmptyList({ title, text, query, onClear, browse }: { title: stri
   );
 }
 
+/** List ke neeche "Show more" + kitne baaki. Kuch baaki nahi = kuch nahi dikhta */
+export function ShowMore({ left, onMore }: { left: number; onMore: () => void }) {
+  if (left <= 0) return null;
+  return (
+    <div className="mt-8 flex justify-center">
+      <button
+        type="button"
+        onClick={onMore}
+        className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/12 px-6 text-[13.5px] font-medium text-white/85 transition-colors hover:border-white/30 hover:text-white"
+      >
+        Show more <span className="text-[12.5px] font-normal text-white/50">{left} left</span>
+      </button>
+    </div>
+  );
+}
+
 /** Toolbar ke neeche: kitne mile + filters hatao (filters lage hon tabhi) */
 export function ClearFilters({ count, onClear }: { count: number; onClear: () => void }) {
   return (

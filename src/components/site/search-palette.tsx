@@ -9,7 +9,7 @@ import { searchCharacterEntries, searchPacks, searchTitles } from "@/lib/search"
 import { cn, formatCount, formatGb, countOf } from "@/lib/utils";
 import { useSearchIndex } from "./search-index";
 import { companyLinks, legalLinks } from "./site-nav";
-import { Avatar, rowTitle } from "./pack-bits";
+import { Portrait, rowTitle } from "./pack-bits";
 
 type Kind = "page" | "character" | "title" | "pack";
 type Item = {
@@ -31,7 +31,7 @@ const shortcuts: Item[] = [
   { id: "g-trending", kind: "page", title: "This week's chart", subtitle: "Top characters, titles and packs", href: "/trending", icon: <TrendingUp /> },
   { id: "g-new", kind: "page", title: "Fresh drops", subtitle: "Every new pack, day by day", href: "/new", icon: <Sparkles /> },
   { id: "g-packs", kind: "page", title: "All packs", subtitle: "Search and filter the library", href: "/packs", icon: <Layers /> },
-  { id: "g-kit", kind: "page", title: "Creator kit", subtitle: "Music, SFX, voice lines, pictures, overlays, tutorials", href: "/resources", icon: <LayoutGrid /> },
+  { id: "g-kit", kind: "page", title: "Creator Kit", subtitle: "Music, SFX, voice lines, pictures, overlays, tutorials", href: "/resources", icon: <LayoutGrid /> },
   { id: "g-request", kind: "page", title: "Request a pack", subtitle: "Can't find them? Ask", href: "/request", icon: <MessageSquarePlus /> },
 ];
 
@@ -294,7 +294,7 @@ function Thumb({ item, on }: { item: Item; on: boolean }) {
       </span>
     );
   }
-  if (item.kind === "character") return <Avatar name={item.title} image={item.image ?? null} className="size-9" />;
+  if (item.kind === "character") return <Portrait name={item.title} image={item.image ?? null} className="size-9" />;
   return (
     <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-[26px] shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/10 mx-[5px]">
       {item.image && <Image src={item.image} alt="" fill sizes="40px" quality={60} className="object-cover object-top" />}

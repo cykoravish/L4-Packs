@@ -22,7 +22,7 @@ export function CopyEmail({ email, className }: { email: string; className?: str
             window.setTimeout(() => setDone(false), 1600);
           } catch {}
         }}
-        className="grid size-7 place-items-center rounded-lg text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white"
+        className="tap grid size-7 place-items-center rounded-lg text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white"
       >
         {done ? <Check className="size-3.5 text-accent-300" /> : <Copy className="size-3.5" />}
       </button>

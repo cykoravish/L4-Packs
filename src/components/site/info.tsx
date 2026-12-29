@@ -25,13 +25,13 @@ export function InfoSection({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className={cn("shell mt-20 scroll-mt-24", className)}>
+    <section id={id} className={cn("shell mt-14 scroll-mt-24", className)}>
       {eyebrow && <p className="eyebrow text-[10.5px] text-accent-300/80">{eyebrow}</p>}
       <h2 className="mt-2 font-display text-[clamp(1.5rem,2.4vw,1.9rem)] leading-tight font-bold tracking-[-0.025em]">
         {title}
       </h2>
       {text && <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-white/55">{text}</p>}
-      <div className="mt-7">{children}</div>
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -73,7 +73,7 @@ export function LegalPage({
   const related = [...legalLinks.filter((l) => l.href !== path), { label: "Contact", href: "/contact" }];
   return (
     <div className="pt-14 [--shell-max:1180px]">
-      <header className="shell cfh-in pt-8 sm:pt-12">
+      <header className="shell cfh-in pt-8 sm:pt-10">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] text-white/45">
           <Link href="/" className="hover:text-white">Home</Link>
           <ChevronRight className="size-3.5" />
@@ -81,13 +81,13 @@ export function LegalPage({
           <ChevronRight className="size-3.5" />
           <span className="text-white/70">{title}</span>
         </nav>
-        <h1 className="mt-5 font-display text-[clamp(2rem,4.4vw,3.2rem)] leading-[0.95] font-extrabold tracking-[-0.045em]">
+        <h1 className="live-head mt-4 font-display text-[clamp(1.9rem,4.4vw,3rem)] leading-none font-extrabold tracking-[-0.045em]">
           {title}
         </h1>
-        <p className="mt-4 font-mono text-[11.5px] text-white/45">Last updated {policiesUpdated}</p>
+        <p className="mt-3 text-[13px] text-white/55">Last updated {policiesUpdated}</p>
       </header>
 
-      <div className="shell mt-12 grid grid-cols-1 gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
+      <div className="shell mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
         <aside className="max-lg:hidden">
           <nav aria-label="On this page" className="sticky top-24">
             <p className="eyebrow text-[10px] text-white/35">On this page</p>
@@ -120,7 +120,7 @@ export function LegalPage({
         <article className="cfh-in min-w-0 max-w-[720px] [animation-delay:80ms]">
           <div className="text-[15px] leading-relaxed text-white/70">{intro}</div>
           {sections.map((s, i) => (
-            <section key={s.id} id={s.id} className="mt-12 scroll-mt-24 border-t border-white/[0.07] pt-8">
+            <section key={s.id} id={s.id} className="mt-9 scroll-mt-24 border-t border-white/[0.07] pt-7">
               <h2 className="flex items-baseline gap-3 font-display text-[1.25rem] font-bold tracking-[-0.02em]">
                 <span className="font-mono text-[11px] font-normal text-accent-300/80">{String(i + 1).padStart(2, "0")}</span>
                 {s.title}

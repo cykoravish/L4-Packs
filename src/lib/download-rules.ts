@@ -9,7 +9,7 @@ import type { FileKit } from "./kit-rules";
 export type FreePeriod = "day" | "week" | "month";
 
 /**
- * Creator kit ki ek type (music / SFX / voice lines / pictures) ke rules. Client (19 Dec): abhi free + unlimited (login ke
+ * Creator Kit ki ek type (music / SFX / voice lines / pictures) ke rules. Client (19 Dec): abhi free + unlimited (login ke
  * saath), par har type alag se admin se badal sake: free downloads mein gine, aur / ya gateway se guzre.
  */
 export type KitRule = { counted: boolean; gateway: boolean };

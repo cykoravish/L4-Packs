@@ -1,79 +1,11 @@
 /* ------------------------------------------------------------------
    Naye design (Concept C "Character First", client ne 7-10 Dec approve kiya) ki CSS.
-   Pehle /lab/lab.css mein thi; 11 Dec ko poori site pe aa gayi. Root layout import karta hai.
+   11 Dec se poori site pe; 29 Dec: naya background, nav, homepage (client ke Master Changes). Root layout import karta hai.
 ------------------------------------------------------------------- */
 
-/* Slide ke time wali progress line (spotlight) */
-@keyframes cf-progress {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-/* ================= Concept C: Character First ================= */
-
-/* Character wall: do rows, ulti dishaon mein dheere chalti hain; hover pe ruk jaati hain */
-.cf-wall {
-  mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
-}
-.cf-track {
-  display: flex;
-  width: max-content;
-  gap: 12px;
-  animation: cf-marquee var(--cf-speed, 70s) linear infinite;
-}
-.cf-track[data-reverse] {
-  animation-direction: reverse;
-}
-.cf-wall:hover .cf-track {
-  animation-play-state: paused;
-}
-@keyframes cf-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(calc(-50% - 6px)); }
-}
-
-/* Wall tile: idle mein halki dhundhli, hover pe saaf + naam upar aata hai */
-.cf-tile .cf-tile-img {
-  filter: grayscale(0.55) brightness(0.7);
-  transition: filter 0.5s, transform 0.7s var(--ease-out-expo);
-}
-.cf-tile .cf-tile-name {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.35s, transform 0.5s var(--ease-out-expo);
-}
-.cf-tile:hover .cf-tile-img { filter: none; transform: scale(1.06); }
-.cf-tile:hover .cf-tile-name { opacity: 1; transform: none; }
-@media (hover: none) {
-  .cf-tile .cf-tile-img { filter: none; }
-  .cf-tile .cf-tile-name { opacity: 1; transform: none; }
-}
-
-/* Character card: lime ring + pack count slide-in */
-.cf-card .cf-card-img { transition: transform 0.8s var(--ease-out-expo); }
-.cf-card .cf-card-frame { transition: box-shadow 0.4s, transform 0.5s var(--ease-out-expo); }
-.cf-card .cf-card-more {
-  max-height: 0;
-  opacity: 0;
-  transition: max-height 0.5s var(--ease-out-expo), opacity 0.3s;
-}
-@media (hover: hover) and (pointer: fine) {
-  .cf-card:hover .cf-card-frame {
-    transform: translateY(-4px);
-    box-shadow: 0 0 0 2px var(--accent-400), 0 24px 44px -20px rgb(0 0 0 / 0.9);
-  }
-  .cf-card:hover .cf-card-img { transform: scale(1.07); }
-  .cf-card:hover .cf-card-more { max-height: 2rem; opacity: 1; }
-}
-
-/* Library grid: tab badalne pe cards stagger ke saath aate hain */
-.cf-grid > * {
-  animation: cf-in 0.6s var(--ease-out-expo) both;
-  animation-delay: calc(var(--i, 0) * 35ms);
-}
+/* Creator Kit ke tiles ka aana. Is file ki koi bhi entry animation opacity 0 se shuru nahi hoti (client, 27 Dec §19) */
 @keyframes cf-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.98); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(12px) scale(0.98); }
 }
 
 /* Search box ka focus glow */
@@ -81,19 +13,6 @@
   box-shadow: 0 0 0 1px rgb(195 239 46 / 0.55), 0 0 0 6px rgb(195 239 46 / 0.08), 0 30px 60px -30px rgb(0 0 0 / 0.9);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cf-track, .cf-grid > * { animation: none; }
-}
-
-/* ---------- Concept C hero v2 (7 Dec): spotlight stack ---------- */
-/* Peeche active character ki dhundhli roshni; badalne pe crossfade */
-.cfh-ambient {
-  opacity: 0;
-  filter: blur(70px) saturate(1.3);
-  transform: scale(1.25);
-  transition: opacity 1.4s var(--ease-out-expo);
-}
-.cfh-ambient[data-active] { opacity: 0.5; }
 /* Halki dot grid, beech mein zyada dikhti hai */
 .cfh-grid {
   background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
@@ -101,79 +20,10 @@
   mask-image: radial-gradient(70% 60% at 50% 40%, black, transparent);
 }
 /* Load pe ek ke baad ek upar aana */
-.cfh-in { animation: cfh-in 0.9s var(--ease-out-expo) both; }
+.cfh-in { animation: cfh-in 0.7s var(--ease-out-expo) both; }
 @keyframes cfh-in {
-  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { transform: translateY(14px); }
 }
-/* "Get the pack." pe dheere chalti chamak */
-.cfh-shine {
-  background-size: 200% 100%;
-  animation: cfh-shine 6s ease-in-out infinite alternate;
-}
-@keyframes cfh-shine {
-  from { background-position: 0% 50%; }
-  to { background-position: 100% 50%; }
-}
-
-/* Stack ke peeche lime roshni + do patli rings (dheere ghoomti) */
-.cfh-halo {
-  background: radial-gradient(closest-side, rgb(195 239 46 / 0.16), transparent);
-}
-.cfh-ring {
-  border: 1px solid rgb(255 255 255 / 0.06);
-  border-radius: 9999px;
-  animation: cfh-spin 40s linear infinite;
-}
-.cfh-ring::after {
-  content: "";
-  position: absolute;
-  top: -3px;
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--accent-400);
-  box-shadow: 0 0 12px var(--accent-400);
-}
-@keyframes cfh-spin { to { transform: rotate(360deg); } }
-
-/* Card stack: data-pos ke hisaab se jagah; badalne pe sab smooth khiskte hain */
-.cfh-card {
-  transition:
-    transform 0.9s var(--ease-out-expo),
-    opacity 0.7s var(--ease-out-expo),
-    filter 0.7s;
-  will-change: transform;
-}
-.cfh-card[data-pos="0"] { z-index: 4; transform: none; }
-.cfh-card[data-pos="1"] { z-index: 3; transform: translateX(34%) rotate(6deg) scale(0.86); filter: brightness(0.8); }
-.cfh-card[data-pos="2"] { z-index: 2; transform: translateX(60%) rotate(11deg) scale(0.74); opacity: 0.55; filter: brightness(0.6); }
-.cfh-card[data-pos="3"] { z-index: 1; transform: translateX(78%) rotate(15deg) scale(0.64); opacity: 0; pointer-events: none; }
-.cfh-card[data-pos="out"] { z-index: 5; transform: translateX(-55%) rotate(-10deg) scale(0.9); opacity: 0; pointer-events: none; }
-@media (max-width: 639px) {
-  .cfh-card[data-pos="1"] { transform: translateX(24%) rotate(5deg) scale(0.88); }
-  .cfh-card[data-pos="2"] { transform: translateX(42%) rotate(9deg) scale(0.76); }
-}
-/* Peeche wale card pe hover: thoda bahar jhaanke */
-@media (hover: hover) and (pointer: fine) {
-  .cfh-card[data-pos="1"]:hover { transform: translateX(40%) rotate(7deg) scale(0.88); filter: brightness(1); }
-}
-
-/* Spotlight ka naam badalne pe halka slide */
-.cfh-swap { animation: cfh-swap 0.6s var(--ease-out-expo) both; }
-@keyframes cfh-swap {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-.cfh-progress { animation: cf-progress var(--slide-ms, 6000ms) linear both; }
-.cfh-paused { animation-play-state: paused; }
-
-@media (prefers-reduced-motion: reduce) {
-  .cfh-in, .cfh-shine, .cfh-swap, .cfh-ring { animation: none; }
-  .cfh-card { transition: opacity 0.2s; }
-}
-
 /* ---------- Concept C pack page (7 Dec) ---------- */
 /* Download dock: hero ke buttons nikalne ke baad neeche se upar aata hai */
 .cfp-dock {
@@ -183,11 +33,6 @@
   transition: transform 0.6s var(--ease-out-expo), opacity 0.4s;
 }
 .cfp-dock[data-on] { transform: none; opacity: 1; pointer-events: auto; }
-/* Preview frame: hover pe halka zoom */
-.cfp-player-img { transition: transform 1.2s var(--ease-out-expo); }
-@media (hover: hover) and (pointer: fine) {
-  .cfp-player:hover .cfp-player-img { transform: scale(1.04); }
-}
 @media (prefers-reduced-motion: reduce) {
   .cfp-dock { transition: opacity 0.2s; transform: none; }
 }
@@ -202,7 +47,7 @@
   }
 }
 @keyframes cfc-in {
-  from { opacity: 0; transform: translateY(14px); }
+  from { transform: translateY(14px); }
 }
 .cfc-clip-img { transition: transform 0.9s var(--ease-out-expo); }
 @media (hover: hover) and (pointer: fine) {
@@ -223,49 +68,20 @@ body:has(.cfc-bar[data-on]) .cfp-dock[data-on] { transform: translateY(120%); op
   .cfc-bar { transition: opacity 0.2s; transform: none; }
 }
 
-/* ---------- Concept C source page (8 Dec, refine 10 Dec): compact pack list ---------- */
-/* Row ka grid. List ek container hai: chaudi ho toh details apne columns mein, warna title ke neeche */
-.cfs-cols { grid-template-columns: 84px minmax(0, 1fr) auto; }
-@container (min-width: 48rem) {
-  .cfs-cols { grid-template-columns: 80px minmax(0, 1fr) 52px 44px 44px 54px 58px auto; }
-}
-/* Hover: halka fill + left mein lime patti */
-.cfs-row { transition: background-color 0.25s; }
-.cfs-row::before {
-  content: "";
-  position: absolute;
-  left: -2px;
-  top: 22%;
-  bottom: 22%;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--accent-400);
-  transform: scaleY(0);
-  transition: transform 0.35s var(--ease-out-expo);
-}
-@media (hover: hover) and (pointer: fine) {
-  .cfs-row:hover { background: rgb(255 255 255 / 0.028); }
-  .cfs-row:hover::before { transform: scaleY(1); }
-}
+/* ---------- Pack / audio rows aur pack cards ---------- */
 /* Load / filter change pe rows ek ke baad ek aati hain */
 .cfs-row-in {
   animation: cfs-row-in 0.55s var(--ease-out-expo) both;
   animation-delay: calc(var(--i, 0) * 26ms);
 }
 @keyframes cfs-row-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { transform: translateY(8px); }
 }
-/* Homepage se kisi pack pe aaye (#p-<id>): woh row lime mein chamakti hai */
-.cfs-row:target {
-  background: rgb(195 239 46 / 0.07);
-  animation: cfs-flash 2.4s var(--ease-out-expo);
-}
-.cfs-row:target::before { transform: scaleY(1); }
+/* Kisi pack ke link se aaye (#p-<id>): woh card lime mein chamakta hai */
+.cfs-card:target { border-color: rgb(195 239 46 / 0.6); animation: cfs-flash 2.4s var(--ease-out-expo); }
 @keyframes cfs-flash {
-  from { background: rgb(195 239 46 / 0.2); }
+  from { background: rgb(195 239 46 / 0.22); }
 }
-/* Lambi list: screen se bahar ke groups ka render baad mein (sau packs pe bhi smooth) */
-.cfs-group { content-visibility: auto; contain-intrinsic-size: auto 400px; }
 
 /* Popups (preview + phone filter sheet): khulte / band hote waqt smooth; peeche page scroll na ho */
 html:has(.cfs-modal[open]) { overflow: hidden; }
@@ -306,7 +122,7 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
 /* Prev / next pe content halka slide (left se: right wala shift phone pe page ko 10px chauda kar deta tha) */
 .cfs-swap { animation: cfs-swap 0.45s var(--ease-out-expo) both; }
 @keyframes cfs-swap {
-  from { opacity: 0; transform: translateX(-10px); }
+  from { transform: translateX(-10px); }
 }
 /* Player: dheere zoom (Ken Burns), play button ke charon taraf saans leti ring, scrub line bharti hai */
 .cfs-player-img { animation: cfs-kenburns 14s ease-out both; }
@@ -319,8 +135,6 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
   70% { box-shadow: 0 0 0 18px rgb(195 239 46 / 0); }
   100% { box-shadow: 0 0 0 0 rgb(195 239 46 / 0); }
 }
-.cfs-scrub { animation: cfs-scrub 1.2s var(--ease-out-expo) 0.3s both; }
-@keyframes cfs-scrub { to { width: 6%; } }
 
 /* ---------- Sponsor / promo rail (10 Dec) ---------- */
 .cfr-card { animation: cfh-in 0.8s var(--ease-out-expo) both; animation-delay: calc(240ms + var(--i, 0) * 90ms); }
@@ -345,72 +159,63 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cfs-row-in, .cfs-row:target, .cfs-swap, .cfs-player-img, .cfs-play, .cfs-scrub, .cfr-card, .cfr-shine { animation: none; }
+  .cfs-row-in, .cfs-card:target, .cfs-swap, .cfs-player-img, .cfs-play, .cfr-card, .cfr-shine { animation: none; }
   .cfs-modal, .cfs-modal::backdrop { transition: none; }
 }
 
-/* ---------- Concept C background (10 Dec): har C page ke peeche ek fixed layer ---------- */
-/* Sirf transform / opacity animate hote hain (GPU), koi blur filter nahi: scroll pe cost nahi */
-.cfbg {
+/* ---------- Background + pointer effects (29 Dec, site/effects.tsx) ---------- */
+/* Saaf dark, gradient nahi (client, 27 Dec §02). Canvas mein particles */
+.cfbg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #08090a; }
+/* Cursor ke saath chalta crop frame: sirf 4 kone. JS jagah aur size likhta hai */
+.cf-cursor {
   position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
+  top: 0;
+  left: 0;
+  z-index: 190;
   pointer-events: none;
-  background: #08090a;
+  opacity: 0;
+  transition: opacity 0.2s;
+  --c: var(--accent-400);
+  background:
+    linear-gradient(var(--c) 0 0) 0 0 / 8px 1.5px, linear-gradient(var(--c) 0 0) 0 0 / 1.5px 8px,
+    linear-gradient(var(--c) 0 0) 100% 0 / 8px 1.5px, linear-gradient(var(--c) 0 0) 100% 0 / 1.5px 8px,
+    linear-gradient(var(--c) 0 0) 0 100% / 8px 1.5px, linear-gradient(var(--c) 0 0) 0 100% / 1.5px 8px,
+    linear-gradient(var(--c) 0 0) 100% 100% / 8px 1.5px, linear-gradient(var(--c) 0 0) 100% 100% / 1.5px 8px;
+  background-repeat: no-repeat;
 }
-.cfbg-glow {
-  position: absolute;
-  border-radius: 9999px;
-  will-change: transform;
+/* Headings: cursor paas aaye toh wahan ke akshar lime (--lx / --ly JS se) */
+.live-head {
+  background: radial-gradient(150px circle at var(--lx, -400px) var(--ly, 0px), var(--accent-300), var(--fg) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* g, y ki poonch background ke andar rahe */
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
 }
-.cfbg-glow.a {
-  width: 70vmax; height: 70vmax; left: -26vmax; top: -34vmax;
-  background: radial-gradient(closest-side, rgb(195 239 46 / 0.085), transparent);
-  animation: drift-a 42s ease-in-out infinite alternate;
+.live-head * { -webkit-text-fill-color: currentColor; }
+/* WaveText: --f (0-1) cursor kitna paas */
+.wl {
+  display: inline-block;
+  transform: translateY(calc(var(--f, 0) * -0.14em)) scale(calc(1 + var(--f, 0) * 0.08));
+  color: color-mix(in oklab, var(--wave, var(--accent-400)) calc(var(--f, 0) * 100%), currentColor);
 }
-.cfbg-glow.b {
-  width: 56vmax; height: 56vmax; right: -24vmax; top: 22vh;
-  background: radial-gradient(closest-side, rgb(45 212 191 / 0.05), transparent);
-  animation: drift-b 50s ease-in-out infinite alternate;
+/* Hero ka heading: letters ek ke baad ek baith-te hain */
+.cf-rise .wl { animation: cf-rise 0.7s var(--ease-out-expo) both; animation-delay: calc(var(--n, 0) * 18ms); }
+.cf-rise.text-accent-400 { --wave: #fff; }
+@keyframes cf-rise { from { transform: translateY(0.28em) rotate(4deg); } }
+/* Lime buttons: hover pe ek chamak, dabane pe halka dabna */
+:is(a, button).bg-accent-400:not(.shine) {
+  background-image: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.55) 50%, transparent 58%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  background-repeat: no-repeat;
 }
-.cfbg-glow.c {
-  width: 52vmax; height: 52vmax; left: 24vw; bottom: -36vmax;
-  background: radial-gradient(closest-side, rgb(135 179 16 / 0.065), transparent);
-  animation: drift-c 58s ease-in-out infinite alternate;
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button).bg-accent-400:not(.shine):hover { animation: cf-sheen 0.7s var(--ease-out-expo); }
 }
-/* Do patli roshni ki lakeerein (projector beam jaisi), bahut dheere khiskti hain */
-.cfbg-beam {
-  position: absolute;
-  top: -20vh;
-  width: 34vw;
-  height: 140vh;
-  background: linear-gradient(90deg, transparent, rgb(195 239 46 / 0.035) 45%, rgb(255 255 255 / 0.03) 50%, transparent);
-  transform: rotate(18deg);
-  animation: cfbg-beam 26s ease-in-out infinite alternate;
-}
-.cfbg-beam.two { left: 52vw; width: 22vw; animation-duration: 34s; animation-delay: -12s; opacity: 0.7; }
-@keyframes cfbg-beam {
-  from { transform: translateX(-12vw) rotate(18deg); }
-  to { transform: translateX(14vw) rotate(18deg); }
-}
-.cfbg-grid {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.5px);
-  background-size: 26px 26px;
-  mask-image: radial-gradient(ellipse 85% 60% at 50% 0%, black 10%, transparent 75%);
-}
-.cfbg-grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-@media (prefers-reduced-motion: reduce) {
-  .cfbg-glow, .cfbg-beam { animation: none; }
-}
+@keyframes cf-sheen { to { background-position: -60% 0; } }
+:is(a, button):is(.bg-accent-400, .cfm-premium, .rounded-full):active { scale: 0.96; }
 
 /* ---------- Character chips row (10 Dec, client ka mobile screenshot) ---------- */
 /* Chips box ke kinare pe "kat ke" nahi rukte: jidhar aur chips hain udhar halka fade.
@@ -433,7 +238,7 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
   100% { --cfs-fl: 28px; --cfs-fr: 0px; }
 }
 
-/* ---------- Creator kit (12 Dec): picture tiles aur tutorial cards stagger ke saath aate hain ---------- */
+/* ---------- Creator Kit (12 Dec): picture tiles aur tutorial cards stagger ke saath aate hain ---------- */
 .cfp-tile, .cft-card {
   animation: cf-in 0.6s var(--ease-out-expo) both;
   animation-delay: calc(var(--i, 0) * 40ms);
@@ -472,35 +277,39 @@ html:has(.cfs-modal[open]) { overflow: hidden; }
   background: linear-gradient(90deg, transparent, rgb(195 239 46 / 0.55), transparent);
 }
 
-/* Premium pill: gradient border (lime → teal), andar graphite; hover pe halka bhar jaata hai */
+/* Premium pill: lime border, andar graphite; hover pe halka bhar jaata hai */
 .cfm-premium {
   color: var(--accent-200);
-  background:
-    linear-gradient(#0d0f0c, #0d0f0c) padding-box,
-    linear-gradient(120deg, rgb(195 239 46 / 0.75), rgb(45 212 191 / 0.45)) border-box;
-  border: 1px solid transparent;
-  transition: background 0.3s, color 0.3s, box-shadow 0.3s;
+  background: rgb(195 239 46 / 0.07);
+  border: 1px solid rgb(195 239 46 / 0.4);
+  transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
-.cfm-premium:hover, .cfm-premium.is-on {
-  color: #fff;
-  background:
-    linear-gradient(rgb(195 239 46 / 0.14), rgb(195 239 46 / 0.06)) padding-box,
-    linear-gradient(120deg, rgb(195 239 46 / 0.95), rgb(45 212 191 / 0.6)) border-box;
-  box-shadow: 0 0 24px -8px rgb(195 239 46 / 0.6);
-}
-.cfm-premium-card {
-  background:
-    radial-gradient(120% 140% at 0% 0%, rgb(195 239 46 / 0.13), transparent 60%) padding-box,
-    linear-gradient(#0d0f0c, #0d0f0c) padding-box,
-    linear-gradient(120deg, rgb(195 239 46 / 0.6), rgb(45 212 191 / 0.35)) border-box;
-  border: 1px solid transparent;
-}
+.cfm-premium:hover, .cfm-premium.is-on { color: var(--on-accent); background: var(--accent-400); border-color: var(--accent-400); }
 
-/* Mobile sheet: aate waqt fade + halka neeche se (sirf khuli ho tab DOM mein hoti hai) */
-.cfm-sheet { transition: opacity 0.25s ease, translate 0.35s var(--ease-out-expo); }
-@starting-style { .cfm-sheet { opacity: 0; translate: 0 -8px; } }
+.cfm-premium-card { background: #10130a; border: 1px solid rgb(195 239 46 / 0.35); }
+
+/* ---------- Phone ki bottom nav (29 Dec, site/bottom-nav.tsx) ---------- */
+@media (max-width: 1023.9px) {
+  body:has(.cfn-bar) { --bottom-nav: calc(61px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--bottom-nav); }
+}
+.cfn-bar { padding-bottom: env(safe-area-inset-bottom, 0px); transition: translate 0.25s var(--ease-out-expo); }
+/* Neeche tairne wali cheezein nav ke upar baithein */
+.cfp-dock, .cfc-bar, .cfa-dock { bottom: var(--bottom-nav); }
+/* Likhte waqt (keyboard khula) nav aur player raaste se hat jaayein */
+@media (pointer: coarse) and (max-width: 1023.9px) {
+  body:has(:is(textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])):focus) :is(.cfn-bar, .cfa-dock) { translate: 0 calc(100% + var(--bottom-nav)); }
+}
+/* Pill header ke peeche: scroll hota content upar jhaanke nahi */
+.cfn-top::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 4.25rem;
+  background: linear-gradient(#08090a 45%, transparent);
+}
+/* Sheet nav ke peeche se upar aati hai */
+.cfm-sheet { transition: translate 0.35s var(--ease-out-expo); }
+@starting-style { .cfm-sheet { translate: 0 40%; } }
+.cfm-scrim { transition: opacity 0.25s; }
+@starting-style { .cfm-scrim { opacity: 0; } }
 html:has(.cfm-sheet) { overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .cfm-sheet { transition: none; } }
 
 /* Legal pages (Terms / Privacy / DMCA): article ke andar lists + bold */
 .legal-body ul, .legal-body ol { padding-left: 1.15rem; display: grid; gap: 0.45rem; }
@@ -511,8 +320,8 @@ html:has(.cfm-sheet) { overflow: hidden; }
 
 /* ---------- Announcement patti (Phase 6, admin → Settings) ---------- */
 /* Fixed header ke theek neeche, page ke saath scroll (sticky toolbars top-14 pe hi rehte hain). main utna neeche khisakta hai. */
-.cf-announce { position: absolute; top: 3.5rem; inset-inline: 0; z-index: 40; height: 2.25rem; }
-html:not([data-announce-off]) body:has(.cf-announce) main.site-main { padding-top: 2.25rem; }
+.cf-announce { position: absolute; top: 4rem; inset-inline: 0; z-index: 40; height: 2.25rem; }
+html:not([data-announce-off]) body:has(.cf-announce) main.site-main { padding-top: 2.75rem; }
 html[data-announce-off] .cf-announce { display: none; }
 
 /* ---------- Admin panel (Phase 1) ---------- */
@@ -549,7 +358,7 @@ body:has(.cfp-dock[data-on], .cfc-bar[data-on]:not([aria-hidden="true"])) .cfa-d
   body:has(.cfp-dock[data-on], .cfc-bar[data-on]:not([aria-hidden="true"])) .cfa-dock[data-on] { transform: translateY(-84px); }
 }
 /* Player khula ho toh footer ka aakhri hissa uske neeche na chhupe */
-body:has(.cfa-dock[data-on]) { padding-bottom: 84px; }
+body:has(.cfa-dock[data-on]) { padding-bottom: calc(84px + var(--bottom-nav)); }
 /* Seek / volume: patli line, lime bhara hissa (--p), hover pe gol knob */
 .cfa-range {
   appearance: none;
@@ -581,6 +390,12 @@ body:has(.cfa-dock[data-on]) { padding-bottom: 84px; }
 .cfa-range:focus-visible { outline: 2px solid var(--color-accent-400); outline-offset: 2px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .cfa-dock { transition: opacity 0.2s; transform: none; }
+}
+
+/* ---------- Touch: chhote links ka dabane wala hissa bada, dikhne mein wahi (29 Dec) ---------- */
+@media (pointer: coarse) {
+  :is(nav[aria-label="Breadcrumb"] a, nav[aria-label="Also read"] a, .tap) { position: relative; }
+  :is(nav[aria-label="Breadcrumb"] a, nav[aria-label="Also read"] a, .tap)::after { content: ""; position: absolute; inset: -11px -4px; }
 }
 
 /* ---------- Transparent files ke peeche chaukhaane (overlays, 28 Dec) ---------- */

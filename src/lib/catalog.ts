@@ -2,6 +2,8 @@ import type { DownloadSettings } from "./download-rules";
 import type { SiteSettings } from "./site-settings";
 import type { PremiumPlan } from "./premium-rules";
 import type { Resource } from "./kit-pages";
+import type { PersonRole } from "./source-info";
+import { hoursSince } from "./utils";
 
 /**
  * Public site ka data (Phase 4): titles, characters, packs. Types + chhote helpers, browser aur server dono ke liye.
@@ -52,9 +54,13 @@ export type Source = {
   poster: string;
   backdrop: string;
   description: string;
+  /** ["Action", "Drama"], pata na ho toh khaali */
+  genres: string[];
   /** Jin characters ke published packs hain, admin ke kram mein */
   characters: string[];
   packs: number;
+  /** Kis kis type ke packs hain (category page ka filter) */
+  types: PackType[];
   downloads: number;
   /** Pichle 7 din ke downloads (trending) */
   week: number;
@@ -130,6 +136,17 @@ export type CharacterEntry = {
   move: number;
 };
 
+/** Cast, director, studio… Title page ki strip aur /people/<slug> (Batch 3). Kaam ke hisaab se alag: ek insaan ke do role ho sakte hain */
+export type Credit = { slug: string; name: string; image: string | null; role: PersonRole; /** Kaunsa character nibhaya */ character: string };
+export type Person = {
+  slug: string;
+  name: string;
+  studio: boolean;
+  image: string | null;
+  /** Site pe dikhne wale titles, naye pehle */
+  credits: { source: string; role: PersonRole; character: string }[];
+};
+
 export type CreatorRole = "official" | "staff" | "creator";
 
 /**
@@ -146,7 +163,7 @@ export type Creator = {
   /** Bina avatar: is rang ka gola + pehla akshar */
   hue: number;
   packs: number;
-  /** Creator kit files (music, SFX …) */
+  /** Creator Kit files (music, SFX …) */
   kit: number;
   downloads: number;
 };
@@ -162,7 +179,7 @@ export type Catalog = {
   packs: Pack[];
   /** Characters jinke packs hain, sabse zyada downloads pehle */
   characters: CharacterEntry[];
-  /** Creator kit ke 5 pages, published files ki ginti ke saath */
+  /** Creator Kit ke 5 pages, published files ki ginti ke saath */
   kits: Resource[];
   /** Sabse zyada downloads pehle */
   creators: Creator[];
@@ -243,3 +260,28 @@ export function rankWeekly<T extends Ranked>(list: readonly T[], nameOf: (item: 
 
 /** Asli photo wale characters pehle (cards achhe dikhte hain), baaki unke baad: order downloads ka hi rehta hai */
 export const portraitFirst = (list: CharacterEntry[]) => [...list.filter((c) => c.portrait), ...list.filter((c) => !c.portrait)];
+
+/** Category ki tasveer: uske sabse zyada download hone wale title ka wide art (asli logon / manga mein poster) */
+export function categoryArt(c: Pick<Catalog, "categories" | "sources">): Map<CategoryId, string> {
+  const top = new Map<CategoryId, Source>();
+  for (const s of c.sources) {
+    const best = top.get(s.category);
+    if (s.packs > 0 && (!best || s.downloads > best.downloads)) top.set(s.category, s);
+  }
+  return new Map([...top].map(([id, s]) => [id, c.categories.find((k) => k.id === id)?.ambient ? s.poster : s.backdrop]));
+}
+
+/**
+ * Naye titles (naye packs nahi): title tab "naya" jab uska pehla pack site pe aaya. `fresh`: is hafte ke hain.
+ * Is hafte 3 se kam hon toh sabse naye titles, aur page "New this week" nahi likhta.
+ */
+export function newestTitles(c: Pick<Catalog, "sources" | "packs">, limit: number) {
+  const since = new Map<string, number>();
+  for (const p of c.packs) since.set(p.sourceSlug, Math.min(p.published, since.get(p.sourceSlug) ?? Infinity));
+  const list = c.sources
+    .filter((s) => since.has(s.slug))
+    .map((source) => ({ source, hours: hoursSince(since.get(source.slug)!) }))
+    .sort((a, b) => a.hours - b.hours);
+  const week = list.filter((t) => t.hours < 7 * 24);
+  return { fresh: week.length >= 3, titles: (week.length >= 3 ? week : list).slice(0, limit) };
+}

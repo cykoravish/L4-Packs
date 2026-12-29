@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, LoaderCircle, Pencil, RotateCcw, Star } from "lucide-react";
-import { restore, setSpotlight, show } from "@/app/admin/content/actions";
+import { Eye, EyeOff, LoaderCircle, Pencil, RotateCcw } from "lucide-react";
+import { restore, show } from "@/app/admin/content/actions";
 import { primaryBtn } from "@/components/site/button-styles";
 import type { ActionResult } from "@/lib/admin-action";
 import type { ContentView } from "@/lib/content-rules";
@@ -13,11 +13,11 @@ import { HideDialog, PurgeDialog, ShowTwiceDialog } from "./content-dialogs";
 import { DeleteDialog } from "./review-dialogs";
 import { DoneNote } from "./user-controls";
 
-type Props = { refId: string; title: string; view: ContentView; owner: boolean; spotlight: { id: number; name: string; on: boolean } | null };
+type Props = { refId: string; title: string; view: ContentView; owner: boolean };
 const line = "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 px-3 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white disabled:opacity-50";
 
-/** Ek cheez ke saare kaam: chhupao / dikhao, edit, homepage spotlight, trash, wapas, hamesha ke liye delete */
-export function ContentPanel({ refId, title, view, owner, spotlight }: Props) {
+/** Ek cheez ke saare kaam: chhupao / dikhao, edit, trash, wapas, hamesha ke liye delete */
+export function ContentPanel({ refId, title, view, owner }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,12 +62,6 @@ export function ContentPanel({ refId, title, view, owner, spotlight }: Props) {
           {view === "live" && (
             <button type="button" disabled={busy !== null} onClick={() => setDialog("hide")} className={line}>
               <EyeOff className="size-4" /> Hide
-            </button>
-          )}
-          {spotlight && (view === "live" || spotlight.on) && (
-            <button type="button" disabled={busy !== null} onClick={() => run("star", () => setSpotlight(spotlight.id, !spotlight.on))} className={cn(line, "h-auto min-h-11 py-2")}>
-              {spin("star", <Star className={cn("size-4 shrink-0", spotlight.on && "fill-accent-400 text-accent-400")} />)}
-              <span className="min-w-0 wrap-anywhere">{spotlight.on ? `Remove ${spotlight.name} from the homepage` : `Feature ${spotlight.name} on the homepage`}</span>
             </button>
           )}
         </>

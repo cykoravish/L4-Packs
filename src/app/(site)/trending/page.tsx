@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { ArrowUp, Flame, TrendingUp } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PageHeader } from "@/components/site/page-header";
-import { Avatar } from "@/components/site/pack-bits";
 import { TrendingBoard, type Chart, type TrendingCharts } from "@/components/site/trending-board";
 import { getCatalog } from "@/db/queries/site";
 import { rankWeekly, type Catalog, type CategoryId, type Source } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
-import { formatCount } from "@/lib/utils";
+import { countOf, formatCount } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
   title: "Trending scenepacks",
-  description: "This week's chart: the most downloaded characters, titles and packs on L4PACKS.",
+  description: "This week's chart: the most downloaded titles, packs and characters on L4PACKS.",
   path: "/trending",
 });
 
 // /trending (naya design, 12 Dec): "is hafte ka chart". Header ke saath "Biggest movers" panel,
-// neeche TrendingBoard (category chips → top characters, title chart, top packs).
+// neeche TrendingBoard (category chips → title chart, top packs, aakhir mein characters: client, 27 Dec).
 export const revalidate = 21600;
 
 /** Ek filter ka chart. Title ka move = pichle hafte ki rank − is hafte ki (isi list ke andar) */
@@ -38,17 +38,16 @@ function chartFor(catalog: Catalog, category: CategoryId | null): Chart {
 
 export default async function TrendingPage() {
   const catalog = await getCatalog();
-  const all = catalog.characters;
-  // Top 40 mein se jo sabse zyada upar chadhe
-  const movers = all
-    .slice(0, 40)
-    .filter((c) => c.move > 0)
-    .sort((a, b) => b.move - a.move)
-    .slice(0, 4);
   const charts: TrendingCharts = { all: chartFor(catalog, null) };
   for (const c of catalog.categories) if (c.titles > 0) charts[c.id] = chartFor(catalog, c.id);
   const weekDownloads = catalog.packs.reduce((n, p) => n + p.week, 0);
-  const top = charts.all?.titles[0];
+  const all = charts.all!;
+  const top = all.titles[0];
+  // Chart mein jo titles sabse zyada upar chadhe
+  const movers = all.titles
+    .filter((s) => s.move > 0)
+    .sort((a, b) => b.move - a.move)
+    .slice(0, 3);
 
   return (
     // pt-14: fixed header ki jagah
@@ -61,44 +60,42 @@ export default async function TrendingPage() {
             This week&apos;s <span className="text-accent-300">chart</span>
           </>
         }
-        text="What editors downloaded the most this week, across anime, movies, series, games and more. Updated every day."
+        text={all.weekly ? "What editors downloaded the most in the last 7 days." : "What editors downloaded the most so far."}
         stats={[
-          { value: formatCount(weekDownloads), label: weekDownloads === 1 ? "download in the last 7 days" : "downloads in the last 7 days" },
-          ...(charts.all!.weekly ? [{ value: all.filter((c) => c.week > 0).length, label: "characters ranked" }] : []),
-          ...(top ? [{ value: top.title, label: charts.all!.weekly ? "is the #1 title" : "is the #1 title of all time" }] : []),
+          ...(weekDownloads ? [{ value: formatCount(weekDownloads), label: weekDownloads === 1 ? "download" : "downloads" }] : []),
+          ...(top ? [{ value: top.title, label: all.weekly ? "is the #1 title" : "is the #1 title of all time" }] : []),
         ]}
         aside={
           movers.length > 0 && (
           <aside aria-label="Biggest movers" className="rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-1.5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur-xl">
-            <p className="flex items-center justify-between px-2.5 pt-2 pb-2.5 font-mono text-[10.5px] tracking-[0.14em] text-white/45 uppercase">
+            <p className="flex items-center justify-between px-2.5 pt-2 pb-2.5 text-[13px] font-semibold text-white/80">
               Biggest movers <Flame className="size-3.5 text-accent-300" />
             </p>
             <ol>
-              {movers.map((c) => {
-                const own = c.portrait;
-                return (
-                  <li key={c.key}>
-                    <Link href={c.href} className="group flex items-center gap-3 rounded-xl p-1.5 pr-2.5 transition-colors hover:bg-white/[0.045]">
-                      <Avatar name={c.name} image={own ? c.image : null} className="size-9" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-semibold text-white/90 group-hover:text-white">{c.name}</span>
-                        <span className="block truncate text-[11.5px] text-white/45">{c.sourceTitle}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 rounded-md bg-accent-400/12 px-1.5 py-0.5 font-mono text-[11px] text-accent-300">
-                        <ArrowUp className="size-3" />
-                        {c.move}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
+              {movers.map((s) => (
+                <li key={s.slug}>
+                  <Link href={`/source/${s.slug}`} className="group flex items-center gap-3 rounded-xl p-1.5 pr-2.5 transition-colors hover:bg-white/[0.045]">
+                    <span suppressHydrationWarning className="img-skeleton relative aspect-[2/3] w-9 shrink-0 overflow-hidden rounded-md bg-ink-800">
+                      <Image src={s.poster} alt="" fill sizes="96px" className="object-cover" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] font-semibold text-white/90 group-hover:text-white">{s.title}</span>
+                      <span className="block truncate text-[12px] text-white/50">{countOf(s.week, "download")} this week</span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 rounded-md bg-accent-400/12 px-1.5 py-0.5 text-[12px] text-accent-300 tabular-nums">
+                      <ArrowUp className="size-3" />
+                      {s.move}
+                    </span>
+                  </Link>
+                </li>
+              ))}
             </ol>
           </aside>
           )
         }
       />
 
-      <div className="mt-10">
+      <div className="mt-8">
         <TrendingBoard charts={charts} />
       </div>
     </div>

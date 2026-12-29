@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/admin/back-link";
 import { ContentPanel } from "@/components/admin/content-panel";
 import { SideNote, UploadView } from "@/components/admin/upload-view";
-import { packSpotlight } from "@/db/queries/featured";
 import { getUpload } from "@/db/queries/review";
 import { requireAdmin } from "@/lib/guard";
 import { can, isOwner } from "@/lib/permissions";
@@ -25,7 +24,6 @@ export default async function ContentItemPage({ params }: PageProps<"/admin/cont
     if (owner) redirect(`/admin/approvals/${ref}`);
     notFound();
   }
-  const spotlight = live && id.table === "pack" ? await packSpotlight(id.id) : null;
   const view = !live ? "trash" : u.status === "published" ? "live" : "hidden";
 
   return (
@@ -34,7 +32,7 @@ export default async function ContentItemPage({ params }: PageProps<"/admin/cont
       <UploadView u={u} linkUser={can(actor, "user.manage")}>
         {!live && <SideNote>In the trash since {u.deletedAgo}. Its files stay in storage until you delete it for good.</SideNote>}
         {live && u.titleHidden && <SideNote>{u.place} is hidden, so this stays off the site until the title is shown in Sources.</SideNote>}
-        <ContentPanel refId={u.ref} title={u.title} view={view} owner={owner} spotlight={spotlight && { id: spotlight.id, name: spotlight.name, on: spotlight.featured === 1 }} />
+        <ContentPanel refId={u.ref} title={u.title} view={view} owner={owner} />
       </UploadView>
     </>
   );

@@ -43,11 +43,11 @@ export default async function PacksPage() {
           { value: totalGb >= 1000 ? `${(totalGb / 1000).toFixed(1)} TB` : formatGb(Math.round(totalGb * 10) / 10), label: "of footage" },
         ]}
       />
-      <div className="mt-10">
-        <Suspense fallback={<TicketGridSkeleton />}>
+      <Suspense fallback={<div className="mt-8"><TicketGridSkeleton /></div>}>
+        <div className="shell mt-8">
           <PackLibrary packs={packs} />
-        </Suspense>
-      </div>
+        </div>
+      </Suspense>
     </div>
   );
 }

@@ -33,7 +33,7 @@ export default async function RolesPage() {
           <Holders title="Staff tools" labels={staffPermissions} team={team} />
           <Holders title="Uploading" labels={trustPermissions} team={team} />
           <Holders title="Pack uploads" labels={packPermissions} team={team} />
-          <Holders title="Creator kit uploads" labels={resourcePermissions} team={team} />
+          <Holders title="Creator Kit uploads" labels={resourcePermissions} team={team} />
         </Panel>
       </div>
     </>

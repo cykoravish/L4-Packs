@@ -34,7 +34,7 @@ import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
 import { addCharacter, changed, changeStamp, chosenCharacter, forbidden, mustEdit, publishesDirect, readyFiles, seconds, uploadSource, whole } from "./upload-common";
 
-// Creator kit ke uploads: music, SFX, voice lines, pictures, overlays (files) aur tutorials (YouTube link)
+// Creator Kit ke uploads: music, SFX, voice lines, pictures, overlays (files) aur tutorials (YouTube link)
 
 function mustUpload(actor: Actor, kind: KitKind) {
   if (!can(actor, `upload.${kind}`)) throw forbidden(`You don't have permission to upload ${resourcePermissions[`upload.${kind}`].toLowerCase()}.`);

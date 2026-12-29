@@ -31,7 +31,7 @@ export async function savePack(input: PackInput): Promise<ActionResult<{ id: num
   return runAction<{ id: number; status: "published" | "pending" }>("upload/pack", soft, async (actor) => ({ message: "Saved", value: await createPack(actor, input) }));
 }
 
-/* ---------------- Creator kit ---------------- */
+/* ---------------- Creator Kit ---------------- */
 
 export async function checkKitDuplicates(query: KitDuplicateQuery): Promise<ActionResult<KitDuplicate[]>> {
   return runAction<KitDuplicate[]>("upload/kit-duplicates", read, async (actor) => ({ message: "", value: await findKitDuplicates(actor, query) }));

@@ -2,18 +2,19 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Download, Layers, Link2, Maximize, Play, Volume2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, Layers, Link2, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { typeLabel } from "@/lib/catalog";
 import { cn, formatCount, formatGb } from "@/lib/utils";
 import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
-import { Avatar, cropFor, rowTitle, type ListPack } from "./pack-bits";
+import { Portrait, rowTitle, type ListPack } from "./pack-bits";
+import { PreviewFrame } from "./preview-frame";
 import { CreditLink } from "./creator-bits";
 
 /**
  * Source page ka preview popup (client, 8 Dec: "more polished, consistent with the site").
  * Native <dialog> (Esc, focus trap free mein), khulna / band hona CSS transition se (@starting-style).
- * Left: player jaisa frame (asli preview clip uploads ke baad yahin chalegi). Right: specs + Download.
+ * Left: badi tasveer (preview video ho toh player). Right: specs + Download.
  * ← / → se list ke agle / pichle pack pe; content halka sa slide hota hai.
  */
 export function PreviewDialog({
@@ -36,12 +37,9 @@ export function PreviewDialog({
   onStep: (delta: -1 | 1) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  // Note / "copied" kis pack ke liye hai: agle pack pe apne aap reset (effect ki zaroorat nahi)
-  const [noteFor, setNoteFor] = useState<string | null>(null);
+  // "copied" kis pack ke liye hai: agle pack pe apne aap reset (effect ki zaroorat nahi)
   const [copiedFor, setCopiedFor] = useState<string | null>(null);
-  const note = !!pack && noteFor === pack.id;
   const copied = !!pack && copiedFor === pack.id;
-  const setNote = () => setNoteFor(pack?.id ?? null);
 
   useEffect(() => {
     const d = ref.current;
@@ -96,7 +94,7 @@ export function PreviewDialog({
 
           {/* -------- Header -------- */}
           <div className="flex items-center gap-3 px-4 pt-4 sm:px-5">
-            <Avatar name={pack.character} image={image} className="size-9 text-[14px]" />
+            <Portrait name={pack.character} image={image} className="size-12 text-[17px]" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] leading-tight font-semibold">{pack.character}</p>
               <p className="truncate text-[12px] text-white/45">{sourceTitle}</p>
@@ -121,53 +119,7 @@ export function PreviewDialog({
 
           {/* -------- Body -------- */}
           <div key={pack.id} className="cfs-swap grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-            {/* Player */}
-            <div className="cfs-player group/player relative aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
-              <Image
-                src={pack.thumb}
-                alt=""
-                fill
-                sizes="(min-width: 1024px) 720px, 100vw"
-                className="cfs-player-img scale-110 object-cover"
-                style={{ objectPosition: cropFor(pack.id) }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/5 to-black/40" />
-
-              <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-md bg-black/55 px-2 py-1 font-mono text-[10px] tracking-[0.12em] text-white/80 uppercase backdrop-blur-sm">
-                <span className="size-1.5 rounded-full bg-accent-400" /> Preview
-              </span>
-
-              {/* Beech ka play (clip abhi nahi hai: tap pe saaf batata hai) */}
-              <div className="absolute inset-0 grid place-items-center">
-                {note ? (
-                  <p className="cfs-swap mx-6 max-w-xs rounded-2xl bg-black/70 px-4 py-3 text-center text-[13px] leading-snug text-white/85 ring-1 ring-white/10 backdrop-blur-md">
-                    The preview clip plays here once the first uploads go live.
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={setNote}
-                    aria-label="Play preview"
-                    className="cfs-play grid size-16 place-items-center rounded-full bg-accent-400 text-on-accent transition-transform duration-300 hover:scale-105 active:scale-95"
-                  >
-                    <Play className="ml-1 size-6 fill-current" />
-                  </button>
-                )}
-              </div>
-
-              {/* Player controls (look; asli video ke saath kaam karenge) */}
-              <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 px-3.5 pt-6 pb-3 text-white/85">
-                <Play className="size-3.5 fill-current" />
-                <span className="font-mono text-[10.5px] whitespace-nowrap text-white/70">00:00 / {pack.duration}</span>
-                <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/15">
-                  <span className="absolute inset-y-0 left-0 w-1/4 rounded-full bg-white/20" />
-                  <span className="cfs-scrub absolute inset-y-0 left-0 w-0 rounded-full bg-accent-400" />
-                </span>
-                <span className="rounded bg-white/10 px-1.5 py-px font-mono text-[9.5px] font-semibold">{pack.quality}</span>
-                <Volume2 className="size-3.5 max-sm:hidden" />
-                <Maximize className="size-3.5 max-sm:hidden" />
-              </div>
-            </div>
+            <PreviewFrame image={pack.thumb} video={pack.preview} label={rowTitle(pack)} duration={pack.duration} quality={pack.quality} sizes="(min-width: 1024px) 720px, 100vw" className="self-start" />
 
             {/* Info */}
             <div className="flex min-w-0 flex-col">
@@ -180,7 +132,7 @@ export function PreviewDialog({
                 {pack.host !== "r2" && <Chip>{pack.host === "mega" ? "MEGA link" : "Drive link"}</Chip>}
               </div>
               <h3 className="mt-3 font-display text-[1.5rem] leading-[1.05] font-bold tracking-[-0.025em] text-balance">{rowTitle(pack)}</h3>
-              <p className="mt-2 line-clamp-3 text-[12.5px] leading-relaxed text-white/55">{pack.description}</p>
+              <p className="mt-2 line-clamp-4 text-[13px] leading-relaxed text-white/60">{pack.description}</p>
 
               <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.07] ring-1 ring-white/[0.07]">
                 {specs.map(([l, v]) => (
@@ -254,7 +206,7 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="grid size-9 place-items-center rounded-full bg-white/[0.05] text-white/75 ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.1] hover:text-white disabled:opacity-30 disabled:hover:bg-white/[0.05]"
+      className="grid size-10 place-items-center rounded-full bg-white/[0.05] text-white/75 ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.1] hover:text-white disabled:opacity-30 disabled:hover:bg-white/[0.05]"
     >
       {children}
     </button>
