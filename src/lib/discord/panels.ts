@@ -347,7 +347,7 @@ export function uploadGuide(): Panel {
           "**5.** Save. The owner approves it, then it goes live and gets posted in new-scenepacks.",
         ].join("\n"),
         fields: [
-          { name: "Standards", value: "No watermarks or subtitles burned in · best source you can get · one character per pack · name seasons like S1 EP2" },
+          { name: "Standards", value: "No watermarks or subtitles burned in · best source you can get · name every main character in the pack · name seasons like S1 EP2" },
           { name: "Your numbers", value: "Creator panel → My analytics shows views and downloads of everything you uploaded." },
         ],
       }),

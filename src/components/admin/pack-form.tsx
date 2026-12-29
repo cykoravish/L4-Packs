@@ -10,13 +10,16 @@ import { Field, primaryBtn, Segmented } from "@/components/site/form-bits";
 import { typeLabel, typePlural } from "@/lib/catalog";
 import { frameImage, ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
 import { autoTitle } from "@/lib/pack-meta";
+import { clipPreview, montagePreview, packPreview, storePreview, within } from "@/lib/preview-maker";
 import {
   belowMinimum,
+  castName,
   formatLength,
   fpsOptions,
   kindName,
   linkHost,
   MAX_CLIPS,
+  MAX_LINK_GB,
   MIN_CLIPS,
   PACK_TITLE_MAX,
   parseLength,
@@ -36,14 +39,15 @@ import {
 } from "@/lib/pack-rules";
 import { statusName } from "@/lib/review-rules";
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
-import { cn, formatSize } from "@/lib/utils";
+import { cn, formatGb, formatSize } from "@/lib/utils";
 import { probeVideo, qualityOf, randomFrame, THUMB_W } from "@/lib/video-probe";
 import { byName, FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, Choice, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox, Step } from "./form-steps";
 import { ImageField, PickedPreview } from "./image-field";
 import { PackBulk } from "./pack-bulk";
 import { PackNotes } from "./upload-notes";
-import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
+import { PreviewField } from "./preview-field";
+import { CharacterPick, MoreCharacters, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
 /**
  * Pack upload form (client spec §5, docs/pack-system-spec.md): sirf wahi steps aur fields jo is pack pe lagte hain.
@@ -81,6 +85,8 @@ const start = {
   method: null as Method | null,
   source: null as UploadSource | null,
   character: null as PickedCharacter | null,
+  /** Usi video ke baaki characters */
+  extras: [] as PickedCharacter[],
   season: "",
   audio: "" as "sub" | "dub" | "",
   quality: null as Quality | null,
@@ -89,9 +95,13 @@ const start = {
   description: "",
   credit: "L4 Team",
   link: "",
-  linkGb: "",
+  linkSize: "",
+  linkUnit: "GB" as "MB" | "GB",
   length: "",
   thumb: null as PickedImage,
+  /** Saved preview (edit). Naya upload wali file se khud banta hai; link wale pack mein `previewFile` se */
+  preview: null as string | null,
+  previewFile: null as File | null,
   /** Kis file se apne aap bhare: file badle toh yeh bhi badlein. null = haath se chune, tab kabhi nahi badalte */
   thumbFrom: null as File | null,
   qualityFrom: null as File | null,
@@ -99,6 +109,9 @@ const start = {
   note: "",
 };
 export type Draft = typeof start;
+
+/** Link wale pack ka likha hua size, GB mein */
+const linkGb = (d: Draft) => Number(d.linkSize) / (d.linkUnit === "MB" ? 1000 : 1);
 
 const fromPack = (p: PackEdit): Draft => ({
   ...start,
@@ -111,6 +124,7 @@ const fromPack = (p: PackEdit): Draft => ({
   method: p.method,
   source: p.source,
   character: p.character,
+  extras: p.extras,
   season: p.season,
   audio: p.audio ?? "",
   quality: p.quality,
@@ -119,9 +133,11 @@ const fromPack = (p: PackEdit): Draft => ({
   description: p.description,
   credit: p.credit,
   link: p.link,
-  linkGb: p.linkGb ? String(Number(p.linkGb.toFixed(3))) : "",
+  linkSize: !p.linkGb ? "" : String(Number((p.linkGb < 1 ? p.linkGb * 1000 : p.linkGb).toFixed(3))),
+  linkUnit: p.linkGb && p.linkGb < 1 ? "MB" : "GB",
   length: p.seconds ? formatLength(p.seconds) : "",
   thumb: savedImage(p.thumb),
+  preview: p.preview,
   allow: p.allowDuplicate,
   note: p.duplicateNote,
 });
@@ -206,6 +222,15 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
       live = false;
     };
   }, [sample, separate]);
+  // ---------- Preview video: file chunte hi banna shuru, upload chalte chalte taiyaar ho jaata hai
+  const sorted = separate ? byName(files) : files;
+  const clipKey = separate ? sorted.map((f) => f.id).join() : "";
+  useEffect(() => {
+    if (clipKey) for (const f of byName(uploads)) void clipPreview(f.file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sirf files badlein tab, upload ke har progress pe nahi
+  }, [clipKey]);
+  const previewFile = draft.method === "link" ? draft.previewFile : video;
+  const previewJob = previewFile ? packPreview(previewFile) : separate && sorted.length ? montagePreview(sorted.map((f) => f.file)) : null;
   const readLength = video && seen?.file === video ? seen.seconds : null;
   const typedLength = video !== null && seen?.file === video && seen.seconds === null;
   const askLength = draft.method === "link" || typedLength;
@@ -260,7 +285,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
     unsent.some((f) => f.state === "error") && "Fix or remove the failed files",
     unsent.length > 0 && !unsent.some((f) => f.state === "error") && `Wait for the upload (${Math.floor((sent / total) * 100)}%)`,
     draft.method === "link" && !host && "Paste a Mega or Google Drive link",
-    draft.method === "link" && !(Number(draft.linkGb) > 0) && "Type the size",
+    draft.method === "link" && (!(linkGb(draft) > 0) ? "Type the size" : linkGb(draft) > MAX_LINK_GB && `${formatGb(linkGb(draft))} is too big for one pack. Is it MB?`),
     video !== null && seen?.file !== video && "Reading the video",
     askLength && !seconds && (!folder || draft.length !== "") && (folder ? "Fix the length" : "Type the length"),
     short && (kind === "clippack" ? `Add at least ${MIN_CLIPS} clips` : "Use a longer video, at least 1 minute"),
@@ -280,6 +305,8 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
       if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
       const list = byName(files);
       const clips = separate && !folder ? await clipDetails(list, setBusy) : [];
+      if (previewJob) setBusy("Finishing the preview");
+      const preview = previewJob ? await storePreview(await within(previewJob, 90_000)) : draft.preview;
       setBusy("Saving");
       const input: PackInput = {
         type: kind,
@@ -293,6 +320,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         characterId: character.id,
         newCharacter: character.name,
         newCharacterImage: photo,
+        extras: draft.extras.map(({ id, name }) => ({ id, name })),
         season: draft.season,
         audio: draft.audio || null,
         quality: draft.quality,
@@ -301,10 +329,11 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         description: draft.description,
         credit: draft.credit,
         thumb: thumb ?? "",
+        preview,
         seconds,
         typedLength,
         link: draft.link,
-        linkGb: Number(draft.linkGb),
+        linkGb: linkGb(draft),
         uploadId: separate ? null : (list[0]?.uploadId ?? null),
         clips,
         allowDuplicate: draft.allow,
@@ -324,9 +353,9 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
       if (result.ok) {
         forgetUploads(files.map((f) => f.id));
         const published = result.value!.status === "published";
-        setSaved({ title: published ? "Pack saved as published" : "Sent for approval", text: `${character.name}, ${source.title}. ${styleName}. ${published ? DEMO_NOTE : APPROVAL_NOTE}`, source });
+        setSaved({ title: published ? "Pack saved as published" : "Sent for approval", text: `${castName([character, ...draft.extras].map((c) => c.name))}, ${source.title}. ${styleName}. ${published ? DEMO_NOTE : APPROVAL_NOTE}`, source });
         // Agla pack aksar usi title ka hota hai: choices rehne do, sirf is pack ki cheezein saaf (fps bhi: purana reh jaaye toh galat publish ho sakta hai)
-        setDraft((d) => ({ ...d, character: null, title: "", season: "", fps: null, clipCount: "", description: "", link: "", linkGb: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "" }));
+        setDraft((d) => ({ ...d, character: null, extras: [], preview: null, previewFile: null, title: "", season: "", fps: null, clipCount: "", description: "", link: "", linkSize: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "" }));
         setSeen(null);
         window.scrollTo({ top: 0 });
       } else {
@@ -458,11 +487,16 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         {reached("details") && !many && (
           <Step {...step("details")} title="Pack details">
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <SourcePick use="pack" value={source} onPick={(s) => set({ source: s, character: null, audio: "", allow: false, note: "" })} />
-              {source && <CharacterPick key={source.id} use="pack" source={source} owner={owner} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />}
+              <SourcePick use="pack" value={source} onPick={(s) => set({ source: s, character: null, extras: [], audio: "", allow: false, note: "" })} />
+              {source && (
+                <div className="min-w-0">
+                  <CharacterPick key={source.id} use="pack" source={source} owner={owner} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />
+                  {character && <MoreCharacters source={source} owner={owner} main={character} value={draft.extras} onChange={(extras) => set({ extras })} />}
+                </div>
+              )}
               {source && character && kind && (
                 <Field label="Pack title" hint="Optional. Without one it is named like the example.">
-                  <input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={PACK_TITLE_MAX} placeholder={autoTitle(character.name, { type: kind, scenepackType: draft.spType ?? undefined, customType: draft.customType.trim() })} className={field} />
+                  <input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={PACK_TITLE_MAX} placeholder={autoTitle(castName([character, ...draft.extras].map((c) => c.name)), { type: kind, scenepackType: draft.spType ?? undefined, customType: draft.customType.trim() })} className={field} />
                 </Field>
               )}
               <Field label="Season / episode" hint="Like S1 EP2, S2 or Chapter 3. Leave it empty for films.">
@@ -479,12 +513,24 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
 
             <div className="mt-5 border-t border-white/[0.06] pt-5">
               {draft.method === "link" ? (
-                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_120px]">
+                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px_120px]">
                   <Field label={folder ? "Folder link" : "Link"} hint={draft.link && !host ? "Only Mega or Google Drive links work." : "Make sure anyone with the link can open it."}>
                     <input inputMode="url" value={draft.link} onChange={(e) => set({ link: e.target.value })} maxLength={500} placeholder="https://mega.nz/folder/…" className={cn(field, draft.link && !host && "border-rose-400/50")} />
                   </Field>
-                  <Field label="Size (GB)">
-                    <input inputMode="decimal" value={draft.linkGb} onChange={(e) => set({ linkGb: e.target.value.replace(",", ".").replace(/[^\d.]/g, "").slice(0, 7) })} placeholder="3.8" className={field} />
+                  <Field label="Size">
+                    <span className="grid grid-cols-[minmax(0,1fr)_72px] gap-1.5">
+                      <input
+                        inputMode="decimal"
+                        value={draft.linkSize}
+                        onChange={(e) => set({ linkSize: e.target.value.replace(",", ".").replace(/[^\d.]/g, "").slice(0, 7) })}
+                        placeholder={draft.linkUnit === "MB" ? "700" : "3.8"}
+                        className={field}
+                      />
+                      <select aria-label="MB or GB" value={draft.linkUnit} onChange={(e) => set({ linkUnit: e.target.value as Draft["linkUnit"] })} className={cn(field, "px-2")}>
+                        <option>MB</option>
+                        <option>GB</option>
+                      </select>
+                    </span>
                   </Field>
                   <LengthField value={draft.length} onChange={(length) => set({ length })} hint={folder ? "All clips, optional" : undefined} />
                 </div>
@@ -547,6 +593,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
               <div className="sm:col-start-1">
                 <ImageField label="Thumbnail (optional)" hint="Wide, 16:9. Filled in from the video when possible, else the title's own picture is used." value={draft.thumb} onChange={(thumb) => set({ thumb, thumbFrom: null })} frame="aspect-video w-full" sizes="420px" />
                 {sample && <FrameButton file={sample} onFrame={(thumb) => set({ thumb, thumbFrom: sample })} />}
+                <PreviewField job={previewJob} saved={draft.preview} onPick={draft.method === "link" ? (previewFile) => set({ previewFile }) : undefined} />
               </div>
               <Field label="Description">
                 <textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} rows={5} maxLength={400} placeholder="Optional. What is in it: the arc, the fights, no subtitles…" className={cn(field, "h-auto min-h-32 resize-y py-2.5 leading-relaxed")} />
@@ -568,7 +615,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
             )}
           </div>
           <div className="p-4">
-            <p className="truncate text-[14.5px] font-semibold">{character?.name ?? "No character yet"}</p>
+            <p className="truncate text-[14.5px] font-semibold">{character ? castName([character, ...draft.extras].map((c) => c.name)) : "No character yet"}</p>
             <p className="truncate text-[12.5px] text-white/55">{[source?.title ?? "No title yet", draft.season.trim()].filter(Boolean).join(", ")}</p>
             <p className="mt-2.5 text-[12.5px] leading-relaxed text-white/60">
               {[
@@ -578,7 +625,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
                 separate && !folder
                   ? (keep ? edit.clipCount : files.length) > 0 && `${keep ? edit.clipCount : files.length} separate clips`
                   : Number(draft.clipCount) > 0 && kind === "clippack" && `${draft.clipCount} ${folder ? "separate clips" : "clips"}`,
-                draft.method === "link" ? Number(draft.linkGb) > 0 && `${draft.linkGb} GB` : (keep ? edit.size : total) > 0 && formatSize(keep ? edit.size : total),
+                draft.method === "link" ? linkGb(draft) > 0 && formatGb(linkGb(draft)) : (keep ? edit.size : total) > 0 && formatSize(keep ? edit.size : total),
                 seconds && formatLength(seconds),
               ]
                 .filter(Boolean)
@@ -621,7 +668,21 @@ async function clipDetails(list: UploadItem[], progress: (text: string) => void)
     if (body?.srcs?.length !== group.length) throw new ImageError(body?.message ?? "The clip previews didn't upload. Check your connection and try again.");
     group.forEach(({ file }, n) => sentThumbs.set(file, body.srcs![n]));
   }
-  return list.map((i, n) => ({ uploadId: i.uploadId!, seconds: probes[n].seconds, thumb: sentThumbs.get(i.file) ?? null }));
+  // Clip previews: jo 90 second mein taiyaar na hon woh reh jaate hain (All content → Make previews)
+  const end = Date.now() + 90_000;
+  const previews: (string | null)[] = list.map(() => null);
+  let ready = 0, next = 0;
+  progress(`Finishing clip previews: 0 of ${list.length}`);
+  await Promise.all(
+    [0, 1, 2, 3].map(async () => {
+      while (next < list.length) {
+        const n = next++;
+        previews[n] = await storePreview(await within(clipPreview(list[n].file), Math.max(0, end - Date.now())));
+        progress(`Finishing clip previews: ${++ready} of ${list.length}`);
+      }
+    }),
+  );
+  return list.map((i, n) => ({ uploadId: i.uploadId!, seconds: probes[n].seconds, thumb: sentThumbs.get(i.file) ?? null, preview: previews[n] }));
 }
 
 function FrameButton({ file, onFrame }: { file: File; onFrame: (i: PickedImage) => void }) {

@@ -106,9 +106,9 @@ export async function useLogoAvatar(): Promise<ActionResult> {
   });
 }
 
-export async function retryTitlePost(sourceId: number): Promise<ActionResult> {
+export async function retryPackPost(packId: number): Promise<ActionResult> {
   return runAction("discord", { fresh: false, touches: "admin" }, async (actor) => {
-    await retryAnnouncement(actor, Number(sourceId));
+    await retryAnnouncement(actor, Number(packId));
     return "Tried again";
   });
 }

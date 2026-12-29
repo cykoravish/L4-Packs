@@ -7,8 +7,10 @@ import { EmptyTrash } from "@/components/admin/empty-trash";
 import { FilterSelects } from "@/components/admin/filter-selects";
 import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
+import { PreviewBackfill } from "@/components/admin/preview-backfill";
 import { FreshNotice } from "@/components/admin/user-controls";
 import { countContent, listContent } from "@/db/queries/content";
+import { countMissingPreviews } from "@/db/queries/previews";
 import { listCategories } from "@/db/queries/sources";
 import { contentSorts, contentViews, isContentSort, type ContentView } from "@/lib/content-rules";
 import { isFresh, requireAdmin } from "@/lib/guard";
@@ -36,7 +38,11 @@ export default async function ContentPage({ searchParams }: PageProps<"/admin/co
   const sort = isContentSort(params.sort) ? params.sort : "new";
   const q = parseQuery(params.q);
   const page = parsePage(params.page);
-  const [{ items, total }, { count, trashSize }] = await Promise.all([listContent({ view, type, category, sort, q, page }), countContent()]);
+  const [{ items, total }, { count, trashSize }, missing] = await Promise.all([
+    listContent({ view, type, category, sort, q, page }),
+    countContent(),
+    owner && view === "live" ? countMissingPreviews() : 0,
+  ]);
 
   const keep = { view: view === "live" ? null : view, type, category, sort: sort === "new" ? null : sort };
   const views = (["live", "hidden", ...(owner ? ["trash"] : [])] as ContentView[]).map((v) => ({
@@ -83,6 +89,8 @@ export default async function ContentPage({ searchParams }: PageProps<"/admin/co
           />
         )}
       </div>
+
+      {view === "live" && missing > 0 && <PreviewBackfill count={missing} />}
 
       {view === "trash" && count("trash") > 0 && (
         <>

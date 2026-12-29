@@ -3,7 +3,7 @@
 
 export const DISCORD_API = "https://discord.com/api/v10";
 
-export type DiscordEnv = { DISCORD_BOT_TOKEN?: string; DISCORD_CLIENT_ID?: string; DISCORD_PUBLIC_KEY?: string };
+export type DiscordEnv = { DISCORD_BOT_TOKEN?: string; DISCORD_CLIENT_ID?: string; DISCORD_PUBLIC_KEY?: string; BETTER_AUTH_URL?: string; DISCORD_LOCAL_OK?: string };
 
 /** Discord ne mana kiya. `code`: Discord ka apna error number (jaise 50013 = permission nahi) */
 export class DiscordError extends Error {
@@ -17,7 +17,13 @@ export class DiscordError extends Error {
   }
 }
 
-export const botReady = (env: DiscordEnv) => Boolean(env.DISCORD_BOT_TOKEN && env.DISCORD_CLIENT_ID);
+/**
+ * Local site ke paas bhi asli bot token hota hai, aur live DB ki copy mein asli server ki ids. 29 Dec ko aise hi test packs
+ * client ke server pe post ho gaye. Isliye localhost se bot kuch nahi likhta, jab tak .dev.vars mein DISCORD_LOCAL_OK=1 na ho
+ * (sirf test server ke saath).
+ */
+const localBlocked = (env: DiscordEnv) => /\/\/(localhost|127\.|\[::1\])/.test(env.BETTER_AUTH_URL ?? "") && env.DISCORD_LOCAL_OK !== "1";
+export const botReady = (env: DiscordEnv) => Boolean(env.DISCORD_BOT_TOKEN && env.DISCORD_CLIENT_ID) && !localBlocked(env);
 
 /**
  * Ek API call. 429 (rate limit) pe Discord jitna kahe utna ruk ke dobara, 3 baar tak (har baar max 5 s).
@@ -25,6 +31,7 @@ export const botReady = (env: DiscordEnv) => Boolean(env.DISCORD_BOT_TOKEN && en
  */
 export async function discordApi<T = unknown>(env: DiscordEnv, method: string, path: string, body?: unknown, reason?: string): Promise<T> {
   if (!env.DISCORD_BOT_TOKEN) throw new DiscordError(0, null, "The DISCORD_BOT_TOKEN secret is missing.");
+  if (method !== "GET" && localBlocked(env)) throw new DiscordError(0, null, "The bot doesn't post from a local site.");
   const headers: Record<string, string> = { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "User-Agent": "DiscordBot (https://l4packs.com, 1.0)" };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (reason) headers["X-Audit-Log-Reason"] = encodeURIComponent(reason);

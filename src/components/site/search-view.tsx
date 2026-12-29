@@ -1,63 +1,50 @@
 "use client";
 
-import { useDeferredValue } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
 import { ArrowRight, MessageSquarePlus, Search, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PosterCard } from "@/components/ui/poster-card";
-import { packTypes, type CharacterEntry, type PackType, type Source } from "@/lib/catalog";
-import { kitTabs, type KitItems } from "@/lib/kit-pages";
-import { onlySimilar, searchCharacterEntries, searchKit, searchPacks, searchTitles } from "@/lib/search";
-import { cn, countOf } from "@/lib/utils";
+import { packTypes, type PackType, type Source } from "@/lib/catalog";
+import { onlySimilar, searchPacks, searchTitles } from "@/lib/search";
+import { cn } from "@/lib/utils";
 import { CfHeading, PackTicket } from "./cf";
 import { CategoryNav } from "./category-nav";
 import { ShowMore } from "./empty-list";
 import { KitNav } from "./kit";
-import { KitResults } from "./kit-results";
-import { Portrait } from "./pack-bits";
 import { useSearchIndex } from "./search-index";
 import { oneOf, pageOf, useUrlState } from "./use-url-state";
 
 /** Khaali query wala hissa server se aata hai (index aane ka intezaar nahi) */
 export type SearchDiscover = { weekly: boolean; popular: string[]; titles: Source[] };
 
-type Tab = "all" | PackType | keyof KitItems;
+type Tab = "all" | PackType;
 /** "All" mein har group ke kitne; apne tab mein ek baar mein PAGE */
 const FEW = 6;
 const PAGE = 24;
 const defaults = { q: "", tab: "all", page: "1" };
 
 /**
- * Search page (client §19, 27 Dec): pehle titles ke posters, phir characters ke links, phir baaki sab apne tab mein: ScenePacks,
- * Clip Packs, Intros, Music, SFX… Sirf wahi tabs jinme kuch mila. Likhte hi results badalte hain, URL mein bhi rehta hai.
+ * Search page: pehle titles ke posters, phir packs (ScenePacks, Clip Packs, Intros; sirf wahi tabs jinme kuch mila). Characters aur
+ * Creator Kit yahan nahi, aur results sirf Enter ya Search button pe badalte hain (client, 29 Dec). Query URL mein rehti hai.
  */
 export function SearchView({ discover }: { discover: SearchDiscover }) {
-  const urlQuery = useSearchParams().get("q") ?? "";
   const { values, set } = useUrlState(defaults);
-  const input = values.q;
-  const q = useDeferredValue(input.trim().toLowerCase());
+  const q = values.q.trim();
 
   // Index pehle se aa jaata hai (page khulte hi), toh likhne tak tayyar
   const index = useSearchIndex();
   const titles = q && index ? searchTitles(index, q) : [];
-  const characters = q && index ? searchCharacterEntries(index, q) : [];
   const packs = q && index ? searchPacks(index, q) : [];
-  const kit = q && index ? searchKit(index, q) : null;
 
-  const groups: { id: Exclude<Tab, "all">; label: string; count: number; href: string }[] = [
-    ...packTypes.map(([id, label]) => ({ id, label, count: packs.filter((p) => p.type === id).length, href: `/packs?type=${id}&q=` })),
-    ...kitTabs.map((k) => ({ id: k.id, label: k.label, count: kit?.[k.id].length ?? 0, href: `${k.href}?q=` })),
-  ].filter((g) => g.count > 0);
+  const groups = packTypes.map(([id, label]) => ({ id, label, items: packs.filter((p) => p.type === id) })).filter((g) => g.items.length > 0);
   // Jis tab mein ab kuch nahi, woh "All" pe gir jaata hai
   const tab = oneOf(values.tab, groups.map((g) => g.id), "all" as Tab);
   const limit = tab === "all" ? FEW : PAGE * pageOf(values.page);
-  const found = titles.length + characters.length + packs.length + groups.reduce((n, g) => n + (kitTabs.some((k) => k.id === g.id) ? g.count : 0), 0);
+  const found = titles.length + packs.length;
   const setTab = (next: Tab) => set({ tab: next });
   const pick = (term: string) => set({ q: term, tab: "all" });
   // Seedha kuch nahi mila, milti-julti spelling mili ("captn america")
   const similar = q !== "" && index !== null && found > 0 && onlySimilar(index, q);
-  // Titles "All" aur packs ke tabs ke upar; music dhoondhte waqt nahi
-  const aboutTitles = tab === "all" || packTypes.some(([t]) => t === tab);
 
   return (
     <div className="pt-14">
@@ -66,41 +53,14 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
           <h1 className="live-head cfh-in font-display text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.02] font-extrabold tracking-[-0.04em] text-balance wrap-anywhere">
             {q ? (
               <>
-                Results for <span className="text-accent-300">“{input.trim()}”</span>
+                Results for <span className="text-accent-300">“{q}”</span>
               </>
             ) : (
-              "Search everything on L4"
+              "Search titles and packs"
             )}
           </h1>
-          <form
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              (e.currentTarget.querySelector("input") as HTMLInputElement | null)?.blur();
-            }}
-            className="cf-search cfh-in mt-6 flex h-14 items-center gap-3 rounded-2xl border border-white/12 bg-[#111213] pr-2 pl-5 text-left transition-shadow [animation-delay:80ms]"
-          >
-            <Search className="size-5 shrink-0 text-accent-300" />
-            <label htmlFor="search-page-input" className="sr-only">
-              Search titles, characters, packs and the Creator Kit
-            </label>
-            <input
-              id="search-page-input"
-              type="search"
-              value={input}
-              onChange={(e) => set({ q: e.target.value })}
-              maxLength={100}
-              placeholder="Titles, characters, music, SFX…"
-              autoFocus={!urlQuery}
-              autoComplete="off"
-              className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/40 [&::-webkit-search-cancel-button]:hidden"
-            />
-            {input && (
-              <button type="button" onClick={() => pick("")} aria-label="Clear search" className="grid size-10 shrink-0 place-items-center rounded-xl text-white/60 hover:bg-white/[0.06] hover:text-white">
-                <X className="size-4" />
-              </button>
-            )}
-          </form>
+          {/* key: popular chip ya kahin aur se nayi query aaye toh box mein bhi wahi dikhe */}
+          <SearchBox key={values.q} value={values.q} onSearch={pick} />
           {!q && discover.popular.length > 0 && (
             <div className="cfh-in mt-5 flex flex-wrap items-center justify-center gap-1.5 [animation-delay:140ms]">
               <span className="mr-1 inline-flex items-center gap-1.5 text-[12.5px] text-white/50">
@@ -117,13 +77,13 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
       ) : !index ? (
         <p className="shell mt-12 text-center text-[14px] text-white/50">Searching…</p>
       ) : found === 0 ? (
-        <NoResults query={input.trim()} popular={discover.popular} onPick={pick} />
+        <NoResults query={q} popular={discover.popular} onPick={pick} />
       ) : (
         <div className="shell mt-8">
           {similar && (
             <p className="mb-5 text-center text-[13.5px] text-white/65">
               No exact match, these are the closest. Not what you need?{" "}
-              <Link href={`/request?q=${encodeURIComponent(input.trim())}`} className="text-accent-300 underline-offset-2 hover:underline">
+              <Link href={`/request?q=${encodeURIComponent(q)}`} className="text-accent-300 underline-offset-2 hover:underline">
                 Request it
               </Link>
             </p>
@@ -133,7 +93,7 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
             <div className="z-30 flex justify-center md:sticky md:top-[62px]">
               <div role="group" aria-label="Result type" className="cfs-chips no-scrollbar max-w-full overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#0c0d0e] p-1 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)]">
                 <div className="flex w-max gap-1">
-                  {[{ id: "all" as Tab, label: "All", count: found }, ...groups].map((g) => (
+                  {[{ id: "all" as Tab, label: "All", count: found }, ...groups.map((g) => ({ ...g, count: g.items.length }))].map((g) => (
                     <button
                       key={g.id}
                       type="button"
@@ -154,7 +114,7 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
           )}
 
           <div className="mt-9 space-y-14">
-            {aboutTitles && titles.length > 0 && (
+            {titles.length > 0 && (
               <Group title="Titles" count={titles.length}>
                 <div className="poster-grid">
                   {titles.slice(0, 12).map((s) => (
@@ -164,37 +124,18 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
               </Group>
             )}
 
-            {tab === "all" && characters.length > 0 && (
-              <Group title="Characters" count={characters.length}>
-                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                  {characters.slice(0, 12).map((c) => (
-                    <li key={c.key}>
-                      <CharacterLink c={c} />
-                    </li>
-                  ))}
-                </ul>
-              </Group>
-            )}
-
             {groups
               .filter((g) => tab === "all" || tab === g.id)
               .map((g) => (
-                <Group key={g.id} title={g.label} count={g.count} onAll={tab === "all" && g.count > FEW ? () => setTab(g.id) : undefined} more={tab === g.id ? `${g.href}${encodeURIComponent(input.trim())}` : undefined}>
-                  {kit && kitTabs.some((k) => k.id === g.id) ? (
-                    <KitResults id={g.id as keyof KitItems} items={kit} limit={limit} />
-                  ) : (
-                    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                      {packs
-                        .filter((p) => p.type === g.id)
-                        .slice(0, limit)
-                        .map((p) => (
-                          <li key={p.id}>
-                            <PackTicket p={p} />
-                          </li>
-                        ))}
-                    </ul>
-                  )}
-                  {tab === g.id && <ShowMore left={g.count - limit} onMore={() => set({ page: String(limit / PAGE + 1) })} />}
+                <Group key={g.id} title={g.label} count={g.items.length} onAll={tab === "all" && g.items.length > FEW ? () => setTab(g.id) : undefined} more={tab === g.id ? `/packs?type=${g.id}&q=${encodeURIComponent(q)}` : undefined}>
+                  <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                    {g.items.slice(0, limit).map((p) => (
+                      <li key={p.id}>
+                        <PackTicket p={p} />
+                      </li>
+                    ))}
+                  </ul>
+                  {tab === g.id && <ShowMore left={g.items.length - limit} onMore={() => set({ page: String(limit / PAGE + 1) })} />}
                 </Group>
               ))}
           </div>
@@ -205,6 +146,53 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
 }
 
 /* ---------------- Pieces ---------------- */
+
+/** Likhna yahin rehta hai: upar tak sirf Enter ya button pe jaata hai */
+function SearchBox({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
+  const [text, setText] = useState(value);
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <form
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        // Phone ka keyboard hate, results dikhein
+        ref.current?.blur();
+        onSearch(text.trim());
+      }}
+      className="cf-search mt-6 flex h-14 items-center gap-1 rounded-2xl border border-white/12 bg-[#111213] pr-2 pl-5 text-left transition-shadow"
+    >
+      <Search className="mr-2 size-5 shrink-0 text-accent-300" />
+      <input
+        ref={ref}
+        type="search"
+        enterKeyHint="search"
+        aria-label="Search titles, characters and packs"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={100}
+        placeholder="Title, character or pack"
+        autoFocus={!value}
+        autoComplete="off"
+        className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/40 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {text && (
+        <button
+          type="button"
+          onClick={() => {
+            setText("");
+            ref.current?.focus();
+          }}
+          aria-label="Clear search"
+          className="grid size-10 shrink-0 place-items-center rounded-xl text-white/60 hover:bg-white/[0.06] hover:text-white"
+        >
+          <X className="size-4" />
+        </button>
+      )}
+      <button className="h-10 shrink-0 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">Search</button>
+    </form>
+  );
+}
 
 /** onAll: "All" tab se is group ke tab pe. more: isi search ke saath us type ka apna page (zyada filters) */
 function Group({ title, count, onAll, more, children }: { title: string; count: number; onAll?: () => void; more?: string; children: React.ReactNode }) {
@@ -235,19 +223,6 @@ function Group({ title, count, onAll, more, children }: { title: string; count: 
       </div>
       {children}
     </section>
-  );
-}
-
-function CharacterLink({ c }: { c: CharacterEntry }) {
-  return (
-    <Link href={c.href} className="group flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#0e0f10] p-2 pr-4 transition-colors hover:border-accent-400/45">
-      <Portrait name={c.name} image={c.portrait ? c.image : null} sizes="112px" className="size-14 text-[20px]" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-semibold text-white">{c.name}</span>
-        <span className="block truncate text-[12.5px] text-white/55">{c.sourceTitle}</span>
-      </span>
-      <span className="shrink-0 text-[12px] text-white/50">{countOf(c.packs, "pack")}</span>
-    </Link>
   );
 }
 

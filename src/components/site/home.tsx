@@ -19,8 +19,7 @@ import { WaveText } from "./wave-text";
 /** Chhota hero: ek line, ek search. Page ki yahi ek search hai */
 export function HomeHero({ chips }: { chips: string[] }) {
   return (
-    // z-20: search ke results neeche wali row ke upar khulte hain
-    <section className="shell relative z-20 pt-10 pb-10 text-center sm:pt-16 sm:pb-12">
+    <section className="shell pt-10 pb-10 text-center sm:pt-16 sm:pb-12">
       <h1 className="font-display text-[clamp(2.5rem,7vw,5.2rem)] leading-[0.94] font-extrabold tracking-[-0.05em]">
         <WaveText text="Find the scene." className="cf-rise" /> <br className="sm:hidden" />
         <WaveText text="Start the edit." className="cf-rise text-accent-400" />

@@ -477,6 +477,79 @@ function DiscordDms() {
   );
 }
 
+/** Creator ka naam jo uploads ke saath dikhta hai (client, 29 Dec). Jinhe upload ka haq nahi unhe yeh box dikhta hi nahi */
+function PublicName() {
+  const [saved, setSaved] = useState<{ name: string; discord: string } | null>(null);
+  const [name, setName] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/account/discord")
+      .then((r) => r.json() as Promise<{ publicName?: { name: string; discord: string } | null }>)
+      .then((d) => {
+        if (!live || !d.publicName) return;
+        setSaved(d.publicName);
+        setName(d.publicName.name);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!saved) return null;
+  const save = async () => {
+    setState("busy");
+    setError(null);
+    const r = await fetch("/api/account/discord", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ publicName: name }) })
+      .then((x) => x.json() as Promise<{ ok: boolean; message?: string; publicName?: string }>)
+      .catch(() => ({ ok: false, message: "Couldn't save that. Try again in a moment.", publicName: undefined }));
+    if (r.ok) {
+      setName(r.publicName ?? "");
+      setSaved({ ...saved, name: r.publicName ?? "" });
+      setState("done");
+    } else {
+      setError(r.message ?? "Couldn't save that. Try again in a moment.");
+      setState("idle");
+    }
+  };
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      className="mt-5 border-t border-white/[0.06] pt-5"
+    >
+      <label htmlFor="public-name" className="text-[13.5px] font-medium">
+        Public name
+      </label>
+      <p className="mt-0.5 mb-2.5 text-[12.5px] leading-relaxed text-white/50">Shown as the credit on your packs and files, also on the ones already up. Your Discord account stays linked. Leave it empty to use your Discord name.</p>
+      <div className="flex max-w-md gap-2">
+        <input
+          id="public-name"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setState("idle");
+            setError(null);
+          }}
+          maxLength={30}
+          placeholder={saved.discord}
+          autoComplete="off"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-3.5 text-[14px] outline-none placeholder:text-white/35 focus:border-accent-400/60"
+        />
+        <button type="submit" disabled={state === "busy" || name.trim() === saved.name} className="h-11 shrink-0 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-opacity disabled:opacity-40">
+          {state === "busy" ? "Saving…" : "Save"}
+        </button>
+      </div>
+      <p role="status" className={cn("mt-2 min-h-5 text-[12.5px]", error ? "text-rose-300" : "text-accent-300")}>
+        {error ?? (state === "done" ? "Saved. The site updates in a few minutes." : "")}
+      </p>
+    </form>
+  );
+}
+
 export function SettingsView() {
   const user = useAccount();
   const joinOffered = useSiteData().discordJoin;
@@ -494,6 +567,7 @@ export function SettingsView() {
             <p className="truncate font-mono text-[11.5px] text-white/45">{user.email}</p>
           </div>
         </div>
+        {canUpload(user) && <PublicName />}
       </Panel>
 
       <Panel title="This device">

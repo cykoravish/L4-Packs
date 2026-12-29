@@ -1,7 +1,7 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { unstable_cache } from "next/cache";
-import { CF_ACCOUNT_ID, freeLimits, r2Class, usageLevel, type CloudflareReport, type TrafficTop, type UsageKey } from "@/lib/cloudflare-usage";
+import { CF_ACCOUNT_ID, planLimits, r2Class, usageLevel, type CloudflareReport, type TrafficTop, type UsageKey } from "@/lib/cloudflare-usage";
 
 // Website traffic (Cloudflare Web Analytics) + Cloudflare ka kharcha / hadein, ek hi GraphQL request mein.
 // Token: CF_ANALYTICS_TOKEN, sirf "Account Analytics: Read" (21 Dec, Ravish ke profile ka token, L4 account tak seemit).
@@ -11,7 +11,7 @@ import { CF_ACCOUNT_ID, freeLimits, r2Class, usageLevel, type CloudflareReport, 
 const WORKER = "l4packs";
 export const CF_TAG = "cf-usage";
 
-const QUERY = `query ($acc: string!, $d30: Date!, $d7: Date!, $d2: Date!, $today: Date!, $monthT: Time!, $recentT: Time!) {
+const QUERY = `query ($acc: string!, $d30: Date!, $d7: Date!, $d2: Date!, $month: Date!, $monthT: Time!, $recentT: Time!) {
   viewer { accounts(filter: { accountTag: $acc }) {
     traffic: rumPageloadEventsAdaptiveGroups(limit: 40, filter: { date_geq: $d30, requestPath_notlike: "/admin%" }, orderBy: [date_ASC]) { count sum { visits } dimensions { date } }
     pages: rumPageloadEventsAdaptiveGroups(limit: 8, filter: { date_geq: $d7, requestPath_notlike: "/admin%" }, orderBy: [count_DESC]) { count dimensions { requestPath } }
@@ -19,8 +19,9 @@ const QUERY = `query ($acc: string!, $d30: Date!, $d7: Date!, $d2: Date!, $today
     referrers: rumPageloadEventsAdaptiveGroups(limit: 6, filter: { date_geq: $d7, requestPath_notlike: "/admin%" }, orderBy: [count_DESC]) { count dimensions { refererHost } }
     devices: rumPageloadEventsAdaptiveGroups(limit: 4, filter: { date_geq: $d7, requestPath_notlike: "/admin%" }, orderBy: [count_DESC]) { count dimensions { deviceType } }
     workers: workersInvocationsAdaptive(limit: 300, filter: { date_geq: $d7 }) { sum { requests } dimensions { date status } }
+    month: workersInvocationsAdaptive(limit: 10, filter: { datetime_geq: $monthT }) { sum { requests cpuTimeUs } }
     cpu: workersInvocationsAdaptive(limit: 10, filter: { date_geq: $d7, scriptName: "${WORKER}" }) { quantiles { cpuTimeP50 cpuTimeP99 } dimensions { date } }
-    d1: d1AnalyticsAdaptiveGroups(limit: 20, filter: { date_geq: $today }) { sum { rowsRead rowsWritten } dimensions { date } }
+    d1: d1AnalyticsAdaptiveGroups(limit: 10, filter: { date_geq: $month }) { sum { rowsRead rowsWritten } }
     d1size: d1StorageAdaptiveGroups(limit: 20, filter: { date_geq: $d2 }, orderBy: [date_DESC]) { max { databaseSizeBytes } dimensions { date databaseId } }
     r2size: r2StorageAdaptiveGroups(limit: 60, filter: { datetime_geq: $recentT }, orderBy: [datetime_DESC]) { max { payloadSize metadataSize objectCount } dimensions { bucketName datetime } }
     r2ops: r2OperationsAdaptiveGroups(limit: 100, filter: { datetime_geq: $monthT }) { sum { requests } dimensions { actionType } }
@@ -36,7 +37,8 @@ type Account = {
   devices: Row<{ count: number }, { deviceType: string }>[];
   workers: Row<{ sum: { requests: number } }, { date: string; status: string }>[];
   cpu: Row<{ quantiles: { cpuTimeP50: number; cpuTimeP99: number } }, { date: string }>[];
-  d1: Row<{ sum: { rowsRead: number; rowsWritten: number } }, { date: string }>[];
+  month: { sum: { requests: number; cpuTimeUs: number } }[];
+  d1: { sum: { rowsRead: number; rowsWritten: number } }[];
   d1size: Row<{ max: { databaseSizeBytes: number } }, { date: string; databaseId: string }>[];
   r2size: Row<{ max: { payloadSize: number; metadataSize: number; objectCount: number } }, { bucketName: string; datetime: string }>[];
   r2ops: Row<{ sum: { requests: number } }, { actionType: string }>[];
@@ -56,7 +58,7 @@ async function fetchReport(): Promise<CloudflareResult> {
     d30: utcDay(29),
     d7: utcDay(6),
     d2: utcDay(1),
-    today: utcDay(0),
+    month: `${now.toISOString().slice(0, 8)}01`,
     monthT: `${now.toISOString().slice(0, 8)}01T00:00:00Z`,
     recentT: new Date(now.getTime() - 6 * 3600_000).toISOString(),
   };
@@ -84,7 +86,6 @@ async function fetchReport(): Promise<CloudflareResult> {
 const top = <D>(rows: Row<{ count: number }, D>[], name: (d: D) => string): TrafficTop[] => rows.map((r) => ({ name: name(r.dimensions), views: r.count }));
 
 function toReport(a: Account, now: Date): CloudflareReport {
-  const today = utcDay(0);
   const weekFrom = utcDay(6);
 
   // Traffic: 30 din, jo din khaali the woh 0
@@ -96,7 +97,7 @@ function toReport(a: Account, now: Date): CloudflareReport {
   });
   const lastWeek = days.filter((d) => d.date >= weekFrom);
 
-  // Workers: din ke total (saare scripts: free had poore account ki hai) + CPU had se fail
+  // Workers: din ke total (saare scripts) + CPU had se fail
   const wDays = new Map<string, { requests: number; failed: number }>();
   for (const w of a.workers) {
     const d = wDays.get(w.dimensions.date) ?? { requests: 0, failed: 0 };
@@ -127,7 +128,8 @@ function toReport(a: Account, now: Date): CloudflareReport {
   }
 
   const used: Record<UsageKey, number> = {
-    requests: wDays.get(today)?.requests ?? 0,
+    requests: a.month.reduce((s, w) => s + w.sum.requests, 0),
+    cpu: Math.round(a.month.reduce((s, w) => s + w.sum.cpuTimeUs, 0) / 1000),
     rowsRead: a.d1.reduce((s, d) => s + d.sum.rowsRead, 0),
     rowsWritten: a.d1.reduce((s, d) => s + d.sum.rowsWritten, 0),
     d1Storage: [...dbSize.values()].reduce((s, n) => s + n, 0),
@@ -147,7 +149,7 @@ function toReport(a: Account, now: Date): CloudflareReport {
       devices: top(a.devices, (d) => d.deviceType || "Unknown"),
     },
     usage: {
-      meters: (Object.keys(freeLimits) as UsageKey[]).map((key) => ({ key, used: used[key], limit: freeLimits[key].limit, level: usageLevel(used[key], freeLimits[key].limit) })),
+      meters: (Object.keys(planLimits) as UsageKey[]).map((key) => ({ key, used: used[key], limit: planLimits[key].limit, level: usageLevel(used[key], planLimits[key].limit) })),
       days: workerDays,
       failed: workerDays.reduce((s, d) => s + d.failed, 0),
       requests: workerDays.reduce((s, d) => s + d.requests, 0),
@@ -166,7 +168,7 @@ export const getCloudflareReport = unstable_cache(
     if (!r.ok && r.reason === "failed") throw new Error(r.message ?? "cloudflare failed");
     return r;
   },
-  ["cloudflare-report-v1"],
+  ["cloudflare-report-v2"],
   { revalidate: 900, tags: [CF_TAG] },
 );
 

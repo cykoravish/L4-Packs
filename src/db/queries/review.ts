@@ -69,9 +69,13 @@ export type Row = Omit<UploadRow, "ref" | "facts" | "audio" | "by" | "when" | "t
   total: number;
 };
 
+/** Pack ke baaki characters, har naam se pehle char(31) (na hon toh khaali). toRow() isse "A, B & C" banata hai */
+const EXTRA_NAMES = "coalesce((SELECT group_concat(char(31) || n, '') FROM (SELECT coalesce(x.name, e.new_character) AS n FROM pack_characters e LEFT JOIN characters x ON x.id = e.character_id WHERE e.pack_id = p.id ORDER BY e.position)), '')";
+/** Abhi tak list mein na pade naam, main + baaki: "Thor, Loki" */
+const NEW_NAMES = "(SELECT group_concat(n, ', ') FROM (SELECT p.new_character AS n WHERE p.new_character IS NOT NULL UNION ALL SELECT e.new_character FROM pack_characters e WHERE e.pack_id = p.id AND e.new_character IS NOT NULL))";
 // Dono ke columns isi kram mein (UNION). uploaded_by NULL = demo rows, woh kabhi nahi dikhte
-const packsFrom = (trash: boolean) => `SELECT 'pack' AS type, p.id, coalesce(c.name, p.new_character, '') AS title, s.title AS place, coalesce(p.thumb_url, s.backdrop_url, s.poster_url) AS image, p.size_bytes AS size,
-    p.duration_seconds AS seconds, p.file_key AS fileKey, p.status, p.reject_reason AS reason, p.duplicate_note AS duplicateNote, p.new_character AS newName, p.new_character_image AS newImage, s.pending AS newTitle,
+const packsFrom = (trash: boolean) => `SELECT 'pack' AS type, p.id, coalesce(c.name, p.new_character, '') || ${EXTRA_NAMES} AS title, s.title AS place, coalesce(p.thumb_url, s.backdrop_url, s.poster_url) AS image, p.size_bytes AS size,
+    p.duration_seconds AS seconds, p.file_key AS fileKey, p.status, p.reject_reason AS reason, p.duplicate_note AS duplicateNote, ${NEW_NAMES} AS newName, p.new_character_image AS newImage, s.pending AS newTitle,
     p.uploaded_by AS byId, p.created_at AS createdAt, p.updated_at AS version, s.category_id AS category, p.deleted_at AS deletedAt,
     json_object('kind', p.type, 'spType', p.scenepack_type, 'custom', p.scenepack_custom, 'processing', p.processing, 'format', p.format, 'quality', p.quality,
       'fps', p.fps, 'season', p.season_label, 'audio', p.audio, 'clips', p.clips, 'host', p.host, 'title', p.title) AS facts
@@ -113,15 +117,30 @@ function factLine(r: Row) {
   return parts.filter(Boolean).join(", ");
 }
 
+/** Packs ke baaki characters ke naye naam (approve hone pe asli characters) */
+async function newExtras(db: D1Database, packs: { id: number; sourceId: number | null }[]) {
+  if (!packs.length) return "[]";
+  const { results } = await db
+    .prepare(
+      `SELECT p.source_id AS sourceId, e.new_character AS name FROM pack_characters e JOIN packs p ON p.id = e.pack_id
+       WHERE e.new_character IS NOT NULL AND e.pack_id IN (SELECT value FROM json_each(?1)) GROUP BY p.source_id, lower(e.new_character) ORDER BY e.pack_id, e.position`,
+    )
+    .bind(JSON.stringify(packs.map((p) => p.id)))
+    .all<{ sourceId: number; name: string }>();
+  return JSON.stringify(results.map((n) => ({ ...n, slug: slugify(n.name) || `c-${crypto.randomUUID().slice(0, 8)}` })));
+}
+
 const isAudio = (t: UploadType) => t === "music" || t === "sfx" || t === "voice-line";
 export const tableOf = (t: UploadType): UploadRef["table"] => (t === "pack" ? "pack" : "kit");
 const fileUrl = async (t: { key: string } | { pack: number }) => `${FILE_PATH}?t=${await signFile((await getCloudflareContext({ async: true })).env, t)}`;
 
+/** Admin mein saare naam poore: "A, B & C" (public pe castName() lambi list chhoti karta hai) */
+const allNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names.at(-1)}` : names[0]);
 export async function toRow(r: Row, twins: number): Promise<UploadRow> {
   return {
     ref: `${tableOf(r.type)}-${r.id}`,
     type: r.type,
-    title: r.title || "No character",
+    title: allNames(r.title.split("\u001f")) || "No character",
     place: r.place,
     facts: factLine(r),
     image: r.image,
@@ -249,11 +268,11 @@ export async function getUpload(ref: string, trash = false) {
     db
       .prepare(
         pack
-          ? `SELECT p.credit, p.description, p.external_url AS link, s.published AS open, s.slug FROM packs p JOIN sources s ON s.id = p.source_id WHERE p.id = ?1`
-          : `SELECT r.credit, '' AS description, r.external_url AS link, coalesce(s.published, 1) AS open, s.slug FROM resources r LEFT JOIN sources s ON s.id = r.source_id WHERE r.id = ?1`,
+          ? `SELECT p.credit, p.description, p.external_url AS link, p.preview_url AS preview, s.published AS open, s.slug FROM packs p JOIN sources s ON s.id = p.source_id WHERE p.id = ?1`
+          : `SELECT r.credit, '' AS description, r.external_url AS link, NULL AS preview, coalesce(s.published, 1) AS open, s.slug FROM resources r LEFT JOIN sources s ON s.id = r.source_id WHERE r.id = ?1`,
       )
       .bind(r.id)
-      .first<{ credit: string; description: string; link: string | null; open: number; slug: string | null }>(),
+      .first<{ credit: string; description: string; link: string | null; preview: string | null; open: number; slug: string | null }>(),
     pack
       ? db
           .prepare("SELECT number, name, size_bytes AS size, duration_seconds AS seconds, thumb_url AS thumb FROM pack_clips WHERE pack_id = ?1 ORDER BY number")
@@ -308,6 +327,7 @@ export async function getUpload(ref: string, trash = false) {
     titleSlug: extra!.slug,
     newImage: row.newImage,
     link: extra!.link,
+    preview: extra!.preview,
     video: row.type === "tutorial" && extra!.link ? youtubeId(extra!.link) : null,
     file: row.fileKey ? await fileUrl({ key: row.fileKey }) : null,
     format: row.fileKey?.split(".").pop()?.toLowerCase() ?? "",
@@ -447,6 +467,35 @@ export async function approveUploads(actor: Actor, raw: Pick[], allow: boolean):
     );
     updates.push(statements.length - 1);
     statements.push(auditUploads(db, actor, "upload.approve", table, rows, { duplicate: rows.some((r) => r.twin) }));
+    if (table === "pack") {
+      const names = await newExtras(db, rows);
+      const now = "SELECT id FROM packs WHERE updated_at = ?2 AND status = 'published'";
+      if (names !== "[]")
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO characters (source_id, slug, name, sort_order)
+               SELECT n.source, n.slug, n.name, (SELECT coalesce(max(sort_order), -1) + 1 FROM characters WHERE source_id = n.source) + n.key
+               FROM (SELECT key, json_extract(value, '$.sourceId') AS source, json_extract(value, '$.slug') AS slug, json_extract(value, '$.name') AS name FROM json_each(?1)) AS n
+               WHERE EXISTS (SELECT 1 FROM pack_characters e JOIN packs p ON p.id = e.pack_id WHERE p.id IN (${now}) AND p.source_id = n.source AND lower(e.new_character) = lower(n.name))
+                 AND NOT EXISTS (SELECT 1 FROM characters c WHERE c.source_id = n.source AND lower(c.name) = lower(n.name))
+               ON CONFLICT (source_id, slug) DO NOTHING`,
+            )
+            .bind(names, stamp),
+          db
+            .prepare(
+              `UPDATE OR IGNORE pack_characters SET new_character = NULL, character_id = (
+                 SELECT c.id FROM characters c JOIN packs p ON p.source_id = c.source_id
+                 WHERE p.id = pack_characters.pack_id AND (lower(c.name) = lower(pack_characters.new_character)
+                   OR c.slug = (SELECT json_extract(value, '$.slug') FROM json_each(?1) WHERE json_extract(value, '$.sourceId') = p.source_id AND lower(json_extract(value, '$.name')) = lower(pack_characters.new_character)))
+                 ORDER BY lower(c.name) = lower(pack_characters.new_character) DESC LIMIT 1)
+               WHERE new_character IS NOT NULL AND pack_id IN (${now})`,
+            )
+            .bind(names, stamp),
+          // Wahi character pehle se pack mein nikla: do baar nahi
+          db.prepare(`DELETE FROM pack_characters WHERE pack_id IN (SELECT id FROM packs WHERE updated_at = ?1 AND status = 'published') AND (new_character IS NOT NULL OR character_id = (SELECT character_id FROM packs WHERE id = pack_id))`).bind(stamp),
+        );
+    }
     const { results: titles } = await db
       .prepare("SELECT slug, title FROM sources WHERE pending = 1 AND id IN (SELECT json_extract(value, '$.sourceId') FROM json_each(?1))")
       .bind(list)
@@ -575,13 +624,15 @@ export async function getPackEdit(actor: Actor, id: number, quick = false): Prom
   const r = await db
     .prepare(
       `SELECT ${EDIT_COLUMNS}, x.type, x.scenepack_type AS scenepackType, x.scenepack_custom AS customType, x.processing, x.format, x.season_label AS season, x.audio, x.quality, x.fps,
-              x.clips, x.title, x.description, x.credit, x.thumb_url AS thumb, x.duration_seconds AS seconds, x.external_url AS link, x.size_bytes AS size, x.host
+              x.clips, x.title, x.description, x.credit, x.thumb_url AS thumb, x.preview_url AS preview, x.duration_seconds AS seconds, x.external_url AS link, x.size_bytes AS size, x.host,
+              (SELECT json_group_array(json_object('id', e.character_id, 'name', coalesce(k.name, e.new_character), 'image', k.image_url))
+               FROM (SELECT * FROM pack_characters WHERE pack_id = x.id ORDER BY position) AS e LEFT JOIN characters k ON k.id = e.character_id) AS extras
        FROM packs x ${EDIT_JOINS}`,
     )
     .bind(id)
     .first<
       EditRow & { type: PackKind; scenepackType: ScenepackType | null; customType: string | null; processing: Processing | null; format: ClipFormat | null; season: string | null; audio: "sub" | "dub" | null } & {
-        quality: Quality; fps: number | null; clips: number; title: string | null; description: string; credit: string; thumb: string | null; seconds: number | null; link: string | null; size: number | null; host: string;
+        quality: Quality; fps: number | null; clips: number; title: string | null; description: string; credit: string; thumb: string | null; preview: string | null; seconds: number | null; link: string | null; size: number | null; host: string; extras: string;
       }
     >();
   if (!r || !r.byId || !canEdit(actor, r, quick)) return null;
@@ -600,6 +651,7 @@ export async function getPackEdit(actor: Actor, id: number, quick = false): Prom
     method: r.host === "r2" ? "upload" : "link",
     source: toSource(r.source)!,
     character: toCharacter(r),
+    extras: JSON.parse(r.extras),
     season: r.season ?? "",
     audio: r.audio,
     quality: r.quality,
@@ -608,6 +660,7 @@ export async function getPackEdit(actor: Actor, id: number, quick = false): Prom
     description: r.description,
     credit: r.credit,
     thumb: r.thumb ?? "",
+    preview: r.preview,
     seconds: r.seconds,
     link: r.link ?? "",
     linkGb: r.host === "r2" ? 0 : (r.size ?? 0) / 1e9,

@@ -8,7 +8,7 @@ import { PromoRail } from "@/components/site/promo-rail";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { getCatalog, getCredits } from "@/db/queries/site";
-import { catalogIndex, describeSource } from "@/lib/catalog";
+import { catalogIndex, characterSlug, describeSource } from "@/lib/catalog";
 import { ogImage, pageMeta } from "@/lib/seo";
 import { hoursSince, pluralIn } from "@/lib/utils";
 
@@ -53,12 +53,12 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
   // Character headings: title ke cast ke order mein (bina character wale packs title ke naam se, aakhir mein);
   // photo tabhi jab asli portrait ho (poster nahi)
   const entries = new Map(catalog.characters.filter((c) => c.sourceSlug === source.slug).map((c) => [c.name, c]));
-  const names = [...new Set([...source.characters, ...packs.map((p) => p.character)])];
+  const names = [...new Set([...source.characters, ...packs.flatMap((p) => p.cast.map((c) => c.name))])];
   const characters: CharacterHead[] = names
     .map((name) => {
-      const own = packs.filter((p) => p.character === name);
+      const own = packs.filter((p) => p.cast.some((c) => c.name === name));
       const e = entries.get(name);
-      return { name, slug: own[0]?.characterSlug ?? "", image: e?.portrait ? e.image : null, count: own.length };
+      return { name, slug: characterSlug(name), image: e?.portrait ? e.image : null, count: own.length };
     })
     .filter((c) => c.count > 0);
   const qualities = [...new Set(packs.map((p) => p.quality))].join(" · ");

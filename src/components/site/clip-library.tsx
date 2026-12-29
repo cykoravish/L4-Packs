@@ -332,7 +332,7 @@ function ClipDialog({
           </div>
 
           <div key={clip.n} className="cfs-swap p-4 sm:p-5">
-            <PreviewFrame image={clip.thumb ?? thumb} label={`clip ${pad(clip.n)}`} duration={clip.duration} imageClass={clip.thumb ? undefined : "scale-[1.6]"} position={clip.thumb ? undefined : clip.crop} sizes="(min-width: 900px) 820px, 100vw" />
+            <PreviewFrame image={clip.thumb ?? thumb} video={clip.preview} label={`clip ${pad(clip.n)}`} duration={clip.duration} imageClass={clip.thumb ? undefined : "scale-[1.6]"} position={clip.thumb ? undefined : clip.crop} sizes="(min-width: 900px) 820px, 100vw" />
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="mr-auto font-mono text-[12px] text-white/55">

@@ -38,7 +38,7 @@ export async function fastSession(req: Request, env: Env): Promise<Response | nu
 
     const row = await env.DB.prepare(
       `SELECT s.id AS sid, s.expires_at, s.ip_address, s.user_agent, s.created_at AS s_created, s.updated_at AS s_updated,
-              u.id, u.name, u.email, u.email_verified, u.image, u.role, u.permissions, u.status, u.suspended_until,
+              u.id, u.name, u.email, u.email_verified, u.image, u.role, u.permissions, u.status, u.suspended_until, u.display_name,
               u.created_at, u.updated_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1`,
     )
@@ -68,6 +68,7 @@ export async function fastSession(req: Request, env: Env): Promise<Response | nu
           permissions: row.permissions,
           status: row.status,
           suspendedUntil: row.suspended_until,
+          displayName: row.display_name,
           id: row.id,
         },
       }),

@@ -1,13 +1,15 @@
 import "server-only";
 import type { Actor } from "@/lib/guard";
-import { isClipThumb } from "@/lib/media";
+import { isClipThumb, isPreview } from "@/lib/media";
 import {
   belowMinimum,
+  castName,
   fpsOptions,
   isOneOf,
   kindName,
   linkHost,
   MAX_CLIPS,
+  MAX_LINK_GB,
   MIN_CLIPS,
   PACK_TITLE_MAX,
   processings,
@@ -26,7 +28,7 @@ import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
-import { addCharacter, changed, changeStamp, chosenCharacter, forbidden, mustEdit, publishesDirect, purge, readyFiles, seconds, uploadSource, whole } from "./upload-common";
+import { addCharacter, changed, changeStamp, chosenCharacter, chosenExtras, forbidden, mustEdit, publishesDirect, purge, readyFiles, saveExtras, seconds, uploadSource, whole } from "./upload-common";
 
 // Pack upload form: duplicate check aur save. Title / character / files wala hissa: upload-common.ts
 
@@ -107,12 +109,16 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   if (audio !== null && audio !== "sub" && audio !== "dub") throw invalid("Check the audio.");
   const season = text(raw.season, "The season", 24, false);
   const description = text(raw.description, "The description", 400, false);
-  const credit = owner ? text(raw.credit, "The credit", 40) : actor.name.slice(0, 40);
+  const credit = owner ? text(raw.credit, "The credit", 40) : actor.credit;
   const title = text(raw.title, "The pack title", PACK_TITLE_MAX, false) || null;
   // Thumbnail zaroori nahi (client, 27 Dec): na ho toh title ka backdrop dikhta hai
   const thumb = raw.thumb ? imageUrl(raw.thumb) : null;
 
+  if (raw.preview && !isPreview(raw.preview)) throw invalid("The preview video couldn't be used.");
+  const preview = raw.preview || null;
+
   const character = await chosenCharacter(db, s.id, raw.characterId, raw.newCharacter, raw.newCharacterImage);
+  const extras = await chosenExtras(db, s.id, character, raw.extras);
 
   // ---- Files ya link
   let host: "r2" | "mega" | "drive" = "r2";
@@ -122,14 +128,14 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   // Link ke separate clips hum nahi gin sakte, isliye ginti wahan bhi likhni padti hai
   let clips = !clippack || (separate && raw.method !== "link") ? 0 : whole(raw.clipCount, "clip count", 1, 9999);
   let fileKey: string | null = null;
-  let clipRows: { uploadId: string; seconds: number | null; thumb: string | null }[] = [];
+  let clipRows: { uploadId: string; seconds: number | null; thumb: string | null; preview: string | null }[] = [];
   if (raw.method === "link") {
     link = text(raw.link, "The link", 500);
     const h = linkHost(link);
     if (!h) throw invalid("Use a Mega or Google Drive link.");
     host = h;
     size = Math.round(Number(raw.linkGb) * 1e9);
-    if (!(size > 0 && size < 1e13)) throw invalid("Check the size.");
+    if (!(size > 0 && size <= MAX_LINK_GB * 1e9)) throw invalid("Check the size: is it MB or GB?");
     // Alag-alag clips ki kul length aksar pata nahi hoti
     length = separate && raw.seconds === null ? null : seconds(raw.seconds, "length");
   } else if (current && raw.edit?.keepFiles) {
@@ -142,7 +148,8 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
     if (raw.clips.length > MAX_CLIPS) throw invalid(`A pack can have up to ${MAX_CLIPS} clips.`);
     clipRows = raw.clips.map((c) => {
       if (typeof c?.thumb === "string" && !isClipThumb(c.thumb)) throw invalid("A clip image couldn't be used.");
-      return { uploadId: String(c?.uploadId), thumb: c.thumb || null, seconds: c.seconds === null ? null : seconds(c.seconds, "clip lengths") };
+      if (typeof c?.preview === "string" && !isPreview(c.preview)) throw invalid("A clip preview couldn't be used.");
+      return { uploadId: String(c?.uploadId), thumb: c.thumb || null, preview: c.preview || null, seconds: c.seconds === null ? null : seconds(c.seconds, "clip lengths") };
     });
     if (new Set(clipRows.map((c) => c.uploadId)).size !== clipRows.length) throw invalid("The same clip is in the list twice.");
     const files = await readyFiles(db, actor, "clip", clipRows.map((c) => c.uploadId));
@@ -183,8 +190,8 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   if (isDuplicate && !exception) throw already();
 
   return {
-    ...{ owner, title, unverified, s, character, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
-    label: `${character.name}, ${s.title}`,
+    ...{ owner, title, unverified, s, character, extras, preview, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
+    label: `${castName([character, ...extras].map((c) => c.name))}, ${s.title}`,
     kind: kindName({ type: raw.type, scenepackType, customType, processing }),
   };
 }
@@ -194,8 +201,8 @@ const already = () => invalid("This pack is already on L4. Check the box about t
 const insertClips = (db: D1Database, packId: number, rows: { uploadId: string }[], stamp: string | null) =>
   db
     .prepare(
-      `INSERT INTO pack_clips (pack_id, number, name, file_key, size_bytes, crc32, duration_seconds, thumb_url)
-       SELECT ?1, j.key + 1, u.name, u.file_key, u.size_bytes, u.crc32, json_extract(j.value, '$.seconds'), json_extract(j.value, '$.thumb')
+      `INSERT INTO pack_clips (pack_id, number, name, file_key, size_bytes, crc32, duration_seconds, thumb_url, preview_url)
+       SELECT ?1, j.key + 1, u.name, u.file_key, u.size_bytes, u.crc32, json_extract(j.value, '$.seconds'), json_extract(j.value, '$.thumb'), json_extract(j.value, '$.preview')
        FROM json_each(?2) AS j JOIN uploads u ON u.id = json_extract(j.value, '$.uploadId')
        WHERE u.status = 'ready' AND EXISTS (SELECT 1 FROM packs WHERE id = ?1 AND (?3 IS NULL OR updated_at = ?3))`,
     )
@@ -221,11 +228,11 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
         .prepare(
           `INSERT INTO packs (id, source_id, character_id, new_character, new_character_image, type, scenepack_type, scenepack_custom, processing, format, quality, fps,
                               season_label, season_key, audio, duration_seconds, clips, size_bytes, credit, description, host, file_key, external_url,
-                              thumb_url, status, duplicate_ok, duplicate_note, uploaded_by, published_at, title)
+                              thumb_url, status, duplicate_ok, duplicate_note, uploaded_by, published_at, title, preview_url)
            SELECT ?8, ?1, coalesce(?2, CASE WHEN ?9 = 'published' THEN (SELECT id FROM characters WHERE source_id = ?1 AND slug = ?10) END),
                   CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?3 END, CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?30 END,
                   ?11, ?4, nullif(?5, ''), ?12, ?13, ?14, ?15, nullif(?16, ''), ?6, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?7,
-                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END, ?31
+                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END, ?31, ?32
            WHERE (?29 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))`,
         )
@@ -233,7 +240,7 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
           ...matchParams(p.match),
           id, status, character.slug, raw.type, p.processing, p.format, raw.quality, raw.fps, p.season, p.audio,
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb,
-          owner && isDuplicate ? 1 : 0, !owner && isDuplicate ? p.note : null, actor.id, isDuplicate ? 1 : 0, character.image, p.title,
+          owner && isDuplicate ? 1 : 0, !owner && isDuplicate ? p.note : null, actor.id, isDuplicate ? 1 : 0, character.image, p.title, p.preview,
         ),
       auditAfterChange(db, actor, {
         action: "pack.create",
@@ -243,6 +250,7 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
         details: { status, kind: p.kind, duplicate: isDuplicate },
       }),
       ...(clipRows.length ? [insertClips(db, id, clipRows, null)] : []),
+      ...saveExtras(db, id, s.id, p.extras, status === "published", null),
     ]);
     if (!results[1].meta.changes) throw already();
     if (clipRows.length && results[3].meta.changes !== clipRows.length) {
@@ -305,7 +313,7 @@ export async function updatePack(actor: Actor, raw: PackInput, quick = false): P
              type = ?11, scenepack_type = ?4, scenepack_custom = nullif(?5, ''), processing = ?12, format = ?13, quality = ?14, fps = ?15,
              season_label = nullif(?16, ''), season_key = ?6, audio = ?17, duration_seconds = ?18, clips = ?19, size_bytes = ?20, credit = ?21,
              description = ?22, host = ?23, file_key = ?24, external_url = ?7, thumb_url = ?25, status = ?26, published_at = CASE WHEN ?26 = 'published' THEN coalesce(published_at, CURRENT_TIMESTAMP) ELSE published_at END, duplicate_ok = ?27, duplicate_note = ?28,
-             updated_at = ?29, title = ?35
+             updated_at = ?29, title = ?35, preview_url = ?36
            WHERE id = ?8 AND updated_at = ?30 AND status = ?31 AND deleted_at IS NULL
              AND (?32 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))
@@ -315,12 +323,13 @@ export async function updatePack(actor: Actor, raw: PackInput, quick = false): P
           ...matchParams(p.match),
           id, live ? 1 : 0, p.character.slug, raw.type, p.processing, p.format, raw.quality, raw.fps, p.season, p.audio,
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb, status,
-          p.owner && p.isDuplicate ? 1 : 0, !p.owner && p.isDuplicate ? p.note : null, stamp, cur.version, cur.status, p.isDuplicate ? 1 : 0, JSON.stringify(p.clipRows), p.character.image, p.title,
+          p.owner && p.isDuplicate ? 1 : 0, !p.owner && p.isDuplicate ? p.note : null, stamp, cur.version, cur.status, p.isDuplicate ? 1 : 0, JSON.stringify(p.clipRows), p.character.image, p.title, p.preview,
         ),
       auditAfterChange(db, actor, { action: "upload.edit", targetType: "pack", targetId: String(id), targetLabel: p.label, details: { again: cur.status === "rejected" && !p.owner, files: replaced && !quick } }),
       // Neeche ke sab kaam tabhi jab upar wala badlav hua ho (updated_at = hamara stamp)
       ...(replaced || !p.separate ? [db.prepare("DELETE FROM pack_clips WHERE pack_id = ?1 AND EXISTS (SELECT 1 FROM packs WHERE id = ?1 AND updated_at = ?2)").bind(id, stamp)] : []),
       ...(newFiles ? [insertClips(db, id, p.clipRows, stamp)] : []),
+      ...saveExtras(db, id, p.s.id, p.extras, live, stamp),
       db.prepare(`UPDATE uploads AS u SET status = 'deleting' WHERE file_key IN (SELECT value FROM json_each(?1)) AND ${UNUSED}`).bind(JSON.stringify(before)),
     ]);
   } catch (e) {

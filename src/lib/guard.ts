@@ -12,7 +12,8 @@ import { can, canOpenAdmin, isActive, isOwner, toAccess, type Access, type Permi
  * browser mein button chhupana security nahi hai.
  */
 
-export type Actor = Access & { id: string; name: string; sessionId: string; loginAt: number };
+/** `name` = Discord ka naam (audit log), `credit` = jo naam site pe uploads ke saath dikhta hai */
+export type Actor = Access & { id: string; name: string; credit: string; sessionId: string; loginAt: number };
 
 // ActionError ab action-error.ts mein (Discord bot bhi use karta hai, wahan next import nahi chalta)
 export { ActionError };
@@ -31,6 +32,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   return {
     id: session.user.id,
     name: session.user.name,
+    credit: (session.user.displayName || session.user.name).slice(0, 40),
     sessionId: session.session.id,
     loginAt: new Date(session.session.createdAt).getTime(),
     ...access,

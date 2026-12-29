@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { SearchIndex } from "@/lib/search";
 
-// Ek page session mein index ek hi baar aata hai: palette, hero search, /search sab isi promise ko share karte hain
+// Ek page session mein index ek hi baar aata hai: /search aur request box isi promise ko share karte hain
 let pending: Promise<SearchIndex> | null = null;
 let loaded: SearchIndex | null = null;
 
@@ -23,7 +23,7 @@ function load() {
 }
 
 /**
- * Search index. `enabled` false ho toh kuch nahi laata (band palette, khaali search box): pehli visit pe
+ * Search index. `enabled` false ho toh kuch nahi laata (khaali request box): pehli visit pe
  * bekaar ka JSON nahi. Aane tak null.
  */
 export function useSearchIndex(enabled = true) {

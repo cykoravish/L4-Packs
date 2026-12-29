@@ -41,6 +41,15 @@ export function mediaKey(src: string): string | null {
 const CLIP_THUMB = /^\/media\/(clip\/[\w-]+\.webp)$/;
 export const isClipThumb = (src: string) => CLIP_THUMB.test(src);
 
+/** Packs / clips ke chhote silent preview videos (lib/preview-maker.ts), public */
+const PREVIEW = /^\/media\/(preview\/[\w-]+\.(?:mp4|webm))$/;
+export const isPreview = (src: string) => PREVIEW.test(src);
+/** <video src> ke liye poora URL */
+export const previewUrl = (src: string | null | undefined) => {
+  const m = src?.match(PREVIEW);
+  return m ? `${UPLOADS_URL}/${m[1]}` : null;
+};
+
 /** next/image loader ke liye: R2 pe sabse chhoti fit width, warna null */
 export function mediaSrc(src: string, width: number): string | null {
   const clip = src.match(CLIP_THUMB);

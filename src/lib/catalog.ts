@@ -74,9 +74,12 @@ export type Pack = {
   id: string;
   /** "Captain America - ScenePack", ya uploader ka likha naam */
   title: string;
+  /** "Steve Rogers", kai hon toh "Steve & Tony" (lib/pack-rules.ts castName) */
   character: string;
-  /** #c-<slug> anchor source page pe */
+  /** #c-<slug> anchor source page pe (pehla character) */
   characterSlug: string;
+  /** Saare characters, main pehle. Hamesha kam se kam ek */
+  cast: { name: string; slug: string }[];
   sourceSlug: string;
   sourceTitle: string;
   category: CategoryId;

@@ -243,6 +243,13 @@ export async function purgeContent(actor: Actor, raw: string[] | null): Promise<
     )
     .bind(idsOf(found.pack), idsOf(found.kit))
     .all<{ src: string | null; size: number }>();
+  const { results: previews } = await db
+    .prepare(
+      `SELECT preview_url AS src FROM packs WHERE preview_url IS NOT NULL AND deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?1))
+       UNION ALL SELECT c.preview_url FROM pack_clips c JOIN packs p ON p.id = c.pack_id WHERE c.preview_url IS NOT NULL AND p.deleted_at IS NOT NULL AND p.id IN (SELECT value FROM json_each(?1))`,
+    )
+    .bind(idsOf(found.pack))
+    .all<{ src: string }>();
   const size = info.reduce((n, r) => n + (r.size ?? 0), 0);
 
   const statements: D1PreparedStatement[] = [];
@@ -263,7 +270,7 @@ export async function purgeContent(actor: Actor, raw: string[] | null): Promise<
   const done = deletes.reduce((n, i) => n + results[i].results.length, 0);
   if (!done) throw gone();
   await purge();
-  await deleteImages(db, info.flatMap((r) => (r.src ? [r.src] : [])));
+  await deleteImages(db, [...info.flatMap((r) => (r.src ? [r.src] : [])), ...previews.map((r) => r.src)]);
   return `${count(done, "upload")} deleted for good${size > 0 ? `, ${formatSize(size)} freed` : ""}`;
 }
 
@@ -272,6 +279,8 @@ const IMAGE_COLUMNS = [
   ["packs", "thumb_url"],
   ["packs", "new_character_image"],
   ["pack_clips", "thumb_url"],
+  ["packs", "preview_url"],
+  ["pack_clips", "preview_url"],
   ["resources", "image_url"],
   ["resources", "new_character_image"],
   ["characters", "image_url"],
@@ -281,7 +290,7 @@ const IMAGE_COLUMNS = [
 
 /** Thumbnails bhi, agar kahin aur nahi lage. Fail ho toh sirf chhoti images bachti hain, isliye error nahi dikhate. */
 async function deleteImages(db: D1Database, all: string[]) {
-  const mine = [...new Set(all)].filter((s) => /^\/media\/(img\/[\w-]+|clip\/[\w-]+\.webp)$/.test(s));
+  const mine = [...new Set(all)].filter((s) => /^\/media\/(img\/[\w-]+|clip\/[\w-]+\.webp|preview\/[\w-]+\.(mp4|webm))$/.test(s));
   if (!mine.length) return;
   // Har jagah ki alag NOT IN: D1 ek query mein 5 se zyada UNION nahi leta
   const unused = IMAGE_COLUMNS.map(([table, column]) => `j.value NOT IN (SELECT ${column} FROM ${table} WHERE ${column} IS NOT NULL)`).join(" AND ");
@@ -294,7 +303,7 @@ async function deleteImages(db: D1Database, all: string[]) {
       .all<{ src: string }>();
     const keys = results.flatMap(({ src }) => {
       const key = src.slice("/media/".length);
-      return key.startsWith("clip/") ? [key] : MEDIA_FILES.map((f) => `${key}/${f}`);
+      return !key.startsWith("img/") ? [key] : MEDIA_FILES.map((f) => `${key}/${f}`);
     });
     const { env } = await getCloudflareContext({ async: true });
     // R2 ek baar mein 1000 keys leta hai

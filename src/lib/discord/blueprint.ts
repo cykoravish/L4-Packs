@@ -180,7 +180,7 @@ export const blueprintChannels: BlueprintChannel[] = [
   ch("packSearch", "pack-search", "libraryCat", "search", "Search scenepacks and clip packs by character or title.", "Pack search.", { slowmode: 5 }),
   // Sirf button se search (client, 24 Dec: "normal messages should be disabled")
   ch("audioGrabber", "audio-search", "libraryCat", "readonly", "Search the L4Packs music library with the button.", "Music search (button only, members can't type)."),
-  ch("newSources", "new-scenepacks", "libraryCat", "readonly", "Every new title on l4packs.com, posted automatically.", "The bot posts every new title."),
+  ch("newSources", "new-scenepacks", "libraryCat", "readonly", "Every new pack on l4packs.com, posted automatically.", "The bot posts every new pack."),
   ch("newAudios", "new-audios", "libraryCat", "readonly", "New music on l4packs.com, posted automatically.", "The bot posts new music uploads."),
   ch("requests", "requests", "libraryCat", "forum", "Ask for a pack with the Request button. Same queue as l4packs.com/request.", "Forum: one post per request, with tags.", { kind: "forum" }),
 

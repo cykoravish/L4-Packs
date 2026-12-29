@@ -20,7 +20,7 @@ function packNotes(kind: PackKind | null, format: ClipFormat | null): string[] {
       RIGHTS,
     ];
   const files = `Files: ${types("pack-video")}. Files behind a Mega or Google Drive link are checked by the owner first.`;
-  if (kind === "scenepack") return ["At least 1 minute long.", "Raw footage of one character, no watermarks or burned-in subtitles.", files, RIGHTS];
+  if (kind === "scenepack") return ["At least 1 minute long.", "Raw footage of the character you pick, no watermarks or burned-in subtitles.", files, RIGHTS];
   if (kind === "intro") return ["Every intro is at least 1 minute long.", "Each video becomes its own Intro, they are never joined into a pack.", "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS];
   if (format === "separate") return [`At least ${MIN_CLIPS} different clips in the pack, up to ${MAX_CLIPS}.`, "Clips are numbered by file name.", files, RIGHTS];
   if (format === "combined") return [`At least ${MIN_CLIPS} clips in the video.`, "Type the real clip count. It is checked during the review.", files, RIGHTS];

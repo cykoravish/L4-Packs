@@ -940,12 +940,21 @@
     the live database, so a migration always comes first. A real upload with the new forms is not tested on live yet. Still to do:
     Admin → Sources → Cast & crew → "Fill missing details", bulk upload switched on for creators who need it, topics + levels on the 22 tutorials.
     Details: Batch 1 in the plan.
-  - **Batch 2 (new look, navigation, homepage) is built, NOT deployed (29 Dec, no migration).** Centred pill header, phone bottom nav
+  - **Batches 2-4 are LIVE (29 Dec 09:20 UTC, commit `8323c0f`; 81 public pages 200 twice, login link + 404 OK).** Next: the Clipper decision, preview videos,
+    real phone tests, Batch 6 leftovers.
+  - **Client's 29 Dec points are built, NOT deployed, migration `0034_cast_previews_posts.sql` first.** List: the plan, "Client's 29 Dec points".
+    - Extra characters: `pack_characters`, public `Pack.cast`, `castName()`. Previews: `lib/preview-maker.ts`, `/api/admin/preview`. Pack posts: `announceNewPacks`.
+      Public name: `users.display_name`, `db/queries/display-name.ts`.
+    - ⚠️ **29 Dec mistake: the QA dev server ran on a copy of the live DB with the real bot token and posted test packs, music and requests on the client's
+      real Discord server.** Now the bot can't write from localhost (`localBlocked` in `lib/discord/api.ts`; test server only: `DISCORD_LOCAL_OK=1`).
+      After every fresh copy of the live DB, also delete the settings `discord`, `discord-team` and `patreon` from the copy.
+    - Dev server only: a brand-new pack page can 404 once (old catalog). Production waits for fresh data.
+  - **Batch 2 (new look, navigation, homepage), no migration.** Centred pill header, phone bottom nav
     (`site/bottom-nav.tsx`, height in `--bottom-nav`; every fixed bottom bar must sit on it), particles + cursor (`site/effects.tsx`),
     Performance Mode (`html[data-perf]`, `useMotion()`), home = titles only, no characters (`site/home.tsx`), admin "spotlight" removed.
     Home page file is now `(site)/(home)/page.tsx`.
-  - **Batch 3 (title page, pack page, people, quick edit, gateway) and Batch 4 (Creator Kit, lists, search, requests, creators) are built,
-    NOT deployed (29 Dec, no migration).** Details and open points: the plan.
+  - **Batch 3 (title page, pack page, people, quick edit, gateway) and Batch 4 (Creator Kit, lists, search, requests, creators) are built
+    (29 Dec, no migration).** Details and open points: the plan.
     - Quick edit on public pages: `lib/quick-edit.ts` + `db/queries/quick-edit.ts` + `/api/quick-edit`; the page stays static, buttons load in the browser.
     - People: `/people/[slug]`. SFX folders: `/sfx/<folder>`. Search index also has the Creator Kit (`searchKit`).
     - List filters live in the URL: `useUrlState`. Tab rows on phones: `<CenterActive>`. Shared cards: `library-card`, `audio-card`, `pack-filters`.

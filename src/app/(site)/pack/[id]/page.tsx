@@ -72,7 +72,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   const { catalog, index, pack, source, category } = data;
 
   const all = index.packsForSource(source.slug);
-  const versions = all.filter((p) => p.character === pack.character);
+  const versions = all.filter((p) => p.cast.some((c) => pack.cast.some((own) => own.slug === c.slug)));
   const entry = catalog.characters.find((c) => c.key === `${source.slug}:${pack.characterSlug}`);
   const portrait = entry?.portrait ? entry.image : null;
   const clips = hasClipLibrary(pack) ? await getPackClips(Number(pack.id)) : [];
@@ -91,12 +91,13 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   ];
 
   const library = clips.length > 0;
+  const several = pack.cast.length > 1;
 
   // Naam sabse upar (client, 27 Dec: breadcrumb → naam + character → preview → download)
   const head = (
     <header className="cfh-in mt-5 flex items-start gap-4 sm:gap-5">
-      <Link href={`/source/${source.slug}#c-${pack.characterSlug}`} aria-label={`${pack.character}: all packs`} className="group shrink-0">
-        <Portrait name={pack.character} image={portrait} sizes="160px" className="size-16 rounded-2xl text-[24px] transition-shadow group-hover:ring-accent-400/60 sm:size-[84px]" />
+      <Link href={`/source/${source.slug}#c-${pack.characterSlug}`} aria-label={`${pack.cast[0].name}: all packs`} className="group shrink-0">
+        <Portrait name={pack.cast[0].name} image={portrait} sizes="160px" className="size-16 rounded-2xl text-[24px] transition-shadow group-hover:ring-accent-400/60 sm:size-[84px]" />
       </Link>
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-[clamp(1.45rem,3vw,2.5rem)] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance wrap-anywhere">{rowTitle(pack)}</h1>
@@ -104,6 +105,18 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           <Link href={`/source/${source.slug}`} className="font-medium text-white/90 hover:text-accent-300">{source.title}</Link>
           {" · "}cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/90" /> · {pack.ago}{pack.downloads > 0 && ` · ${countOf(pack.downloads, "download")}`}
         </p>
+        {/* Kai characters ek pack mein: sab ke naam, har ek apne packs pe */}
+        {several && (
+          <p className="mt-2 text-[13px] leading-relaxed text-white/60">
+            With{" "}
+            {pack.cast.map((c, i) => (
+              <span key={c.slug}>
+                {i > 0 && ", "}
+                <Link href={`/source/${source.slug}#c-${c.slug}`} className="text-white/90 hover:text-accent-300">{c.name}</Link>
+              </span>
+            ))}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {chips.map((c) => (
             <span key={c.text} className={cn("rounded-md px-2 py-1 text-[11.5px] leading-none font-medium", c.lime ? "bg-accent-400/14 text-accent-300" : "text-white/70 ring-1 ring-white/12")}>
@@ -214,7 +227,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                     {/* 2xl se chhote screens: source ek patli strip (aside wahan nahi hai) */}
                     <SourceCard source={source} category={category} packs={all.length} layout="strip" className="mb-10 2xl:hidden" />
                     <h2 id="versions-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
-                      All {pack.character} packs
+                      {several ? "More packs with these characters" : `All ${pack.character} packs`}
                     </h2>
                     <p className="mt-2 text-[13.5px] text-white/50">
                       {versions.length} {versions.length === 1 ? "pack" : "packs"} from {source.title}.

@@ -1,6 +1,6 @@
 import { Eye, MousePointerClick } from "lucide-react";
 import type { CloudflareResult } from "@/db/queries/cloudflare";
-import { freeLimits, type UsageMeter } from "@/lib/cloudflare-usage";
+import { planLimits, type UsageMeter } from "@/lib/cloudflare-usage";
 import { cn, formatSize } from "@/lib/utils";
 import { Panel, StatCard } from "./admin-bits";
 import { BarChart, TopList } from "./bar-chart";
@@ -79,12 +79,14 @@ function TopBlock({ title, items }: { title: string; items: { name: string; view
 }
 
 const levelStyle = { ok: "bg-accent-400/80", warn: "bg-amber-300", over: "bg-red-400" } as const;
-const per = { day: "today (UTC)", month: "this month", total: "right now" } as const;
+const per = { month: "this month", total: "right now" } as const;
+/** 5.8 ghante = 5,777,123 ms: CPU time minute mein samajh aata hai */
+const minutes = (ms: number) => `${fmt(Math.round(ms / 60_000))} min`;
 
-/** Ek free-plan had: kitna use hua, kitni had */
+/** Plan ki ek cheez: kitna use hua, kitna shaamil hai */
 export function UsageMeterRow({ meter }: { meter: UsageMeter }) {
-  const info = freeLimits[meter.key];
-  const show = (n: number) => (info.bytes ? formatSize(n) : fmt(n));
+  const info = planLimits[meter.key];
+  const show = info.unit === "bytes" ? formatSize : info.unit === "ms" ? minutes : fmt;
   const pct = Math.min(100, (meter.used / meter.limit) * 100);
   return (
     <li className="py-3">

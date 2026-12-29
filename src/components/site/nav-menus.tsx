@@ -137,7 +137,7 @@ export function BrowsePanel() {
           className="flex items-center gap-2 text-white/55 transition-colors hover:text-white"
         >
           <Search className="size-3.5" />
-          Looking for one character? Search by name
+          Search by title or character
           <kbd className="rounded-md border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] text-white/50">
             Ctrl K
           </kbd>

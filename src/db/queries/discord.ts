@@ -9,7 +9,7 @@ import { dmStats } from "@/lib/discord/notify";
 import { forumStats } from "@/lib/discord/forum";
 import { panelChannel, panelMessage, priorityGuide, requestGuide, retiredPanels, suggestGuide, type ChannelPanel, type ForumGuide } from "@/lib/discord/panels";
 import { getGuild, listBotGuilds, postPanel, registerCommands, removeOldItems, serverStatus, setBotAvatar, setServerIcon, setupAutoMod, setupOnboarding, setupServer } from "@/lib/discord/setup";
-import { announceNewTitles, processSyncQueue, runDiscordJobs, skipListedAudios, skipListedTitles } from "@/lib/discord/sync";
+import { announceNewPacks, processSyncQueue, runDiscordJobs, skipListedAudios, skipListedPacks } from "@/lib/discord/sync";
 import { moveCursor, readTeam } from "@/lib/discord/team";
 import { getDb } from "../d1";
 import { auditAfterChange, lastAuditId, listAuditAfter } from "./audit";
@@ -371,7 +371,7 @@ export type DiscordSwitch = "autoJoin" | "roleSync" | "announce" | "announceAudi
 const switchNames: Record<DiscordSwitch, string> = {
   autoJoin: "joining on login",
   roleSync: "roles from the website",
-  announce: "new title posts",
+  announce: "new pack posts",
   announceAudio: "new music posts",
   dms: "DMs about requests and applications",
   forum: "request forum posts",
@@ -399,8 +399,8 @@ export async function setDiscordSwitch(actor: Actor, key: DiscordSwitch, on: boo
   await db.batch([
     db.prepare(SAVE_SQL).bind(JSON.stringify(next)),
     auditAfterChange(db, actor, { action: "discord.switch", targetType: "discord", targetId: s.guildId!, targetLabel: s.guildName ?? "Discord", details: { what: switchNames[key], on } }),
-    // Chalu karte waqt: jo titles pehle se site pe hain woh post nahi honge (warna 100+ purane titles ek saath)
-    ...(on && key === "announce" ? [skipListedTitles(db)] : []),
+    // Chalu karte waqt: jo packs pehle se site pe hain woh post nahi honge (warna saare purane ek saath)
+    ...(on && key === "announce" ? [skipListedPacks(db)] : []),
     ...(on && key === "announceAudio" ? [skipListedAudios(db)] : []),
     // Chalu karte waqt: sabke roles ek baar (har 10 min ~15 member, ya "Sync everyone")
     ...(on && key === "roleSync" ? [queueEveryone(db)] : []),
@@ -492,22 +492,22 @@ async function audit(actor: Actor, s: DiscordSettings, action: string, note: str
     .run();
 }
 
-/** Fail hua title post: dobara (abhi) */
-export async function retryAnnouncement(actor: Actor, sourceId: number) {
+/** Fail hua pack post: dobara (abhi) */
+export async function retryAnnouncement(actor: Actor, packId: number) {
   ownerOnly(actor);
   const s = await needServer();
-  if (!s.announce) throw new ActionError("invalid", "Turn on new title posts first.");
+  if (!s.announce) throw new ActionError("invalid", "Turn on new pack posts first.");
   const db = await getDb();
   const [row] = await db.batch([
     db
-      .prepare("UPDATE discord_announcements SET status = 'failed', attempts = 0, updated_at = datetime('now', '-11 minutes') WHERE source_id = ?1 AND status IN ('failed', 'posting')")
-      .bind(sourceId),
+      .prepare("UPDATE discord_pack_posts SET status = 'failed', attempts = 0, updated_at = datetime('now', '-11 minutes') WHERE pack_id = ?1 AND status IN ('failed', 'posting')")
+      .bind(packId),
     db
-      .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) SELECT ?1, ?2, 'discord.announce', 'discord', ?3, ?4, json_object('note', title) FROM sources WHERE id = ?5 AND changes() > 0")
-      .bind(actor.id, actor.name, s.guildId, s.guildName ?? "Discord", sourceId),
+      .prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) SELECT ?1, ?2, 'discord.announce', 'discord', ?3, ?4, json_object('note', s.title) FROM packs p JOIN sources s ON s.id = p.source_id WHERE p.id = ?5 AND changes() > 0")
+      .bind(actor.id, actor.name, s.guildId, s.guildName ?? "Discord", packId),
   ]);
   if (!row.meta.changes) throw new ActionError("invalid", "That post isn't waiting for a retry.");
-  await announceNewTitles(await getEnv(), s, 3);
+  await announceNewPacks(await getEnv(), s, 3, true);
 }
 
 export type MemberStats = Awaited<ReturnType<typeof getMemberSync>>;
@@ -522,7 +522,8 @@ export async function getMemberSync() {
        WHERE m.sync = 'failed' OR (m.sync = 'pending' AND m.attempts > 0) ORDER BY m.updated_at DESC LIMIT 10`,
     ),
     db.prepare(
-      `SELECT a.source_id AS id, s.title, s.slug, a.status, a.error, a.attempts, a.updated_at AS at FROM discord_announcements a JOIN sources s ON s.id = a.source_id
+      `SELECT a.pack_id AS id, s.title || ': ' || coalesce(p.title, c.name, p.quality) AS title, s.slug, a.status, a.error, a.attempts, a.updated_at AS at
+       FROM discord_pack_posts a JOIN packs p ON p.id = a.pack_id JOIN sources s ON s.id = p.source_id LEFT JOIN characters c ON c.id = p.character_id
        WHERE a.status <> 'skipped' ORDER BY a.updated_at DESC LIMIT 8`,
     ),
     db.prepare("SELECT count(DISTINCT user_id) AS n FROM accounts WHERE provider_id = 'discord'"),

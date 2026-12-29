@@ -7,7 +7,8 @@ import { versionOf, youtubeId, type GroupKind, type KitKind } from "@/lib/kit-ru
 import { AUDIO_PATH, PICTURE_PATH } from "@/lib/upload-rules";
 import type { Clip } from "@/lib/clips";
 import { autoTitle } from "@/lib/pack-meta";
-import { formatLength } from "@/lib/pack-rules";
+import { castName, formatLength } from "@/lib/pack-rules";
+import { previewUrl } from "@/lib/media";
 import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { addDays, statsDay } from "@/lib/stats-rules";
 import { formatAgo, formatSize } from "@/lib/utils";
@@ -28,6 +29,8 @@ type PackRow = {
   title: string | null;
   sourceId: number;
   characterId: number | null;
+  /** Baaki characters ke ids, JSON */
+  extras: string;
   type: Pack["type"];
   spType: Pack["scenepackType"] | null;
   custom: string | null;
@@ -85,10 +88,11 @@ const loadRaw = cache(
         // Download totals ek hi pass mein (har pack pe alag subquery nahi)
         db
           .prepare(
-            `SELECT p.id, p.title, p.source_id AS sourceId, p.character_id AS characterId, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom,
+            `SELECT p.id, p.title, p.source_id AS sourceId, p.character_id AS characterId,
+                    (SELECT json_group_array(character_id) FROM (SELECT character_id FROM pack_characters WHERE pack_id = p.id AND character_id IS NOT NULL ORDER BY position)) AS extras, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom,
                     p.processing, p.format, p.quality, p.fps, p.season_label AS season, p.audio, p.duration_seconds AS seconds, p.clips,
                     p.size_bytes AS size, p.credit, p.description, p.host, p.thumb_url AS thumb, p.preview_url AS preview,
-                    p.published_at AS publishedAt, p.created_at AS createdAt, p.uploaded_by AS uploaderId, u.name AS uploader,
+                    p.published_at AS publishedAt, p.created_at AS createdAt, p.uploaded_by AS uploaderId, coalesce(u.display_name, u.name) AS uploader,
                     coalesce(d.downloads, 0) AS downloads, coalesce(d.week, 0) AS week, coalesce(d.prev, 0) AS prev
              FROM packs p
              JOIN sources s ON s.id = p.source_id
@@ -103,7 +107,7 @@ const loadRaw = cache(
         db.prepare(`SELECT kind, count(*) AS n FROM resources WHERE status = 'published' AND deleted_at IS NULL GROUP BY kind`),
         // Jinke published packs / kit files hain (creators page), kit ki ginti + downloads ke saath
         db.prepare(
-          `SELECT u.id, u.name, u.image, u.role, coalesce(k.n, 0) AS kit, coalesce(k.downloads, 0) AS kitDownloads
+          `SELECT u.id, coalesce(u.display_name, u.name) AS name, u.image, u.role, coalesce(k.n, 0) AS kit, coalesce(k.downloads, 0) AS kitDownloads
            FROM users u
            LEFT JOIN (SELECT r.uploaded_by, count(*) AS n, sum(coalesce(d.downloads, 0)) AS downloads
                       FROM resources r
@@ -121,13 +125,19 @@ const loadRaw = cache(
         uploaders: uploaders.results as UploaderRow[],
       };
     },
-    ["site-catalog-v3"],
+    ["site-catalog-v4"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
 
 /** Poori sachchai rakho (73.6 MB pehle "0.1 GB" dikhta tha), dikhana formatGb se */
 const gb = (bytes: number | null) => (bytes ? Math.round(bytes / 1e3) / 1e6 : 0);
+
+/** Pack ke saare characters, main pehle (har ek ek baar) */
+function castOf(r: PackRow, characterById: Map<number, CharacterRow>): CharacterRow[] {
+  const ids = [...new Set([...(r.characterId ? [r.characterId] : []), ...(JSON.parse(r.extras) as number[])])];
+  return ids.flatMap((id) => characterById.get(id) ?? []);
+}
 
 /** Poora catalog, site ki shapes mein. Ek request mein ek hi baar banta hai (React cache). */
 export const getCatalog = cache(async (): Promise<Catalog> => {
@@ -141,16 +151,18 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
   for (const r of raw.packs) {
     const s = sourceById.get(r.sourceId);
     if (!s) continue;
-    const c = r.characterId ? characterById.get(r.characterId) : undefined;
+    const people = castOf(r, characterById);
+    const cast = (people.length ? people.map((c) => c.name) : [s.title]).map((name) => ({ name, slug: characterSlug(name) }));
     const poster = s.poster ?? FALLBACK_POSTER;
-    const name = c?.name ?? s.title;
+    const name = castName(cast.map((c) => c.name));
     const published = parseDbTime(r.publishedAt ?? r.createdAt).getTime();
     const kind = { type: r.type, ...(r.type === "scenepack" && { scenepackType: r.spType ?? ("normal" as const), ...(r.custom && { customType: r.custom }) }) };
     packs.push({
       id: String(r.id),
       title: r.title ?? autoTitle(name, kind),
       character: name,
-      characterSlug: characterSlug(name),
+      characterSlug: cast[0].slug,
+      cast,
       sourceSlug: s.slug,
       sourceTitle: s.title,
       category: s.category,
@@ -164,8 +176,8 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       ago: formatAgo(now - published),
       published,
       thumb: r.thumb ?? s.backdrop ?? poster,
-      image: c?.image ?? poster,
-      preview: r.preview,
+      image: people[0]?.image ?? poster,
+      preview: previewUrl(r.preview),
       ...(r.season && { season: r.season }),
       ...(r.audio && { audio: r.audio }),
       duration: r.seconds ? formatLength(r.seconds) : "—",
@@ -187,7 +199,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
     t.downloads += r.downloads;
     t.week += r.week;
     t.prev += r.prev;
-    if (r.characterId) t.names.add(characterById.get(r.characterId)?.name ?? "");
+    for (const c of castOf(r, characterById)) t.names.add(c.name);
     perSource.set(r.sourceId, t);
   }
   const sources: Source[] = raw.sources.map((s) => {
@@ -292,18 +304,22 @@ function characterEntries(raw: Raw, packs: Pack[], characterById: Map<number, Ch
   const rowById = new Map(raw.packs.map((r) => [String(r.id), r]));
   packs.forEach((p) => {
     const r = rowById.get(p.id)!;
-    const key = `${p.sourceSlug}:${p.characterSlug}`;
-    const image = r.characterId ? characterById.get(r.characterId)?.image : null;
-    const e = map.get(key);
-    if (e) {
-      e.packs += 1;
-      e.downloads += r.downloads;
-      e.week += r.week;
-      e.prev += r.prev;
-    } else {
+    const people = castOf(r, characterById);
+    // Kai characters wala pack har ek ke khaate mein
+    p.cast.forEach((member, i) => {
+      const key = `${p.sourceSlug}:${member.slug}`;
+      const image = people[i]?.image;
+      const e = map.get(key);
+      if (e) {
+        e.packs += 1;
+        e.downloads += r.downloads;
+        e.week += r.week;
+        e.prev += r.prev;
+        return;
+      }
       map.set(key, {
         key,
-        name: p.character,
+        name: member.name,
         sourceSlug: p.sourceSlug,
         sourceTitle: p.sourceTitle,
         image: image ?? p.image,
@@ -312,10 +328,10 @@ function characterEntries(raw: Raw, packs: Pack[], characterById: Map<number, Ch
         downloads: r.downloads,
         week: r.week,
         prev: r.prev,
-        href: `/source/${p.sourceSlug}#c-${p.characterSlug}`,
+        href: `/source/${p.sourceSlug}#c-${member.slug}`,
         move: 0,
       });
-    }
+    });
   });
   const list = [...map.values()];
   const prevRank = new Map([...list].sort((a, b) => b.prev - a.prev || b.downloads - a.downloads).map((e, i) => [e.key, i]));
@@ -407,20 +423,21 @@ export const getPackClips = cache(
     async (packId: number): Promise<Clip[]> => {
       const db = await getDb();
       const { results } = await db
-        .prepare(`SELECT number AS n, duration_seconds AS seconds, size_bytes AS size, thumb_url AS thumb FROM pack_clips WHERE pack_id = ?1 ORDER BY number`)
+        .prepare(`SELECT number AS n, duration_seconds AS seconds, size_bytes AS size, thumb_url AS thumb, preview_url AS preview FROM pack_clips WHERE pack_id = ?1 ORDER BY number`)
         .bind(packId)
-        .all<{ n: number; seconds: number | null; size: number; thumb: string | null }>();
+        .all<{ n: number; seconds: number | null; size: number; thumb: string | null; preview: string | null }>();
       return results.map((c) => ({
         n: c.n,
         seconds: c.seconds,
         duration: c.seconds ? formatLength(c.seconds) : "—",
         sizeMb: Math.round(c.size / 1e3) / 1e3,
         thumb: c.thumb,
+        preview: previewUrl(c.preview),
         // Apna frame na ho toh pack ke frame ka alag-alag hissa (har clip thoda alag dikhe)
         crop: `${(c.n * 37) % 100}% ${30 + ((c.n * 23) % 40)}%`,
       }));
     },
-    ["site-clips-v1"],
+    ["site-clips-v2"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
@@ -464,7 +481,7 @@ const loadKit = cache(
           `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.topic_id AS topicId, r.transparent, r.level, r.width, r.height,
                   r.source_id AS sourceId, r.character_id AS characterId, r.duration_seconds AS seconds, r.peaks, r.size_bytes AS size,
                   r.credit, r.image_url AS image, r.host, r.external_url AS url, r.file_key AS fileKey, r.published_at AS publishedAt, r.created_at AS createdAt,
-                  r.uploaded_by AS uploaderId, u.name AS uploader, coalesce(d.downloads, 0) AS downloads
+                  r.uploaded_by AS uploaderId, coalesce(u.display_name, u.name) AS uploader, coalesce(d.downloads, 0) AS downloads
            FROM resources r
            LEFT JOIN users u ON u.id = r.uploaded_by
            LEFT JOIN (SELECT resource_id, sum(downloads) AS downloads FROM resource_downloads GROUP BY resource_id) d ON d.resource_id = r.id
@@ -475,7 +492,7 @@ const loadKit = cache(
       ]);
       return { rows: rows.results as KitRow[], groups: groups.results as { kind: GroupKind; id: string; label: string }[] };
     },
-    ["site-kit-v5"],
+    ["site-kit-v6"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );

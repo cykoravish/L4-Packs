@@ -1,7 +1,7 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
-import type { PackStatus, SourceMatches, UploadCharacter, UploadFor, UploadSource } from "@/lib/pack-rules";
+import { MAX_EXTRAS, type PackStatus, type SourceMatches, type UploadCharacter, type UploadFor, type UploadSource } from "@/lib/pack-rules";
 import { can, canUploadAnyPack, canUploadPack, isOwner, packPermissions, resourcePermissions } from "@/lib/permissions";
 import { purgeUploads, UNUSED } from "@/lib/upload-core";
 import type { UploadKind } from "@/lib/upload-rules";
@@ -127,6 +127,35 @@ export const addCharacter = (db: D1Database, sourceId: number, c: CharacterChoic
        ON CONFLICT (source_id, slug) DO NOTHING`,
     )
     .bind(sourceId, c.slug, c.name, now && c.id === null ? 1 : 0, c.image);
+
+/** Pack ke baaki characters: list se ya naye naam. Main wala ya koi do baar ho toh ek hi baar */
+export async function chosenExtras(db: D1Database, sourceId: number, main: CharacterChoice, raw: unknown): Promise<CharacterChoice[]> {
+  if (!Array.isArray(raw)) return [];
+  if (raw.length > MAX_EXTRAS) throw invalid(`A pack can have up to ${MAX_EXTRAS + 1} characters.`);
+  const all = await Promise.all(raw.map((x) => chosenCharacter(db, sourceId, x?.id ?? null, x?.name, null)));
+  const seen = [main];
+  for (const c of all) if (!seen.some((s) => s.slug === c.slug || s.name.toLowerCase() === c.name.toLowerCase())) seen.push(c);
+  return seen.slice(1);
+}
+
+/** `live`: naye naam turant characters bante hain, warna pack ke saath approval ka wait. `stamp`: edit mein, sirf jab pack sach mein badla ho */
+export const saveExtras = (db: D1Database, packId: number, sourceId: number, list: CharacterChoice[], live: boolean, stamp: string | null) => [
+  ...list.filter((c) => live && c.id === null).map((c) => addCharacter(db, sourceId, c, true)),
+  ...(stamp ? [db.prepare("DELETE FROM pack_characters WHERE pack_id = ?1 AND EXISTS (SELECT 1 FROM packs WHERE id = ?1 AND updated_at = ?2)").bind(packId, stamp)] : []),
+  ...(list.length
+    ? [
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO pack_characters (pack_id, position, character_id, new_character)
+             SELECT ?1, j.key + 1,
+               coalesce(json_extract(j.value, '$.id'), CASE WHEN ?4 = 1 THEN (SELECT id FROM characters WHERE source_id = ?2 AND slug = json_extract(j.value, '$.slug')) END),
+               CASE WHEN json_extract(j.value, '$.id') IS NULL AND ?4 = 0 THEN json_extract(j.value, '$.name') END
+             FROM json_each(?3) AS j WHERE EXISTS (SELECT 1 FROM packs WHERE id = ?1 AND (?5 IS NULL OR updated_at = ?5))`,
+          )
+          .bind(packId, sourceId, JSON.stringify(list.map(({ id, slug, name }) => ({ id, slug, name }))), live ? 1 : 0, stamp),
+      ]
+    : []),
+];
 
 type ReadyFile = { id: string; key: string; size: number; crc32: number | null };
 

@@ -1,10 +1,10 @@
-// Discord D2 ka kaam: login pe server join, website ke roles → Discord roles, naye title ka #new-scenepacks post.
+// Discord D2 ka kaam: login pe server join, website ke roles → Discord roles, naye packs ka #new-scenepacks post.
 // Next import nahi: worker.ts (cron + bot buttons) aur Next (login, admin actions) dono yahi chalate hain.
 //
 // Kab chalta hai:
 // - Login (auth.ts): join + us member ke roles turant
-// - Admin ka koi bhi action (runAction → waitUntil): queue ke pehle kuch member + naye titles
-// - Har 10 min cron (worker.ts): queue + retry + naye titles
+// - Admin ka koi bhi action (runAction → waitUntil): queue ke pehle kuch member + naye packs
+// - Har 10 min cron (worker.ts): queue + retry + naye packs
 // - Member bot ka koi bhi button / form dabaye aur hum use "server mein nahi" maan rahe the (syncIfAway)
 // - Cron: server ke naye members (reconcileMembers, "Server Members Intent" chahiye) → roles bina kuch dabaye
 // Workers Free: ek request mein max 50 bahar ki calls. Ek member = 2 calls (padho + badlo), isliye ek run mein 12 tak
@@ -14,7 +14,9 @@ import { botReady, discordApi, DiscordError, type DiscordEnv } from "./api";
 import { managedRoleIds, nextRoles, roleIdFor, wantedKeys, type WantedKey } from "./roles";
 import { parseDiscordSettings, type DiscordSettings } from "./settings";
 import { toAccess } from "../permissions";
-import { imageUrl, SITE, sourceUrl } from "./links";
+import { packKindLabel } from "../pack-meta";
+import { castName } from "../pack-rules";
+import { imageUrl, packUrl, SITE, sourceUrl } from "./links";
 import { processDmQueue } from "./notify";
 import { syncRequestForum } from "./forum";
 import { brand } from "./brand";
@@ -342,80 +344,115 @@ export async function afterLogin(env: SyncEnv, userId: string, accessToken: stri
   if (s.roleSync) await syncNow(env, s, userId);
 }
 
-// ---------- #new-scenepacks ----------
-type TitleRow = { id: number; slug: string; title: string; year: number | null; poster: string | null; backdrop: string | null; category: string; packs: number; names: string | null };
+// ---------- #new-scenepacks (client, 29 Dec: har naye pack ka post) ----------
+type NewPack = { id: number; title: string | null; type: "scenepack" | "clippack" | "intro"; spType: "normal" | "parallel" | "custom" | null; custom: string | null; quality: string; season: string | null; names: string; state: string | null; attempts: number | null };
+type PackTitle = { id: number; slug: string; title: string; poster: string | null; backdrop: string | null; packs: number; characters: number; names: string };
 
-/** Site pe dikhne wala title: published, approve ho chuka, kam se kam ek published pack (site.ts listed() jaisa) */
-const LISTED = `s.published = 1 AND s.pending = 0
-  AND EXISTS (SELECT 1 FROM packs p WHERE p.source_id = s.id AND p.status = 'published' AND p.deleted_at IS NULL)`;
+/** Site pe dikhne wala pack: title bhi live ho */
+const PACK_LISTED = "p.status = 'published' AND p.deleted_at IS NULL AND s.published = 1 AND s.pending = 0";
+/** Abhi tak post nahi hua, ya fail ho ke 10 min ho gaye */
+const PACK_WAITING = `(a.pack_id IS NULL OR (a.status IN ('failed', 'posting') AND a.attempts < ${MAX_TRIES} AND a.updated_at <= datetime('now', '-10 minutes')))`;
+/** Pack ke saare characters, JSON mein (main pehle) */
+const PACK_NAMES = `(SELECT json_group_array(n) FROM (SELECT c.name AS n FROM characters c WHERE c.id = p.character_id
+   UNION ALL SELECT * FROM (SELECT c.name FROM pack_characters e JOIN characters c ON c.id = e.character_id WHERE e.pack_id = p.id ORDER BY e.position)))`;
 
-/** Announcements chalu karte waqt: jo titles pehle se site pe hain woh kabhi post nahi honge, sirf ab ke baad wale */
-export const skipListedTitles = (db: D1Database) =>
-  db.prepare(`INSERT INTO discord_announcements (source_id, status) SELECT s.id, 'skipped' FROM sources s WHERE ${LISTED} ON CONFLICT (source_id) DO NOTHING`);
+/** Switch on karte waqt: jo packs pehle se site pe hain unka post nahi jaata */
+export const skipListedPacks = (db: D1Database) =>
+  db.prepare("INSERT INTO discord_pack_posts (pack_id, status) SELECT p.id, 'skipped' FROM packs p WHERE p.status = 'published' AND p.deleted_at IS NULL ON CONFLICT (pack_id) DO NOTHING");
 
-function titleMessage(t: TitleRow, pingRole: string | undefined) {
+/** Ek title ke naye packs ka ek message: ping + title, season, quality; phir title ka card link aur poster ke saath */
+export function packMessage(t: PackTitle, packs: NewPack[], ping: string | undefined, searchChannel: string | undefined) {
   const url = sourceUrl(t.slug);
-  // Badi image: upload hui ho toh 1200×630 og.jpg (L4 mark ke saath), warna seedha URL
-  const image = imageUrl(t.backdrop, "og") ?? imageUrl(t.poster, "og");
-  const lines = [`${t.category}${t.year ? ` · ${t.year}` : ""} · ${t.packs} ${t.packs === 1 ? "pack" : "packs"}`];
-  if (t.names) lines.push(`**Characters:** ${t.names}`);
+  const names = (p: NewPack) => castName(JSON.parse(p.names) as string[]) || t.title;
+  const kind = (p: NewPack) => packKindLabel({ type: p.type, scenepackType: p.spType ?? undefined, customType: p.custom ?? undefined });
+  const one = packs.length === 1 ? packs[0] : null;
+  const unique = (list: (string | null)[]) => [...new Set(list.filter(Boolean))].join(", ");
+  const facts = one ? [names(one), one.season, one.quality, kind(one)] : [`${packs.length} new packs`, unique(packs.map((p) => p.season)).slice(0, 80), unique(packs.map((p) => p.quality))];
+  const cast = JSON.parse(t.names) as string[];
+  const more = t.characters - cast.length;
+  const list = packs.slice(0, 10).map((p) => `**[${(p.title ?? `${names(p)} - ${kind(p)}`).slice(0, 90)}](${packUrl(p.id)})** · ${[p.season, p.quality].filter(Boolean).join(" · ")}`);
+  if (packs.length > 10) list.push(`and ${packs.length - 10} more`);
+  const poster = imageUrl(t.poster, 640) ?? imageUrl(t.backdrop, 640);
   return {
-    content: `${pingRole ? `<@&${pingRole}> ` : ""}New on L4Packs: **${t.title}**`,
-    embeds: [brand({ title: t.title, url, description: lines.join("\n"), ...(image && { image: { url: image } }), timestamp: new Date().toISOString() })],
-    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open on L4Packs", url }] }],
-    allowed_mentions: { parse: [], roles: pingRole ? [pingRole] : [] },
+    content: [
+      `${ping ? `<@&${ping}> ` : ""}**${t.title}** · ${facts.filter(Boolean).join(" · ")}`,
+      `${searchChannel ? `Search in <#${searchChannel}> or ` : ""}[${searchChannel ? "browse here" : "Browse here"}](<${url}>)`,
+    ].join("\n"),
+    embeds: [
+      brand({
+        title: `${t.title} Editing Clips & ScenePacks`.slice(0, 250),
+        url,
+        description: [...list, "", `Explore ${t.packs} ${t.title} ${t.packs === 1 ? "pack" : "packs"}${cast.length ? `, with ${cast.join(", ")}${more > 0 ? ` and ${more} more` : ""}` : ""}.`].join("\n").slice(0, 4000),
+        ...(poster && { thumbnail: { url: poster } }),
+        timestamp: new Date().toISOString(),
+      }),
+    ],
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: one ? "Get this pack" : "Open on L4Packs", url: one ? packUrl(one.id) : url }] }],
+    allowed_mentions: { parse: [], roles: ping ? [ping] : [] },
   };
 }
 
 /**
- * Naye titles post karo (ek run mein 3 tak). Har title ek hi baar: pehle row "claim" (INSERT / UPDATE), phir post.
- * Fail → 10 min baad dobara, 5 baar tak. Beech mein mara hua 'posting' bhi 10 min baad dobara.
+ * Naye packs post karo: ek title = ek message, ek run mein 3 tak. Bulk upload mein 30 packs = 30 ping na ho, isliye title ka
+ * aakhri pack 5 min purana hone tak rukte hain (45 min se zyada nahi). `now`: admin ka "Try again", rukna nahi.
+ * Pehle rows claim (posting), phir post. Fail → 10 min baad dobara, 5 baar tak.
  */
-export async function announceNewTitles(env: SyncEnv, s: DiscordSettings, limit = 3) {
+export async function announceNewPacks(env: SyncEnv, s: DiscordSettings, limit = 3, now = false) {
   const channel = s.channels.newSources;
   if (!s.announce || !s.guildId || !channel || !botReady(env)) return 0;
   const db = env.DB;
-  const { results } = await db
+  const { results: titles } = await db
     .prepare(
-      `SELECT s.id, s.slug, s.title, s.year, s.poster_url AS poster, s.backdrop_url AS backdrop, c.label AS category,
-              (SELECT count(*) FROM packs p WHERE p.source_id = s.id AND p.status = 'published' AND p.deleted_at IS NULL) AS packs,
-              (SELECT group_concat(name, ', ') FROM (SELECT ch.name FROM characters ch WHERE ch.source_id = s.id
-                 AND EXISTS (SELECT 1 FROM packs p WHERE p.character_id = ch.id AND p.status = 'published' AND p.deleted_at IS NULL)
-                 ORDER BY ch.sort_order, ch.id LIMIT 6)) AS names,
-              a.status AS state, a.attempts
-       FROM sources s
-       JOIN categories c ON c.id = s.category_id
-       LEFT JOIN discord_announcements a ON a.source_id = s.id
-       WHERE ${LISTED}
-         AND (a.source_id IS NULL OR (a.status IN ('failed', 'posting') AND a.attempts < ${MAX_TRIES} AND a.updated_at <= datetime('now', '-10 minutes')))
-       ORDER BY s.id
-       LIMIT ?1`,
+      `SELECT s.id FROM packs p JOIN sources s ON s.id = p.source_id LEFT JOIN discord_pack_posts a ON a.pack_id = p.id
+       WHERE ${PACK_LISTED} AND ${PACK_WAITING}
+       GROUP BY s.id
+       HAVING ?2 = 1 OR max(coalesce(p.published_at, p.created_at)) <= datetime('now', '-5 minutes') OR min(coalesce(p.published_at, p.created_at)) <= datetime('now', '-45 minutes')
+       ORDER BY min(p.id) LIMIT ?1`,
     )
-    .bind(limit)
-    .all<TitleRow & { state: string | null; attempts: number | null }>();
+    .bind(limit, now ? 1 : 0)
+    .all<{ id: number }>();
 
   let posted = 0;
-  for (const t of results) {
-    const got = t.state
-      ? await db
-          .prepare("UPDATE discord_announcements SET status = 'posting', updated_at = CURRENT_TIMESTAMP WHERE source_id = ?1 AND status = ?2 AND attempts = ?3")
-          .bind(t.id, t.state, t.attempts ?? 0)
-          .run()
-      : await db.prepare("INSERT INTO discord_announcements (source_id, status) VALUES (?1, 'posting') ON CONFLICT (source_id) DO NOTHING").bind(t.id).run();
-    if (!got.meta.changes) continue; // koi aur run bhej raha hai
+  for (const { id } of titles) {
+    const [packs, info] = await db.batch([
+      db
+        .prepare(
+          `SELECT p.id, p.title, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom, p.quality, p.season_label AS season, ${PACK_NAMES} AS names, a.status AS state, a.attempts
+           FROM packs p JOIN sources s ON s.id = p.source_id LEFT JOIN discord_pack_posts a ON a.pack_id = p.id
+           WHERE p.source_id = ?1 AND ${PACK_LISTED} AND ${PACK_WAITING} ORDER BY p.id LIMIT 50`,
+        )
+        .bind(id),
+      db
+        .prepare(
+          `WITH cast_ AS (SELECT ch.name, ch.sort_order, ch.id FROM characters ch WHERE ch.source_id = ?1 AND EXISTS (SELECT 1 FROM packs p WHERE p.source_id = ?1 AND p.status = 'published' AND p.deleted_at IS NULL
+             AND (p.character_id = ch.id OR p.id IN (SELECT pack_id FROM pack_characters WHERE character_id = ch.id))))
+           SELECT s.id, s.slug, s.title, s.poster_url AS poster, s.backdrop_url AS backdrop,
+             (SELECT count(*) FROM packs p WHERE p.source_id = s.id AND p.status = 'published' AND p.deleted_at IS NULL) AS packs,
+             (SELECT count(*) FROM cast_) AS characters,
+             (SELECT json_group_array(name) FROM (SELECT name FROM cast_ ORDER BY sort_order, id LIMIT 4)) AS names
+           FROM sources s WHERE s.id = ?1`,
+        )
+        .bind(id),
+    ]);
+    const title = (info.results as PackTitle[])[0];
+    // Claim: do run saath chalein toh ek pack ek hi post mein
+    const claims = (packs.results as NewPack[]).map((p) =>
+      p.state
+        ? db.prepare("UPDATE discord_pack_posts SET status = 'posting', updated_at = CURRENT_TIMESTAMP WHERE pack_id = ?1 AND status = ?2 AND attempts = ?3").bind(p.id, p.state, p.attempts ?? 0)
+        : db.prepare("INSERT INTO discord_pack_posts (pack_id, status) VALUES (?1, 'posting') ON CONFLICT (pack_id) DO NOTHING").bind(p.id),
+    );
+    if (!title || !claims.length) continue;
+    const got = await db.batch(claims);
+    const mine = (packs.results as NewPack[]).filter((_, i) => got[i].meta.changes);
+    if (!mine.length) continue;
+    const mark = (sql: string, extra: string) => db.prepare(`${sql}, updated_at = CURRENT_TIMESTAMP WHERE pack_id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(mine.map((p) => p.id)), extra).run();
     try {
-      const msg = await discordApi<{ id: string }>(env, "POST", `/channels/${channel}/messages`, titleMessage(t, s.roles.pingSources));
-      await db
-        .prepare("UPDATE discord_announcements SET status = 'posted', message_id = ?2, error = NULL, updated_at = CURRENT_TIMESTAMP WHERE source_id = ?1")
-        .bind(t.id, msg.id)
-        .run();
+      const msg = await discordApi<{ id: string }>(env, "POST", `/channels/${channel}/messages`, packMessage(title, mine, s.roles.pingSources, s.channels.packSearch));
+      await mark("UPDATE discord_pack_posts SET status = 'posted', error = NULL, message_id = ?2", msg.id);
       posted++;
     } catch (e) {
-      console.error("[discord] announce", t.slug, errorText(e));
-      await db
-        .prepare("UPDATE discord_announcements SET status = 'failed', attempts = attempts + 1, error = ?2, updated_at = CURRENT_TIMESTAMP WHERE source_id = ?1")
-        .bind(t.id, errorText(e))
-        .run();
+      console.error("[discord] announce", title.slug, errorText(e));
+      await mark("UPDATE discord_pack_posts SET status = 'failed', attempts = attempts + 1, error = ?2", errorText(e));
     }
   }
   return posted;
@@ -518,7 +555,7 @@ export async function runDiscordJobs(
     for (const ref of [s.panels.requestGuide, s.panels.priorityGuide, s.panels.suggestGuide])
       if (ref) await discordApi(env, "PATCH", `/channels/${ref.channelId}`, { archived: false }).catch((e) => console.error("guide open", errorText(e)));
   const sync = await processSyncQueue(env, s, { limit: hourly ? Math.max(1, members - (daily ? 4 : 2)) : members });
-  const posted = (await announceNewTitles(env, s)) + (await announceNewAudios(env, s));
+  const posted = (await announceNewPacks(env, s)) + (await announceNewAudios(env, s));
   const sent = await processDmQueue(env, s, dms);
   const f = await syncRequestForum(env, s, forum);
   return { synced: sync.done + sync.away + sync.errors, posted, dms: sent.sent, forum: f.posted + f.updated + f.removed };

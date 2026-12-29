@@ -3,7 +3,7 @@ import { AdminHeading, Panel } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { CloudflareMissing, updatedAgo, UsageMeterRow } from "@/components/admin/cloudflare-bits";
 import { readCloudflareReport } from "@/db/queries/cloudflare";
-import { freeLimits } from "@/lib/cloudflare-usage";
+import { planLimits } from "@/lib/cloudflare-usage";
 import { requireAdmin } from "@/lib/guard";
 import { cn, formatSize } from "@/lib/utils";
 
@@ -22,7 +22,7 @@ const bucketText: Record<string, string> = {
 };
 
 /**
- * Roadmap Phase 7: Cloudflare ka use free plan ki hadon ke saath, aur warning kuch bhi paisa lagne se pehle.
+ * Roadmap Phase 7: Cloudflare ka use, plan mein jitna shaamil hai uske saath, aur warning usse zyada paisa lagne se pehle.
  * Client ka rule: koi paid cheez chalu karne se pehle usse poochho. Yeh page sirf dikhata hai, kuch badalta nahi.
  */
 export default async function UsagePage() {
@@ -33,7 +33,7 @@ export default async function UsagePage() {
     <>
       <AdminHeading
         title="Cloudflare usage"
-        text="How much of Cloudflare's free plan the site uses. Yellow at 80%, red when a limit is reached."
+        text="How much of the Workers Paid plan the site uses. Yellow at 80%, red when the included amount is used up."
         action={result.ok ? <span className="text-[12.5px] text-white/45">{updatedAgo(result.report.at)}</span> : undefined}
       />
 
@@ -58,13 +58,13 @@ function Report({ report }: { report: Extract<Awaited<ReturnType<typeof readClou
     <div className="mt-6 space-y-4">
       {over.length > 0 && (
         <p className="rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
-          {over.some((m) => m.level === "over") ? "A free limit is reached" : "Close to a free limit"}: {over.map((m) => freeLimits[m.key].label.toLowerCase()).join(", ")}. Cloudflare may bill above the free plan,
-          or stop the site until the limit resets.
+          {over.some((m) => m.level === "over") ? "Above what the plan includes" : "Close to what the plan includes"}: {over.map((m) => planLimits[m.key].label).join(", ")}. The site keeps working; Cloudflare bills only
+          the part above it. The price is next to each line below.
         </p>
       )}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <Panel title="Free plan limits" text="Workers Free + D1 + R2. Daily limits reset at 00:00 UTC (5:30 India time).">
+        <Panel title="Included in the plan" text="Workers Paid ($5 a month) with D1 and R2. Monthly numbers count from the 1st (UTC).">
           <ul className="-my-3 divide-y divide-white/[0.06]">
             {u.meters.map((m) => (
               <UsageMeterRow key={m.key} meter={m} />
@@ -75,7 +75,7 @@ function Report({ report }: { report: Extract<Awaited<ReturnType<typeof readClou
         <div className="grid gap-4">
           <Panel
             title="Pages that failed (CPU limit)"
-            text="On the free plan a request may use only a little computer time. Heavy pages (a first visit, a cache refresh) sometimes go over and the visitor sees a Cloudflare error (1102)."
+            text="A request that uses too much computer time is stopped and the visitor sees a Cloudflare error (1102). The paid plan allows 30 seconds per request, so this should stay at 0."
           >
             <p className="flex flex-wrap items-baseline gap-x-2">
               <span className={cn("font-display text-[1.75rem] font-bold tabular-nums", u.failed > 0 ? "text-amber-200" : "")}>{fmt(u.failed)}</span>
@@ -84,7 +84,7 @@ function Report({ report }: { report: Extract<Awaited<ReturnType<typeof readClou
               </span>
             </p>
             <p className="mt-1 text-[12.5px] text-white/50">
-              Typical page: {u.cpuP50.toFixed(0)} ms of CPU. Heaviest 1%: {u.cpuP99.toFixed(0)} ms. Workers Paid ($5 a month) allows up to 30 seconds and ends these errors.
+              Typical page: {u.cpuP50.toFixed(0)} ms of CPU. Heaviest 1%: {u.cpuP99.toFixed(0)} ms.
             </p>
             <table className="mt-4 w-full text-[13px]">
               <thead>
@@ -106,7 +106,7 @@ function Report({ report }: { report: Extract<Awaited<ReturnType<typeof readClou
             </table>
           </Panel>
 
-          <Panel title="File storage by bucket" text={`${formatSize(storageTotal)} in all. The free plan covers 10 GB.`}>
+          <Panel title="File storage by bucket" text={`${formatSize(storageTotal)} in all. 10 GB are free, the rest costs about $0.015 per GB a month.`}>
             <ul className="-my-2 divide-y divide-white/[0.06]">
               {u.buckets.map((b) => (
                 <li key={b.name} className="flex items-baseline justify-between gap-4 py-2">

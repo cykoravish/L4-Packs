@@ -103,7 +103,7 @@ export function ApprovalQueue({ rows, rejected }: { rows: UploadRow[]; rejected:
         ]}
       />
 
-      {dialog?.kind === "approve" && <ApproveDialog {...dialog} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === "approve" && <ApproveDialog {...dialog} twins={picked.filter((r) => r.twins > 0).length} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === "reject" && <RejectDialog {...dialog} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === "delete" && <DeleteDialog {...dialog} onClose={() => setDialog(null)} onDone={finished} />}
     </div>

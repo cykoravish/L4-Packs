@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { UserAvatar } from "@/components/layout/user-menu";
 import type { UploadDetail } from "@/db/queries/review";
+import { previewUrl } from "@/lib/media";
 import { toAccess } from "@/lib/permissions";
 import { AdminHeading, RoleTag } from "./admin-bits";
 import { AdminLink as Link } from "./admin-link";
@@ -27,6 +28,8 @@ export function UploadView({ u, linkUser, children }: { u: UploadDetail; linkUse
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           <UploadMedia type={u.type} title={u.title} image={u.image} file={u.file} format={u.format} clipsUrl={u.clipsUrl} clips={u.clips} video={u.video} link={u.link} />
+          {/* Link wala pack: asli video yahan nahi chal sakta, chhota preview ho toh wahi */}
+          {!u.file && previewUrl(u.preview) && <video src={previewUrl(u.preview)!} muted loop autoPlay playsInline controls className="aspect-video w-full rounded-2xl bg-black object-contain" />}
           <dl className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 max-lg:hidden">{details}</dl>
         </div>
         <aside className="min-w-0 space-y-3 lg:sticky lg:top-[72px]">

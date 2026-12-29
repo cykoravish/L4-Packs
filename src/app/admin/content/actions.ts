@@ -1,6 +1,7 @@
 "use server";
 
 import { hideContent, purgeContent, restoreContent, showContent } from "@/db/queries/content";
+import { nextPreview, savePreview, type PreviewJob } from "@/db/queries/previews";
 import { saveFeatured, searchFeatured } from "@/db/queries/featured";
 import { runAction, type ActionResult } from "@/lib/admin-action";
 import type { FeaturedItem } from "@/lib/content-rules";
@@ -25,6 +26,15 @@ export async function restore(refs: string[]): Promise<ActionResult> {
 /** null = poora trash. Wapas nahi aata, isliye taaza login bhi chahiye */
 export async function deleteForever(refs: string[] | null): Promise<ActionResult> {
   return runAction("content/purge", { fresh: true }, (actor) => purgeContent(actor, refs === null ? null : refs));
+}
+
+/** Bina preview wale packs, ek-ek karke (browser banata hai: components/admin/preview-backfill.tsx) */
+export async function previewJob(skip: number[]): Promise<ActionResult<PreviewJob | null>> {
+  return runAction<PreviewJob | null>("content/preview-job", read, async (actor) => ({ message: "", value: await nextPreview(actor, skip) }));
+}
+
+export async function finishPreview(packId: number, preview: string | null, clips: { n: number; src: string }[]): Promise<ActionResult> {
+  return runAction("content/preview", soft, (actor) => savePreview(actor, packId, preview, clips));
 }
 
 export async function findFeatured(q: string): Promise<ActionResult<FeaturedItem[]>> {

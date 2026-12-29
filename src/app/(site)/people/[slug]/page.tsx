@@ -48,7 +48,7 @@ async function load(slug: string) {
   const titles = new Set(credits.map((c) => c.source.slug));
   const packs = catalog.packs.filter((p) => titles.has(p.sourceSlug));
   // Actor ke apne characters ke packs; koi na mile toh unke titles ke naye packs
-  const played = packs.filter((p) => credits.some((c) => c.source.slug === p.sourceSlug && sameCharacter(c.character, p.character)));
+  const played = packs.filter((p) => credits.some((c) => c.source.slug === p.sourceSlug && p.cast.some((x) => sameCharacter(c.character, x.name))));
   return { person, credits, titles: titles.size, packs, played };
 }
 

@@ -132,6 +132,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
     ].filter(Boolean);
     return { text: "changed the Discord roles of", note: notes.join(" · ") || null };
   }
+  if (action === "user.public-name") return { text: "changed the public name of", note: `${String(d.from)} to ${String(d.to)}` };
   if (action === "user.access") {
     const side = (v: unknown) => {
       const { role = "user", permissions = [] } = (v ?? {}) as { role?: Role; permissions?: unknown };

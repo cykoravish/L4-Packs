@@ -74,14 +74,14 @@ export function SourcePacks({ packs, characters, sourceTitle, groupLabel }: { pa
     .map((f) => ({ ...f, value: oneOf(values[f.key], f.options.map(([v]) => v), "all") }));
 
   // Tab ki ginti: baaki saare filters lagne ke baad kitne hain
-  const matches = filterText(packs, values.q, (p) => `${p.character} ${p.title} ${p.season ?? ""} ${p.description} ${p.quality}`)
-    .filter((p) => !character || p.character === character.name)
+  const matches = filterText(packs, values.q, (p) => `${p.cast.map((c) => c.name).join(" ")} ${p.title} ${p.season ?? ""} ${p.description} ${p.quality}`)
+    .filter((p) => !character || p.cast.some((c) => c.slug === character.slug))
     .filter((p) => filters.every((f) => f.value === "all" || (f.key === "season" ? seasonOf(p) : p[f.key]) === f.value));
   const countFor = (t: "all" | PackType) => (t === "all" ? matches.length : matches.filter((p) => p.type === t).length);
   const shown = matches.filter((p) => type === "all" || p.type === type).sort(compare[sort]);
-  const groups = characters.map((c) => ({ ...c, items: shown.filter((p) => p.character === c.name) })).filter((g) => g.items.length);
+  const groups = characters.map((c) => ({ ...c, items: shown.filter((p) => p.cast.some((m) => m.slug === c.slug)) })).filter((g) => g.items.length);
   // Popup ka prev / next isi order mein (jaise list mein dikh raha hai)
-  const ordered = groups.flatMap((g) => g.items);
+  const ordered = [...new Set(groups.flatMap((g) => g.items))];
   const sheetCount = filters.filter((f) => f.value !== "all").length + Number(sort !== "newest");
 
   const preview = previewId ? (packs.find((p) => p.id === previewId) ?? null) : null;
@@ -190,6 +190,8 @@ export function SourcePacks({ packs, characters, sourceTitle, groupLabel }: { pa
                   <PackCard
                     key={p.id}
                     p={p}
+                    // Kai characters wala pack har group mein hai, link (#p-12) sirf pehle wale pe
+                    anchor={p.characterSlug === g.slug}
                     saved={!!saved?.includes(Number(p.id))}
                     onSave={() => void toggleSaved(Number(p.id), !!session)}
                     onPreview={() => {
@@ -276,7 +278,7 @@ export function SourcePacks({ packs, characters, sourceTitle, groupLabel }: { pa
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
         pack={preview}
-        image={characters.find((c) => c.name === preview?.character)?.image ?? null}
+        image={characters.find((c) => c.slug === preview?.characterSlug)?.image ?? null}
         sourceTitle={sourceTitle}
         index={previewIndex}
         total={ordered.length}
@@ -291,12 +293,12 @@ export function SourcePacks({ packs, characters, sourceTitle, groupLabel }: { pa
 
 /* ---------------- Pack card ---------------- */
 
-function PackCard({ p, saved, onSave, onPreview }: { p: ListPack; saved: boolean; onSave: () => void; onPreview: () => void }) {
+function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor: boolean; saved: boolean; onSave: () => void; onPreview: () => void }) {
   const name = rowTitle(p);
   const tag = "rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-white";
   return (
     <li
-      id={`p-${p.id}`}
+      id={anchor ? `p-${p.id}` : undefined}
       className="cfs-card group/pk relative flex scroll-mt-32 gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0d0e] p-2 transition-colors hover:border-white/20 @lg:flex-col @lg:gap-0 @lg:p-0"
     >
       {/* Tasveer = popup (badi tasveer + details), naam = pack ka page. Download sirf apne button se */}

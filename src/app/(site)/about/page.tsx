@@ -45,7 +45,7 @@ export default async function AboutPage() {
             {
               icon: <Users />,
               t: "Sorted by character",
-              d: "Editors think in characters, not episodes. Every pack belongs to one character, so you search a name and get their scenes.",
+              d: "Editors think in characters, not episodes. Every pack is sorted by who is in it, so you search a name and get their scenes.",
             },
             {
               icon: <Sparkles />,

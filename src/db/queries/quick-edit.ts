@@ -1,7 +1,7 @@
 import "server-only";
 import type { Actor } from "@/lib/guard";
 import { autoTitle } from "@/lib/pack-meta";
-import { fpsOptions, type PackInput } from "@/lib/pack-rules";
+import { castName, fpsOptions, type PackInput } from "@/lib/pack-rules";
 import { can, isOwner } from "@/lib/permissions";
 import type { QuickData } from "@/lib/quick-edit";
 import { getDb } from "../d1";
@@ -32,8 +32,8 @@ export async function getQuick(actor: Actor, kind: unknown, key: unknown): Promi
     kind: "pack",
     values: { title: p.title, description: p.description, season: p.season, quality: p.quality, fps: p.fps, audio: p.audio, credit: p.credit, thumb: p.thumb },
     version: p.version,
-    label: `${p.character?.name ?? "Pack"}, ${p.source.title}`,
-    autoTitle: autoTitle(p.character?.name ?? p.source.title, { type: p.type, scenepackType: p.scenepackType ?? undefined, customType: p.customType }),
+    label: `${cast(p) || "Pack"}, ${p.source.title}`,
+    autoTitle: autoTitle(cast(p) || p.source.title, { type: p.type, scenepackType: p.scenepackType ?? undefined, customType: p.customType }),
     fpsOptions: fpsOptions(p.processing),
     anime: p.source.categoryId === "anime",
     owner,
@@ -41,6 +41,8 @@ export async function getQuick(actor: Actor, kind: unknown, key: unknown): Promi
     full: owner ? `/admin/uploads/${p.ref}` : null,
   };
 }
+
+const cast = (p: { character: { name: string } | null; extras: { name: string }[] }) => castName([...(p.character ? [p.character] : []), ...p.extras].map((c) => c.name));
 
 async function loadTitle(actor: Actor, key: unknown) {
   if (!can(actor, "content.manage")) throw forbidden("You don't have permission to edit titles.");
@@ -84,6 +86,7 @@ export async function saveQuick(actor: Actor, body: Record<string, unknown>): Pr
     sourceId: p.source.id,
     characterId: p.character?.id ?? null,
     newCharacter: p.character?.id ? "" : (p.character?.name ?? ""),
+    extras: p.extras.map(({ id, name }) => ({ id, name })),
     newCharacterImage: p.character?.id ? null : (p.character?.image ?? null),
     typedLength: false,
     uploadId: null,

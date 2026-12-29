@@ -58,6 +58,8 @@ function createAuth(env: CloudflareEnv) {
         permissions: { type: "string", required: false, defaultValue: "[]", input: false },
         status: { type: "string", required: false, defaultValue: "active", input: false },
         suspendedUntil: { type: "string", required: false, fieldName: "suspended_until", input: false },
+        // Creator ka public naam (Account → Settings), uska form alag route se save hota hai
+        displayName: { type: "string", required: false, fieldName: "display_name", input: false },
       },
     },
     session: {

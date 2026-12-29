@@ -10,7 +10,7 @@ import { pageMeta } from "@/lib/seo";
 export const metadata: Metadata = {
   ...pageMeta({
     title: "Search",
-    description: "Search titles, characters, scenepacks, clip packs, intros, music, SFX, pictures, overlays and tutorials.",
+    description: "Search every title, scenepack, clip pack and intro on L4Packs, by title or character name.",
     path: "/search",
   }),
   // result pages ek hi content ke anginat variations hain

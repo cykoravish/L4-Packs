@@ -113,7 +113,7 @@ export const StaffLogSwitch = ({ on, disabled }: { on: boolean; disabled?: boole
   <SwitchRow label="Post admin panel changes to #mod-log" on={on} disabled={disabled} toggle={(next) => toggleStaffLog(next)} />
 );
 
-/** D2 ke switches: join on login, roles from the website, new title posts */
+/** D2 ke switches: join on login, roles from the website, new pack posts */
 export const DiscordSwitch = ({ name, label, on, disabled }: { name: SwitchKey; label: string; on: boolean; disabled?: boolean }) => (
   <SwitchRow label={label} on={on} disabled={disabled} toggle={(next) => toggleDiscord(name, next)} />
 );

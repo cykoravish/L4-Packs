@@ -133,7 +133,7 @@ export async function getSourceDetail(slug: string): Promise<SourceDetail | null
   if (!row) return null;
   const { results: characters } = await db
     .prepare(
-      `SELECT ch.id, ch.name, ch.image_url AS image, (SELECT count(*) FROM packs p WHERE p.character_id = ch.id) AS packs
+      `SELECT ch.id, ch.name, ch.image_url AS image, (SELECT count(*) FROM packs p WHERE p.character_id = ch.id) + (SELECT count(*) FROM pack_characters e WHERE e.character_id = ch.id) AS packs
        FROM characters ch JOIN sources s ON s.id = ch.source_id WHERE s.slug = ?1 ORDER BY ch.sort_order, ch.id`,
     )
     .bind(slug)

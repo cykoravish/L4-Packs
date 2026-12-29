@@ -159,11 +159,23 @@ All 4 answered on 28 Dec, see the end of `docs/roadmap-decisions.md`.
 ## Cloudflare paid plan (client, 28 Dec)
 
 - [ ] Confirm in the dashboard that Workers Paid is active (9 requests still hit a resource limit on 28 Dec, 16:00-17:00 UTC, after he wrote)
-- [ ] `lib/cloudflare-usage.ts` still shows the free limits: switch to the paid ones, or the admin gets wrong warnings
+- [x] `lib/cloudflare-usage.ts` shows the paid limits (29 Dec)
 - [ ] Then test one big single file (several GB) and a bigger ZIP on live
 
 Our defaults (tell him, no question): approval = trusted creators publish directly, the global switch turns approval off for all
 creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon" in the menu; Overlays = image or video files.
+
+## Client's 29 Dec points (built 29 Dec, migration 0034, not deployed yet)
+
+- [x] Search: results only after Enter / click, titles + packs only, character names still match
+- [x] Several characters per pack (`pack_characters` = only the extra ones, max 9). Duplicate check looks at the main character
+- [x] Preview videos: made in the uploader's browser (silent, 15 s, clips 5 s), R2 `preview/`. Old packs: Admin → All content → "Make previews"
+- [x] MB / GB choice for link uploads
+- [x] One Discord post per title for new packs (waits 5 min after the last one, max 45)
+- [x] Bulk duplicates: "Publish all anyway" in the form, one checkbox in approvals
+- [x] Creator's public name (Account → Settings), old credits change too
+- Checked 29 Dec: tsc, build, 2609 KiB gzip, Worker start about 500 ms (3 runs), the flows in the browser on a copy of the live data
+- [ ] After the deploy: press "Make previews" on live, check one real pack post
 
 ## Note for us
 

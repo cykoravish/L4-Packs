@@ -53,6 +53,7 @@ export default async function UserPage({ params }: PageProps<"/admin/users/[id]"
         <UserAvatar user={user} className="size-14 shrink-0 text-[20px]" />
         <div className="min-w-0">
           <h1 className="font-display text-[clamp(1.4rem,2.4vw,1.8rem)] leading-tight font-bold tracking-[-0.03em] wrap-anywhere">{user.name}</h1>
+          {user.publicName && <p className="mt-0.5 text-[13px] text-white/60">Shown on the site as {user.publicName}</p>}
           <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-white/55">
             {user.role === "user" ? "Member" : <RoleTag role={user.role} />}
             {user.status !== "active" && <RoleTag role={user.role} status={user.status} />}

@@ -15,6 +15,8 @@ export type Clip = {
   /** Clip ka apna frame (upload pe bana); null = pack ka thumbnail, `crop` jagah se kata hua */
   thumb: string | null;
   crop: string;
+  /** Chhota silent preview video, na ho toh sirf thumbnail */
+  preview: string | null;
 };
 
 /** "640 KB" / "48.2 MB" / "1.21 GB" */

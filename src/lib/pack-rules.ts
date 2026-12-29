@@ -22,6 +22,8 @@ export const fpsOptions = (p: Processing | null) => [24, 25, 30, 50, 60, ...(p?.
 
 /** Ek pack mein itne separate clips */
 export const MAX_CLIPS = 500;
+/** Link wale pack ka sabse bada size. 700.6 MB galti se 700.6 GB likha gaya tha (29 Dec), isliye had */
+export const MAX_LINK_GB = 100;
 
 /** Client ke minimums (27 Dec): ScenePack aur Intro 60 second, clip pack 10 clips. Pehle se pade packs pe nahi lagte */
 export const MIN_SECONDS = 60;
@@ -34,6 +36,15 @@ export function belowMinimum(p: { type: PackKind; seconds: number | null; clips:
 }
 
 export const PACK_TITLE_MAX = 80;
+
+/** Main character ke alawa itne aur ek hi pack mein (client, 29 Dec: ek video do baar upload na karni pade) */
+export const MAX_EXTRAS = 9;
+/** "Steve Rogers", "Steve & Tony", "Steve, Tony & Thor", zyada hon toh "Steve, Tony & 4 more" */
+export function castName(names: string[]) {
+  if (names.length < 2) return names[0] ?? "";
+  if (names.length > 3) return `${names[0]}, ${names[1]} & ${names.length - 2} more`;
+  return `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
+}
 
 /** "Fight scenes ScenePack", "Clip Pack, upscaled", "Intro, raw" */
 export function kindName(p: { type: PackKind; scenepackType: ScenepackType | null; customType: string | null; processing: Processing | null }) {
@@ -113,6 +124,8 @@ export type PackInput = {
   newCharacter: string;
   /** Naye naam ki photo (optional) */
   newCharacterImage: string | null;
+  /** Usi video ke baaki characters, main wale ke baad */
+  extras: { id: number | null; name: string }[];
   season: string;
   audio: "sub" | "dub" | null;
   quality: Quality;
@@ -121,6 +134,8 @@ export type PackInput = {
   description: string;
   credit: string;
   thumb: string;
+  /** Chhota silent preview video (/media/preview/…), browser upload ke waqt banata hai. null = sirf thumbnail */
+  preview: string | null;
   seconds: number | null;
   /** Length haath se likhi (browser video khol nahi paya): seedha publish nahi, owner dekhega */
   typedLength: boolean;
@@ -129,7 +144,7 @@ export type PackInput = {
   linkGb: number;
   /** method "upload": ek video, ya separate clips (order = clip number) */
   uploadId: string | null;
-  clips: { uploadId: string; seconds: number | null; thumb: string | null }[];
+  clips: { uploadId: string; seconds: number | null; thumb: string | null; preview: string | null }[];
   /** Duplicate ho tab: owner seedha allow karta hai, creator wajah likhta hai */
   allowDuplicate: boolean;
   duplicateNote: string;
@@ -138,7 +153,7 @@ export type PackInput = {
 };
 export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link"> & { packId?: number };
 /** Edit form ko bharne ke liye pack ki saari values */
-export type PackEdit = Omit<PackInput, "typedLength" | "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
+export type PackEdit = Omit<PackInput, "extras" | "typedLength" | "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
   ref: string;
   id: number;
   version: string;
@@ -146,6 +161,7 @@ export type PackEdit = Omit<PackInput, "typedLength" | "uploadId" | "clips" | "e
   fps: number | null;
   source: UploadSource;
   character: { id: number | null; name: string; image: string | null } | null;
+  extras: { id: number | null; name: string; image: string | null }[];
   size: number;
 };
 export type DuplicatePack = {

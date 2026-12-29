@@ -146,9 +146,9 @@ const views = {
 export type UserView = keyof typeof views;
 export const isUserView = (v: unknown): v is UserView => typeof v === "string" && Object.hasOwn(views, v);
 
-type UserRow = TargetRow & { email: string; image: string | null; createdAt: string; discordId: string | null; discordTitle: DiscordTitle; creatorPlan: CreatorPlan };
+type UserRow = TargetRow & { email: string; image: string | null; createdAt: string; discordId: string | null; discordTitle: DiscordTitle; creatorPlan: CreatorPlan; publicName: string | null };
 const USER_COLUMNS = `u.id, u.name, u.email, u.image, u.role, u.permissions, u.status, u.suspended_until AS suspendedUntil,
-       u.created_at AS createdAt, a.account_id AS discordId, u.discord_title AS discordTitle, u.creator_plan AS creatorPlan`;
+       u.created_at AS createdAt, a.account_id AS discordId, u.discord_title AS discordTitle, u.creator_plan AS creatorPlan, u.display_name AS publicName`;
 const USER_FROM = "FROM users u LEFT JOIN accounts a ON a.user_id = u.id AND a.provider_id = 'discord'";
 
 const toMember = (r: UserRow) => {
@@ -156,6 +156,8 @@ const toMember = (r: UserRow) => {
   return {
     id: r.id,
     name: r.name,
+    /** Site pe credit mein dikhne wala naam, agar alag rakha ho */
+    publicName: r.publicName,
     email: r.email,
     image: r.image,
     discordId: r.discordId,
@@ -180,7 +182,7 @@ export async function listUsers({ view, q, page, byEmail }: { view: UserView; q:
       `SELECT ${USER_COLUMNS}, count(*) OVER () AS total
        ${USER_FROM}
        WHERE (${views[view]})
-         AND (?1 = '' OR instr(lower(u.name), lower(?1)) > 0 OR a.account_id = ?1
+         AND (?1 = '' OR instr(lower(u.name), lower(?1)) > 0 OR instr(lower(coalesce(u.display_name, '')), lower(?1)) > 0 OR a.account_id = ?1
               OR (?2 = 1 AND instr(lower(u.email), lower(?1)) > 0))
        ORDER BY u.created_at DESC, u.id
        LIMIT ?3 OFFSET ?4`,

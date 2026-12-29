@@ -440,3 +440,22 @@ early access); pack rows with a red YOUTUBE badge and "Sourced from <channel> on
 
 **20:28, waiting for an answer:** have we started on the document, and can he upload scenepacks and other resources in the meantime? His uploads
 must not be affected. (He had already started: 10 Harry Potter packs on 28 Dec, 21:43 to 22:52 IST.)
+
+## Client's 29 Dec replies (Discord, 13:42 + 13:48, written before he saw the new design message of 14:57)
+
+Tested OK: typo matching, filters that stay. New points:
+1. **Search:** no suggestions dropdown, results only after Enter or a click on search. No separate character results, but a character's name must
+   still find things. Main search = titles and packs only.
+2. **Several characters** on one scenepack, without uploading the video twice.
+3. **Previews** of scenepacks and clip packs don't work properly: check and fix. (29 Dec: no pack has a preview video, the upload form has no field.)
+4. **Sizes:** below 1 GB in MB, from 1 GB in GB. MB / GB choice for link uploads. Check the Mystique pack (700.6 GB) and the library total.
+   Checked: pack 1182 (X-Men, Drive, 10:32) was typed as 700.6 in the GB field, almost certainly 700.6 MB. The total is wrong only because of it.
+5. **Discord post for a new pack:** like the 411 screenshot: line with title, season, source and quality + role ping, "use the search command or browse here"
+   + link, then an embed with the linked title, "Explore 113 … scenepacks, includes <characters> and 35 more" and the poster. Function only, own look.
+6. **Bulk duplicates:** "select all / upload anyway" for people who may do it, instead of confirming each one.
+7. **Creator display name:** own public name, used for credits, the Discord identity stays linked.
+
+13:48, Cloudflare: the admin still shows the Free plan although he upgraded on 28 Dec. Confirm Workers Paid on the production account, redeploy if
+needed, show the paid limits, check the R2 billing warning, test error 1102 again.
+
+Go on with everything left in the Master Changes document. Existing uploads must not be affected. Waiting for his answer about the Clipper (14:57).

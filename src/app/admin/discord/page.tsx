@@ -13,7 +13,7 @@ import { getDiscordOverview, getMemberSync } from "@/db/queries/discord";
 import { parseDbTime } from "@/db/types";
 import { requireAdmin } from "@/lib/guard";
 import { cn, formatDay, formatTime } from "@/lib/utils";
-import { postPanels, removeOld, retryMembers, retryTitlePost, setUpAutoMod, setUpOnboarding, setUpServer, syncAllMembers, updateCommands, useLogoAvatar } from "./actions";
+import { postPanels, removeOld, retryMembers, retryPackPost, setUpAutoMod, setUpOnboarding, setUpServer, syncAllMembers, updateCommands, useLogoAvatar } from "./actions";
 
 export const metadata: Metadata = { title: "Discord" };
 
@@ -334,13 +334,13 @@ export default async function DiscordPage() {
           )}
 
           {st && (
-            <Panel title="New title and music posts" text="When a title gets its first pack on the site, the bot posts it in #new-scenepacks with its picture, a ping for @New Scenepacks and a button to the title page. New music goes in #new-audios with a ping for @New Audios.">
-              <DiscordSwitch name="announce" label="Post new titles automatically" on={s.announce} disabled={!s.channels.newSources} />
+            <Panel title="New pack and music posts" text="Every new pack is posted in #new-scenepacks: title, season and quality, a ping for @New Scenepacks, the title's poster and a link. New music goes in #new-audios with a ping for @New Audios.">
+              <DiscordSwitch name="announce" label="Post new packs automatically" on={s.announce} disabled={!s.channels.newSources} />
               <div className="mt-2">
                 <DiscordSwitch name="announceAudio" label="Post new music automatically" on={s.announceAudio} disabled={!s.channels.newAudios} />
               </div>
               <p className={cn(small, "mt-1")}>
-                Music that is already on the site when you turn it on is never posted. Many tracks at once come as one post (up to 10). Single packs, SFX, voice lines and pictures are not announced. Other news goes in #announcements (by hand or with /announce).
+                What is already on the site when you turn it on is never posted. Several packs of the same title come as one post with one ping, 5 to 15 minutes after the last one. Music comes as one post too (up to 10 tracks). SFX, voice lines and pictures are not announced. Other news goes in #announcements (by hand or with /announce).
               </p>
               {m.posts.length > 0 && (
                 <ul className="mt-3 divide-y divide-white/[0.06]">
@@ -349,7 +349,7 @@ export default async function DiscordPage() {
                       <span className="min-w-0 flex-1 truncate text-white/85">{p.title}</span>
                       <span className={cn(p.status === "failed" ? "text-rose-300" : p.status === "posting" ? "text-amber-200" : "text-accent-300")}>{postState[p.status]}</span>
                       <span className="text-white/40">{when(p.at)}</span>
-                      {p.status !== "posted" && <DiscordAction label="Try again" busyLabel="Posting…" action={retryTitlePost.bind(null, p.id)} />}
+                      {p.status !== "posted" && <DiscordAction label="Try again" busyLabel="Posting…" action={retryPackPost.bind(null, p.id)} />}
                       {p.error && <span className="basis-full leading-snug text-rose-200/80">{p.error}</span>}
                     </li>
                   ))}

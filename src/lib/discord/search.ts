@@ -15,6 +15,9 @@ export const LIME = 0xc3ef2e;
 const LISTED = `s.published = 1 AND s.pending = 0
   AND EXISTS (SELECT 1 FROM packs p WHERE p.source_id = s.id AND p.status = 'published' AND p.deleted_at IS NULL)`;
 const LIVE_PACK = `p.status = 'published' AND p.deleted_at IS NULL`;
+/** Character ka koi live pack: main character ya usi video ka doosra */
+const HAS_PACK = `EXISTS (SELECT 1 FROM packs p WHERE ${LIVE_PACK} AND p.source_id = ch.source_id
+  AND (p.character_id = ch.id OR p.id IN (SELECT pack_id FROM pack_characters WHERE character_id = ch.id)))`;
 const LIVE_KIT = `r.status = 'published' AND r.deleted_at IS NULL`;
 
 /** Search ka text: chhota, lowercase (D1 mein LIKE 50 byte tak hi chalta hai, isliye instr) */
@@ -52,7 +55,7 @@ export async function findCharacters(db: Db, q: string, limit: number) {
       `SELECT ch.id, ch.name, s.title, s.slug
        FROM characters ch JOIN sources s ON s.id = ch.source_id
        WHERE ${LISTED} AND instr(lower(ch.name), ?1) > 0
-         AND EXISTS (SELECT 1 FROM packs p WHERE p.character_id = ch.id AND ${LIVE_PACK})
+         AND ${HAS_PACK}
        ORDER BY CASE WHEN instr(lower(ch.name), ?1) = 1 THEN 0 ELSE 1 END, ch.name
        LIMIT ?2`,
     )
@@ -76,7 +79,7 @@ async function findByWords(db: Db, q: string) {
         `SELECT ch.id, ch.name, s.title, s.slug FROM characters ch JOIN sources s ON s.id = ch.source_id
          WHERE ${LISTED} AND ${all("ch.name || ' ' || s.title")}
            AND (${words.map((_, i) => `instr(lower(ch.name), ?${i + 1}) > 0`).join(" OR ")})
-           AND EXISTS (SELECT 1 FROM packs p WHERE p.character_id = ch.id AND ${LIVE_PACK})
+           AND ${HAS_PACK}
          ORDER BY ch.name LIMIT 25`,
       )
       .bind(...words),
@@ -93,7 +96,7 @@ async function findClosest(db: Db, text: string) {
   const [chars, titles] = await db.batch([
     db.prepare(
       `SELECT ch.id, ch.name, s.title, s.slug FROM characters ch JOIN sources s ON s.id = ch.source_id
-       WHERE ${LISTED} AND EXISTS (SELECT 1 FROM packs p WHERE p.character_id = ch.id AND ${LIVE_PACK}) ORDER BY ch.name LIMIT 3000`,
+       WHERE ${LISTED} AND ${HAS_PACK} ORDER BY ch.name LIMIT 3000`,
     ),
     db.prepare(`SELECT s.id, s.slug, s.title, s.year, c.label AS category FROM sources s JOIN categories c ON c.id = s.category_id WHERE ${LISTED} ORDER BY s.title LIMIT 2000`),
   ]);
@@ -120,10 +123,11 @@ function closest<T>(rows: T[], text: string, name: (row: T) => string, fuzzy: bo
 }
 const matchesTitle = (row: unknown, q: NonNullable<ReturnType<typeof parseQuery>>, fuzzy: boolean) => matchRank((row as CharHit).title, q, fuzzy) !== null;
 
-type PackLine = { id: number; type: string; spType: string | null; custom: string | null; quality: string; fps: number | null; season: string | null; size: number | null; clips: number; character: string | null };
+type PackLine = { id: number; type: string; spType: string | null; custom: string | null; quality: string; fps: number | null; season: string | null; size: number | null; clips: number; character: string | null; extras: string };
 
 const PACK_SQL = `SELECT p.id, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom, p.quality, p.fps, p.season_label AS season,
-  p.size_bytes AS size, p.clips, ch.name AS character
+  p.size_bytes AS size, p.clips, ch.name AS character,
+  (SELECT json_group_array(x.name) FROM pack_characters e JOIN characters x ON x.id = e.character_id WHERE e.pack_id = p.id) AS extras
   FROM packs p LEFT JOIN characters ch ON ch.id = p.character_id`;
 
 /** "Scenepack · 4K · 60 fps · S1 EP2 · 3.2 GB" */
@@ -147,7 +151,7 @@ async function titleCard(db: Db, id: number): Promise<Message | null> {
 
   // Character wise: "Gojo: 3 packs (Scenepack 4K, Clip pack 1080p)"
   const groups = new Map<string, PackLine[]>();
-  for (const p of packs) groups.set(p.character ?? "", [...(groups.get(p.character ?? "") ?? []), p]);
+  for (const p of packs) for (const name of [p.character ?? "", ...(JSON.parse(p.extras) as string[])]) groups.set(name, [...(groups.get(name) ?? []), p]);
   const lines = [...groups].slice(0, 12).map(([name, list]) => {
     const kinds = [...new Set(list.map((p) => `${packKindLabel({ type: p.type as "scenepack", scenepackType: p.spType as "normal", customType: p.custom ?? undefined })} ${p.quality}`))].slice(0, 3).join(", ");
     return `**[${name || "Other packs"}](${sourceUrl(s.slug, name || null)})**: ${plural(list.length, "pack")} (${kinds})`;
@@ -178,7 +182,7 @@ export async function characterCard(db: Db, id: number): Promise<Message | null>
     .bind(id)
     .first<{ name: string; image: string | null; slug: string; title: string; poster: string | null; category: string }>();
   if (!c) return null;
-  const { results: packs } = await db.prepare(`${PACK_SQL} WHERE p.character_id = ?1 AND ${LIVE_PACK} ORDER BY coalesce(p.published_at, p.created_at) DESC LIMIT 11`).bind(id).all<PackLine>();
+  const { results: packs } = await db.prepare(`${PACK_SQL} WHERE (p.character_id = ?1 OR p.id IN (SELECT pack_id FROM pack_characters WHERE character_id = ?1)) AND ${LIVE_PACK} ORDER BY coalesce(p.published_at, p.created_at) DESC LIMIT 11`).bind(id).all<PackLine>();
   if (!packs.length) return null;
   const lines = packs.slice(0, 10).map((p) => `• [${packText(p)}](${packUrl(p.id)})`);
   if (packs.length > 10) lines.push("…and more on the site.");

@@ -38,10 +38,15 @@ export function RejectDialog({ picks, name, refresh, onClose, onDone }: Props) {
 }
 
 /** Kai ek saath: ek baar poochh lo. Akela ho toh seedha approve ho jaata hai. */
-export function ApproveDialog({ picks, name, refresh, onClose, onDone }: Props) {
+export function ApproveDialog({ picks, name, twins, refresh, onClose, onDone }: Props & { twins: number }) {
+  const [allow, setAllow] = useState(false);
   return (
-    <ConfirmDialog title={`Approve ${many(picks, name)}?`} confirmLabel="Approve all" refresh={refresh} action={() => approve([...picks])} onClose={onClose} onDone={onDone}>
-      <p>They get published right away. Anything that looks like a duplicate is left in the list, so you can compare it first.</p>
+    <ConfirmDialog title={`Approve ${many(picks, name)}?`} confirmLabel="Approve all" refresh={refresh} action={() => approve([...picks], allow)} onClose={onClose} onDone={onDone}>
+      <p>They get published right away.{!allow && " Anything that looks like a duplicate is left in the list, so you can compare it first."}</p>
+      <label className="flex cursor-pointer items-center gap-2.5 text-[13.5px] text-white">
+        <input type="checkbox" checked={allow} onChange={(e) => setAllow(e.target.checked)} className="size-4.5 accent-accent-400" />
+        Publish duplicates too{twins > 0 && ` (${twins} look like one)`}
+      </label>
     </ConfirmDialog>
   );
 }

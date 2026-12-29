@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Plus, X } from "lucide-react";
 import { findUploadCharacters, findUploadSources } from "@/app/admin/upload/actions";
-import type { SourceMatches, UploadCharacter, UploadFor, UploadSource } from "@/lib/pack-rules";
+import { MAX_EXTRAS, type SourceMatches, type UploadCharacter, type UploadFor, type UploadSource } from "@/lib/pack-rules";
 import { savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
 import { AdminLink as Link } from "./admin-link";
 import { ImageField } from "./image-field";
@@ -95,6 +96,52 @@ function characterList(use: UploadFor, id: number) {
   return list;
 }
 
+/** Usi video ke baaki characters (client, 29 Dec): ek pack sab ke packs mein dikhta hai, dobara upload nahi */
+export function MoreCharacters({ source, owner, main, value, onChange }: { source: UploadSource; owner: boolean; main: PickedCharacter; value: PickedCharacter[]; onChange: (list: PickedCharacter[]) => void }) {
+  const [adding, setAdding] = useState(false);
+  const what = source.people ? "role or moment" : "character";
+  return (
+    <div className="mt-2.5 min-w-0">
+      {value.length > 0 && (
+        <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="Also in this pack">
+          {value.map((c) => (
+            <li key={c.name} className="flex min-w-0 items-center gap-1 rounded-full bg-white/[0.07] py-1 pr-1 pl-3 text-[12.5px] text-white/90">
+              <span className="truncate">{c.name}</span>
+              <button type="button" aria-label={`Remove ${c.name}`} onClick={() => onChange(value.filter((x) => x !== c))} className="grid size-7 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <>
+          <CharacterPick
+            use="pack"
+            source={source}
+            owner={owner}
+            value={null}
+            onPick={(c) => {
+              setAdding(false);
+              const same = (x: PickedCharacter) => x.name.toLowerCase() === c?.name.toLowerCase();
+              if (c && !same(main) && !value.some(same)) onChange([...value, c]);
+            }}
+          />
+          <button type="button" onClick={() => setAdding(false)} className="mt-1.5 min-h-9 text-[12.5px] text-white/60 underline underline-offset-2 hover:text-white">
+            Cancel
+          </button>
+        </>
+      ) : (
+        value.length < MAX_EXTRAS && (
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-9 items-center gap-1.5 text-[12.5px] text-white/70 hover:text-white">
+            <Plus className="size-3.5" /> Add another {what}
+          </button>
+        )
+      )}
+    </div>
+  );
+}
+
 /** `optional`: pictures mein character zaroori nahi */
 export function CharacterPick({ use, source, owner, value, optional, onPick }: { use: UploadFor; source: UploadSource; owner: boolean; value: PickedCharacter | null; optional?: boolean; onPick: (c: PickedCharacter | null) => void }) {
   const [query, setQuery] = useState("");
@@ -143,7 +190,7 @@ export function CharacterPick({ use, source, owner, value, optional, onPick }: {
       placeholder={source.people ? "Search or type a new one" : "Search or type a new name"}
       query={query}
       onQuery={setQuery}
-      hint={optional ? "Optional. Leave it empty for pictures of the whole title." : undefined}
+      hint={optional && use === "picture" ? "Optional. Leave it empty for pictures of the whole title." : undefined}
       autoFocus={!optional}
       loading={!all && !failed}
       items={items}

@@ -206,7 +206,7 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
 
   const db = await getDb();
   const owner = isOwner(actor);
-  const credit = owner ? text(raw.credit, "The credit", 40) : actor.name.slice(0, 40);
+  const credit = owner ? text(raw.credit, "The credit", 40) : actor.credit;
   const groupId = isGroupedKit(kind) ? await mustGroup(db, kind, raw.groupId) : null;
   // Voice line: title + character zaroori. Picture: title optional (client, 18 Dec: render / texture ka title nahi hota), character bhi
   const source = kind === "voice-line" || (kind === "picture" && raw.sourceId) ? await uploadSource(db, actor, kind, raw.sourceId) : null;
