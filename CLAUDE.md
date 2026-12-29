@@ -942,7 +942,7 @@
     Details: Batch 1 in the plan.
   - **Batches 2-4 are LIVE (29 Dec 09:20 UTC, commit `8323c0f`; 81 public pages 200 twice, login link + 404 OK).** Next: the Clipper decision, preview videos,
     real phone tests, Batch 6 leftovers.
-  - **Client's 29 Dec points are built, NOT deployed, migration `0034_cast_previews_posts.sql` first.** List: the plan, "Client's 29 Dec points".
+  - **Client's 29 Dec points are LIVE (29 Dec 10:49 UTC, `4957f1c`, 0034 applied).** Still to do on live: "Make previews" after the next deploy. List: the plan, "Client's 29 Dec points".
     - Extra characters: `pack_characters`, public `Pack.cast`, `castName()`. Previews: `lib/preview-maker.ts`, `/api/admin/preview`. Pack posts: `announceNewPacks`.
       Public name: `users.display_name`, `db/queries/display-name.ts`.
     - ⚠️ **29 Dec mistake: the QA dev server ran on a copy of the live DB with the real bot token and posted test packs, music and requests on the client's

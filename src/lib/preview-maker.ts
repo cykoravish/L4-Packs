@@ -46,11 +46,38 @@ async function open(src: PreviewSource) {
   return null;
 }
 
+/**
+ * Dheema internet: yeh hissa pehle poora aa jaaye, phir record ho. Warna preview mein jame hue frames aate hain (29 Dec, live pe
+ * 30 MB ke clips). Browser ka buffer bhar gaya ya 15 s se kuch nahi aaya: jitna hai usi se chalao.
+ */
+async function buffered(v: HTMLVideoElement, until: number) {
+  const target = Math.min(until, Number.isFinite(v.duration) ? v.duration : until) - 0.1;
+  let end = -1, changed = performance.now();
+  for (;;) {
+    let now = 0;
+    for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.1) now = v.buffered.end(i);
+    if (now >= target) return;
+    if (now !== end) [end, changed] = [now, performance.now()];
+    const quiet = performance.now() - changed;
+    if (quiet > 15_000 || (quiet > 2000 && v.networkState === HTMLMediaElement.NETWORK_IDLE)) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
+
 /** `until` second tak chalao aur har frame `draw`. false = atak gaya */
 function play(v: HTMLVideoElement, rec: MediaRecorder, until: number, draw: () => void) {
   return new Promise<boolean>((done) => {
-    let last = v.currentTime, still = 0, before = performance.now();
+    let last = v.currentTime, still = 0, before = performance.now(), frame = 0;
+    // Asli naya frame kab aaya: dheeme net pe currentTime chalta rehta hai par tasveer jami rehti hai
+    let shown = before;
+    const onFrame = () => {
+      shown = performance.now();
+      frame = v.requestVideoFrameCallback(onFrame);
+    };
+    const frames = "requestVideoFrameCallback" in v;
+    if (frames) frame = v.requestVideoFrameCallback(onFrame);
     const finish = (ok: boolean) => {
+      if (frames) v.cancelVideoFrameCallback(frame);
       document.removeEventListener("visibilitychange", seen);
       v.pause();
       if (rec.state === "recording") rec.pause();
@@ -72,9 +99,13 @@ function play(v: HTMLVideoElement, rec: MediaRecorder, until: number, draw: () =
       draw();
       if (v.ended || v.currentTime >= until) return finish(true);
       still = v.currentTime === last ? still + Math.min(now - before, 1000) : 0;
+      // Video atki toh recording bhi rukti hai
+      const stuck = still > 250 || (frames && performance.now() - shown > 250);
+      if (stuck && rec.state === "recording") rec.pause();
+      else if (!stuck && rec.state === "paused") rec.resume();
       last = v.currentTime;
       before = now;
-      if (still > 15_000) return finish(false);
+      if (still > 30_000) return finish(false);
       requestAnimationFrame(tick);
     };
     document.addEventListener("visibilitychange", seen);
@@ -112,6 +143,7 @@ async function record(parts: Part[], look: Look): Promise<Blob | null> {
         v.currentTime = from;
         if (!(await there)) continue;
       }
+      await buffered(v, from + (whole ? sum : part.seconds));
       if (!rec) {
         // Encoder ko even numbers chahiye
         canvas.width = Math.min(look.width, v.videoWidth) & ~1;

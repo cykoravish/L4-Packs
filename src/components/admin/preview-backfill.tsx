@@ -32,8 +32,14 @@ export function PreviewBackfill({ count }: { count: number }) {
       seen.push(job.id);
       const label = `${job.title} (${made + 1} of ${Math.max(count, made + 1)})`;
       setNow(label);
-      const clips: { n: number; src: string }[] = [];
-      let preview: string | null = null;
+      let clips: { n: number; src: string }[] = [];
+      let preview: string | null = null, any = false;
+      const save = async () => {
+        const saved = await finishPreview(job.id, preview, clips).catch(() => null);
+        if (!saved?.ok) problem = saved?.message ?? "Couldn't reach the server. Try again.";
+        else [any, preview, clips] = [true, null, []];
+        return !problem;
+      };
       if (job.file) preview = await storePreview(await recordPack(job.file));
       else {
         if (job.needsPack) preview = await storePreview(await recordMontage(job.clips.map((c) => c.url)));
@@ -42,18 +48,13 @@ export function PreviewBackfill({ count }: { count: number }) {
           setNow(`${label}, clip ${c.n} of ${job.clips.length}`);
           const src = await storePreview(await recordClip(c.url));
           if (src) clips.push({ n: c.n, src });
+          // Bada pack: beech mein tab band ho toh bana hua kaam na jaaye
+          if (clips.length >= 5 && !(await save())) break;
         }
       }
-      if (!preview && !clips.length) {
-        failed.push(job.title);
-        continue;
-      }
-      const saved = await finishPreview(job.id, preview, clips).catch(() => null);
-      if (!saved?.ok) {
-        problem = saved?.message ?? "Couldn't reach the server. Try again.";
-        break;
-      }
-      made++;
+      if (problem || ((preview || clips.length) && !(await save()))) break;
+      if (any) made++;
+      else failed.push(job.title);
     }
     setNow(null);
     setReport([`${countOf(made, "pack")} done`, failed.length ? `This browser can't play ${[...new Set(failed)].slice(0, 5).join("; ")}${new Set(failed).size > 5 ? ` and ${new Set(failed).size - 5} more` : ""}` : null, problem].filter(Boolean).join(". "));

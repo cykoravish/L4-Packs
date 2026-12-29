@@ -175,7 +175,7 @@ creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon
 - [x] Bulk duplicates: "Publish all anyway" in the form, one checkbox in approvals
 - [x] Creator's public name (Account → Settings), old credits change too
 - Checked 29 Dec: tsc, build, 2609 KiB gzip, Worker start about 500 ms (3 runs), the flows in the browser on a copy of the live data
-- [ ] After the deploy: press "Make previews" on live, check one real pack post
+- [ ] On live: "Make previews" (29 Dec: stopped the first run, slow internet gave frozen previews; now each part is downloaded before it is recorded, and clips are saved 5 at a time), then check one real pack post
 
 ## Note for us
 
