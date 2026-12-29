@@ -26,3 +26,31 @@ export function plainText(html: string | null | undefined, n = 600) {
     .trim();
   return t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`;
 }
+
+/* ---------------- Genres, cast, director, studio ---------------- */
+
+export type PersonRole = "cast" | "voice" | "director" | "creator" | "studio";
+export const personRoles: Record<PersonRole, string> = { cast: "Actor", voice: "Voice actor", director: "Director", creator: "Creator", studio: "Studio" };
+/** Ek title ka ek insaan / studio. `ref` = provider ki pakki id: same naam wale do log alag rehte hain. Haath se likhe ka null */
+export type TitlePerson = { ref: string | null; name: string; role: PersonRole; character: string; image: string | null };
+export type TitleFacts = { genres: string[]; people: TitlePerson[] };
+
+export const MAX_GENRES = 8;
+export const MAX_PEOPLE = 40;
+/** Import mein itne actors: pehle wale mukhya hote hain */
+export const CAST_IMPORT = 12;
+export const isPersonRef = (v: string) => /^(tmdb|tmdb-company|anilist|anilist-studio):\d{1,12}$|^steam-dev:[a-z0-9-]{1,80}$/.test(v);
+
+/** Ek hi insaan ek role mein ek baar (do characters nibhaye ho toh pehla) */
+export function uniquePeople(list: TitlePerson[]) {
+  const seen = new Set<string>();
+  return list.filter((p) => {
+    const key = `${p.role}:${p.ref ?? p.name.toLowerCase()}`;
+    return !seen.has(key) && seen.add(key);
+  });
+}
+/** "Naruto: Shippuden" = "naruto shippuden": backfill mein sirf poora milta naam maante hain */
+export const sameTitle = (a: string, b: string) => {
+  const key = (s: string) => s.normalize("NFKD").toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, "");
+  return key(a) !== "" && key(a) === key(b);
+};

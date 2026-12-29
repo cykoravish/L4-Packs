@@ -10,12 +10,12 @@ import { Avatar, cropFor, rowTitle } from "@/components/site/pack-bits";
 import { PackDownload, PackPreview } from "@/components/site/pack-download";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getCatalog, getPackClips } from "@/db/queries/site";
-import { catalogIndex, packLabel, prebuiltPacks, type Pack } from "@/lib/catalog";
+import { catalogIndex, prebuiltPacks, typeLabel, type Pack } from "@/lib/catalog";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { clipsLabel, describePack, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { ogImage, pageMeta } from "@/lib/seo";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, formatCount, formatGb } from "@/lib/utils";
 import { CreditLink } from "@/components/site/creator-bits";
 import { SourceCard } from "@/components/site/source-card";
 import { ReportPack } from "@/components/site/report-pack";
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Pro
   const { pack, source, category } = data;
   const wide = !category.ambient && source.backdrop;
   return pageMeta({
-    title: `${packLabel(pack)} — ${source.title}${pack.season ? ` ${pack.season}` : ""} [${pack.quality}]`,
+    title: `${rowTitle(pack)} — ${source.title} [${pack.quality}]`,
     description: pack.description || describePack(pack, source.title),
     path: `/pack/${pack.id}`,
     // preview: title ki wide backdrop (people / manga: character ka portrait)
@@ -80,7 +80,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
   const external = pack.host !== "r2" ? hostName[pack.host] : null;
 
   const chips = [
-    { text: pack.type === "scenepack" ? "Scenepack" : "Clip pack", lime: true },
+    { text: typeLabel[pack.type], lime: true },
     // Scenepack hamesha raw footage; clip pack apni processing batata hai
     { text: pack.type === "scenepack" ? "Raw footage" : (processingLabel(pack) ?? "Raw") },
     ...(hasClipLibrary(pack) ? [{ text: "Separate clips" }] : pack.type === "clippack" ? [{ text: "One video" }] : []),
@@ -146,7 +146,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
         <PackDownload
           info={{
             character: pack.character,
-            label: `${pack.character} · ${rowTitle(pack)}`,
+            label: `${rowTitle(pack)}`,
             image: pack.image,
             sizeGb: pack.sizeGb,
             quality: pack.quality,
@@ -165,7 +165,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       </div>
       {/* Kharab file / galat pack: chhota sa link, panel ke neeche */}
       <div className="mt-4 border-t border-white/[0.06] pt-3">
-        <ReportPack packId={Number(pack.id)} label={`${pack.character} · ${rowTitle(pack)}`} external={!!external} />
+        <ReportPack packId={Number(pack.id)} label={`${rowTitle(pack)}`} external={!!external} />
       </div>
     </div>
   );
@@ -210,13 +210,13 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
               {library ? (
                 // Separate clips (client, 12 Dec): bada preview nahi. Library left, info + downloads right.
                 <div className="mt-5">
-                  <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${pack.character} · ${rowTitle(pack)}`} aside={panel} />
+                  <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={`${rowTitle(pack)}`} aside={panel} />
                 </div>
               ) : (
                 // Scenepack / combined: chhota preview (≈60%) | info panel (≈40%), dono ki height barabar
                 <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
                   <div className="cfh-in min-w-0 [animation-delay:60ms]">
-                    <PackPreview image={pack.thumb} label={`${pack.character} ${rowTitle(pack)}`} duration={pack.duration} />
+                    <PackPreview image={pack.thumb} label={rowTitle(pack)} duration={pack.duration} />
                     <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-white/55">{pack.description}</p>
                     {credit}
                   </div>
@@ -254,7 +254,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                                   {rowTitle(v)}
                                 </span>
                                 <span className="mt-0.5 block truncate font-mono text-[10.5px] text-white/45">
-                                  {v.quality} · {clipsLabel(v) ?? (v.fps ? `${v.fps} fps` : v.duration)} · {v.sizeGb} GB · ↓ {formatCount(v.downloads)}
+                                  {v.quality} · {clipsLabel(v) ?? (v.fps ? `${v.fps} fps` : v.duration)} · {formatGb(v.sizeGb)} · ↓ {formatCount(v.downloads)}
                                   {v.audio && ` · ${v.audio.toUpperCase()}`}
                                 </span>
                               </span>

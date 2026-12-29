@@ -1,6 +1,7 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { plainText, type FoundCharacter, type FoundTitle, type Lookup } from "./source-info";
+import { CAST_IMPORT, plainText, uniquePeople, type FoundCharacter, type FoundTitle, type Lookup, type TitleFacts, type TitlePerson } from "./source-info";
+import { slugify } from "./utils";
 
 // TMDB (movies, series, asli log) aur Steam (games). Server pe, kyunki TMDB ka token secret hai aur Steam
 // browser se request nahi leta. AniList browser se hi chalta hai (anilist.ts).
@@ -78,6 +79,44 @@ export async function tmdbCharacters(ref: string): Promise<Lookup<FoundCharacter
   return { ok: true, items };
 }
 
+type TmdbPerson = { id: number; name: string; profile_path: string | null };
+type TmdbCast = TmdbPerson & { character?: string; roles?: { character: string }[] };
+type TmdbFacts = {
+  genres: { name: string }[];
+  production_companies: { id: number; name: string }[];
+  created_by?: TmdbPerson[];
+  credits?: { cast: TmdbCast[]; crew: (TmdbPerson & { job: string })[] };
+  aggregate_credits?: { cast: TmdbCast[] };
+};
+
+/** Genres, director / creator, studio aur pehle ${CAST_IMPORT} actors, sab ek request mein */
+export async function tmdbFacts(ref: string): Promise<Lookup<TitleFacts>> {
+  const [, kind, id] = ref.split(":");
+  if (kind === "person") return { ok: true, items: [{ genres: [], people: [] }] };
+  const credits = kind === "tv" ? "aggregate_credits" : "credits";
+  const d = await tmdb<TmdbFacts>(`/${kind}/${id}`, { append_to_response: credits });
+  if (d === "no-token") return noToken;
+  if (!d) return down("TMDB");
+  const person = (p: TmdbPerson, role: TitlePerson["role"], character = ""): TitlePerson => ({ ref: `tmdb:${p.id}`, name: p.name, role, character, image: image(p.profile_path, "w780") });
+  return {
+    ok: true,
+    items: [
+      {
+        genres: d.genres.map((g) => g.name),
+        people: uniquePeople([
+          ...(d.credits?.crew ?? []).filter((c) => c.job === "Director").map((c) => person(c, "director")),
+          ...(d.created_by ?? []).map((c) => person(c, "creator")),
+          ...d.production_companies.slice(0, 2).map((c): TitlePerson => ({ ref: `tmdb-company:${c.id}`, name: c.name, role: "studio", character: "", image: null })),
+          ...(d[credits]?.cast ?? []).slice(0, CAST_IMPORT).map((c) => {
+            const played = c.character ?? c.roles?.[0]?.character ?? "";
+            return person(c, /\(voice\b/i.test(played) ? "voice" : "cast", played.replace(/\s*\([^)]*\)/g, "").trim());
+          }),
+        ]),
+      },
+    ],
+  };
+}
+
 // ---------- Steam ----------
 const steamFile = (id: number, file: string) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/${file}`;
 
@@ -104,9 +143,24 @@ export async function searchSteam(q: string): Promise<Lookup<FoundTitle>> {
 
 export async function steamDetails(ref: string) {
   const id = ref.split(":")[1];
-  const data = await getJson<Record<string, { data?: { short_description?: string; release_date?: { date?: string } } }>>(
+  type Details = { short_description?: string; release_date?: { date?: string }; genres?: { description: string }[]; developers?: string[] };
+  const data = await getJson<Record<string, { data?: Details }>>(
     `https://store.steampowered.com/api/appdetails?appids=${id}&l=en`,
   );
   const d = data?.[id]?.data;
-  return { year: Number(d?.release_date?.date?.match(/\b(19|20)\d{2}\b/)?.[0]) || null, description: plainText(d?.short_description) };
+  return { year: Number(d?.release_date?.date?.match(/\b(19|20)\d{2}\b/)?.[0]) || null, description: plainText(d?.short_description), genres: d?.genres?.map((g) => g.description) ?? [], developers: d?.developers ?? [] };
+}
+
+export async function steamFacts(ref: string): Promise<Lookup<TitleFacts>> {
+  const d = await steamDetails(ref);
+  return {
+    ok: true,
+    items: [
+      {
+        genres: d.genres,
+        // Steam developer ki id nahi deta, naam hi pehchaan hai
+        people: uniquePeople(d.developers.slice(0, 2).map((name) => ({ ref: slugify(name) ? `steam-dev:${slugify(name).slice(0, 80)}` : null, name, role: "studio", character: "", image: null }))),
+      },
+    ],
+  };
 }

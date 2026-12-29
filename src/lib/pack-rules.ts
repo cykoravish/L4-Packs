@@ -1,6 +1,6 @@
 /** Pack upload ke rules, browser aur server dono ke liye (docs/pack-system-spec.md). Asli rok: db/queries/packs.ts */
 
-export type PackKind = "scenepack" | "clippack";
+export type PackKind = "scenepack" | "clippack" | "intro";
 export type ScenepackType = "normal" | "parallel" | "custom";
 export type Processing = "raw" | "upscaled" | "interpolated" | "upscaled-interpolated";
 export type ClipFormat = "combined" | "separate";
@@ -23,10 +23,22 @@ export const fpsOptions = (p: Processing | null) => [24, 25, 30, 50, 60, ...(p?.
 /** Ek pack mein itne separate clips */
 export const MAX_CLIPS = 500;
 
-/** "Fight scenes scenepack", "Clip pack, upscaled" */
+/** Client ke minimums (27 Dec): ScenePack aur Intro 60 second, clip pack 10 clips. Pehle se pade packs pe nahi lagte */
+export const MIN_SECONDS = 60;
+export const MIN_CLIPS = 10;
+/** Kya kam hai, form aur server dono yahi dikhate hain. null = theek (length pata na ho toh owner dekhta hai) */
+export function belowMinimum(p: { type: PackKind; seconds: number | null; clips: number }): string | null {
+  if (p.type === "clippack") return p.clips < MIN_CLIPS ? `A clip pack needs at least ${MIN_CLIPS} clips. This one has ${p.clips}.` : null;
+  if (p.seconds === null || p.seconds >= MIN_SECONDS) return null;
+  return `${p.type === "intro" ? "An intro" : "A ScenePack"} must be at least 1 minute long. This one is ${formatLength(Math.floor(p.seconds))}.`;
+}
+
+export const PACK_TITLE_MAX = 80;
+
+/** "Fight scenes ScenePack", "Clip Pack, upscaled", "Intro, raw" */
 export function kindName(p: { type: PackKind; scenepackType: ScenepackType | null; customType: string | null; processing: Processing | null }) {
-  if (p.type === "clippack") return `Clip pack, ${processings[p.processing ?? "raw"].toLowerCase()}`;
-  return p.scenepackType === "custom" ? `${p.customType} scenepack` : `${scenepackTypes[p.scenepackType ?? "normal"]} scenepack`;
+  if (p.type !== "scenepack") return `${p.type === "intro" ? "Intro" : "Clip Pack"}, ${processings[p.processing ?? "raw"].toLowerCase()}`;
+  return p.scenepackType === "custom" ? `${p.customType} ScenePack` : `${scenepackTypes[p.scenepackType ?? "normal"]} ScenePack`;
 }
 
 /** Sirf Mega aur Google Drive ke share links */
@@ -86,6 +98,10 @@ export type SourceMatches = { items: UploadSource[]; blocked: { title: string; c
 
 export type PackInput = {
   type: PackKind;
+  /** Khaali = apne aap "Character - ScenePack" */
+  title: string;
+  /** Kai videos ek saath, har ek apna pack: "Upload in bulk" permission chahiye */
+  bulk?: boolean;
   scenepackType: ScenepackType | null;
   customType: string;
   processing: Processing | null;
@@ -106,6 +122,8 @@ export type PackInput = {
   credit: string;
   thumb: string;
   seconds: number | null;
+  /** Length haath se likhi (browser video khol nahi paya): seedha publish nahi, owner dekhega */
+  typedLength: boolean;
   /** method "link": separate clips ka folder bhi ho sakta hai */
   link: string;
   linkGb: number;
@@ -120,7 +138,7 @@ export type PackInput = {
 };
 export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link"> & { packId?: number };
 /** Edit form ko bharne ke liye pack ki saari values */
-export type PackEdit = Omit<PackInput, "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
+export type PackEdit = Omit<PackInput, "typedLength" | "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
   ref: string;
   id: number;
   version: string;

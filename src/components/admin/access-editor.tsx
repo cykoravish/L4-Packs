@@ -8,6 +8,7 @@ import {
   permissionLabels,
   resourcePermissions,
   staffPermissions,
+  trustPermissions,
   uploadPermissions,
   type Permission,
   type Role,
@@ -19,7 +20,7 @@ import { DoneNote } from "./user-controls";
 
 const roles: { id: Role; label: string; text: string }[] = [
   { id: "user", label: "Member", text: "Browse and download. No access to this panel." },
-  { id: "creator", label: "Creator", text: "Uploads content. You approve everything first." },
+  { id: "creator", label: "Creator", text: "Uploads content. Waits for your approval unless you trust them." },
   { id: "staff", label: "Staff", text: "Helps you run the site with the tools you pick." },
 ];
 const roleLabel = (r: Role) => roles.find((x) => x.id === r)?.label ?? r;
@@ -70,9 +71,10 @@ export function AccessEditor({ userId, name, role, permissions, fresh }: Props) 
         <p className="mt-4 text-[13px] text-white/55">Choose Creator or Staff to turn on permissions.</p>
       ) : (
         <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
-          <PermissionGroup title="Scenepacks & clip packs" labels={packPermissions} on={draft} set={set} all />
+          <PermissionGroup title="ScenePacks, Clip Packs and Intros" labels={packPermissions} on={draft} set={set} all />
           <div className="grid content-start gap-y-5">
             <PermissionGroup title="Creator kit" labels={resourcePermissions} on={draft} set={set} />
+            <PermissionGroup title="Uploading" labels={trustPermissions} on={draft} set={set} hint="Trusted creators still wait when an upload is a duplicate, a link or for a new title." />
             <PermissionGroup title="Can manage" labels={staffPermissions} on={draft} set={set} />
           </div>
         </div>
@@ -143,12 +145,14 @@ export function PermissionGroup({
   on,
   set,
   all = false,
+  hint,
 }: {
   title: string;
   labels: Partial<Record<Permission, string>>;
   on: readonly Permission[];
   set: (list: readonly Permission[], on: boolean) => void;
   all?: boolean; // "Turn on all" button
+  hint?: string;
 }) {
   const keys = Object.keys(labels) as Permission[];
   const allOn = keys.every((p) => on.includes(p));
@@ -184,6 +188,7 @@ export function PermissionGroup({
           </button>
         ))}
       </div>
+      {hint && <p className="mt-1 text-[12px] leading-snug text-white/45">{hint}</p>}
     </fieldset>
   );
 }

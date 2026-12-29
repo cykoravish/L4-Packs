@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowRight, Megaphone, X } from "lucide-react";
 import { saveSettings } from "@/app/admin/settings/actions";
 import { Field, primaryBtn, Segmented } from "@/components/site/form-bits";
-import { announceTones, emailKeys, socialKeys, type AnnounceTone, type SiteSettings } from "@/lib/site-settings";
+import { announceLook, announceTones, contrast, emailKeys, isHex, MIN_CONTRAST, socialKeys, type AnnounceTone, type SiteSettings } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import { Panel } from "./admin-bits";
 import { Switch } from "./download-settings-form";
@@ -29,10 +30,10 @@ function useSave(section: string) {
   return { pending, done, error, save };
 }
 
-function Footer({ s, onSave, label = "Save" }: { s: ReturnType<typeof useSave>; onSave: () => void; label?: string }) {
+function Footer({ s, onSave, label = "Save", blocked = false }: { s: ReturnType<typeof useSave>; onSave: () => void; label?: string; blocked?: boolean }) {
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3">
-      <button type="button" disabled={s.pending} onClick={onSave} className={cn(primaryBtn, "h-10 px-5")}>
+      <button type="button" disabled={s.pending || blocked} onClick={onSave} className={cn(primaryBtn, "h-10 px-5")}>
         {s.pending ? "Saving…" : label}
       </button>
       {s.error && (
@@ -49,7 +50,9 @@ export function SiteSettingsForm({ settings, owner }: { settings: SiteSettings; 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
       <AnnouncementPanel value={settings.announcement} />
+      {owner && <ApprovalPanel approveAll={settings.approveAll} />}
       {owner && <MaintenancePanel value={settings.maintenance} />}
+      {owner && <BrowsePanel hideEmpty={settings.hideEmpty} />}
       {owner && <LinksPanel social={settings.social} emails={settings.emails} />}
     </div>
   );
@@ -58,6 +61,12 @@ export function SiteSettingsForm({ settings, owner }: { settings: SiteSettings; 
 function AnnouncementPanel({ value }: { value: SiteSettings["announcement"] }) {
   const [a, setA] = useState({ ...value, endsOn: value.endsOn ?? "" });
   const s = useSave("announcement");
+  // Adha likha hex (#c3e) = preview purane sahi rang pe rehta hai, Save band
+  const okBg = isHex(a.bg);
+  const okFg = isHex(a.fg);
+  const ratio = okBg && okFg ? contrast(a.bg, a.fg) : null;
+  const custom = a.tone === "custom";
+  const look = announceLook({ tone: a.tone, bg: okBg ? a.bg : value.bg, fg: okFg ? a.fg : value.fg });
   return (
     <Panel title="Announcement bar" text="A thin bar under the header on every page. Visitors can close it; a new text shows again.">
       <div className="space-y-4">
@@ -73,16 +82,77 @@ function AnnouncementPanel({ value }: { value: SiteSettings["announcement"] }) {
             <input value={a.cta} onChange={(e) => setA({ ...a, cta: e.target.value })} maxLength={30} placeholder="Read more" disabled={!a.href} className={field} />
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Colour">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <Field label="Colours">
             <Segmented value={a.tone} options={announceTones} onChange={(tone) => setA({ ...a, tone: tone as AnnounceTone })} />
           </Field>
           <Field label="Hide after (optional)" hint="India time. Empty = until you turn it off.">
             <input type="date" value={a.endsOn} onChange={(e) => setA({ ...a, endsOn: e.target.value })} className={field} />
           </Field>
         </div>
+        {custom && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ColorField label="Background" value={a.bg} onChange={(bg) => setA({ ...a, bg })} />
+            <ColorField label="Text" value={a.fg} onChange={(fg) => setA({ ...a, fg })} />
+          </div>
+        )}
+        {custom && (ratio === null || ratio < 4.5) && (
+          <p role="status" className="text-[12.5px] text-amber-200">
+            {ratio === null
+              ? "Write the colour as # and 6 letters or numbers, like #c3ef2e."
+              : ratio < MIN_CONTRAST
+                ? "This text can't be read on that background. Pick colours that are further apart."
+                : "This text is a bit hard to read on that background."}
+          </p>
+        )}
+        <div>
+          <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Preview</p>
+          <div className={cn("flex h-9 items-center gap-3 overflow-hidden rounded-lg px-4 text-[13px]", look.className)} style={look.style}>
+            <Megaphone aria-hidden className="size-3.5 shrink-0 opacity-70" />
+            <span className="min-w-0 flex-1 truncate font-medium">{a.text || "Your announcement"}</span>
+            {a.href && (
+              <span className="inline-flex shrink-0 items-center gap-1 font-semibold">
+                {a.cta || "Read more"} <ArrowRight aria-hidden className="size-3.5" />
+              </span>
+            )}
+            <X aria-hidden className="size-3.5 shrink-0 opacity-70" />
+          </div>
+        </div>
       </div>
-      <Footer s={s} onSave={() => s.save(a)} />
+      <Footer s={s} onSave={() => s.save(a)} blocked={custom && (ratio === null || ratio < MIN_CONTRAST)} />
+    </Panel>
+  );
+}
+
+/** Rang chuno (browser ka picker) ya hex likho: dono ek hi value */
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label={label}>
+      <div className="flex gap-2">
+        <input type="color" aria-label={`${label} colour`} value={isHex(value) ? value : "#000000"} onChange={(e) => onChange(e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer rounded-xl border border-white/10 bg-transparent p-1" />
+        <input
+          aria-label={`${label} colour code`}
+          value={value}
+          maxLength={7}
+          spellCheck={false}
+          onChange={(e) => {
+            const v = e.target.value.trim();
+            onChange(v && !v.startsWith("#") ? `#${v}`.slice(0, 7) : v);
+          }}
+          className={cn(field, "font-mono")}
+        />
+      </div>
+    </Field>
+  );
+}
+
+function ApprovalPanel({ approveAll }: { approveAll: boolean }) {
+  const [on, setOn] = useState(approveAll);
+  const s = useSave("approval");
+  return (
+    <Panel title="Upload approval" text="Creators with “Publish without approval” go live right away. Turn that on per person in Users. Everyone else always waits for you.">
+      <Switch on={on} label="Approve every upload" text={on ? "Every creator waits for you, also the trusted ones (after you save)" : "Trusted creators publish on their own"} onChange={setOn} />
+      <Footer s={s} onSave={() => s.save({ approveAll: on })} />
     </Panel>
   );
 }
@@ -100,6 +170,17 @@ function MaintenancePanel({ value }: { value: SiteSettings["maintenance"] }) {
         {value.on && <p className="rounded-xl bg-amber-300/10 px-3.5 py-2.5 text-[13px] text-amber-100">Maintenance is on right now: the public site is closed.</p>}
       </div>
       <Footer s={s} onSave={() => s.save(m)} label={m.on !== value.on ? (m.on ? "Turn maintenance on" : "Open the site again") : "Save"} />
+    </Panel>
+  );
+}
+
+function BrowsePanel({ hideEmpty }: { hideEmpty: boolean }) {
+  const [on, setOn] = useState(hideEmpty);
+  const s = useSave("browse");
+  return (
+    <Panel title="Empty categories" text="Categories without a published pack. Their pages keep working for anyone with the link, and tell visitors to request a pack.">
+      <Switch on={on} label="Hide empty categories" text={on ? "Not shown in the menu, footer and category tabs (after you save)" : "Shown everywhere"} onChange={setOn} />
+      <Footer s={s} onSave={() => s.save({ hideEmpty: on })} />
     </Panel>
   );
 }

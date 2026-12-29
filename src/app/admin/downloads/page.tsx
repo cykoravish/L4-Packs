@@ -56,7 +56,7 @@ export default async function DownloadsPage({ searchParams }: PageProps<"/admin/
         <StatCard icon={<CalendarDays />} label="Last 7 days" value={totals.week} note="Including today" />
         <StatCard icon={<Download />} label="All time" value={totals.all} note="Since downloads went live" />
         <StatCard icon={<Package />} label="Packs" value={totals.packs} note="Videos, clips, ZIPs, links" />
-        <StatCard icon={<Music />} label="Creator kit" value={totals.kit} note="Music, SFX, voice lines, pictures" />
+        <StatCard icon={<Music />} label="Creator kit" value={totals.kit} note="Music, SFX, voice lines, pictures, overlays" />
         <StatCard icon={<Users />} label="Members" value={totals.members} note="Who downloaded anything" />
       </div>
 

@@ -330,6 +330,6 @@ export async function listTypeTotals(): Promise<TypeTotals[]> {
       .bind(since),
   ]);
   const rows = [...packs.results, ...kit.results] as TypeTotals[];
-  const order: UploadType[] = ["pack", "music", "sfx", "voice-line", "picture", "tutorial"];
+  const order: UploadType[] = ["pack", "music", "sfx", "voice-line", "picture", "overlay", "tutorial"];
   return order.map((type) => rows.find((r) => r.type === type) ?? { type, items: 0, views: 0, downloads: 0, week: 0 });
 }

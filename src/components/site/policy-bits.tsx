@@ -23,5 +23,8 @@ export async function Email({ to }: { to: EmailKey }) {
   );
 }
 
-/** "Kaun chalata hai" ki line, har policy mein ek jaisi */
+/** "Kaun chalata hai" ki line asli naam ke saath: sirf Terms, Privacy, Refunds */
 export const operatorLine = `L4Packs is run by ${operator.name}, an individual based in ${operator.country}. It is not a registered company.`;
+
+/** Wahi line brand naam se: Contact, DMCA, Delivery */
+export const brandLine = `L4Packs is run by ${operator.brand}, based in ${operator.country}.`;

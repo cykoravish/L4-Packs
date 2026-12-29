@@ -2,7 +2,7 @@ import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
 import { kindLabel, REAPPLY_DAYS, REASON_MAX, type ApplicationInput, type ApplicationKind, type ApplicationPace, type ApplicationStatus, type ModeratorAnswers, type MyApplication } from "@/lib/application-rules";
 import { myApplicationCore, submitApplicationCore } from "@/lib/application-core";
-import { isActive, isOwner, isPermission, parsePermissions, staffPermissions, toAccess, uploadPermissions, type Permission, type Role } from "@/lib/permissions";
+import { isActive, isOwner, isPermission, parsePermissions, staffPermissions, toAccess, trustPermissions, uploadPermissions, type Permission, type Role } from "@/lib/permissions";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
@@ -162,7 +162,7 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
   if (!app) throw invalid("Application not found.");
   const mod = app.kind === "moderator";
   // Moderator application = staff permissions, creator = upload permissions (galti se ulta na ho)
-  const allowed: Record<string, string> = mod ? staffPermissions : uploadPermissions;
+  const allowed: Record<string, string> = mod ? staffPermissions : { ...uploadPermissions, ...trustPermissions };
   if (!Array.isArray(picked) || !picked.every(isPermission) || !picked.every((p) => p in allowed)) throw invalid("Invalid permission.");
   if (!picked.length) throw invalid(`Turn on at least one ${mod ? "" : "upload "}permission, or reject the application.`);
   if (app.status !== "pending") throw invalid("This application was already decided.");
@@ -177,6 +177,7 @@ export async function approveApplication(actor: Actor, id: number, picked: reado
   const current = toAccess(raw);
   const before = { role: current.role, permissions: current.permissions };
   const permissions = [...new Set([...before.permissions, ...picked])].sort();
+  if (!mod && !permissions.some((p) => p in uploadPermissions)) throw invalid("Turn on at least one upload permission.");
   // Moderator → staff (creator ke uploads rehte hain). Creator: member → creator, baaki waisa
   const role: Role = mod ? (before.role === "owner" ? "owner" : "staff") : before.role === "user" ? "creator" : before.role;
   const at = new Date().toISOString();

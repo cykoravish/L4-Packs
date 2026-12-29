@@ -9,11 +9,12 @@ import { KitHeader } from "@/components/site/kit";
 import { AudioLine, AudioList } from "@/components/site/audio-kit";
 import { PictureGallery } from "@/components/site/picture-gallery";
 import { TutorialGrid } from "@/components/site/tutorial-grid";
-import { formatCount, countOf } from "@/lib/utils";
+import { kitCount } from "@/lib/kit-rules";
+import { formatCount } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
-  title: "Creator kit: music, SFX, voice lines, pictures, tutorials",
-  description: "Everything your edit needs besides the clips: music, sound effects, voice lines, pictures and tutorials. All free.",
+  title: "Creator kit: music, SFX, voice lines, pictures, overlays, tutorials",
+  description: "Everything your edit needs besides the clips: music, sound effects, voice lines, pictures, overlays and tutorials. All free.",
   path: "/resources",
 });
 
@@ -31,16 +32,16 @@ export default async function ResourcesPage() {
       <KitHeader
         active="all"
         title="Creator kit"
-        text="Everything your edit needs besides the clips: music, sound effects, voice lines, pictures and tutorials. All free."
+        text="Everything your edit needs besides the clips: music, sound effects, voice lines, pictures, overlays and tutorials. All free."
         stats={[
-          { value: formatCount(total), label: "files" },
+          { value: formatCount(total), label: total === 1 ? "resource" : "resources" },
           { value: resources.length, label: "kits" },
           { value: "Free", label: "always" },
         ]}
       />
 
       <div className="shell mt-10 space-y-16">
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
           {resources.map((r, i) => (
             <li key={r.id} className="cft-card" style={{ ["--i" as string]: i }}>
               <Link
@@ -55,7 +56,7 @@ export default async function ResourcesPage() {
                 </span>
                 <span className="mt-6 text-[15px] font-semibold text-white">{r.label}</span>
                 <span className="mt-1 text-[12.5px] leading-snug text-white/50">{r.description}</span>
-                <span className="mt-auto pt-4 font-mono text-[10.5px] text-white/40">{countOf(r.count, "file")}</span>
+                <span className="mt-auto pt-4 font-mono text-[10.5px] text-white/40">{kitCount(r.kind, r.count)}</span>
               </Link>
             </li>
           ))}

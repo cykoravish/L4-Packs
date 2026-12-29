@@ -8,8 +8,8 @@ import { hasClipLibrary } from "@/lib/pack-meta";
 import { parseDbTime } from "@/db/types";
 import { json } from "@/lib/site-api";
 
-const kitPage: Record<string, string> = { music: "/music", sfx: "/sfx", "voice-line": "/voice-lines", picture: "/pictures" };
-const kitName: Record<string, string> = { music: "Music", sfx: "SFX", "voice-line": "Voice line", picture: "Picture" };
+const kitPage: Record<string, string> = { music: "/music", sfx: "/sfx", "voice-line": "/voice-lines", picture: "/pictures", overlay: "/overlays" };
+const kitName: Record<string, string> = { music: "Music", sfx: "SFX", "voice-line": "Voice line", picture: "Picture", overlay: "Overlay" };
 
 /** Account pages: member ki download history (30 din) + saved packs. Pack ki details catalog se (site wali hi). */
 export async function GET() {

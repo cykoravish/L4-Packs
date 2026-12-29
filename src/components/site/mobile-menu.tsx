@@ -1,6 +1,6 @@
 "use client";
 
-import { useSiteData, useSocial } from "./site-data";
+import { shownCategories, useSiteData, useSocial } from "./site-data";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ChevronRight, Gem, Menu, Search, X } from "lucide-react";
@@ -20,7 +20,9 @@ import { SocialLinks } from "./social-links";
  */
 export function MobileMenu({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
-  const { categories, kits: resources, site } = useSiteData();
+  const nav = useSiteData();
+  const { kits: resources, site } = nav;
+  const categories = shownCategories(nav);
   const { discordLink } = useSocial();
   useEffect(() => {
     if (!open) return;

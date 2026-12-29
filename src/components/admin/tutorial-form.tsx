@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { APPROVAL_NOTE, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox } from "./form-steps";
 import { GroupPick } from "./group-pick";
 import { ImageField } from "./image-field";
+import { KitNotes } from "./upload-notes";
 
 /** Tutorial = YouTube link. Naam, channel aur thumbnail YouTube se apne aap (client, 5 Dec); video wahin se chalta hai. */
 
@@ -19,6 +20,7 @@ const start = {
   /** null = YouTube wala naam chalega */
   title: null as string | null,
   groupId: null as string | null,
+  topicId: null as string | null,
   level: null as TutorialLevel | null,
   length: "",
   /** undefined = YouTube wala thumbnail */
@@ -42,7 +44,7 @@ function bestThumb(id: string): Promise<PickedImage> {
   });
 }
 
-export function TutorialForm({ owner, groups, canAddGroups }: { owner: boolean; groups: KitGroup[]; canAddGroups: boolean }) {
+export function TutorialForm({ direct, groups, topics, canAddGroups }: { /** Bina approval ke live */ direct: boolean; groups: KitGroup[]; topics: KitGroup[]; canAddGroups: boolean }) {
   const [draft, setDraft] = useState<Draft>(() => kept ?? start);
   const [found, setFound] = useState<Found | null>(null);
   const [tries, setTries] = useState(0);
@@ -82,24 +84,25 @@ export function TutorialForm({ owner, groups, canAddGroups }: { owner: boolean; 
     video?.error && "Use a video that works",
     info && !title.trim() && "Type the title",
     !draft.groupId && "Choose the app",
+    !draft.topicId && "Choose the topic",
     !draft.level && "Choose the level",
     draft.length && !seconds && "Fix the length",
     info && !thumb && "Add a thumbnail",
   ].filter(Boolean) as string[];
 
   async function save() {
-    if (busy || todo.length || !draft.groupId || !draft.level) return;
+    if (busy || todo.length || !draft.groupId || !draft.topicId || !draft.level) return;
     setError(null);
     setBusy("Saving");
     try {
       const image = await storeImage(thumb);
       if (image) setDraft((d) => ({ ...d, thumb: { kind: "saved", src: image } })); // dobara save pe phir na jaaye
-      const result = await saveTutorial({ link: draft.link, title, groupId: draft.groupId, level: draft.level, seconds, image: image ?? "" });
+      const result = await saveTutorial({ link: draft.link, title, groupId: draft.groupId, topicId: draft.topicId, level: draft.level, seconds, image: image ?? "" });
       if (result.ok) {
         const live = result.value!.status === "published";
-        setSaved({ title: live ? "Tutorial saved as published" : "Tutorial sent for approval", text: `${title}. ${live ? DEMO_NOTE : APPROVAL_NOTE}` });
-        // Agla tutorial aksar usi app ka hota hai
-        setDraft((d) => ({ ...start, groupId: d.groupId, level: d.level }));
+        setSaved({ title: live ? "Tutorial published" : "Tutorial sent for approval", text: `${title}. ${live ? DEMO_NOTE : APPROVAL_NOTE}` });
+        // Agla tutorial aksar usi app ka hota hai. Level nahi: woh rehta tha toh saare 22 tutorials "Beginner" ban gaye
+        setDraft((d) => ({ ...start, groupId: d.groupId }));
         setFound(null);
         window.scrollTo({ top: 0 });
       } else setError(result.message);
@@ -112,6 +115,8 @@ export function TutorialForm({ owner, groups, canAddGroups }: { owner: boolean; 
   if (saved) return <DoneCard title={saved.title} text={saved.text} actions={[["Add another tutorial", () => setSaved(null)]]} />;
 
   return (
+    <>
+    <KitNotes kind="tutorial" bulk={false} />
     <fieldset disabled={busy !== null} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5">
         <div>
@@ -163,6 +168,7 @@ export function TutorialForm({ owner, groups, canAddGroups }: { owner: boolean; 
 
         <div className="space-y-5 border-t border-white/[0.06] pt-5">
           <GroupPick kind="tutorial" groups={groups} value={draft.groupId} canAdd={canAddGroups} onPick={(groupId) => set({ groupId })} />
+          <GroupPick kind="topic" groups={topics} value={draft.topicId} canAdd={canAddGroups} onPick={(topicId) => set({ topicId })} />
           <div className="max-w-md">
             <Group label="Level">
               <Segmented value={draft.level ?? ""} options={Object.entries(tutorialLevels)} onChange={(v) => set({ level: v as TutorialLevel })} />
@@ -176,8 +182,9 @@ export function TutorialForm({ owner, groups, canAddGroups }: { owner: boolean; 
           <GraduationCap className="mt-0.5 size-4 shrink-0 text-accent-300" />
           The video stays on YouTube and plays inside L4. Nothing is uploaded to our storage.
         </div>
-        <SaveBox owner={owner} todo={todo} busy={busy} error={error} label="Publish tutorial" onSave={save} />
+        <SaveBox live={direct} todo={todo} busy={busy} error={error} label="Publish tutorial" onSave={save} />
       </aside>
     </fieldset>
+    </>
   );
 }

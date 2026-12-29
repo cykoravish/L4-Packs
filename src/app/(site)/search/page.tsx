@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getCatalog } from "@/db/queries/site";
-import { portraitFirst } from "@/lib/catalog";
+import { rankWeekly } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
 import { popularNames } from "@/lib/search";
 import { SearchView } from "@/components/site/search-view";
@@ -23,9 +23,11 @@ export const revalidate = 21600;
 // ?q= URL mein rehta hai, isliye Suspense (useSearchParams). Results browser mein (search index), khaali wala hissa yahin se.
 export default async function SearchPage() {
   const { characters, sources } = await getCatalog();
+  const ranked = rankWeekly(characters, (c) => c.name);
   const discover = {
+    weekly: ranked.weekly,
     popular: popularNames(characters, 6),
-    characters: portraitFirst(characters).slice(0, 6),
+    characters: ranked.items.slice(0, 6),
     titles: sources
       .filter((s) => s.packs > 0)
       .sort((a, b) => b.week - a.week || b.downloads - a.downloads)

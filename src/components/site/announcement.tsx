@@ -1,6 +1,6 @@
 import { ArrowRight, Megaphone } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { announceKey, type SiteSettings } from "@/lib/site-settings";
+import { announceKey, announceLook, type SiteSettings } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import { AnnounceClose } from "./announcement-close";
 
@@ -9,14 +9,9 @@ import { AnnounceClose } from "./announcement-close";
  * ke upar nahi chadhti). Band ki toh is browser mein yaad: wahi text dobara nahi dikhta, naya text phir dikhta hai.
  * Chhupana paint se pehle (inline script): band ki hui patti ek pal ke liye bhi nahi dikhti, page nahi khiskta.
  */
-const tones = {
-  lime: "bg-accent-400 text-on-accent",
-  info: "border-b border-white/[0.07] bg-[#101213] text-white/85",
-  warning: "bg-amber-300 text-black",
-} as const;
-
 export function Announcement({ a }: { a: SiteSettings["announcement"] }) {
   const key = announceKey(a);
+  const look = announceLook(a);
   return (
     <>
       <script
@@ -25,7 +20,7 @@ export function Announcement({ a }: { a: SiteSettings["announcement"] }) {
           __html: `try{if(localStorage.getItem("l4-announce")===${JSON.stringify(key)})document.documentElement.dataset.announceOff="1"}catch(e){}`,
         }}
       />
-      <div role="region" aria-label="Announcement" className={cn("cf-announce", tones[a.tone])}>
+      <div role="region" aria-label="Announcement" className={cn("cf-announce", look.className)} style={look.style}>
         <div className="shell flex h-full items-center gap-3 text-[13px]">
           <Megaphone className="size-3.5 shrink-0 opacity-70" />
           <p className="min-w-0 flex-1 truncate font-medium">{a.text}</p>

@@ -11,9 +11,9 @@ import { ageLabel, hoursSince, type DownloadEntry } from "@/lib/account-data";
 import { useSiteData } from "./site-data";
 import { useAccountData, useMeterView } from "./downloads-client";
 import { meterBars, packNumbers, perPeriod, resetIn, resetText, thisPeriod } from "@/lib/download-rules";
-import type { PackType } from "@/lib/catalog";
+import { packTypes, type PackType } from "@/lib/catalog";
 
-import { cn, countOf } from "@/lib/utils";
+import { cn, countOf, formatGb } from "@/lib/utils";
 import { canUpload, firstUpload, useAccount } from "./account-shell";
 import { PackTicket } from "./cf";
 import { KitChip } from "./kit";
@@ -71,7 +71,7 @@ function HistoryRow({ e }: { e: DownloadEntry }) {
     <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10.5px] text-white/45">
       <span className={cn("rounded px-1.5 py-0.5", e.kind === "clips" ? "bg-accent-400/12 text-accent-300" : "bg-white/[0.06] text-white/65")}>{kindLabel(e)}</span>
       {e.clips && <span className="hidden sm:inline">#{e.clips.slice(0, 12).map((n) => String(n).padStart(2, "0")).join(", ")}{e.clips.length > 12 ? "…" : ""}</span>}
-      {e.pack && e.kind !== "clips" && <span>{e.pack.sizeGb} GB</span>}
+      {e.pack && e.kind !== "clips" && <span>{formatGb(e.pack.sizeGb)}</span>}
       <span suppressHydrationWarning>{ageLabel(hoursSince(e.at))}</span>
     </p>
   );
@@ -226,8 +226,9 @@ export function DownloadsView() {
           <ToolbarSearch value={query} onChange={setQuery} placeholder="Search your downloads…" className="basis-full @min-[560px]:basis-auto" />
           <div className="cfs-chips no-scrollbar flex items-center gap-1 overflow-x-auto">
             <KitChip on={type === "all"} onClick={() => setType("all")} label="All" count={all.length} />
-            <KitChip on={type === "scenepack"} onClick={() => setType("scenepack")} label="Scenepacks" />
-            <KitChip on={type === "clippack"} onClick={() => setType("clippack")} label="Clip packs" />
+            {packTypes.map(([t, label]) => (
+              <KitChip key={t} on={type === t} onClick={() => setType(t)} label={label} />
+            ))}
             <KitChip on={type === "kit"} onClick={() => setType("kit")} label="Creator kit" />
           </div>
         </div>

@@ -4,12 +4,12 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CornerDownLeft, FileText, Gem, Layers, LayoutGrid, MessageSquarePlus, Search, Sparkles, TrendingUp, X } from "lucide-react";
-import { packLabel, portraitFirst, sourceLine } from "@/lib/catalog";
+import { portraitFirst, sourceLine } from "@/lib/catalog";
 import { searchCharacterEntries, searchPacks, searchTitles } from "@/lib/search";
-import { cn, formatCount, countOf } from "@/lib/utils";
+import { cn, formatCount, formatGb, countOf } from "@/lib/utils";
 import { useSearchIndex } from "./search-index";
 import { companyLinks, legalLinks } from "./site-nav";
-import { Avatar } from "./pack-bits";
+import { Avatar, rowTitle } from "./pack-bits";
 
 type Kind = "page" | "character" | "title" | "pack";
 type Item = {
@@ -31,7 +31,7 @@ const shortcuts: Item[] = [
   { id: "g-trending", kind: "page", title: "This week's chart", subtitle: "Top characters, titles and packs", href: "/trending", icon: <TrendingUp /> },
   { id: "g-new", kind: "page", title: "Fresh drops", subtitle: "Every new pack, day by day", href: "/new", icon: <Sparkles /> },
   { id: "g-packs", kind: "page", title: "All packs", subtitle: "Search and filter the library", href: "/packs", icon: <Layers /> },
-  { id: "g-kit", kind: "page", title: "Creator kit", subtitle: "Music, SFX, voice lines, pictures, tutorials", href: "/resources", icon: <LayoutGrid /> },
+  { id: "g-kit", kind: "page", title: "Creator kit", subtitle: "Music, SFX, voice lines, pictures, overlays, tutorials", href: "/resources", icon: <LayoutGrid /> },
   { id: "g-request", kind: "page", title: "Request a pack", subtitle: "Can't find them? Ask", href: "/request", icon: <MessageSquarePlus /> },
 ];
 
@@ -88,8 +88,8 @@ export function SearchPalette() {
     const packs = searchPacks(index, q, PER_GROUP).map<Item>((p) => ({
       id: `p-${p.id}`,
       kind: "pack",
-      title: packLabel(p),
-      subtitle: `${p.sourceTitle} · ${p.quality} · ${p.sizeGb} GB`,
+      title: rowTitle(p),
+      subtitle: `${p.sourceTitle} · ${p.quality} · ${formatGb(p.sizeGb)}`,
       href: `/pack/${p.id}`,
       image: p.image,
       meta: `${formatCount(p.downloads)} dl`,

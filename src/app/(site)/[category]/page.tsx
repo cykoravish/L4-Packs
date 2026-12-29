@@ -8,7 +8,7 @@ import { CfHeading, CharacterCard } from "@/components/site/cf";
 import { CategoryNav } from "@/components/site/category-nav";
 import { TitleLibrary } from "@/components/site/title-library";
 import { getCatalog } from "@/db/queries/site";
-import { catalogIndex, portraitFirst } from "@/lib/catalog";
+import { catalogIndex, rankWeekly } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
 import { cn, formatCount } from "@/lib/utils";
 
@@ -42,18 +42,20 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
   if (!category) notFound();
 
   const titles = catalogIndex(catalog).sourcesByCategory(category.id).sort((a, b) => b.downloads - a.downloads);
-  const top = [...titles].sort((a, b) => b.week - a.week || b.downloads - a.downloads).slice(0, 5);
-  const topValue = (s: (typeof titles)[number]) => (top[0]?.week ? s.week : s.downloads);
+  const ranked = rankWeekly(titles, (s) => s.title);
+  const top = ranked.items.slice(0, 5);
+  const topValue = (s: (typeof titles)[number]) => (ranked.weekly ? s.week : s.downloads);
   const lead = titles[0];
   const characterCount = titles.reduce((n, s) => n + s.characters.length, 0);
   const downloads = titles.reduce((n, s) => n + s.downloads, 0);
-  // Is category ke characters: asli portrait wale pehle (poster wale baad mein)
+  // Is category ke characters, asli ranking ke kram mein (pehle photo wale upar the, #1 galat ho jaata tha)
   const own = new Set(titles.map((s) => s.slug));
-  const topCharacters = portraitFirst(catalog.characters.filter((c) => own.has(c.sourceSlug))).slice(0, 6);
+  const rankedCharacters = rankWeekly(catalog.characters.filter((c) => own.has(c.sourceSlug)), (c) => c.name);
+  const topCharacters = rankedCharacters.items.slice(0, 6);
   const group = category.groupLabel.toLowerCase();
 
   const stats = [
-    { value: titles.length, label: "titles" },
+    { value: titles.length, label: titles.length === 1 ? "title" : "titles" },
     { value: formatCount(titles.reduce((n, s) => n + s.packs, 0)), label: "packs" },
     { value: characterCount, label: group },
     { value: formatCount(downloads), label: "downloads" },
@@ -92,7 +94,8 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
               </div>
               <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/60">{category.description}</p>
               <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11.5px] text-white/50">
-                {stats.map((s) => (
+                {/* Khaali category mein "0 titles, 0 packs" nahi */}
+                {titles.length > 0 && stats.map((s) => (
                   <div key={s.label} className="flex gap-1.5">
                     <dt className="order-2">{s.label}</dt>
                     <dd className="text-white">{s.value}</dd>
@@ -103,9 +106,9 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
 
             {/* Is hafte ke top 5 titles: chhota leaderboard (phone pe nahi; wahan list khud downloads se sorted hai) */}
             {top.length > 0 && (
-              <aside aria-label={`Top ${category.plural} this week`} className="cfh-in rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-1.5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur-xl [animation-delay:100ms] max-sm:hidden">
+              <aside aria-label={`Top ${category.plural} ${ranked.weekly ? "this week" : "of all time"}`} className="cfh-in rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/80 p-1.5 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)] backdrop-blur-xl [animation-delay:100ms] max-sm:hidden">
                 <p className="flex items-center justify-between px-2.5 pt-2 pb-2.5 font-mono text-[10.5px] tracking-[0.14em] text-white/45 uppercase">
-                  Top 5 this week <TrendingUp className="size-3.5 text-accent-300" />
+                  {ranked.weekly ? "Top this week" : "Top of all time"} <TrendingUp className="size-3.5 text-accent-300" />
                 </p>
                 <ol>
                   {top.map((s, i) => (
@@ -140,11 +143,11 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
       <div className="mt-16 space-y-16">
         {topCharacters.length > 0 && (
           <section className="shell">
-            <CfHeading title={`Top ${group}`} text={`The most downloaded ${group} this week.`} />
+            <CfHeading title={`Top ${group}`} text={`The most downloaded ${group} ${rankedCharacters.weekly ? "in the last 7 days" : "of all time"}.`} />
             <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
               {topCharacters.map((c, i) => (
                 <li key={c.key}>
-                  <CharacterCard c={c} rank={i + 1} />
+                  <CharacterCard c={c} rank={i + 1} weekly={rankedCharacters.weekly} />
                 </li>
               ))}
             </ol>
@@ -152,7 +155,7 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
         )}
 
         <section className="shell">
-          <CfHeading id="titles" title={`All ${category.plural.toLowerCase()}`} text={category.people ? `Everyone on L4, with their ${group} as scenepacks and clip packs.` : `Every title with its ${group}, as scenepacks and clip packs.`} />
+          <CfHeading id="titles" title={`All ${category.plural.toLowerCase()}`} text={!titles.length ? "Nothing here yet, the first packs are on the way." : category.people ? `Everyone on L4, with their ${group} as scenepacks and clip packs.` : `Every title with its ${group}, as scenepacks and clip packs.`} />
           <div className="mt-6">
             <TitleLibrary
               sources={titles}

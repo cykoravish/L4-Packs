@@ -5,7 +5,7 @@ import { CategoryNav } from "@/components/site/category-nav";
 import { CharacterSearch } from "@/components/site/character-search";
 import { CfHeading, CharacterCard } from "@/components/site/cf";
 import { getCatalog } from "@/db/queries/site";
-import { portraitFirst } from "@/lib/catalog";
+import { rankWeekly } from "@/lib/catalog";
 import { popularNames } from "@/lib/search";
 
 // Root not-found (site) layout ke bahar render hota hai, isliye SiteShell khud lagata hai.
@@ -13,7 +13,8 @@ import { popularNames } from "@/lib/search";
 // hero wali search, phir trending characters + categories taaki visitor site pe hi rahe.
 export default async function NotFound() {
   const { characters } = await getCatalog();
-  const trending = portraitFirst(characters).slice(0, 6);
+  const ranked = rankWeekly(characters, (c) => c.name);
+  const trending = ranked.items.slice(0, 6);
 
   return (
     <SiteShell>
@@ -68,11 +69,11 @@ export default async function NotFound() {
         <div className="mt-20 space-y-14">
           {trending.length > 0 && (
           <section className="shell">
-            <CfHeading title="Trending right now" text="Maybe you were looking for one of these." href="/trending" linkLabel="This week's chart" />
+            <CfHeading title={ranked.weekly ? "Trending right now" : "Top characters"} text="Maybe you were looking for one of these." href="/trending" linkLabel="This week's chart" />
             <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
               {trending.map((c, i) => (
                 <li key={c.key}>
-                  <CharacterCard c={c} rank={i + 1} />
+                  <CharacterCard c={c} rank={i + 1} weekly={ranked.weekly} />
                 </li>
               ))}
             </ol>

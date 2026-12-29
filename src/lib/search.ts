@@ -1,10 +1,11 @@
-import { packLabel, sourceLine, type Category, type CharacterEntry, type Pack, type Source } from "./catalog";
-import { formatCount } from "./utils";
+import { sourceLine, type Category, type CharacterEntry, type Pack, type Source } from "./catalog";
+import { matchRank, parseQuery } from "./text-match";
+import { formatCount, formatGb } from "./utils";
 
 /**
  * Search (Ctrl+K palette, /search page, hero search, request box). Browser mein chalta hai, ek index pe:
  * `/api/search-index` (cached JSON, admin change pe naya) → `useSearchIndex()` (components/site/search-index.ts).
- * Prefix match pehle, phir downloads. Typo tolerance nahi (SQLite FTS5 baad mein, jab data bahut ho).
+ * Prefix match pehle, phir downloads. Galat spelling, accents, short naam: lib/text-match.ts.
  */
 
 export type SearchIndex = {
@@ -27,20 +28,41 @@ export type SearchResult = {
   meta?: string;
 };
 
-const normalise = (text: string) => text.trim().toLowerCase();
+const packText = (p: Pack) => `${p.character} ${p.sourceTitle} ${p.title}`;
 
-/** Text (ya uska koi word) query se shuru ho toh 0, warna 1: prefix matches pehle */
-const rank = (text: string, q: string) =>
-  text.toLowerCase().startsWith(q) || text.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) ? 0 : 1;
+/**
+ * Teeno groups (titles, characters, packs) ek hi faisla maante hain: kahin bhi seedha match ho toh galat spelling wale nahi,
+ * warna "yuki" pe title mil jaata aur saath mein "Yuji" character bhi. Aakhri jawab yaad (teen baar bulate hain, ek hi query).
+ */
+let last: { index: SearchIndex; query: string; fuzzy: boolean } | null = null;
+function isFuzzy(index: SearchIndex, query: string): boolean {
+  if (last && last.index === index && last.query === query) return last.fuzzy;
+  const q = parseQuery(query);
+  const hit = (t: string) => matchRank(t, q!, false) !== null;
+  const fuzzy = q !== null && !index.titles.some((s) => hit(s.title)) && !index.characters.some((c) => hit(c.name)) && !index.packs.some((p) => hit(packText(p)));
+  last = { index, query, fuzzy };
+  return fuzzy;
+}
+
+/** Sirf galat spelling wale results? Page "Did you mean" jaisa line dikhata hai */
+export const onlySimilar = (index: SearchIndex, query: string) => isFuzzy(index, query);
+
+/** Jo mile, sabse sahi pehle, phir sabse zyada downloads */
+function find<T extends { downloads: number }>(index: SearchIndex, items: T[], query: string, textOf: (item: T) => string): T[] {
+  const q = parseQuery(query);
+  if (!q) return [];
+  const fuzzy = isFuzzy(index, query);
+  return items
+    .map((item) => ({ item, rank: matchRank(textOf(item), q, fuzzy) }))
+    .filter((r): r is { item: T; rank: number } => r.rank !== null)
+    .sort((a, b) => a.rank - b.rank || b.item.downloads - a.item.downloads)
+    .map((r) => r.item);
+}
 
 /** Titles, naam pe. Khaali query = is hafte ke top titles */
 export function searchTitles(index: SearchIndex, query: string, limit = Infinity): Source[] {
-  const q = normalise(query);
-  if (!q) return [...index.titles].sort((a, b) => b.week - a.week || b.downloads - a.downloads).slice(0, limit);
-  return index.titles
-    .filter((s) => s.title.toLowerCase().includes(q))
-    .sort((a, b) => rank(a.title, q) - rank(b.title, q) || b.downloads - a.downloads)
-    .slice(0, limit);
+  if (!query.trim()) return [...index.titles].sort((a, b) => b.week - a.week || b.downloads - a.downloads).slice(0, limit);
+  return find(index, index.titles, query, (s) => s.title).slice(0, limit);
 }
 
 /**
@@ -48,22 +70,12 @@ export function searchTitles(index: SearchIndex, query: string, limit = Infinity
  * Anime + manga dono mein same character (Gojo, Gon) ek hi baar: zyada downloads wala.
  */
 export function searchCharacterEntries(index: SearchIndex, query: string): CharacterEntry[] {
-  const q = normalise(query);
-  if (!q) return [];
-  return index.characters
-    .filter((c) => c.name.toLowerCase().includes(q))
-    .sort((a, b) => rank(a.name, q) - rank(b.name, q) || b.downloads - a.downloads)
-    .filter((c, i, list) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
+  return find(index, index.characters, query, (c) => c.name).filter((c, i, list) => list.findIndex((o) => o.name === c.name && o.sourceTitle === c.sourceTitle) === i);
 }
 
 /** Packs, character ya title ke naam pe */
 export function searchPacks(index: SearchIndex, query: string, limit = Infinity): Pack[] {
-  const q = normalise(query);
-  if (!q) return [];
-  return index.packs
-    .filter((p) => p.character.toLowerCase().includes(q) || p.sourceTitle.toLowerCase().includes(q))
-    .sort((a, b) => rank(a.character, q) - rank(b.character, q) || b.downloads - a.downloads)
-    .slice(0, limit);
+  return find(index, index.packs, query, packText).slice(0, limit);
 }
 
 /** Hero search ka dropdown: thode characters, titles, packs ek list mein */
@@ -87,8 +99,8 @@ export function quickSearch(index: SearchIndex, query: string, perGroup = 5): Se
   const packs = searchPacks(index, query, perGroup).map<SearchResult>((p) => ({
     id: `p-${p.id}`,
     group: "Packs",
-    title: packLabel(p),
-    subtitle: `${p.sourceTitle} · ${p.quality} · ${p.sizeGb} GB`,
+    title: p.title,
+    subtitle: `${p.sourceTitle} · ${p.quality} · ${formatGb(p.sizeGb)}`,
     image: p.image,
     href: `/pack/${p.id}`,
     meta: `${formatCount(p.downloads)} dl`,

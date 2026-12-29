@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/site/info";
-import { Email, operatorLine, PolicyLink } from "@/components/site/policy-bits";
+import { Email, brandLine, PolicyLink } from "@/components/site/policy-bits";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -17,7 +17,7 @@ export default function DeliveryPage() {
       intro={
         <p>
           Everything on L4Packs is digital. We don&apos;t ship anything, so there is no postal delivery and no shipping fee.{" "}
-          {operatorLine}
+          {brandLine}
         </p>
       }
       sections={[

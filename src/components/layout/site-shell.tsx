@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { UrlWatcher } from "@/components/site/use-url-state";
 import { MorphLayer, PageTransition } from "./page-transition";
 import { NavProgress } from "./nav-progress";
 import { AudioDock } from "@/components/audio/audio-dock";
@@ -27,6 +29,9 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
     <SiteDataProvider value={nav}>
       <CfBackground />
       <NavProgress />
+      <Suspense>
+        <UrlWatcher />
+      </Suspense>
       <SiteHeader />
       {announcementLive(nav.site.announcement, nav.today) && <Announcement a={nav.site.announcement} />}
       <main className="site-main">

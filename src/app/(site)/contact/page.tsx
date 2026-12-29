@@ -5,7 +5,7 @@ import { DiscordIcon } from "@/components/ui/brand-icons";
 import { PageHeader } from "@/components/site/page-header";
 import { ContactForm } from "@/components/site/contact-form";
 import { InfoSection } from "@/components/site/info";
-import { operatorLine } from "@/components/site/policy-bits";
+import { brandLine } from "@/components/site/policy-bits";
 import { CopyEmail } from "@/components/site/copy-email";
 import { getSiteSettings } from "@/db/queries/site-config";
 import { discordLink } from "@/lib/site-settings";
@@ -60,7 +60,7 @@ export default async function ContactPage() {
             </div>
           </dl>
           <h2 className="mt-9 text-[16px] font-semibold">Who runs L4Packs</h2>
-          <p className="mt-2 max-w-sm text-[13.5px] leading-relaxed text-white/60">{operatorLine}</p>
+          <p className="mt-2 max-w-sm text-[13.5px] leading-relaxed text-white/60">{brandLine}</p>
           <div className="mt-4 space-y-1">
             <InlineLink href="/refunds">Refund and cancellation policy</InlineLink>
             <InlineLink href="/delivery">Digital delivery policy</InlineLink>

@@ -10,8 +10,8 @@ import type { Resource } from "./kit-pages";
  */
 
 export type CategoryId = "anime" | "movie" | "series" | "game" | "manga" | "sports" | "streamer" | "kpop" | "actor" | "celebrity";
-export type SourceStatus = "new" | "working" | "remaking";
-export type PackType = "scenepack" | "clippack";
+export type SourceStatus = "new" | "working" | "remaking" | "completed";
+export type PackType = "scenepack" | "clippack" | "intro";
 export type Quality = "4K" | "2K" | "1080p" | "REMUX";
 export type AudioTrack = "dub" | "sub";
 /** Files kahan hain: hamare R2 pe, ya bahar ka Mega / Google Drive link */
@@ -66,6 +66,8 @@ export type Source = {
 export type Pack = {
   /** D1 ka id, URL mein /pack/<id> */
   id: string;
+  /** "Captain America - ScenePack", ya uploader ka likha naam */
+  title: string;
   character: string;
   /** #c-<slug> anchor source page pe */
   characterSlug: string;
@@ -75,7 +77,7 @@ export type Pack = {
   type: PackType;
   quality: Quality;
   sizeGb: number;
-  /** Sirf clip packs. Scenepack ek poori video hai, uska clip count nahi dikhta (client spec) */
+  /** Sirf clip packs. Scenepack / intro ek poori video hai, uska clip count nahi dikhta (client spec) */
   clips?: number;
   scenepackType?: ScenepackType;
   customType?: string;
@@ -180,7 +182,12 @@ export const characterSlug = (name: string) =>
 /** Bina poster wale title ke liye (admin poster chhod sakta hai) */
 export const FALLBACK_POSTER = "/poster-fallback.svg";
 
-export const packLabel = (p: Pick<Pack, "character" | "type">) => `${p.character} ${p.type === "scenepack" ? "Scenepack" : "Clip pack"}`;
+/** Kind ke naam, client ki spelling (27 Dec). "Intro Packs" kabhi nahi */
+export const typeLabel: Record<PackType, string> = { scenepack: "ScenePack", clippack: "Clip Pack", intro: "Intro" };
+export const typePlural: Record<PackType, string> = { scenepack: "ScenePacks", clippack: "Clip Packs", intro: "Intros" };
+/** Filter chips ka order: ScenePacks, Clip Packs, Intros */
+export const packTypes = Object.entries(typePlural) as [PackType, string][];
+export const isPackType = (v: unknown): v is PackType => typeof v === "string" && Object.hasOwn(typeLabel, v);
 
 /** "Anime · 2023", asli logon pe sirf "Actor" */
 export const sourceLine = (s: Pick<Source, "year">, c: Pick<Category, "label" | "people">) => (c.people || !s.year ? c.label : `${c.label} · ${s.year}`);
@@ -214,6 +221,23 @@ export function catalogIndex(c: Catalog) {
         .filter((o) => o.category === s.category && o.slug !== s.slug && o.packs > 0)
         .sort((a, b) => b.downloads - a.downloads)
         .slice(0, limit),
+  };
+}
+
+type Ranked = { week: number; downloads: number };
+/**
+ * Ranking ka ek hi rule (client, 27 Dec): pichle 7 din ke downloads, barabar hon toh kul downloads, phir naam. Jise is hafte
+ * kisi ne download nahi kiya woh hafte ki list mein nahi. Poori list mein kisi ka nahi (nayi site / shaant hafta) = kul downloads
+ * ki list, `weekly` false: page use "all time" likhe, "this week" nahi.
+ */
+export function rankWeekly<T extends Ranked>(list: readonly T[], nameOf: (item: T) => string): { weekly: boolean; items: T[] } {
+  const weekly = list.some((x) => x.week > 0);
+  const value = (x: T) => (weekly ? x.week : x.downloads);
+  return {
+    weekly,
+    items: list
+      .filter((x) => value(x) > 0)
+      .sort((a, b) => value(b) - value(a) || b.downloads - a.downloads || nameOf(a).localeCompare(nameOf(b))),
   };
 }
 

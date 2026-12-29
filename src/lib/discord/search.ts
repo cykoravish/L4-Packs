@@ -4,6 +4,7 @@
 // Sirf wahi dikhta hai jo site pe hai: published title, approve ho chuka, kam se kam ek published pack.
 
 import { packKindLabel } from "../pack-meta";
+import { matchRank, parseQuery } from "../text-match";
 import { formatCount, formatSize } from "../utils";
 import { buttons, imageUrl, linkButton, packUrl, SITE, sourceUrl } from "./links";
 
@@ -83,6 +84,41 @@ async function findByWords(db: Db, q: string) {
   ]);
   return { chars: chars.results as CharHit[], titles: titles.results as TitleHit[] };
 }
+
+/**
+ * Phir bhi kuch na mile: site wala hi matcher ("captn america", "jjk", "gta 6"). Sirf tab chalta hai jab SQL khaali laaya,
+ * kyunki yeh saare naam padhta hai. Pehle sahi naam / short naam, woh bhi na ho tabhi galat spelling.
+ */
+async function findClosest(db: Db, text: string) {
+  const [chars, titles] = await db.batch([
+    db.prepare(
+      `SELECT ch.id, ch.name, s.title, s.slug FROM characters ch JOIN sources s ON s.id = ch.source_id
+       WHERE ${LISTED} AND EXISTS (SELECT 1 FROM packs p WHERE p.character_id = ch.id AND ${LIVE_PACK}) ORDER BY ch.name LIMIT 3000`,
+    ),
+    db.prepare(`SELECT s.id, s.slug, s.title, s.year, c.label AS category FROM sources s JOIN categories c ON c.id = s.category_id WHERE ${LISTED} ORDER BY s.title LIMIT 2000`),
+  ]);
+  const pick = (fuzzy: boolean) => ({
+    chars: closest(chars.results as CharHit[], text, (c) => c.name, fuzzy, (c) => `${c.name} ${c.title}`),
+    titles: closest(titles.results as TitleHit[], text, (t) => t.title, fuzzy),
+  });
+  const strict = pick(false);
+  return strict.chars.length || strict.titles.length ? strict : pick(true);
+}
+
+/** Matcher se chhaant ke, sabse achha match pehle. `wide`: "jjk gojo" jaise (character + title) */
+function closest<T>(rows: T[], text: string, name: (row: T) => string, fuzzy: boolean, wide?: (row: T) => string): T[] {
+  const q = parseQuery(text);
+  if (!q) return [];
+  // Sirf title ka naam likha ho toh title hi mile, uske saare characters nahi
+  const useWide = wide && q.words.length > 1;
+  return rows
+    .map((row) => ({ row, rank: matchRank(name(row), q, fuzzy) ?? (useWide && !matchesTitle(row, q, fuzzy) ? matchRank(wide(row), q, fuzzy) : null) }))
+    .filter((x) => x.rank !== null)
+    .sort((a, b) => a.rank! - b.rank!)
+    .slice(0, 25)
+    .map((x) => x.row);
+}
+const matchesTitle = (row: unknown, q: NonNullable<ReturnType<typeof parseQuery>>, fuzzy: boolean) => matchRank((row as CharHit).title, q, fuzzy) !== null;
 
 type PackLine = { id: number; type: string; spType: string | null; custom: string | null; quality: string; fps: number | null; season: string | null; size: number | null; clips: number; character: string | null };
 
@@ -248,6 +284,7 @@ export async function packSearch(db: Db, raw: unknown, page = 0): Promise<Messag
   if (!q) return nothingFound(text || "that", "packs");
   let [chars, titles] = await Promise.all([findCharacters(db, q, 25), findTitles(db, q, 25)]);
   if (!chars.length && !titles.length) ({ chars, titles } = await findByWords(db, q));
+  if (!chars.length && !titles.length) ({ chars, titles } = await findClosest(db, text));
   if (page === 0) {
     const exactTitle = titles.find((t) => t.title.toLowerCase() === q);
     const exactChar = chars.filter((c) => c.name.toLowerCase() === q);
@@ -318,7 +355,7 @@ export async function musicSearch(db: Db, raw: unknown, page = 0): Promise<Messa
   const text = typeof raw === "string" ? raw.trim().slice(0, QUERY_MAX) : "";
   const q = clean(text);
   if (!q) return nothingFound(text || "that", "music");
-  const { results } = await db
+  let { results } = await db
     .prepare(
       `${MUSIC_SQL} WHERE r.kind = 'music' AND ${LIVE_KIT} AND instr(lower(r.title || ' ' || coalesce(r.artist, '')), ?1) > 0
        ORDER BY CASE WHEN instr(lower(r.title), ?1) = 1 THEN 0 ELSE 1 END,
@@ -327,6 +364,13 @@ export async function musicSearch(db: Db, raw: unknown, page = 0): Promise<Messa
     )
     .bind(q)
     .all<MusicRow>();
+  if (!results.length) {
+    // Galat spelling ya shabd ulte: saare tracks mein matcher
+    const all = (await db.prepare(`${MUSIC_SQL} WHERE r.kind = 'music' AND ${LIVE_KIT} ORDER BY r.id DESC LIMIT 3000`).all<MusicRow>()).results;
+    const name = (r: MusicRow) => `${r.title} ${r.artist ?? ""}`;
+    results = closest(all, text, name, false);
+    if (!results.length) results = closest(all, text, name, true);
+  }
   if (!results.length) return nothingFound(text, "music");
   const exact = results.filter((r) => r.title.toLowerCase() === q);
   if (page === 0 && (results.length === 1 || exact.length === 1)) return musicCard(exact[0] ?? results[0]);

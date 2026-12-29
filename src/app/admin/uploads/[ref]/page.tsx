@@ -7,6 +7,7 @@ import { PackForm } from "@/components/admin/pack-form";
 import { UploadMedia } from "@/components/admin/upload-media";
 import { listKitGroups } from "@/db/queries/kit";
 import { getKitEdit, getPackEdit, getUpload } from "@/db/queries/review";
+import { uploadRights } from "@/db/queries/upload-common";
 import { requireAdmin } from "@/lib/guard";
 import { isGroupedKit } from "@/lib/kit-rules";
 import { can, isOwner } from "@/lib/permissions";
@@ -30,12 +31,12 @@ export default async function EditUploadPage({ params, searchParams }: PageProps
   const kit = ref.table === "kit" ? await getKitEdit(actor, ref.id) : null;
   const u = pack ?? kit;
   if (!u) notFound();
-  const [groups, detail] = await Promise.all([kit && isGroupedKit(kit.kind) ? listKitGroups(kit.kind) : [], kit && kit.kind !== "tutorial" ? getUpload(key) : null]);
+  const [rights, groups, topics, detail] = await Promise.all([uploadRights(actor), kit && isGroupedKit(kit.kind) ? listKitGroups(kit.kind) : [], kit?.kind === "tutorial" ? listKitGroups("topic") : [], kit && kit.kind !== "tutorial" ? getUpload(key) : null]);
 
   return (
     <>
       <BackLink href={back}>{backLabel}</BackLink>
-      <AdminHeading title={pack ? `Edit ${pack.character?.name ?? "pack"}` : `Edit ${kit!.title}`} text={owner ? undefined : "Saving sends it to the owner for approval again."} />
+      <AdminHeading title={pack ? `Edit ${pack.character?.name ?? "pack"}` : `Edit ${kit!.title}`} text={owner || rights.direct ? undefined : "Saving sends it to the owner for approval again."} />
       {u.status === "rejected" && u.reason && (
         <p className="mt-5 rounded-2xl bg-rose-400/[0.08] p-4 text-[13.5px] leading-relaxed text-rose-100 wrap-anywhere">
           <b className="font-medium">Why it was rejected:</b> {u.reason}
@@ -43,10 +44,10 @@ export default async function EditUploadPage({ params, searchParams }: PageProps
       )}
       <div className="mt-5">
         {pack ? (
-          <PackForm key={pack.version} owner={owner} edit={pack} back={back} />
+          <PackForm key={pack.version} owner={owner} {...rights} edit={pack} back={back} />
         ) : (
-          <KitEditForm key={kit!.version} item={kit!} owner={owner} groups={groups} canManage={manage} back={back}>
-            {detail && <UploadMedia type={detail.type} title={detail.title} image={detail.image} file={detail.file} clipsUrl={null} clips={[]} video={null} link={null} />}
+          <KitEditForm key={kit!.version} item={kit!} owner={owner} direct={rights.direct} groups={groups} topics={topics} canManage={manage} back={back}>
+            {detail && <UploadMedia type={detail.type} title={detail.title} image={detail.image} file={detail.file} format={detail.format} clipsUrl={null} clips={[]} video={null} link={null} />}
           </KitEditForm>
         )}
       </div>

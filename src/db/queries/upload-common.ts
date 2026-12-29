@@ -68,6 +68,20 @@ export async function searchUploadSources(actor: Actor, rawUse: unknown, rawQ: u
   return { items, blocked };
 }
 
+/**
+ * Bina approval ke live? Owner hamesha. Baaki: "Publish without approval" mila ho aur owner ne Settings mein sabke liye approval
+ * on na kiya ho. D1 se seedha, cache se nahi.
+ */
+export async function publishesDirect(db: D1Database, actor: Actor): Promise<boolean> {
+  if (isOwner(actor)) return true;
+  if (!can(actor, "publish.direct")) return false;
+  const row = await db.prepare("SELECT json_extract(value, '$.approveAll') AS on_ FROM settings WHERE key = 'site'").first<{ on_: number | null }>();
+  return row?.on_ !== 1;
+}
+
+/** Upload form ke liye: seedha live jaata hai? ek saath kai daal sakta hai? */
+export const uploadRights = async (actor: Actor) => ({ direct: await publishesDirect(await getDb(), actor), bulk: can(actor, "upload.bulk") });
+
 /** Title jismein yeh banda upload kar sakta hai, warna error */
 export async function uploadSource(db: D1Database, actor: Actor, use: UploadFor, id: unknown) {
   const s = await db

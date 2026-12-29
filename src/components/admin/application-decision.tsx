@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { approve, reject } from "@/app/admin/applications/actions";
 import { REASON_MAX } from "@/lib/application-rules";
-import { packPermissions, permissionLabels, resourcePermissions, staffPermissions, type Permission, type Role } from "@/lib/permissions";
+import { packPermissions, permissionLabels, resourcePermissions, staffPermissions, trustPermissions, uploadPermissions, type Permission, type Role } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { PermissionGroup } from "./access-editor";
 import { Panel } from "./admin-bits";
@@ -48,6 +48,9 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh, mod
   const packs = hidden(packPermissions);
   const kit = hidden(resourcePermissions);
   const staff = hidden(staffPermissions);
+  const trust = hidden(trustPermissions);
+  // "Bina approval" akela kisi kaam ka nahi: kam se kam ek upload permission (server bhi yahi dekhta hai)
+  const enough = moderator ? draft.length > 0 : onAll.some((p) => p in uploadPermissions) && draft.length > 0;
   const reasons = moderator ? modReasons : quickReasons;
 
   return (
@@ -56,7 +59,7 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh, mod
       text={
         moderator
           ? "They become Staff with what you turn on here. \"Discord moderation\" gives the Moderator role and the staff commands in Discord."
-          : "What you turn on here is what they can upload. Every upload still waits for your approval."
+          : "What you turn on here is what they can upload. Uploads wait for your approval unless you turn on \"Publish without approval\"."
       }
     >
       {has.length > 0 && (
@@ -69,8 +72,9 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh, mod
           Object.keys(staff).length > 0 && <PermissionGroup title="Staff" labels={staff} on={onAll} set={set} />
         ) : (
           <>
-            {Object.keys(packs).length > 0 && <PermissionGroup title="Scenepacks & clip packs" labels={packs} on={onAll} set={set} all />}
+            {Object.keys(packs).length > 0 && <PermissionGroup title="ScenePacks, Clip Packs and Intros" labels={packs} on={onAll} set={set} all />}
             {Object.keys(kit).length > 0 && <PermissionGroup title="Creator kit" labels={kit} on={onAll} set={set} />}
+            {Object.keys(trust).length > 0 && <PermissionGroup title="Uploading" labels={trust} on={onAll} set={set} />}
           </>
         )}
       </div>
@@ -78,7 +82,7 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh, mod
       <div className="mt-5 flex min-h-10 flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
         <button
           type="button"
-          disabled={!draft.length || !fresh}
+          disabled={!enough || !fresh}
           onClick={() => setOpen("approve")}
           className="h-10 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300 disabled:cursor-not-allowed disabled:bg-white/[0.07] disabled:text-white/40"
         >
@@ -87,7 +91,7 @@ export function ApplicationDecision({ id, name, role, has, suggested, fresh, mod
         <button type="button" onClick={() => setOpen("reject")} className="h-10 rounded-xl border border-white/12 px-4 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white">
           Reject
         </button>
-        {!draft.length && <span className="text-[12.5px] text-white/45">Turn on at least one permission to approve.</span>}
+        {!enough && <span className="text-[12.5px] text-white/45">Turn on at least one {moderator ? "" : "upload "}permission to approve.</span>}
         <DoneNote text={done} />
       </div>
 

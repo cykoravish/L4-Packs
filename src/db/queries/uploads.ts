@@ -1,7 +1,7 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
-import { isOwner } from "@/lib/permissions";
+import { can, isOwner } from "@/lib/permissions";
 import { removeUpload, signTicket, UNUSED } from "@/lib/upload-core";
 import {
   allKinds,
@@ -90,6 +90,8 @@ const fingerprint = (f: StartFile) => `${f.name}|${f.size}|${f.lastModified}`;
 export async function startUploads(actor: Actor, rawKind: unknown, rawFiles: unknown): Promise<StartResult[]> {
   const kind = mustUpload(actor, rawKind);
   if (!Array.isArray(rawFiles) || !rawFiles.length || rawFiles.length > MAX_START) throw invalid("Invalid files.");
+  // Separate clips ek hi pack ki files hain; baaki sab mein ek file = ek upload
+  if (rawFiles.length > 1 && kind !== "clip" && !can(actor, "upload.bulk")) throw new ActionError("forbidden", "You don't have permission to upload in bulk. Add one file at a time.");
   const files = rawFiles.map(cleanFile);
   const env = await getEnv();
 

@@ -12,7 +12,7 @@ import { useSiteData, useSocial } from "./site-data";
 import { BrowsePanel, KitPanel, NavDropdown } from "./nav-menus";
 
 const browsePaths = ["/trending", "/new", "/packs", "/creators", "/source/", "/pack/"];
-const kitPaths = ["/resources", "/music", "/sfx", "/voice-lines", "/pictures", "/tutorials"];
+const kitPaths = ["/resources", "/music", "/sfx", "/voice-lines", "/pictures", "/overlays", "/tutorials"];
 
 /**
  * Site header (12 Dec redesign, client: "too basic"). Fixed h-14, isliye har page upar `pt-14`.

@@ -32,6 +32,9 @@ export function formatSize(bytes: number) {
   return bytes >= 1e6 ? `${trim(bytes / 1e6, 1)} MB` : `${Math.ceil(bytes / 1e3)} KB`;
 }
 
+/** Pack ka size (GB mein rakha hai) → "3.42 GB" / "73.6 MB"; 0 = pata nahi */
+export const formatGb = (gb: number) => (gb > 0 ? formatSize(gb * 1e9) : "—");
+
 /** Milliseconds → "3h ago" */
 export function formatAgo(ms: number) {
   const hours = Math.floor(ms / 3_600_000);

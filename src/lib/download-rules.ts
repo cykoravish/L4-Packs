@@ -18,6 +18,7 @@ export const kitTypes: [FileKit, string][] = [
   ["sfx", "SFX"],
   ["voice-line", "Voice lines"],
   ["picture", "Pictures"],
+  ["overlay", "Overlays"],
 ];
 const freeKit: KitRule = { counted: false, gateway: false };
 
@@ -37,7 +38,7 @@ export const defaultDownloadSettings: DownloadSettings = {
   countdownSeconds: 8,
   freeLimit: 5,
   freePeriod: "day",
-  kit: { music: freeKit, sfx: freeKit, "voice-line": freeKit, picture: freeKit },
+  kit: { music: freeKit, sfx: freeKit, "voice-line": freeKit, picture: freeKit, overlay: freeKit },
 };
 
 export const COUNTDOWN_MIN = 3;

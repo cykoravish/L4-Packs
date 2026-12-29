@@ -2,11 +2,14 @@ import "server-only";
 import type { Actor } from "@/lib/guard";
 import { isClipThumb } from "@/lib/media";
 import {
+  belowMinimum,
   fpsOptions,
   isOneOf,
   kindName,
   linkHost,
   MAX_CLIPS,
+  MIN_CLIPS,
+  PACK_TITLE_MAX,
   processings,
   qualities,
   scenepackTypes,
@@ -16,14 +19,14 @@ import {
   type DuplicateQuery,
   type PackInput,
 } from "@/lib/pack-rules";
-import { isOwner } from "@/lib/permissions";
+import { can, isOwner } from "@/lib/permissions";
 import { UNUSED } from "@/lib/upload-core";
 import { formatAgo } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
-import { addCharacter, changed, changeStamp, chosenCharacter, mustEdit, purge, readyFiles, seconds, uploadSource, whole } from "./upload-common";
+import { addCharacter, changed, changeStamp, chosenCharacter, forbidden, mustEdit, publishesDirect, purge, readyFiles, seconds, uploadSource, whole } from "./upload-common";
 
 // Pack upload form: duplicate check aur save. Title / character / files wala hissa: upload-common.ts
 
@@ -74,7 +77,7 @@ export async function findDuplicates(actor: Actor, raw: DuplicateQuery): Promise
 /* ---------------- Save ---------------- */
 
 /** Edit ke waqt pack ki abhi wali files: form "wahi file rehne do" bole toh size / length yahin se */
-type Current = { id: number; host: string; format: string | null; fileKey: string | null; size: number; seconds: number | null; clips: number };
+type Current = { id: number; host: string; type: string; format: string | null; fileKey: string | null; size: number; seconds: number | null; clips: number; link: string | null };
 
 /**
  * Form ki har value jaanch ke saaf. Naya pack aur edit dono isi se, taaki rules ek hi jagah rahein.
@@ -86,14 +89,15 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
 
   // ---- Kaunsa pack
   const scenepack = raw.type === "scenepack";
-  if (!scenepack && raw.type !== "clippack") throw invalid("Choose scenepack or clip pack.");
+  const clippack = raw.type === "clippack";
+  if (!scenepack && !clippack && raw.type !== "intro") throw invalid("Choose what you are uploading.");
   const scenepackType = scenepack ? raw.scenepackType : null;
   if (scenepack && !isOneOf(scenepackTypes, scenepackType)) throw invalid("Choose the scenepack type.");
   const customType = scenepackType === "custom" ? text(raw.customType, "The type name", 32) : null;
   const processing = scenepack ? null : raw.processing;
   if (!scenepack && !isOneOf(processings, processing)) throw invalid("Choose the processing.");
-  const format = scenepack ? null : raw.format;
-  if (!scenepack && format !== "combined" && format !== "separate") throw invalid("Choose how the clips are delivered.");
+  const format = clippack ? raw.format : null;
+  if (clippack && format !== "combined" && format !== "separate") throw invalid("Choose how the clips are delivered.");
   const separate = format === "separate";
 
   // ---- Details
@@ -104,8 +108,9 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   const season = text(raw.season, "The season", 24, false);
   const description = text(raw.description, "The description", 400, false);
   const credit = owner ? text(raw.credit, "The credit", 40) : actor.name.slice(0, 40);
-  const thumb = imageUrl(raw.thumb);
-  if (!thumb) throw invalid("Add a thumbnail.");
+  const title = text(raw.title, "The pack title", PACK_TITLE_MAX, false) || null;
+  // Thumbnail zaroori nahi (client, 27 Dec): na ho toh title ka backdrop dikhta hai
+  const thumb = raw.thumb ? imageUrl(raw.thumb) : null;
 
   const character = await chosenCharacter(db, s.id, raw.characterId, raw.newCharacter, raw.newCharacterImage);
 
@@ -115,7 +120,7 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   let size: number;
   let length: number | null;
   // Link ke separate clips hum nahi gin sakte, isliye ginti wahan bhi likhni padti hai
-  let clips = scenepack || (separate && raw.method !== "link") ? 0 : whole(raw.clipCount, "clip count", 1, 9999);
+  let clips = !clippack || (separate && raw.method !== "link") ? 0 : whole(raw.clipCount, "clip count", 1, 9999);
   let fileKey: string | null = null;
   let clipRows: { uploadId: string; seconds: number | null; thumb: string | null }[] = [];
   if (raw.method === "link") {
@@ -140,8 +145,12 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
       return { uploadId: String(c?.uploadId), thumb: c.thumb || null, seconds: c.seconds === null ? null : seconds(c.seconds, "clip lengths") };
     });
     if (new Set(clipRows.map((c) => c.uploadId)).size !== clipRows.length) throw invalid("The same clip is in the list twice.");
-    size = (await readyFiles(db, actor, "clip", clipRows.map((c) => c.uploadId))).reduce((n, f) => n + f.size, 0);
+    const files = await readyFiles(db, actor, "clip", clipRows.map((c) => c.uploadId));
+    size = files.reduce((n, f) => n + f.size, 0);
     clips = clipRows.length;
+    // Wahi clip alag naam se 10 baar: ginti ek hi
+    const different = new Set(files.map((f) => `${f.crc32}:${f.size}`)).size;
+    if (!current && different < clips && different < MIN_CLIPS) throw invalid(`A clip pack needs at least ${MIN_CLIPS} different clips. Some of these files are the same.`);
     // Ek bhi clip ki length na pata ho toh kul length galat hoti, isliye khaali
     length = clipRows.every((c) => c.seconds !== null) ? clipRows.reduce((n, c) => n + c.seconds!, 0) : null;
   } else {
@@ -150,6 +159,13 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
     size = file.size;
     length = seconds(raw.seconds, "length");
   }
+
+  // ---- Client ke minimums. Purane packs waise hi rehte hain: edit mein sirf tab jab files / numbers badle hon
+  const same = current !== null && current.type === raw.type && (raw.edit?.keepFiles || (link !== null && link === current.link && length === current.seconds && clips === current.clips));
+  const short = same ? null : belowMinimum({ type: raw.type, seconds: length, clips });
+  if (short) throw invalid(short);
+  // Length / ginti hum khud nahi dekh sakte: seedha publish wale creator ka bhi owner dekhega (client §31)
+  const unverified = link !== null || (!separate && raw.typedLength === true);
 
   // ---- Duplicate
   const match: Match = {
@@ -167,7 +183,7 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   if (isDuplicate && !exception) throw already();
 
   return {
-    ...{ owner, s, character, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
+    ...{ owner, title, unverified, s, character, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
     label: `${character.name}, ${s.title}`,
     kind: kindName({ type: raw.type, scenepackType, customType, processing }),
   };
@@ -185,27 +201,31 @@ const insertClips = (db: D1Database, packId: number, rows: { uploadId: string }[
     )
     .bind(packId, JSON.stringify(rows), stamp);
 
-/** Naya pack. Owner ka seedha publish hota hai, baaki sabka "pending" (final approval sirf owner, client 14 Dec) */
+/**
+ * Naya pack. Owner aur "Publish without approval" wale creators ka seedha publish, baaki "pending". Bharosemand creator ka bhi
+ * owner ke paas jaata hai jab: title naya ho (owner ne approve nahi kiya), duplicate ho, ya length / ginti hum check na kar sakein.
+ */
 export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: number; status: "published" | "pending" }> {
+  if (raw?.bulk && !can(actor, "upload.bulk")) throw forbidden("You don't have permission to upload in bulk. Add one pack at a time.");
   const db = await getDb();
   const p = await cleanPack(db, actor, raw, null);
   const { owner, s, character, clipRows, isDuplicate } = p;
-  const status = owner ? "published" : "pending";
+  const status = owner || (!isDuplicate && !p.unverified && s.published === 1 && (await publishesDirect(db, actor))) ? "published" : "pending";
   const insert = async () => {
     const last = await db.prepare("SELECT coalesce(max(id), 0) AS id FROM packs").first<{ id: number }>();
     const id = (last?.id ?? 0) + 1;
     const results = await db.batch([
-      addCharacter(db, s.id, character, owner),
+      addCharacter(db, s.id, character, status === "published"),
       // Duplicate + file ki aakhri jaanch usi INSERT ke andar: do log ek saath save karein tab bhi ek hi jaaye
       db
         .prepare(
           `INSERT INTO packs (id, source_id, character_id, new_character, new_character_image, type, scenepack_type, scenepack_custom, processing, format, quality, fps,
                               season_label, season_key, audio, duration_seconds, clips, size_bytes, credit, description, host, file_key, external_url,
-                              thumb_url, status, duplicate_ok, duplicate_note, uploaded_by, published_at)
+                              thumb_url, status, duplicate_ok, duplicate_note, uploaded_by, published_at, title)
            SELECT ?8, ?1, coalesce(?2, CASE WHEN ?9 = 'published' THEN (SELECT id FROM characters WHERE source_id = ?1 AND slug = ?10) END),
                   CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?3 END, CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?30 END,
                   ?11, ?4, nullif(?5, ''), ?12, ?13, ?14, ?15, nullif(?16, ''), ?6, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?7,
-                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END
+                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END, ?31
            WHERE (?29 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))`,
         )
@@ -213,7 +233,7 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
           ...matchParams(p.match),
           id, status, character.slug, raw.type, p.processing, p.format, raw.quality, raw.fps, p.season, p.audio,
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb,
-          owner && isDuplicate ? 1 : 0, !owner && isDuplicate ? p.note : null, actor.id, isDuplicate ? 1 : 0, character.image,
+          owner && isDuplicate ? 1 : 0, !owner && isDuplicate ? p.note : null, actor.id, isDuplicate ? 1 : 0, character.image, p.title,
         ),
       auditAfterChange(db, actor, {
         action: "pack.create",
@@ -253,14 +273,16 @@ export async function updatePack(actor: Actor, raw: PackInput): Promise<{ id: nu
   const id = Number(raw?.edit?.id) || 0;
   const cur = await db
     .prepare(
-      `SELECT id, host, format, file_key AS fileKey, size_bytes AS size, duration_seconds AS seconds, clips, status, uploaded_by AS byId, updated_at AS version
+      `SELECT id, host, type, format, external_url AS link, file_key AS fileKey, size_bytes AS size, duration_seconds AS seconds, clips, status, uploaded_by AS byId, updated_at AS version
        FROM packs WHERE id = ?1 AND deleted_at IS NULL`,
     )
     .bind(id)
     .first<Current & { status: PackStatus; byId: string | null; version: string }>();
   mustEdit(actor, cur, raw.edit?.version);
   const p = await cleanPack(db, actor, raw, cur);
-  const status = p.owner ? cur.status : "pending";
+  // Waiting / rejected tha aur creator seedha publish kar sakta hai: theek karke save = live
+  const direct = !p.owner && !p.isDuplicate && !p.unverified && p.s.published === 1 && (await publishesDirect(db, actor));
+  const status = p.owner ? cur.status : direct ? "published" : "pending";
   const live = status === "published" || status === "hidden";
   const stamp = changeStamp();
   const newFiles = p.clipRows.length > 0;
@@ -279,8 +301,8 @@ export async function updatePack(actor: Actor, raw: PackInput): Promise<{ id: nu
              new_character = CASE WHEN ?2 IS NULL AND ?9 = 0 THEN ?3 END, new_character_image = CASE WHEN ?2 IS NULL AND ?9 = 0 THEN ?34 END,
              type = ?11, scenepack_type = ?4, scenepack_custom = nullif(?5, ''), processing = ?12, format = ?13, quality = ?14, fps = ?15,
              season_label = nullif(?16, ''), season_key = ?6, audio = ?17, duration_seconds = ?18, clips = ?19, size_bytes = ?20, credit = ?21,
-             description = ?22, host = ?23, file_key = ?24, external_url = ?7, thumb_url = ?25, status = ?26, duplicate_ok = ?27, duplicate_note = ?28,
-             updated_at = ?29
+             description = ?22, host = ?23, file_key = ?24, external_url = ?7, thumb_url = ?25, status = ?26, published_at = CASE WHEN ?26 = 'published' THEN coalesce(published_at, CURRENT_TIMESTAMP) ELSE published_at END, duplicate_ok = ?27, duplicate_note = ?28,
+             updated_at = ?29, title = ?35
            WHERE id = ?8 AND updated_at = ?30 AND status = ?31 AND deleted_at IS NULL
              AND (?32 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))
@@ -290,7 +312,7 @@ export async function updatePack(actor: Actor, raw: PackInput): Promise<{ id: nu
           ...matchParams(p.match),
           id, live ? 1 : 0, p.character.slug, raw.type, p.processing, p.format, raw.quality, raw.fps, p.season, p.audio,
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb, status,
-          p.owner && p.isDuplicate ? 1 : 0, !p.owner && p.isDuplicate ? p.note : null, stamp, cur.version, cur.status, p.isDuplicate ? 1 : 0, JSON.stringify(p.clipRows), p.character.image,
+          p.owner && p.isDuplicate ? 1 : 0, !p.owner && p.isDuplicate ? p.note : null, stamp, cur.version, cur.status, p.isDuplicate ? 1 : 0, JSON.stringify(p.clipRows), p.character.image, p.title,
         ),
       auditAfterChange(db, actor, { action: "upload.edit", targetType: "pack", targetId: String(id), targetLabel: p.label, details: { again: cur.status === "rejected" && !p.owner, files: replaced } }),
       // Neeche ke sab kaam tabhi jab upar wala badlav hua ho (updated_at = hamara stamp)

@@ -1,11 +1,12 @@
 import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can, canAddTitle } from "@/lib/permissions";
-import { isRef } from "@/lib/source-info";
+import { isRef, MAX_GENRES, type TitleFacts, type TitlePerson } from "@/lib/source-info";
 import { slugify } from "@/lib/utils";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
+import { cleanPeople, titlePeople, writePeople } from "./people";
 
 // Sources, characters, categories (admin). Likhne wali har query pehle mustManage() / mustEdit() karti hai: kisi
 // action mein guard lagana reh jaaye tab bhi kuch na bigde.
@@ -25,8 +26,8 @@ const isForeignKey = (e: unknown) => String((e as Error)?.message).includes("FOR
 
 /* ---------------- Padhna ---------------- */
 
-export type SourceTag = "new" | "working" | "remaking";
-const tags: readonly string[] = ["new", "working", "remaking"] satisfies SourceTag[];
+export type SourceTag = "new" | "working" | "remaking" | "completed";
+const tags: readonly string[] = ["new", "working", "remaking", "completed"] satisfies SourceTag[];
 
 export const SOURCES_PER_PAGE = 25;
 
@@ -50,7 +51,7 @@ export async function listSources({ view, q, page, userId = null }: { view: stri
   const db = await getDb();
   const { results } = await db
     .prepare(
-      `SELECT s.slug, s.title, s.year, s.poster_url AS poster, s.status AS tag, s.published, s.pending, u.name AS by, c.plural AS category,
+      `SELECT s.slug, s.title, s.year, s.poster_url AS poster, s.stage AS tag, s.published, s.pending, u.name AS by, c.plural AS category,
               (SELECT count(*) FROM characters ch WHERE ch.source_id = s.id) AS characters,
               (SELECT count(*) FROM packs p WHERE p.source_id = s.id) AS packs,
               count(*) OVER () AS total
@@ -111,6 +112,8 @@ export type SourceInput = {
   tag: SourceTag | null;
   published: boolean;
   ref: string | null;
+  genres: string[];
+  people: TitlePerson[];
 };
 export type SourceCharacter = { id: number; name: string; image: string | null; packs: number };
 export type SourceDetail = SourceInput & { slug: string; pending: boolean; createdBy: string | null; by: string | null; packs: number; resources: number; characters: SourceCharacter[] };
@@ -119,14 +122,14 @@ export async function getSourceDetail(slug: string): Promise<SourceDetail | null
   const db = await getDb();
   const row = await db
     .prepare(
-      `SELECT s.slug, s.title, s.year, s.description, s.poster_url AS poster, s.backdrop_url AS backdrop, s.status AS tag, s.published,
+      `SELECT s.slug, s.title, s.year, s.description, s.poster_url AS poster, s.backdrop_url AS backdrop, s.stage AS tag, s.genres, s.published,
               s.category_id AS categoryId, s.external_ref AS ref, s.pending, s.created_by AS createdBy, (SELECT name FROM users u WHERE u.id = s.created_by) AS by,
               (SELECT count(*) FROM packs p WHERE p.source_id = s.id) AS packs,
               (SELECT count(*) FROM resources r WHERE r.source_id = s.id) AS resources
        FROM sources s WHERE s.slug = ?1`,
     )
     .bind(slug)
-    .first<Omit<SourceDetail, "published" | "pending" | "characters"> & { published: number; pending: number }>();
+    .first<Omit<SourceDetail, "published" | "pending" | "characters" | "genres" | "people"> & { published: number; pending: number; genres: string }>();
   if (!row) return null;
   const { results: characters } = await db
     .prepare(
@@ -135,7 +138,7 @@ export async function getSourceDetail(slug: string): Promise<SourceDetail | null
     )
     .bind(slug)
     .all<SourceCharacter>();
-  return { ...row, published: row.published === 1, pending: row.pending === 1, characters };
+  return { ...row, genres: JSON.parse(row.genres) as string[], people: await titlePeople(db, slug), published: row.published === 1, pending: row.pending === 1, characters };
 }
 
 /** Yeh bahar wala title pehle se hai? (form bharne se pehle hi batane ke liye) */
@@ -149,6 +152,16 @@ export async function sourceByRef(ref: string) {
 }
 
 /* ---------------- Sources likhna ---------------- */
+
+/** ["Action", "Drama"]: khaali aur do baar likhe hatao */
+function cleanGenres(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  return raw
+    .map((g) => String(g ?? "").replace(/\s+/g, " ").trim().slice(0, 30))
+    .filter((g) => g && !seen.has(g.toLowerCase()) && seen.add(g.toLowerCase()))
+    .slice(0, MAX_GENRES);
+}
 
 async function cleanSource(db: D1Database, actor: Actor, raw: SourceInput) {
   const manage = can(actor, "content.manage");
@@ -166,7 +179,7 @@ async function cleanSource(db: D1Database, actor: Actor, raw: SourceInput) {
   const category = await db.prepare("SELECT id FROM categories WHERE id = ?1").bind(String(raw.categoryId)).first<{ id: string }>();
   if (!category) throw invalid("Choose a category.");
   if (!canAddTitle(actor, category.id)) throw new ActionError("forbidden", "You don't have permission to add titles in this category.");
-  return { manage, title, description, year, poster, backdrop, published, tag: manage ? raw.tag : null, ref: raw.ref, categoryId: category.id };
+  return { manage, title, description, year, poster, backdrop, published, tag: manage ? raw.tag : null, ref: raw.ref, categoryId: category.id, genres: cleanGenres(raw.genres), people: cleanPeople(raw.people) };
 }
 
 /** external_ref UNIQUE toota: kaunsa title pehle se hai, naam ke saath batao */
@@ -200,17 +213,17 @@ export async function createSource(actor: Actor, raw: SourceInput, characters: C
     .bind(...options)
     .all<{ slug: string }>();
   // new + categories admin ke apne pages hain (/admin/sources/new)
-  const taken = new Set([...results.map((r) => r.slug), "new", "categories"]);
+  const taken = new Set([...results.map((r) => r.slug), "new", "categories", "people"]);
   const slug = options.find((o) => !taken.has(o));
   if (!slug) throw invalid("Many titles already have this name. Make the title more specific.");
   try {
     await db.batch([
       db
         .prepare(
-          `INSERT INTO sources (category_id, slug, title, year, description, poster_url, backdrop_url, status, published, external_ref, created_by, pending)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
+          `INSERT INTO sources (category_id, slug, title, year, description, poster_url, backdrop_url, stage, published, external_ref, created_by, pending, genres)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
         )
-        .bind(s.categoryId, slug, s.title, s.year, s.description, s.poster, s.backdrop, s.tag, s.published ? 1 : 0, s.ref, actor.id, s.manage ? 0 : 1),
+        .bind(s.categoryId, slug, s.title, s.year, s.description, s.poster, s.backdrop, s.tag, s.published ? 1 : 0, s.ref, actor.id, s.manage ? 0 : 1, JSON.stringify(s.genres)),
       auditAfterChange(db, actor, {
         action: "source.create",
         targetType: "source",
@@ -223,6 +236,7 @@ export async function createSource(actor: Actor, raw: SourceInput, characters: C
           .prepare("INSERT INTO characters (source_id, slug, name, image_url, sort_order) SELECT id, ?2, ?3, ?4, ?5 FROM sources WHERE slug = ?1")
           .bind(slug, c.slug, c.name, c.image, i),
       ),
+      ...(await writePeople(db, slug, s.people)),
     ]);
   } catch (e) {
     if (isUnique(e, "sources.external_ref")) throw await alreadyAdded(db, s.ref);
@@ -242,6 +256,8 @@ const fieldNames = {
   backdrop: "backdrop",
   tag: "tag",
   ref: "linked title",
+  genres: "genres",
+  people: "cast and crew",
 } as const;
 
 export async function updateSource(actor: Actor, slug: string, raw: SourceInput) {
@@ -250,17 +266,17 @@ export async function updateSource(actor: Actor, slug: string, raw: SourceInput)
   if (!before) throw invalid("This title was deleted.");
   mustEdit(actor, before);
   const s = await cleanSource(db, actor, raw);
-  const changed = (Object.keys(fieldNames) as (keyof typeof fieldNames)[]).filter((k) => before[k] !== s[k]).map((k) => fieldNames[k]);
+  const changed = (Object.keys(fieldNames) as (keyof typeof fieldNames)[]).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(s[k])).map((k) => fieldNames[k]);
   if (!changed.length && before.published === s.published) return;
   try {
     const [done] = await db.batch([
       db
         .prepare(
           `UPDATE sources SET category_id = ?2, title = ?3, year = ?4, description = ?5, poster_url = ?6, backdrop_url = ?7,
-                  status = ?8, published = ?9, external_ref = ?10,
+                  stage = ?8, published = ?9, external_ref = ?10, genres = ?12,
                   pending = CASE WHEN ?9 = 1 THEN 0 ELSE pending END, updated_at = CURRENT_TIMESTAMP WHERE slug = ?1 AND (?11 = 1 OR pending = 1)`,
         )
-        .bind(before.slug, s.categoryId, s.title, s.year, s.description, s.poster, s.backdrop, s.tag, s.published ? 1 : 0, s.ref, s.manage ? 1 : 0),
+        .bind(before.slug, s.categoryId, s.title, s.year, s.description, s.poster, s.backdrop, s.tag, s.published ? 1 : 0, s.ref, s.manage ? 1 : 0, JSON.stringify(s.genres)),
       auditAfterChange(db, actor, {
         action: "source.update",
         targetType: "source",
@@ -268,12 +284,47 @@ export async function updateSource(actor: Actor, slug: string, raw: SourceInput)
         targetLabel: s.title,
         details: { changed, ...(before.published !== s.published && { published: s.published }) },
       }),
+      ...(changed.includes("cast and crew") ? await writePeople(db, before.slug, s.people) : []),
     ]);
     if (done.meta.changes !== 1) throw invalid("This title was approved or deleted in the meantime. Reload the page.");
   } catch (e) {
     if (isUnique(e, "sources.external_ref")) throw await alreadyAdded(db, s.ref);
     throw e;
   }
+}
+
+/** Purane titles jinme genres aur cast dono khaali hain (backfill button) */
+export async function titlesWithoutFacts(actor: Actor) {
+  mustManage(actor);
+  const { results } = await (await getDb())
+    .prepare(
+      `SELECT s.slug, s.title, s.year, s.category_id AS categoryId, s.external_ref AS ref FROM sources s
+       WHERE s.genres = '[]' AND s.pending = 0 AND s.category_id IN ('anime', 'manga', 'movie', 'series', 'game') AND NOT EXISTS (SELECT 1 FROM source_people sp WHERE sp.source_id = s.id)
+       ORDER BY s.published DESC, s.title`,
+    )
+    .all<{ slug: string; title: string; year: number | null; categoryId: string; ref: string | null }>();
+  return results;
+}
+
+/** Backfill ka ek title: sirf khaali genres / cast bharta hai. `ref` tab judta hai jab title kisi se juda na ho */
+export async function fillFacts(actor: Actor, slug: string, rawRef: unknown, facts: TitleFacts) {
+  mustManage(actor);
+  const db = await getDb();
+  const s = await sourceBySlug(db, slug);
+  const ref = typeof rawRef === "string" && isRef(rawRef) ? rawRef : null;
+  const genres = cleanGenres(facts?.genres);
+  const people = cleanPeople(facts?.people);
+  if (!genres.length && !people.length) return;
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE sources SET genres = ?2, external_ref = coalesce(external_ref, (SELECT ?3 WHERE NOT EXISTS (SELECT 1 FROM sources o WHERE o.external_ref = ?3))),
+                updated_at = CURRENT_TIMESTAMP WHERE id = ?1`,
+      )
+      .bind(s.id, JSON.stringify(genres), ref),
+    auditAfterChange(db, actor, { action: "source.update", targetType: "source", targetId: s.slug, targetLabel: s.title, details: { changed: ["genres", "cast and crew"] } }),
+    ...(await writePeople(db, s.slug, people)),
+  ]);
 }
 
 /** Creator ka naya title: site pe daalo, ya chhupa ke rakho (galat ho toh delete bhi ho sakta hai, jab tak khaali hai) */

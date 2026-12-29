@@ -1,3 +1,5 @@
+import { fold } from "./text-match";
+
 /**
  * Pack requests ke rules (Phase 6), browser + server dono. Asli rok: db/queries/requests.ts.
  * Client (14 Dec): requests statuses ke saath, ek member ek vote (website + Discord shared), Premium + boosters ki
@@ -33,10 +35,7 @@ export const DONE_DAYS = 30;
 
 /** Same request pehchaanne ke liye: case, extra spaces aur chinh hata ke */
 export const requestKey = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+  fold(s).replaceAll(" ", "");
 
 /** Admin "done" pe pack: "123", "/pack/123" ya poora link → 123 */
 export function packIdFrom(v: string): number | null {

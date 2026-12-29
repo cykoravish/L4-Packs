@@ -7,6 +7,7 @@
 // - Category roles ("Anime Creator") sirf label hain: unse koi channel nahi khulta, website ki permission nahi badalti.
 // - Settings: D1 `settings` key 'discord-team'. Hamesha json_patch se (cursor aur admin ka save ek doosre ko na mitaye).
 
+import { isPackType, typeLabel } from "../catalog";
 import { isActive, type Access as UserAccess } from "../permissions";
 import { bits, botPermissions, CHANNEL_CATEGORY, CHANNEL_TEXT, discordApi, DiscordError, P, ZERO, type DChannel, type DGuild, type DiscordEnv, type DRole } from "./api";
 import { bareName } from "./blueprint";
@@ -293,8 +294,8 @@ export async function reconcileTeam(env: Env, t: TeamSettings, toPerson: (row: R
 
 /* ---------------- Bot ke posts ---------------- */
 
-const kindNames: Record<string, string> = { packs: "Packs", music: "Music", sfx: "SFX", "voice-line": "Voice lines", picture: "Pictures", tutorial: "Tutorials", moderator: "Moderator" };
-const kitPage: Record<string, string> = { music: "music", sfx: "sfx", "voice-line": "voice-lines", picture: "pictures", tutorial: "tutorials" };
+const kindNames: Record<string, string> = { packs: "Packs", music: "Music", sfx: "SFX", "voice-line": "Voice lines", picture: "Pictures", overlay: "Overlays", tutorial: "Tutorials", moderator: "Moderator" };
+const kitPage: Record<string, string> = { music: "music", sfx: "sfx", "voice-line": "voice-lines", picture: "pictures", overlay: "overlays", tutorial: "tutorials" };
 const esc = (s: string) => s.replace(/([*_`~|[\]<>\\])/g, "\\$1").slice(0, 120);
 
 /** Naye applications + live hue uploads (2 calls tak). Likhne se pehle cursor: do run saath chalein toh ek hi post */
@@ -330,7 +331,7 @@ export async function postTeamFeeds(env: Env, t: TeamSettings) {
     const lines = l.slice(0, 20).map((x) => {
       const name = esc(x.who ? `${x.who} · ${x.title}` : x.title || kindNames[x.kind] || "Upload");
       const url = x.source === "pack" ? packUrl(x.id) : `${SITE}/${kitPage[x.kind] ?? "resources"}`;
-      return `[${name}](${url})\n-# ${x.source === "pack" ? (x.kind === "scenepack" ? "Scenepack" : "Clip pack") : (kindNames[x.kind] ?? x.kind)}${x.credit ? ` by ${esc(x.credit)}` : ""}`;
+      return `[${name}](${url})\n-# ${x.source === "pack" ? (isPackType(x.kind) ? typeLabel[x.kind] : x.kind) : (kindNames[x.kind] ?? x.kind)}${x.credit ? ` by ${esc(x.credit)}` : ""}`;
     });
     if (l.length > 20) lines.push(`and ${l.length - 20} more`);
     await send("upload-confirmations", { embeds: [brand({ title: l.length === 1 ? "An upload is live" : `${l.length} uploads are live`, description: lines.join("\n").slice(0, 4000) })], allowed_mentions: { parse: [] } });

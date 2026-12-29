@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Download, Layers, Link2, Maximize, Play, Volume2, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { cn, formatCount } from "@/lib/utils";
+import { typeLabel } from "@/lib/catalog";
+import { cn, formatCount, formatGb } from "@/lib/utils";
 import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { Avatar, cropFor, rowTitle, type ListPack } from "./pack-bits";
 import { CreditLink } from "./creator-bits";
@@ -171,7 +172,7 @@ export function PreviewDialog({
             {/* Info */}
             <div className="flex min-w-0 flex-col">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Chip lime>{pack.type === "scenepack" ? "Scenepack" : "Clip pack"}</Chip>
+                <Chip lime>{typeLabel[pack.type]}</Chip>
                 {/* Scenepack hamesha raw footage; clip pack apni processing batata hai */}
                 <Chip>{pack.type === "scenepack" ? "Raw footage" : processingLabel(pack)}</Chip>
                 {library && <Chip>Separate clips</Chip>}
@@ -222,7 +223,7 @@ export function PreviewDialog({
                   className="shine inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent-400 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300"
                 >
                   <Download className="size-4" />
-                  {`${library ? "Full ZIP" : "Download"} · ${pack.sizeGb} GB`}
+                  {`${library ? "Full ZIP" : "Download"} · ${formatGb(pack.sizeGb)}`}
                 </Link>
                 <button
                   type="button"

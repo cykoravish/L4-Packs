@@ -32,10 +32,20 @@ export const resourcePermissions = {
   "upload.sfx": "SFX",
   "upload.voice-line": "Voice lines",
   "upload.picture": "Pictures",
+  "upload.overlay": "Overlays",
   "upload.tutorial": "Tutorials",
 } as const;
 
 export const uploadPermissions = { ...packPermissions, ...resourcePermissions } as const;
+
+/**
+ * Upload karne walon ke do alag haq (client, 27 Dec). Kahan upload kar sakte hain woh upar wali permissions hi tay karti hain.
+ * publish.direct: bina owner ke approve kiye live. Owner Settings se sabke liye band bhi kar sakta hai (db/queries/publish.ts).
+ */
+export const trustPermissions = {
+  "publish.direct": "Publish without approval",
+  "upload.bulk": "Upload in bulk",
+} as const;
 
 export const staffPermissions = {
   "content.manage": "Manage content",
@@ -53,10 +63,11 @@ export type PackPermission = keyof typeof packPermissions;
 export type ResourcePermission = keyof typeof resourcePermissions;
 export type UploadPermission = PackPermission | ResourcePermission;
 export type StaffPermission = keyof typeof staffPermissions;
-export type Permission = UploadPermission | StaffPermission;
+export type TrustPermission = keyof typeof trustPermissions;
+export type Permission = UploadPermission | TrustPermission | StaffPermission;
 
 export const isPermission = (p: unknown): p is Permission =>
-  typeof p === "string" && (Object.hasOwn(uploadPermissions, p) || Object.hasOwn(staffPermissions, p));
+  typeof p === "string" && (Object.hasOwn(uploadPermissions, p) || Object.hasOwn(trustPermissions, p) || Object.hasOwn(staffPermissions, p));
 
 const allPacks = Object.keys(packPermissions) as PackPermission[];
 
@@ -74,6 +85,7 @@ export function permissionLabels(permissions: readonly Permission[]): string[] {
   if (packs.length) labels.push(packs.length === allPacks.length ? "Upload all packs" : `Upload packs (${packs.map((p) => packPermissions[p]).join(", ")})`);
   for (const p of permissions) {
     if (p in resourcePermissions) labels.push(`Upload ${resourcePermissions[p as ResourcePermission].toLowerCase()}`.replace("sfx", "SFX"));
+    else if (p in trustPermissions) labels.push(trustPermissions[p as TrustPermission]);
     else if (p in staffPermissions) labels.push(staffPermissions[p as StaffPermission]);
   }
   return labels;
@@ -139,7 +151,7 @@ export const canAddTitle = (u: Access, categoryId: string) =>
 export const canAddTitles = (u: Access) => canUploadAnyPack(u) || canAddTitle(u, "");
 
 /** /admin khol sakta hai? Owner, ya jiske paas kam se kam ek permission ho. Andar kya dikhe: lib/admin-nav.ts */
-export const canOpenAdmin = (u: Access) => isOwner(u) || (isActive(u) && u.permissions.length > 0);
+export const canOpenAdmin = (u: Access) => isOwner(u) || (isActive(u) && u.permissions.some((p) => !(p in trustPermissions)));
 
 /** Kya `actor` is bande ko suspend / ban kar sakta hai? Creators + staff sirf owner ke haath mein. */
 export function canModerate(actor: Access & { id: string }, target: { id: string; role: Role }): boolean {

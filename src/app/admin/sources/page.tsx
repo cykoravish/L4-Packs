@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Sources" };
 
 const PATH = "/admin/sources";
-const tagLabel = { new: "New", working: "In progress", remaking: "Remaking" };
+const tagLabel = { new: "New", working: "Working on it", remaking: "Remaking", completed: "Completed" };
 
 export default async function SourcesPage({ searchParams }: PageProps<"/admin/sources">) {
   const actor = await requireAdmin("title.add");
@@ -45,6 +45,9 @@ export default async function SourcesPage({ searchParams }: PageProps<"/admin/so
           <div className="flex flex-wrap gap-2">
             <Link href={`${PATH}/categories`} className="inline-flex h-10 items-center rounded-xl border border-white/12 px-4 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white">
               Edit categories
+            </Link>
+            <Link href={`${PATH}/people`} className="inline-flex h-10 items-center rounded-xl border border-white/12 px-4 text-[13.5px] text-white/85 transition-colors hover:border-white/30 hover:text-white">
+              Cast & crew
             </Link>
             <Link href={addHref} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent-400 px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-300">
               <Plus className="size-4" /> Add title

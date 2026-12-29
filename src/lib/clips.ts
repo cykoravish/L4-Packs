@@ -1,3 +1,5 @@
+import { formatSize } from "./utils";
+
 /**
  * Alag-alag files wale clip pack ka ek clip (client spec §2–3, docs/pack-system-spec.md). D1 `pack_clips` se
  * (db/queries/site.ts `getPackClips`). Browser aur server dono ke liye.
@@ -15,7 +17,5 @@ export type Clip = {
   crop: string;
 };
 
-/** "48.2 MB" / "1.21 GB" */
-export function formatMb(mb: number) {
-  return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(mb >= 100 ? 0 : 1)} MB`;
-}
+/** "640 KB" / "48.2 MB" / "1.21 GB" */
+export const formatMb = (mb: number) => formatSize(mb * 1e6);

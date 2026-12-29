@@ -9,6 +9,7 @@ import type { RequestListItem } from "@/db/queries/requests";
 import { authClient, signInWithDiscord } from "@/lib/auth-client";
 import type { CategoryId, CharacterEntry } from "@/lib/catalog";
 import { REQUEST_DETAILS_MAX, REQUEST_SOURCE_MAX, REQUEST_TITLE_MAX, requestKinds, type RequestKind } from "@/lib/request-rules";
+import { filterText } from "@/lib/text-match";
 import { cn, formatCount, countOf } from "@/lib/utils";
 import { useSearchIndex } from "./search-index";
 import { useSiteData } from "./site-data";
@@ -108,8 +109,10 @@ export function RequestComposer({
   const sources = index?.titles ?? [];
 
   const q = query.trim().toLowerCase();
-  const onSite = q.length >= 2 && index ? dedupe(index.characters.filter((c) => c.name.toLowerCase().includes(q))).slice(0, 4) : [];
-  const asked = q.length >= 2 ? requests.filter((r) => r.status !== "done" && `${r.title} ${r.source_name}`.toLowerCase().includes(q)).slice(0, 3) : [];
+  const onSite = q.length >= 2 && index ? dedupe(filterText(index.characters, q, (c) => c.name)).slice(0, 4) : [];
+  // Poore title ka naam likha ("captn america"): woh bhi pehle se L4 pe hai
+  const onSiteTitles = q.length >= 2 && index ? filterText(index.titles, q, (s) => s.title).slice(0, onSite.length ? 2 : 4) : [];
+  const asked = q.length >= 2 ? filterText(requests.filter((r) => r.status !== "done"), q, (r) => `${r.title} ${r.source_name}`).slice(0, 3) : [];
 
   const goDetails = () => {
     if (!query.trim()) return;
@@ -163,9 +166,9 @@ export function RequestComposer({
             </button>
           </form>
 
-          {(onSite.length > 0 || asked.length > 0) && (
+          {(onSite.length > 0 || onSiteTitles.length > 0 || asked.length > 0) && (
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {onSite.length > 0 && (
+              {(onSite.length > 0 || onSiteTitles.length > 0) && (
                 <Box title="Already on L4" hint="Open the packs">
                   {onSite.map((c) => (
                     <Link key={c.key} href={c.href} className="group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.045]">
@@ -173,6 +176,16 @@ export function RequestComposer({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-white">{c.name}</span>
                         <span className="block truncate text-[11.5px] text-white/45">{c.sourceTitle} · {countOf(c.packs, "pack")}</span>
+                      </span>
+                      <ArrowUpRight className="size-4 text-white/30 transition-colors group-hover:text-accent-300" />
+                    </Link>
+                  ))}
+                  {onSiteTitles.map((s) => (
+                    <Link key={s.slug} href={`/source/${s.slug}`} className="group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.045]">
+                      <Avatar name={s.title} image={s.poster} className="size-9 text-[12px]" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-semibold text-white">{s.title}</span>
+                        <span className="block truncate text-[11.5px] text-white/45">Title · {countOf(s.packs, "pack")}</span>
                       </span>
                       <ArrowUpRight className="size-4 text-white/30 transition-colors group-hover:text-accent-300" />
                     </Link>

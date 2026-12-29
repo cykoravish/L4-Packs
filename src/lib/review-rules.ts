@@ -10,6 +10,7 @@ export const uploadTypes: Record<UploadType, string> = {
   sfx: "SFX",
   "voice-line": "Voice lines",
   picture: "Pictures",
+  overlay: "Overlays",
   tutorial: "Tutorials",
 };
 export const isUploadType = (t: unknown): t is UploadType => t === "pack" || isKitKind(t);

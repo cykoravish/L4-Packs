@@ -14,16 +14,18 @@ import { GroupPick } from "./group-pick";
 import { ImageField } from "./image-field";
 import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
-type Props = { item: KitEdit; owner: boolean; groups: KitGroup[]; canManage: boolean; back: string; children?: React.ReactNode };
+type Props = { item: KitEdit; owner: boolean; /** Bina approval ke live */ direct: boolean; groups: KitGroup[]; topics: KitGroup[]; canManage: boolean; back: string; children?: React.ReactNode };
 
 /** Ek kit item badlo (upload ke baad). File wahi rehti hai: galat file ho toh delete karke nayi upload. */
-export function KitEditForm({ item, owner, groups, canManage, back, children }: Props) {
+export function KitEditForm({ item, owner, direct, groups, topics, canManage, back, children }: Props) {
   const router = useRouter();
   const { kind } = item;
   const [draft, setDraft] = useState({
     title: item.title,
     artist: item.artist,
     groupId: item.groupId,
+    topicId: item.topicId,
+    transparent: item.transparent,
     level: item.level,
     source: item.source,
     character: item.character as PickedCharacter | null,
@@ -51,6 +53,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
     isGroupedKit(kind) && !draft.groupId && `Choose the ${groupName[kind].toLowerCase()}`,
     kind === "voice-line" && !draft.source && "Pick the title",
     kind === "voice-line" && draft.source && !draft.character && "Pick the character",
+    tutorial && !draft.topicId && "Choose the topic",
     tutorial && draft.length && !seconds && "Fix the length",
     tutorial && !draft.thumb && "Add a thumbnail",
     owner && !tutorial && !draft.credit.trim() && "Type the credit",
@@ -61,7 +64,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
     setError(null);
     setBusy("Saving");
     try {
-      const image = tutorial ? await storeImage(draft.thumb) : null;
+      const image = tutorial || kind === "music" ? await storeImage(draft.thumb) : null;
       if (image) setDraft((d) => ({ ...d, thumb: { kind: "saved", src: image } }));
       const photo = await storeNewPhoto(draft.character);
       if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
@@ -71,6 +74,8 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
         title: draft.title,
         artist: draft.artist,
         groupId: draft.groupId,
+        topicId: draft.topicId,
+        transparent: draft.transparent,
         level: draft.level,
         seconds,
         image,
@@ -94,7 +99,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
   return (
     <fieldset disabled={busy !== null} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-4">
-        {children && <div className={cn(kind === "picture" && "max-w-lg")}>{children}</div>}
+        {children && <div className={cn((kind === "picture" || kind === "overlay") && "max-w-lg")}>{children}</div>}
         <div className="space-y-5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5">
           <div className="grid items-start gap-4 sm:grid-cols-2">
             <Field label={kind === "voice-line" ? "The line they say" : tutorial ? "Title" : "Name"} className={cn(kind !== "music" && "sm:col-span-2")}>
@@ -107,11 +112,23 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
             )}
           </div>
           {isGroupedKit(kind) && <GroupPick kind={kind} groups={groups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId })} />}
+          {tutorial && <GroupPick kind="topic" groups={topics} value={draft.topicId} canAdd={canManage} onPick={(topicId) => set({ topicId })} />}
+          {kind === "overlay" && (
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 py-1 text-[13px] text-white/85">
+              <input type="checkbox" checked={draft.transparent} onChange={(e) => set({ transparent: e.target.checked })} className="size-4.5 accent-accent-400" />
+              Transparent background
+            </label>
+          )}
+          {kind === "music" && (
+            <div className="max-w-[180px]">
+              <ImageField label="Cover (optional)" value={draft.thumb} onChange={(thumb) => set({ thumb })} frame="aspect-square w-full" sizes="180px" />
+            </div>
+          )}
           {titled && (
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <SourcePick use={titled} optional={kind === "picture"} value={draft.source} onPick={(source) => set({ source, character: null })} />
               {draft.source && (
-                <CharacterPick key={draft.source.id} use={titled} source={draft.source} owner={owner && item.status === "published"} optional={kind === "picture"} value={draft.character} onPick={(character) => set({ character })} />
+                <CharacterPick key={draft.source.id} use={titled} source={draft.source} owner={owner ? item.status === "published" : direct} optional={kind === "picture"} value={draft.character} onPick={(character) => set({ character })} />
               )}
             </div>
           )}
@@ -149,7 +166,7 @@ export function KitEditForm({ item, owner, groups, canManage, back, children }: 
         </div>
       </div>
       <aside className="min-w-0 space-y-3 xl:sticky xl:top-[72px]">
-        <SaveBox owner={owner} todo={todo} busy={busy} error={error} label="Save changes" ready={owner ? "Ready to save" : undefined} onSave={save} />
+        <SaveBox live={direct} todo={todo} busy={busy} error={error} label="Save changes" ready={owner ? "Ready to save" : undefined} onSave={save} />
         <p className="px-1 text-[12.5px] leading-relaxed text-white/50">Wrong {tutorial ? "video" : "file"}? Delete this {kits[kind].one} and upload the right one.</p>
       </aside>
     </fieldset>

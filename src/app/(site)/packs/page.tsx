@@ -5,12 +5,13 @@ import { PackLibrary } from "@/components/site/pack-library";
 import { PageHeader } from "@/components/site/page-header";
 import { TicketGridSkeleton } from "@/components/ui/skeleton";
 import { getCatalog } from "@/db/queries/site";
+import { packTypes, typeLabel, typePlural } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
-import { formatCount, hoursSince } from "@/lib/utils";
+import { formatCount, formatGb, hoursSince } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
   title: "All packs",
-  description: "Every scenepack and clip pack on L4PACKS: search, filter by category, type and quality.",
+  description: "Every ScenePack, Clip Pack and Intro on L4PACKS: search, filter by category, type and quality.",
   path: "/packs",
 });
 
@@ -20,7 +21,8 @@ export const revalidate = 21600;
 // Abhi saare packs page ke saath jaate hain (filter browser mein); bahut packs hon toh server pe pages.
 export default async function PacksPage() {
   const packs = (await getCatalog()).packs.map((p) => ({ ...p, hours: hoursSince(p.published) }));
-  const scenepacks = packs.filter((p) => p.type === "scenepack").length;
+  // Har type jiske packs hain: ScenePacks, Clip Packs, Intros
+  const types = packTypes.map(([t]) => ({ n: packs.filter((p) => p.type === t).length, t })).filter((x) => x.n > 0);
   const totalGb = packs.reduce((n, p) => n + p.sizeGb, 0);
 
   return (
@@ -34,12 +36,11 @@ export default async function PacksPage() {
             The pack <span className="text-accent-300">library</span>
           </>
         }
-        text="Every scenepack and clip pack we've cut. Search a character, then narrow it down by category, type or quality."
+        text="Every ScenePack, Clip Pack and Intro we've cut. Search a character, then narrow it down by category, type or quality."
         stats={[
           { value: formatCount(packs.length), label: "packs" },
-          { value: formatCount(scenepacks), label: "scenepacks" },
-          { value: formatCount(packs.length - scenepacks), label: "clip packs" },
-          { value: totalGb >= 1024 ? `${(totalGb / 1024).toFixed(1)} TB` : `${Math.round(totalGb)} GB`, label: "of footage" },
+          ...types.map(({ n, t }) => ({ value: formatCount(n), label: n === 1 ? typeLabel[t] : typePlural[t] })),
+          { value: totalGb >= 1000 ? `${(totalGb / 1000).toFixed(1)} TB` : formatGb(Math.round(totalGb * 10) / 10), label: "of footage" },
         ]}
       />
       <div className="mt-10">

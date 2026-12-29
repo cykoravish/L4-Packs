@@ -2,7 +2,7 @@ import { can, canUploadAnyPack, isOwner, type Access } from "./permissions";
 
 /** Upload ke rules, browser aur server dono ke liye. Asli rok server pe (db/queries/uploads.ts). */
 
-export type UploadKind = "pack-video" | "clip" | "music" | "sfx" | "voice-line" | "picture" | "sponsor-video";
+export type UploadKind = "pack-video" | "clip" | "music" | "sfx" | "voice-line" | "picture" | "overlay" | "sponsor-video";
 
 const video = ["mp4", "mov", "mkv", "webm"];
 const audio = ["mp3", "wav", "flac", "m4a", "ogg"];
@@ -15,6 +15,7 @@ export const uploadKinds: Record<UploadKind, { label: string; types: readonly st
   "voice-line": { label: "Voice line", types: audio, maxMb: 20 },
   // GIF + AVIF bhi (client, 18 Dec: "any kind of picture")
   picture: { label: "Picture", types: ["jpg", "jpeg", "png", "webp", "gif", "avif"], maxMb: 30 },
+  overlay: { label: "Overlay", types: ["png", "webp", "gif", "jpg", "jpeg", "avif", "mp4", "mov", "webm"], maxMb: 500 },
   // Sponsor ka video (owner, Phase 6): sirf woh formats jo har browser chala le
   "sponsor-video": { label: "Sponsor video", types: ["mp4", "webm"], maxMb: 200 },
 };

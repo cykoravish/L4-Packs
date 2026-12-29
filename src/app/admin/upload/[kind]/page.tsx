@@ -5,6 +5,7 @@ import { KitForm } from "@/components/admin/kit-form";
 import { TutorialForm } from "@/components/admin/tutorial-form";
 import { UploadTabs } from "@/components/admin/upload-tabs";
 import { listKitGroups } from "@/db/queries/kit";
+import { uploadRights } from "@/db/queries/upload-common";
 import { requireAdmin } from "@/lib/guard";
 import { isGroupedKit, isKitKind, kits } from "@/lib/kit-rules";
 import { can, isOwner } from "@/lib/permissions";
@@ -16,12 +17,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: isKitKind(kind) ? kits[kind].title : "Upload" };
 }
 
-/** /admin/upload/music, /sfx, /voice-line, /picture, /tutorial. Packs ka apna page hai (upload/pack). */
+/** /admin/upload/music, /sfx, /voice-line, /picture, /overlay, /tutorial. Packs ka apna page hai (upload/pack). */
 export default async function UploadKitPage({ params }: Props) {
   const { kind } = await params;
   if (!isKitKind(kind)) notFound();
   const actor = await requireAdmin(`upload.${kind}`);
-  const groups = isGroupedKit(kind) ? await listKitGroups(kind) : [];
+  const [rights, groups, topics] = await Promise.all([uploadRights(actor), isGroupedKit(kind) ? listKitGroups(kind) : [], kind === "tutorial" ? listKitGroups("topic") : []]);
   const manage = can(actor, "content.manage");
   return (
     <>
@@ -29,9 +30,9 @@ export default async function UploadKitPage({ params }: Props) {
       <UploadTabs actor={actor} current={`upload.${kind}`} />
       <div className="mt-5">
         {kind === "tutorial" ? (
-          <TutorialForm owner={isOwner(actor)} groups={groups} canAddGroups={manage} />
+          <TutorialForm direct={rights.direct} groups={groups} topics={topics} canAddGroups={manage} />
         ) : (
-          <KitForm key={kind} kind={kind} owner={isOwner(actor)} groups={groups} canManage={manage} />
+          <KitForm key={kind} kind={kind} owner={isOwner(actor)} {...rights} groups={groups} canManage={manage} />
         )}
       </div>
     </>

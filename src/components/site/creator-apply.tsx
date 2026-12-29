@@ -37,6 +37,7 @@ const sampleHint: Record<CreatorKind, [string, string]> = {
   sfx: ["A Mega or Google Drive link to a few sounds you'd upload.", "https://drive.google.com/…"],
   "voice-line": ["A Mega or Google Drive link to a few voice lines you cut.", "https://drive.google.com/…"],
   picture: ["A Mega or Google Drive link to a few pictures you'd upload.", "https://drive.google.com/…"],
+  overlay: ["A Mega or Google Drive link to a few overlays you'd upload.", "https://drive.google.com/…"],
   tutorial: ["A YouTube link to one of your editing tutorials.", "https://youtube.com/watch?v=…"],
 };
 

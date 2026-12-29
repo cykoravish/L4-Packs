@@ -1,10 +1,11 @@
+import { readTags, type AudioTags } from "./audio-tags";
 import { PEAKS } from "./kit-rules";
 
 /**
  * Audio file browser mein hi padhna: length aur asli waveform. Server yeh nahi kar sakta (Worker mein decoder nahi).
  * Jo format browser na khole (jaise Safari mein OGG) uska null, tab form length khud poochhta hai.
  */
-export type AudioProbe = { seconds: number | null; peaks: number[] | null };
+export type AudioProbe = { seconds: number | null; peaks: number[] | null; /** Sirf music mein kaam aate hain */ tags: AudioTags };
 
 /** Har hisse ki sabse oonchi awaaz, 0-100. Dheemi recording ki bars bhi dikhein isliye sabse oonchi bar = 100 */
 function loudness(data: Float32Array) {
@@ -20,12 +21,13 @@ function loudness(data: Float32Array) {
 }
 
 async function read(file: File): Promise<AudioProbe> {
+  const tags = await readTags(file);
   try {
     // 8000 Hz: waveform ke liye kaafi, aur 10 min ka gaana bhi memory mein chhota rehta hai
     const audio = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await file.arrayBuffer());
-    if (audio.duration > 0) return { seconds: audio.duration, peaks: loudness(audio.getChannelData(0)) };
+    if (audio.duration > 0) return { seconds: audio.duration, peaks: loudness(audio.getChannelData(0)), tags };
   } catch {}
-  return { seconds: await playerLength(file), peaks: null };
+  return { seconds: await playerLength(file), peaks: null, tags };
 }
 
 /** Decode na ho par player khol le: kam se kam length */

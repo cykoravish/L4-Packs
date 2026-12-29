@@ -3,6 +3,9 @@
  * Server yeh nahi kar sakta, Worker mein ffmpeg nahi chalta. Browser kuch MKV / HEVC files nahi khol paata: tab sab
  * null aata hai aur form length khud poochhta hai.
  */
+/** Pack thumbnail ki chaudai */
+export const THUMB_W = 1280;
+
 export type Probe = { seconds: number | null; height: number; width: number; frame: Blob | null };
 
 const nothing: Probe = { seconds: null, width: 0, height: 0, frame: null };

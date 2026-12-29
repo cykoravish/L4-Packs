@@ -6,11 +6,12 @@ import { packPermissions, type PackPermission, type Permission } from "./permiss
  * `suggestedPermissions` sirf shuruaati tick hai.
  */
 export const applicationKinds = {
-  packs: { label: "Scenepacks & clip packs", text: "Full character videos or clip packs", permission: null },
+  packs: { label: "ScenePacks, Clip Packs and Intros", text: "Full character videos, clips or intros", permission: null },
   music: { label: "Music", text: "Tracks editors cut to", permission: "upload.music" },
   sfx: { label: "SFX", text: "Sound effects", permission: "upload.sfx" },
   "voice-line": { label: "Voice lines", text: "Character quotes", permission: "upload.voice-line" },
   picture: { label: "Pictures", text: "Stills and wallpapers", permission: "upload.picture" },
+  overlay: { label: "Overlays", text: "Light leaks, grain, frames", permission: "upload.overlay" },
   tutorial: { label: "Tutorials", text: "Editing videos on YouTube", permission: "upload.tutorial" },
 } as const satisfies Record<string, { label: string; text: string; permission: Permission | null }>;
 /** Creator ki main types (website form + Discord ka creator form) */

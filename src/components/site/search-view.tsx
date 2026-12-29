@@ -1,21 +1,22 @@
 "use client";
 
 import Image from "next/image";
-import { useDeferredValue, useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useDeferredValue } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, Download, MessageSquarePlus, Search, TrendingUp, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { PosterCard } from "@/components/ui/poster-card";
 import type { CharacterEntry, Pack, Source } from "@/lib/catalog";
-import { searchCharacterEntries, searchPacks, searchTitles } from "@/lib/search";
-import { cn, formatCount } from "@/lib/utils";
+import { onlySimilar, searchCharacterEntries, searchPacks, searchTitles } from "@/lib/search";
+import { cn, formatCount, formatGb } from "@/lib/utils";
 import { CfHeading, CharacterCard } from "./cf";
 import { CategoryNav } from "./category-nav";
 import { cropFor, rowTitle } from "./pack-bits";
 import { useSearchIndex } from "./search-index";
+import { oneOf, pageOf, useUrlState } from "./use-url-state";
 
 /** Khaali query wala hissa server se aata hai (index aane ka intezaar nahi) */
-export type SearchDiscover = { popular: string[]; characters: CharacterEntry[]; titles: Source[] };
+export type SearchDiscover = { weekly: boolean; popular: string[]; characters: CharacterEntry[]; titles: Source[] };
 
 type Tab = "all" | "characters" | "titles" | "packs";
 const tabLabels: [Tab, string][] = [
@@ -27,34 +28,19 @@ const tabLabels: [Tab, string][] = [
 /** "All" tab mein har group ke kitne; apne tab mein itne ek baar mein ("Show more" se aur) */
 const preview: Record<Exclude<Tab, "all">, number> = { characters: 6, titles: 6, packs: 8 };
 const PAGE = 24;
+const defaults = { q: "", tab: "all", page: "1" };
 
 /** Full search page (/search?q=…). Likhte hi results badalte hain; URL thodi der baad update hota hai (share-able). */
 export function SearchView({ discover }: { discover: SearchDiscover }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const urlQuery = useSearchParams().get("q") ?? "";
-
-  const [input, setInput] = useState(urlQuery);
-  // Bahar se naya ?q= aaya (palette, back button): input usse milao
-  const [seenUrl, setSeenUrl] = useState(urlQuery);
-  if (urlQuery !== seenUrl) {
-    setSeenUrl(urlQuery);
-    if (urlQuery !== input.trim()) setInput(urlQuery);
-  }
-
-  // Likhna rukne ke 350 ms baad URL (history mein nayi entry nahi, replace)
-  useEffect(() => {
-    const next = input.trim();
-    if (next === urlQuery) return;
-    const t = setTimeout(() => router.replace(next ? `${pathname}?q=${encodeURIComponent(next)}` : pathname, { scroll: false }), 350);
-    return () => clearTimeout(t);
-  }, [input, urlQuery, pathname, router]);
+  const { values, set } = useUrlState(defaults);
+  const input = values.q;
 
   const q = useDeferredValue(input.trim().toLowerCase());
-  const [rawTab, setTab] = useState<Tab>("all");
-  // "Show more": query badle toh phir se pehle page se
-  const [more, setMore] = useState({ q, n: PAGE });
-  const limit = more.q === q ? more.n : PAGE;
+  const rawTab = oneOf(values.tab, tabLabels.map(([t]) => t), "all");
+  const setTab = (tab: Tab) => set({ tab });
+  const limit = PAGE * pageOf(values.page);
+  const more = () => set({ page: String(limit / PAGE + 1) });
 
   // Index pehle se aa jaata hai (page khulte hi), toh likhne tak tayyar
   const index = useSearchIndex();
@@ -74,10 +60,9 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
   const sideBySide = tab === "all" && shownChars > 0 && shownTitles > 0 && shownChars + shownTitles <= 6;
   const gridCols = (n: number) => (sideBySide ? { className: "lg:grid-cols-[repeat(var(--n),minmax(0,1fr))]", style: { ["--n" as string]: n } } : { className: "lg:grid-cols-6" });
 
-  const pick = (term: string) => {
-    setInput(term);
-    setTab("all");
-  };
+  const pick = (term: string) => set({ q: term, tab: "all" });
+  // Seedha kuch nahi mila, milti-julti spelling mili ("captn america")
+  const similar = q !== "" && index !== null && counts.all > 0 && onlySimilar(index, q);
 
   return (
     // pt-14: fixed header ki jagah
@@ -110,7 +95,8 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
               id="search-page-input"
               type="search"
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => set({ q: e.target.value })}
+              maxLength={100}
               placeholder="Characters, titles, packs…"
               autoFocus={!urlQuery}
               autoComplete="off"
@@ -150,6 +136,14 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
         <NoResults query={input.trim()} popular={discover.popular} onPick={pick} />
       ) : (
         <div className="shell mt-10">
+          {similar && (
+            <p className="mb-5 text-center text-[13.5px] text-white/60">
+              No exact match, these are the closest. Not what you need?{" "}
+              <Link href={`/request?q=${encodeURIComponent(input.trim())}`} className="text-accent-300 underline-offset-2 hover:underline">
+                Request it
+              </Link>
+            </p>
+          )}
           {/* -------- Tabs (count ke saath), scroll pe header ke neeche chipke -------- */}
           <div className="z-30 flex justify-center md:sticky md:top-[62px]">
             <div role="tablist" aria-label="Result type" className="cfs-chips no-scrollbar max-w-full overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl">
@@ -186,7 +180,7 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
                     </li>
                   ))}
                 </ol>
-                {tab === "characters" && <More left={characters.length - limit} onMore={() => setMore({ q, n: limit + PAGE })} />}
+                {tab === "characters" && <More left={characters.length - limit} onMore={more} />}
               </Group>
             )}
 
@@ -197,7 +191,7 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
                     <PosterCard key={s.slug} source={s} fluid />
                   ))}
                 </div>
-                {tab === "titles" && <More left={titles.length - limit} onMore={() => setMore({ q, n: limit + PAGE })} />}
+                {tab === "titles" && <More left={titles.length - limit} onMore={more} />}
               </Group>
             )}
 
@@ -208,7 +202,7 @@ export function SearchView({ discover }: { discover: SearchDiscover }) {
                     <PackLine key={p.id} p={p} order={Math.min(i, 14)} />
                   ))}
                 </ul>
-                {tab === "packs" && <More left={packs.length - limit} onMore={() => setMore({ q, n: limit + PAGE })} />}
+                {tab === "packs" && <More left={packs.length - limit} onMore={more} />}
               </Group>
             )}
           </div>
@@ -281,7 +275,7 @@ function PackLine({ p, order }: { p: Pack; order: number }) {
           </Link>
         </p>
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/50">
-          <span className="text-white/70">{p.sourceTitle}</span> · <span className="font-semibold text-accent-300">{p.quality}</span>{p.fps ? ` · ${p.fps} fps` : ""} · {p.sizeGb} GB
+          <span className="text-white/70">{p.sourceTitle}</span> · <span className="font-semibold text-accent-300">{p.quality}</span>{p.fps ? ` · ${p.fps} fps` : ""} · {formatGb(p.sizeGb)}
           <span className="max-sm:hidden"> · ↓ {formatCount(p.downloads)}</span>
         </p>
       </div>
@@ -303,11 +297,11 @@ function Discover({ data }: { data: SearchDiscover }) {
     <div className="mt-16 space-y-16">
       {data.characters.length > 0 && (
       <section className="shell">
-        <CfHeading title="Trending characters" text="Who editors are downloading this week." href="/trending" />
+        <CfHeading title={data.weekly ? "Trending characters" : "Top characters"} text={data.weekly ? "Who editors are downloading this week." : "The most downloaded characters so far."} href="/trending" />
         <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
           {data.characters.map((c, i) => (
             <li key={c.key}>
-              <CharacterCard c={c} rank={i + 1} />
+              <CharacterCard c={c} rank={i + 1} weekly={data.weekly} />
             </li>
           ))}
         </ol>

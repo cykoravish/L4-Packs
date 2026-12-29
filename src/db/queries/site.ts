@@ -3,13 +3,14 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { characterSlug, FALLBACK_POSTER, L4_TEAM, type Catalog, type Creator, type Category, type CategoryId, type CharacterEntry, type Pack, type SiteNav, type Source } from "@/lib/catalog";
 import { withCounts, type KitAudio, type KitData, type KitTutorial } from "@/lib/kit-pages";
-import { youtubeId, type KitKind } from "@/lib/kit-rules";
+import { youtubeId, type GroupKind, type KitKind } from "@/lib/kit-rules";
 import { AUDIO_PATH, PICTURE_PATH } from "@/lib/upload-rules";
 import type { Clip } from "@/lib/clips";
+import { autoTitle } from "@/lib/pack-meta";
 import { formatLength } from "@/lib/pack-rules";
 import { SITE_TAGS, SITE_TTL } from "@/lib/site-cache";
 import { addDays, statsDay } from "@/lib/stats-rules";
-import { formatAgo } from "@/lib/utils";
+import { formatAgo, formatSize } from "@/lib/utils";
 import { getDb } from "../d1";
 import { getSiteConfig } from "./site-config";
 import { parseDbTime } from "../types";
@@ -24,6 +25,7 @@ type SourceRow = { id: number; slug: string; title: string; category: CategoryId
 type CharacterRow = { id: number; sourceId: number; name: string; image: string | null; sort: number };
 type PackRow = {
   id: number;
+  title: string | null;
   sourceId: number;
   characterId: number | null;
   type: Pack["type"];
@@ -73,7 +75,7 @@ const loadRaw = cache(
           `SELECT id, slug, label, plural, description, group_label AS groupLabel, people, ambient FROM categories ORDER BY sort_order, id`,
         ),
         db.prepare(
-          `SELECT id, slug, title, category_id AS category, year, description, poster_url AS poster, backdrop_url AS backdrop, status
+          `SELECT id, slug, title, category_id AS category, year, description, poster_url AS poster, backdrop_url AS backdrop, stage AS status
            FROM sources WHERE published = 1 ORDER BY title COLLATE NOCASE`,
         ),
         db.prepare(
@@ -83,7 +85,7 @@ const loadRaw = cache(
         // Download totals ek hi pass mein (har pack pe alag subquery nahi)
         db
           .prepare(
-            `SELECT p.id, p.source_id AS sourceId, p.character_id AS characterId, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom,
+            `SELECT p.id, p.title, p.source_id AS sourceId, p.character_id AS characterId, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom,
                     p.processing, p.format, p.quality, p.fps, p.season_label AS season, p.audio, p.duration_seconds AS seconds, p.clips,
                     p.size_bytes AS size, p.credit, p.description, p.host, p.thumb_url AS thumb, p.preview_url AS preview,
                     p.published_at AS publishedAt, p.created_at AS createdAt, p.uploaded_by AS uploaderId, u.name AS uploader,
@@ -119,12 +121,13 @@ const loadRaw = cache(
         uploaders: uploaders.results as UploaderRow[],
       };
     },
-    ["site-catalog-v1"],
+    ["site-catalog-v2"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
 
-const gb = (bytes: number | null) => (bytes ? Math.max(0.1, Math.round(bytes / 1e8) / 10) : 0);
+/** Poori sachchai rakho (73.6 MB pehle "0.1 GB" dikhta tha), dikhana formatGb se */
+const gb = (bytes: number | null) => (bytes ? Math.round(bytes / 1e3) / 1e6 : 0);
 
 /** Poora catalog, site ki shapes mein. Ek request mein ek hi baar banta hai (React cache). */
 export const getCatalog = cache(async (): Promise<Catalog> => {
@@ -148,18 +151,20 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
     const poster = s.poster ?? FALLBACK_POSTER;
     const name = c?.name ?? s.title;
     const published = parseDbTime(r.publishedAt ?? r.createdAt).getTime();
+    const kind = { type: r.type, ...(r.type === "scenepack" && { scenepackType: r.spType ?? ("normal" as const), ...(r.custom && { customType: r.custom }) }) };
     packs.push({
       id: String(r.id),
+      title: r.title ?? autoTitle(name, kind),
       character: name,
       characterSlug: characterSlug(name),
       sourceSlug: s.slug,
       sourceTitle: s.title,
       category: s.category,
-      type: r.type,
+      ...kind,
       quality: r.quality,
       sizeGb: gb(r.size),
       ...(r.type === "clippack" && { clips: r.clips, processing: r.processing ?? "raw", format: r.format ?? "combined" }),
-      ...(r.type === "scenepack" && { scenepackType: r.spType ?? "normal", ...(r.custom && { customType: r.custom }) }),
+      ...(r.type === "intro" && { processing: r.processing ?? "raw" }),
       downloads: r.downloads,
       week: r.week,
       ago: formatAgo(now - published),
@@ -358,7 +363,7 @@ export const getPackClips = cache(
         n: c.n,
         seconds: c.seconds,
         duration: c.seconds ? formatLength(c.seconds) : "—",
-        sizeMb: Math.max(0.1, Math.round(c.size / 104857.6) / 10),
+        sizeMb: Math.round(c.size / 1e3) / 1e3,
         thumb: c.thumb,
         // Apna frame na ho toh pack ke frame ka alag-alag hissa (har clip thoda alag dikhe)
         crop: `${(c.n * 37) % 100}% ${30 + ((c.n * 23) % 40)}%`,
@@ -377,6 +382,8 @@ type KitRow = {
   title: string;
   artist: string | null;
   groupId: string | null;
+  topicId: string | null;
+  transparent: number;
   level: string | null;
   width: number | null;
   height: number | null;
@@ -402,7 +409,7 @@ const loadKit = cache(
       const db = await getDb();
       const [rows, groups] = await db.batch([
         db.prepare(
-          `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.level, r.width, r.height,
+          `SELECT r.id, r.kind, r.title, r.artist, r.group_id AS groupId, r.topic_id AS topicId, r.transparent, r.level, r.width, r.height,
                   r.source_id AS sourceId, r.character_id AS characterId, r.duration_seconds AS seconds, r.peaks, r.size_bytes AS size,
                   r.credit, r.image_url AS image, r.host, r.external_url AS url, r.file_key AS fileKey, r.published_at AS publishedAt, r.created_at AS createdAt,
                   u.name AS uploader, coalesce(d.downloads, 0) AS downloads
@@ -414,14 +421,12 @@ const loadKit = cache(
         ),
         db.prepare(`SELECT kind, id, label FROM kit_groups ORDER BY sort_order, label`),
       ]);
-      return { rows: rows.results as KitRow[], groups: groups.results as { kind: "music" | "sfx" | "picture" | "tutorial"; id: string; label: string }[] };
+      return { rows: rows.results as KitRow[], groups: groups.results as { kind: GroupKind; id: string; label: string }[] };
     },
-    ["site-kit-v3"],
+    ["site-kit-v4"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
-
-const mb = (bytes: number | null) => (bytes ? `${(bytes / 1048576).toFixed(bytes >= 10485760 ? 0 : 1)} MB` : "—");
 
 function parsePeaks(text: string | null) {
   if (!text) return null;
@@ -433,7 +438,7 @@ function parsePeaks(text: string | null) {
   }
 }
 
-/** Creator kit ke 5 pages ka data. Titles / characters catalog se (jo published hain) */
+/** Creator kit ke 6 pages ka data. Titles / characters catalog se (jo published hain) */
 export const getKit = cache(async (): Promise<KitData> => {
   const [{ rows, groups }, catalog, raw] = await Promise.all([loadKit(), getCatalog(), loadRaw()]);
   const now = Date.now();
@@ -449,12 +454,15 @@ export const getKit = cache(async (): Promise<KitData> => {
     sfx: [],
     voice: [],
     pictures: [],
+    overlays: [],
     tutorials: [],
     groups: {
       music: groups.filter((g) => g.kind === "music"),
       sfx: groups.filter((g) => g.kind === "sfx"),
       picture: groups.filter((g) => g.kind === "picture"),
+      overlay: groups.filter((g) => g.kind === "overlay"),
       tutorial: groups.filter((g) => g.kind === "tutorial"),
+      topic: groups.filter((g) => g.kind === "topic"),
     },
   };
 
@@ -475,7 +483,7 @@ export const getKit = cache(async (): Promise<KitData> => {
         subtitle: r.kind === "music" ? (r.artist ?? "") : r.kind === "sfx" ? (group ?? "") : (c?.name ?? s!.title),
         tags: r.kind === "voice-line" ? ["Voice line", categoryLabel.get(s!.category) ?? ""] : group ? [group] : [],
         seconds: Math.max(0, Math.round(r.seconds ?? 0)),
-        size: mb(r.size),
+        size: r.size ? formatSize(r.size) : "—",
         credit,
         ago,
         published,
@@ -484,6 +492,7 @@ export const getKit = cache(async (): Promise<KitData> => {
         src: r.host === "r2" ? `${AUDIO_PATH}?id=${r.id}` : null,
         group: r.groupId,
       };
+      if (r.kind === "music" && r.image) item.image = r.image;
       if (r.kind === "voice-line") {
         const poster = s!.poster ?? FALLBACK_POSTER;
         item.image = c?.image ?? poster;
@@ -491,19 +500,26 @@ export const getKit = cache(async (): Promise<KitData> => {
         item.source = { slug: s!.slug, title: s!.title, poster, category: s!.category, listed: listedSlugs.has(s!.slug) };
         kit.voice.push(item);
       } else kit[r.kind].push(item);
-    } else if (r.kind === "picture" && r.image) {
-      kit.pictures.push({
+    } else if ((r.kind === "picture" || r.kind === "overlay") && r.image) {
+      // Overlay / picture ka format file ke naam se. Mega / Drive wali ka pata nahi
+      const ext = r.host === "r2" ? (r.fileKey?.split(".").pop()?.toLowerCase() ?? "") : "";
+      const preview = `${PICTURE_PATH}?id=${r.id}`;
+      kit[r.kind === "picture" ? "pictures" : "overlays"].push({
         id: String(r.id),
         title: r.title,
         group: r.groupId ?? "",
-        groupLabel: r.groupId ? (groupLabel.get(`picture:${r.groupId}`) ?? r.groupId) : "",
+        groupLabel: r.groupId ? (groupLabel.get(`${r.kind}:${r.groupId}`) ?? r.groupId) : "",
         source: s ? { slug: s.slug, title: s.title, category: s.category, listed: listedSlugs.has(s.slug) } : null,
         people: s ? peopleCats.has(s.category) : false,
         ratio: r.width && r.height ? r.width / r.height : 16 / 9,
         image: r.image,
-        animated: r.host === "r2" && r.fileKey?.toLowerCase().endsWith(".gif") ? `${PICTURE_PATH}?id=${r.id}` : null,
+        animated: ext === "gif" ? preview : null,
+        video: r.kind === "overlay" && /^(mp4|webm|mov)$/.test(ext) ? preview : null,
+        duration: r.kind === "overlay" && r.seconds ? formatLength(r.seconds) : "",
+        format: ext === "jpeg" ? "JPG" : ext.toUpperCase(),
+        transparent: r.transparent === 1,
         resolution: r.width && r.height ? `${r.width} × ${r.height}` : "",
-        size: mb(r.size),
+        size: r.size ? formatSize(r.size) : "—",
         ago,
         downloads: r.downloads,
       });
@@ -513,6 +529,7 @@ export const getKit = cache(async (): Promise<KitData> => {
         id: String(r.id),
         title: r.title,
         app: r.groupId ? (groupLabel.get(`tutorial:${r.groupId}`) ?? r.groupId) : "",
+        topic: r.topicId ? { id: r.topicId, label: groupLabel.get(`topic:${r.topicId}`) ?? r.topicId } : null,
         level: (level[0].toUpperCase() + level.slice(1)) as KitTutorial["level"],
         duration: r.seconds ? formatLength(r.seconds) : "",
         channel: r.artist ?? credit,

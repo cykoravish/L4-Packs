@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/site/page-header";
 import { Avatar } from "@/components/site/pack-bits";
 import { TrendingBoard, type Chart, type TrendingCharts } from "@/components/site/trending-board";
 import { getCatalog } from "@/db/queries/site";
-import { portraitFirst, type Catalog, type CategoryId, type Source } from "@/lib/catalog";
+import { rankWeekly, type Catalog, type CategoryId, type Source } from "@/lib/catalog";
 import { pageMeta } from "@/lib/seo";
 import { formatCount } from "@/lib/utils";
 
@@ -19,22 +19,20 @@ export const metadata: Metadata = pageMeta({
 // neeche TrendingBoard (category chips → top characters, title chart, top packs).
 export const revalidate = 21600;
 
-const byWeek = <T extends { week: number; downloads: number }>(a: T, b: T) => b.week - a.week || b.downloads - a.downloads;
-
 /** Ek filter ka chart. Title ka move = pichle hafte ki rank − is hafte ki (isi list ke andar) */
 function chartFor(catalog: Catalog, category: CategoryId | null): Chart {
   const fits = (s: { category: CategoryId }) => !category || s.category === category;
   const slugs = new Set(catalog.sources.filter((s) => s.packs > 0 && fits(s)).map((s) => s.slug));
   const listed = catalog.sources.filter((s) => slugs.has(s.slug));
   const prevRank = new Map([...listed].sort((a, b) => b.prevWeek - a.prevWeek || b.downloads - a.downloads).map((s, i) => [s.slug, i]));
-  const titles = [...listed]
-    .sort(byWeek)
-    .slice(0, 20)
-    .map((s: Source, i) => ({ ...s, move: s.week > 0 && s.prevWeek > 0 ? prevRank.get(s.slug)! - i : 0 }));
+  const ranked = rankWeekly(listed, (s) => s.title);
+  const titles = ranked.items.slice(0, 20).map((s: Source, i) => ({ ...s, move: s.week > 0 && s.prevWeek > 0 ? prevRank.get(s.slug)! - i : 0 }));
+  // Teeno lists ek hi packs se bani hain, isliye weekly / all time teeno ka same
   return {
-    characters: portraitFirst(catalog.characters.filter((c) => slugs.has(c.sourceSlug))).slice(0, 12),
+    weekly: ranked.weekly,
+    characters: rankWeekly(catalog.characters.filter((c) => slugs.has(c.sourceSlug)), (c) => c.name).items.slice(0, 12),
     titles,
-    packs: catalog.packs.filter((p) => slugs.has(p.sourceSlug)).sort(byWeek).slice(0, 8),
+    packs: rankWeekly(catalog.packs.filter((p) => slugs.has(p.sourceSlug)), (p) => p.character).items.slice(0, 8),
   };
 }
 
@@ -65,9 +63,9 @@ export default async function TrendingPage() {
         }
         text="What editors downloaded the most this week, across anime, movies, series, games and more. Updated every day."
         stats={[
-          { value: formatCount(weekDownloads), label: "downloads this week" },
-          { value: all.length, label: "characters ranked" },
-          ...(top ? [{ value: top.title, label: "is #1" }] : []),
+          { value: formatCount(weekDownloads), label: weekDownloads === 1 ? "download in the last 7 days" : "downloads in the last 7 days" },
+          ...(charts.all!.weekly ? [{ value: all.filter((c) => c.week > 0).length, label: "characters ranked" }] : []),
+          ...(top ? [{ value: top.title, label: charts.all!.weekly ? "is the #1 title" : "is the #1 title of all time" }] : []),
         ]}
         aside={
           movers.length > 0 && (

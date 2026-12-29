@@ -1,4 +1,4 @@
-import { plainText, type FoundCharacter, type FoundTitle, type Lookup } from "./source-info";
+import { CAST_IMPORT, plainText, uniquePeople, type FoundCharacter, type FoundTitle, type Lookup, type TitleFacts, type TitlePerson } from "./source-info";
 
 // AniList (anime + manga). Key nahi chahiye aur browser se seedha chalta hai, isliye hamare server ka koi
 // request kharch nahi hota.
@@ -60,5 +60,37 @@ export async function aniListCharacters(ref: string): Promise<Lookup<FoundCharac
       .filter((c) => c.name.full)
       // Photo na ho toh AniList "default.jpg" deta hai
       .map((c) => ({ name: c.name.full!.replace(/\s+/g, " ").trim(), image: c.image.large?.includes("/default.") ? null : c.image.large })),
+  };
+}
+
+type Staff = { role: string; node: { id: number; name: { full: string | null }; image: { large: string | null } } };
+const photo = (url: string | null | undefined) => (!url || url.includes("/default.") ? null : url);
+
+/** Genres, studio, director (anime) ya writer / artist (manga), Japanese voice cast */
+export async function aniListFacts(ref: string): Promise<TitleFacts | null> {
+  const data = await ask<{
+    Media: {
+      genres: string[];
+      studios: { nodes: { id: number; name: string }[] };
+      staff: { edges: Staff[] };
+      characters: { edges: { node: { name: { full: string | null } }; voiceActors: Staff["node"][] }[] };
+    };
+  }>(
+    `query($id:Int){Media(id:$id){genres studios(isMain:true){nodes{id name}}
+      staff(sort:[RELEVANCE],perPage:25){edges{role node{id name{full} image{large}}}}
+      characters(sort:[ROLE,FAVOURITES_DESC],perPage:${CAST_IMPORT}){edges{node{name{full}} voiceActors(language:JAPANESE,sort:[RELEVANCE]){id name{full} image{large}}}}}}`,
+    { id: Number(ref.split(":")[1]) },
+  );
+  const m = data?.Media;
+  if (!m) return null;
+  const person = (n: Staff["node"], role: TitlePerson["role"], character = ""): TitlePerson[] =>
+    n.name.full ? [{ ref: `anilist:${n.id}`, name: n.name.full.replace(/\s+/g, " ").trim(), role, character, image: photo(n.image.large) }] : [];
+  return {
+    genres: m.genres,
+    people: uniquePeople([
+      ...m.staff.edges.flatMap((e) => (/^(chief )?director$/i.test(e.role) ? person(e.node, "director") : /^(story( & art)?|art|original creator|original story)( \(.*\))?$/i.test(e.role) ? person(e.node, "creator") : [])),
+      ...m.studios.nodes.slice(0, 2).map((s): TitlePerson => ({ ref: `anilist-studio:${s.id}`, name: s.name, role: "studio", character: "", image: null })),
+      ...m.characters.edges.flatMap((e) => (e.voiceActors[0] ? person(e.voiceActors[0], "voice", e.node.name.full ?? "") : [])),
+    ]),
   };
 }

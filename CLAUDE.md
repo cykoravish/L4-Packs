@@ -17,7 +17,7 @@
 >   - Then give a short Hinglish summary of what changed and why.
 >   - Go back to step-by-step teaching only if he asks for it.
 
-## ▶ RESUME HERE (status 26 Dec 2026): Phases 1–8 + Discord D1–D6 + Team server LIVE; Error 1102 fix LIVE, Patreon tested OK except a real payment → see "▶ NEXT" at the end of this list
+## ▶ RESUME HERE (status 28 Dec 2026): everything up to launch is LIVE; the client sent a big change document → see "▶ NEXT (28 Dec)" at the end of this list
 
 **11 Dec status:**
 - The 10 Dec source page work was deployed to `/lab/c/source/*` on 10 Dec. Ravish sent the link.
@@ -913,7 +913,7 @@
       `unstable_cache`.** Every cached query is also wrapped in React `cache()` (once per render). /movies: ~77 → ~5 calls.
     - `open-next.config.ts`: `shouldLazilyUpdateOnCacheHit: false` (a cached page = 1 call, was 3).
     - Check 500s too, not only 503s: Cloudflare analytics by path, or `npx wrangler tail l4packs --format json`.
-  - ⚠️ Worker size 2911 KiB gzip, limit 3072 (importing `site-config.ts` in `lib/site-api.ts` once added 200 KB): check `npx wrangler deploy --dry-run` before adding code or packages.
+  - ⚠️ Worker size limit 3072 KiB gzip (importing `site-config.ts` in `lib/site-api.ts` once added 200 KB): check `npx wrangler deploy --dry-run` before adding code or packages.
   - **Part 3, pages stuck on 500:** after part 2, 14 of 40 pages answered 500 until the isolate was recycled ("This promise was created by a
     request that has since ended"). Next joins requests for the same page (`Batcher` in next/dist/lib/batcher.js): a render cut by the CPU
     limit never finishes, and every later request in that isolate waited for it.
@@ -930,7 +930,22 @@
     - `/request` refreshes every 30 min (was 1 min) or after a website request / vote / admin change. Discord votes can show later.
     - Still true on Workers Free: after an admin change the live Worker has to render the new page and may be cut. The old page stays until
       it works. A new deploy also brings everything up to date.
-- **▶ NEXT (26 Dec, end of day):** no coding phase is left before launch. **27 Dec starts with item 3, in the order written there.**
+- **▶ NEXT (28 Dec): the client's "Master Changes" v0.8** (27 Dec, 31 sections: redesign, Intros, Overlays, people pages, quick edit, upload
+  rules, YouTube Clipper). His text: `docs/client-master-changes.md`. **Work from the checklist `docs/master-changes-plan.md`** (6 batches,
+  what exists today, questions for him, our defaults). He asked twice that nothing gets missed and nothing breaks.
+  - **29 Dec: his answers + screenshots are in (end of `docs/roadmap-decisions.md`).** He bought the Cloudflare plan and is **already uploading real
+    packs on live**: every migration from now on is first tested on a copy of the live data (`npm run db:restore-test`, then
+    `node .wrangler/qa/mig/check-0033.mjs`). Not confirmed yet that Workers Paid is active.
+  - **Batch 1 (bugs, upload rules, Intros, Overlays, cast data) is LIVE (29 Dec 05:44 UTC, 0033 applied; 79 public pages OK, all 38 packs there).** The deploy build reads
+    the live database, so a migration always comes first. A real upload with the new forms is not tested on live yet. Still to do:
+    Admin → Sources → Cast & crew → "Fill missing details", bulk upload switched on for creators who need it, topics + levels on the 22 tutorials.
+    Details: Batch 1 in the plan.
+  - Two tight limits, check both in every batch: Worker size (2983 of 3072 KiB on the free plan) and Worker start (~480 ms locally,
+    `npx wrangler check startup`). **Never turn `minify` on:** ~670 ms, and Cloudflare refused the deploy with 10021 (29 Dec).
+  - Don't run a local build together with `wrangler d1 --local` or browser tests: the build fails or everything hangs (8 GB laptop).
+  - 1102 after the last fix (27 Dec 05:00 UTC to 28 Dec): 3 of 977 requests, no page errors, but hardly any admin use in that time.
+  - The real Patreon payment test still waits.
+- **26–27 Dec: launch list** (what is left of it: real payment, video sponsor upload, 7-day deletion, one big single file, account tokens).
   1. **26 Dec 18:29 IST: the client connected his Patreon page.** Checked in live D1: page `patreon.com/L4xyVS`, tier "L4 Premium" ($5) selected,
      tokens + webhook saved, no error, "Premium is open" off.
   2. **Patreon works with the real service (26 Dec, tested by the client without a payment).** Free members have a tier too ("Free", id 26727844),

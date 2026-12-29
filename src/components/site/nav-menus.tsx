@@ -1,6 +1,6 @@
 "use client";
 
-import { useSiteData } from "./site-data";
+import { shownCategories, useSiteData } from "./site-data";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, Search } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
@@ -89,7 +89,7 @@ export function NavDropdown({
 
 /** Browse: 10 categories (2 columns) + Discover links + niche search / request ki patti */
 export function BrowsePanel() {
-  const { categories } = useSiteData();
+  const categories = shownCategories(useSiteData());
   return (
     <div className="w-[min(760px,calc(100vw-48px))]">
       <div className="grid grid-cols-[minmax(0,1fr)_224px]">

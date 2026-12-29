@@ -1,6 +1,5 @@
 import Image from "next/image";
 import type { Pack } from "@/lib/catalog";
-import { packKindLabel } from "@/lib/pack-meta";
 import { cn } from "@/lib/utils";
 
 // Source page ki list aur preview popup dono ke shared types / helpers
@@ -24,14 +23,8 @@ export const initials = (name: string) =>
     .map((w) => w[0])
     .slice(0, 2)
     .join("");
-/**
- * Row ka title: "S2 EP4 · Parallel scenepack", "S1 · Clip pack".
- * Season na ho (film): normal scenepack = "Full scenepack", baaki apna type ("Fight scenes scenepack").
- */
-export function rowTitle(p: Pack) {
-  if (p.season) return `${p.season} · ${packKindLabel(p)}`;
-  return p.type === "scenepack" && (p.scenepackType ?? "normal") === "normal" ? "Full scenepack" : packKindLabel(p);
-}
+/** Pack ka poora naam: "Denji - ScenePack · S1 EP2". Season uploader ne naam mein khud likha ho toh dobara nahi */
+export const rowTitle = (p: Pick<Pack, "title" | "season">) => (p.season && !p.title.toLowerCase().includes(p.season.toLowerCase()) ? `${p.title} · ${p.season}` : p.title);
 
 /** Character ki gol photo; asli portrait na ho toh lime monogram */
 export function Avatar({ name, image, className }: { name: string; image: string | null; className?: string }) {

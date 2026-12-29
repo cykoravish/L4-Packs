@@ -13,6 +13,8 @@ type Props = {
   image: string | null;
   /** Ek file ka signed link */
   file: string | null;
+  /** File ka asli extension ("mp4"): overlay picture bhi ho sakta hai aur video bhi */
+  format: string;
   clipsUrl: string | null;
   clips: Clip[];
   /** YouTube video id */
@@ -25,7 +27,7 @@ const button = "inline-flex h-10 items-center gap-2 rounded-xl border border-whi
 const frame = "relative aspect-video w-full overflow-hidden rounded-2xl bg-black";
 
 /** Upload ki asli file: approve karne se pehle dekho / suno */
-export function UploadMedia({ type, title, image, file, clipsUrl, clips, video, link }: Props) {
+export function UploadMedia({ type, title, image, file, format, clipsUrl, clips, video, link }: Props) {
   const [clip, setClip] = useState<number | null>(null);
 
   if (video)
@@ -85,19 +87,19 @@ export function UploadMedia({ type, title, image, file, clipsUrl, clips, video, 
       </div>
     );
 
-  if (type === "picture")
+  if (type === "picture" || (type === "overlay" && !/^(mp4|mov|webm)$/.test(format)))
     return (
       <div>
         {/* Poori quality wali asli file */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={file} alt={title} className="max-h-[75svh] w-full rounded-2xl bg-black object-contain" />
+        <img src={file} alt={title} className={cn("max-h-[75svh] w-full rounded-2xl object-contain", type === "overlay" ? "checker" : "bg-black")} />
         <a href={`${file}&dl=1`} className={cn(button, "mt-3")}>
           <Download className="size-4" /> Download
         </a>
       </div>
     );
 
-  if (type !== "pack")
+  if (type !== "pack" && type !== "overlay")
     return (
       <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5">
         <audio controls preload="metadata" src={file} aria-label={title} className="w-full" />

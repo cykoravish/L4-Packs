@@ -4,41 +4,74 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Play, X } from "lucide-react";
 import type { KitTutorial } from "@/lib/kit-pages";
+import type { KitGroup } from "@/lib/kit-rules";
 
 type Tutorial = KitTutorial;
+import { filterText } from "@/lib/text-match";
 import { cn } from "@/lib/utils";
 import { countView } from "./view-beacon";
 import { KitChip, KitToolbar } from "./kit";
-import { ToolbarSearch } from "./toolbar";
-import { useUrlQuery } from "./use-url-query";
+import { ToolbarSearch, ToolbarSelect } from "./toolbar";
+import { ClearFilters } from "./empty-list";
+import { oneOf, useUrlState } from "./use-url-state";
+
+const levels: Tutorial["level"][] = ["Beginner", "Intermediate", "Advanced"];
+const defaults = { q: "", app: "all", topic: "all", level: "all" };
 
 /**
  * /tutorials: YouTube tutorials ke 16:9 cards (thumbnail + title + app + level). Admin link daalta hai,
  * title + thumbnail YouTube se aate hain (Phase D). Click = popup player (asli mein YouTube embed).
  */
-export function TutorialGrid({ tutorials, limit }: { tutorials: Tutorial[]; limit?: number }) {
-  const [query, setQuery] = useUrlQuery();
-  const [app, setApp] = useState("all");
+export function TutorialGrid({ tutorials, topics: allTopics = [], limit }: { tutorials: Tutorial[]; topics?: KitGroup[]; limit?: number }) {
+  const { values, set, active, clear } = useUrlState(defaults);
   const [open, setOpen] = useState<Tutorial | null>(null);
 
-  const q = query.trim().toLowerCase();
+  const apps = [...new Set(tutorials.map((t) => t.app).filter(Boolean))];
+  const app = oneOf(values.app, apps, "all");
+  const topics = allTopics.filter((g) => tutorials.some((t) => t.topic?.id === g.id));
+  const topic = oneOf(values.topic, topics.map((g) => g.id), "all");
+  // Sirf wahi levels jinke tutorials hain; ek hi level ho toh filter bekaar
+  const usedLevels = levels.filter((l) => tutorials.some((t) => t.level === l));
+  const level = oneOf(values.level, usedLevels, "all" as Tutorial["level"] | "all");
   const list = limit
     ? tutorials.slice(0, limit)
-    : tutorials.filter((t) => (app === "all" || t.app === app) && (!q || `${t.title} ${t.app}`.toLowerCase().includes(q)));
-  const apps = [...new Set(tutorials.map((t) => t.app).filter(Boolean))];
+    : filterText(tutorials, values.q, (t) => `${t.title} ${t.app} ${t.topic?.label ?? ""} ${t.channel}`).filter((t) => (app === "all" || t.app === app) && (topic === "all" || t.topic?.id === topic) && (level === "all" || t.level === level));
 
   return (
     <div>
       {!limit && (
         <div className="mb-6">
           <KitToolbar
-            search={<ToolbarSearch value={query} onChange={setQuery} placeholder="Search tutorials…" />}
+            search={<ToolbarSearch className={cn(topics.length > 0 && usedLevels.length > 1 && "max-sm:basis-full")} value={values.q} onChange={(q) => set({ q })} placeholder="Search tutorials…" />}
+            controls={
+              <>
+              {topics.length > 0 && (
+                <ToolbarSelect
+                  label="Topic"
+                  value={topic}
+                  onChange={(v) => set({ topic: v })}
+                  options={[["all", "All topics"], ...topics.map((g) => [g.id, g.label] as [string, string])]}
+                  className={cn("flex max-sm:flex-1", topic !== "all" && "ring-accent-400/50")}
+                />
+              )}
+              {usedLevels.length > 1 && (
+                <ToolbarSelect
+                  label="Level"
+                  value={level}
+                  onChange={(v) => set({ level: v })}
+                  options={[["all", "All levels"], ...usedLevels.map((l) => [l, l] as [string, string])]}
+                  className={cn("flex max-sm:flex-1", level !== "all" && "ring-accent-400/50")}
+                />
+              )}
+              </>
+            }
             chips={
               <>
-                <KitChip on={app === "all"} onClick={() => setApp("all")} label="All apps" count={tutorials.length} />
+                <KitChip on={app === "all"} onClick={() => set({ app: "all" })} label="All apps" count={tutorials.length} />
                 {apps.map((a) => (
-                  <KitChip key={a} on={app === a} onClick={() => setApp(a)} label={a} count={tutorials.filter((t) => t.app === a).length} />
+                  <KitChip key={a} on={app === a} onClick={() => set({ app: a })} label={a} count={tutorials.filter((t) => t.app === a).length} />
                 ))}
+                {active > 0 && <ClearFilters count={active} onClear={clear} />}
               </>
             }
           />
@@ -65,7 +98,7 @@ export function TutorialGrid({ tutorials, limit }: { tutorials: Tutorial[]; limi
                 <span className="mt-3 line-clamp-2 block text-[14.5px] leading-snug font-semibold text-white/90 transition-colors group-hover:text-accent-200">{t.title}</span>
                 <span className="mt-1 flex items-center gap-2 font-mono text-[10.5px] text-white/45">
                   <Level level={t.level} />
-                  {t.channel} · {t.ago}
+                  {[t.topic?.label, t.channel, t.ago].filter(Boolean).join(" · ")}
                 </span>
               </button>
             </li>
@@ -78,10 +111,7 @@ export function TutorialGrid({ tutorials, limit }: { tutorials: Tutorial[]; limi
           {tutorials.length === 0 && <p className="mt-1.5 text-[13.5px] text-white/50">New videos drop here soon.</p>}
           {tutorials.length > 0 && (<button
             type="button"
-            onClick={() => {
-              setQuery("");
-              setApp("all");
-            }}
+            onClick={clear}
             className="mt-5 inline-flex h-9 items-center rounded-xl border border-white/12 px-4 text-[13px] text-white/80 hover:border-white/25 hover:text-white"
           >
             Clear filters

@@ -32,6 +32,7 @@ async function findKitItem(id: string) {
     ["sfx", kit.sfx],
     ["voice-line", kit.voice],
     ["picture", kit.pictures.map((p) => ({ ...p, subtitle: p.groupLabel }))],
+    ["overlay", kit.overlays.map((p) => ({ ...p, subtitle: p.groupLabel }))],
   ];
   for (const [kind, list] of lists) {
     const item = list.find((x) => x.id === m[1]);
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }: PageProps<"/download/[id]">):
   const id = (await params).id;
   const [pack, kit] = await Promise.all([findPack(id), findKitItem(id)]);
   return {
-    title: pack ? `Download ${pack.character} · ${rowTitle(pack)}` : kit ? `Download ${kit.item.title}` : "Download",
+    title: pack ? `Download ${rowTitle(pack)}` : kit ? `Download ${kit.item.title}` : "Download",
     // Download pages Google mein nahi chahiye
     robots: { index: false, follow: false },
   };

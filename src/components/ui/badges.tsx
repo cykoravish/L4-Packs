@@ -1,10 +1,11 @@
-import type { PackType, SourceStatus } from "@/lib/catalog";
+import { typeLabel, type PackType, type SourceStatus } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 const statusStyles: Record<SourceStatus, { label: string; className: string }> = {
   new: { label: "New", className: "bg-accent-400 text-on-accent" },
-  working: { label: "In progress", className: "bg-ink-950/80 text-white/85" },
+  working: { label: "Working on it", className: "bg-ink-950/80 text-white/85" },
   remaking: { label: "Remaking", className: "bg-ink-950/80 text-sky-200" },
+  completed: { label: "Completed", className: "bg-ink-950/80 text-emerald-200" },
 };
 
 export function StatusBadge({ status, className }: { status: SourceStatus; className?: string }) {
@@ -23,7 +24,6 @@ export function StatusBadge({ status, className }: { status: SourceStatus; class
 }
 
 export function TypeBadge({ type, className }: { type: PackType; className?: string }) {
-  const isScene = type === "scenepack";
   return (
     <span
       className={cn(
@@ -31,8 +31,8 @@ export function TypeBadge({ type, className }: { type: PackType; className?: str
         className,
       )}
     >
-      <span className={cn("size-1.5 rounded-full", isScene ? "bg-accent-400" : "bg-white/80")} />
-      {isScene ? "Scenepack" : "Clip pack"}
+      <span className={cn("size-1.5 rounded-full", type === "scenepack" ? "bg-accent-400" : type === "intro" ? "bg-sky-300" : "bg-white/80")} />
+      {typeLabel[type]}
     </span>
   );
 }

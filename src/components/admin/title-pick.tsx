@@ -84,6 +84,17 @@ export function SourcePick({ use, value, optional, onPick }: { use: UploadFor; v
   );
 }
 
+/** Bulk form ki har row ka apna picker hota hai: ek hi title ki list 30 second tak yaad */
+const lists = new Map<string, { at: number; list: ReturnType<typeof findUploadCharacters> }>();
+function characterList(use: UploadFor, id: number) {
+  const key = `${use}:${id}`, old = lists.get(key);
+  if (old && Date.now() - old.at < 30_000) return old.list;
+  const list = findUploadCharacters(use, id);
+  lists.set(key, { at: Date.now(), list });
+  list.then((r) => !r.ok && lists.delete(key), () => lists.delete(key));
+  return list;
+}
+
 /** `optional`: pictures mein character zaroori nahi */
 export function CharacterPick({ use, source, owner, value, optional, onPick }: { use: UploadFor; source: UploadSource; owner: boolean; value: PickedCharacter | null; optional?: boolean; onPick: (c: PickedCharacter | null) => void }) {
   const [query, setQuery] = useState("");
@@ -92,7 +103,7 @@ export function CharacterPick({ use, source, owner, value, optional, onPick }: {
   // Title abhi chuna hai (ya Change dabaya): seedha likhna shuru. Page pe wapas aane pe character pehle se hota hai
   useEffect(() => {
     let live = true;
-    findUploadCharacters(use, source.id)
+    characterList(use, source.id)
       .catch(() => null)
       .then((r) => {
         if (!live) return;

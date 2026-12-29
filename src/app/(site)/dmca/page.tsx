@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CopyEmail } from "@/components/site/copy-email";
 import { CopyrightNotice } from "@/components/site/copyright-notice";
 import { LegalPage } from "@/components/site/info";
-import { operatorLine, PolicyLink } from "@/components/site/policy-bits";
+import { brandLine, PolicyLink } from "@/components/site/policy-bits";
 import { getSiteSettings } from "@/db/queries/site-config";
 import { pageMeta } from "@/lib/seo";
 
@@ -22,7 +22,7 @@ export default async function DmcaPage() {
       intro={
         <p>
           We respect copyright. If you own something on l4packs.com, or act for the owner, you can ask us to remove it. You don&apos;t
-          need an account. {operatorLine}
+          need an account. {brandLine}
         </p>
       }
       sections={[

@@ -1,0 +1,145 @@
+# Master changes v0.8: checklist and plan (28 Dec 2026)
+
+Client's text: `docs/client-master-changes.md` (§ = its section). He said: work on these now, creative freedom for UI and
+motion, mobile equally good, existing functionality must stay, nothing may be missed. Tick an item only after checking it on
+desktop and phone. "Now" = what the code / live data showed on 28 Dec.
+
+## Limits to watch
+
+- **Worker size: 2983 KiB gzip of 3072 (free plan)** after Batch 1, minify off (it slows the Worker start, see below). Paid plan = 10 MB. Run
+  `node scripts/deploy.mjs --check` in every batch, delete replaced components in the same batch.
+- Pages must stay cheap to render (10 ms CPU): cached catalog only, no per-visitor rendering on public pages.
+- The client is about to upload everything fresh. Upload rules, Intros, statuses and cast data come before the visual work, so
+  he doesn't have to redo uploads.
+- One deploy per batch. Migrations first, then `npm run deploy`.
+
+## Batch 1: bugs + upload rules + data
+
+**LIVE since 29 Dec** (built and tested locally on 28 Dec, migration `0033_master_changes.sql`). Ticks = checked on desktop and phone in
+a local production build. The last two items (§15, §16) closed on 29 Dec after his answers. **0033 also passed on a copy of the live data (29 Dec):**
+`node .wrangler/qa/mig/check-0033.mjs` after `npm run db:restore-test` compares every row before / after.
+
+What to know:
+- **Trusted creators** (`publish.direct`) go live by themselves, except: duplicate, link or typed length, title not approved yet.
+  Settings → "Upload approval" sends everyone to approval. **Bulk** (`upload.bulk`) is a separate switch: existing creators can add only
+  one file at a time until it is turned on for them.
+- **Music details** come only from inside the file (`lib/audio-tags.ts`), else from the file name. No online cover lookup: iTunes artwork
+  is only for promoting the store, MusicBrainz was down. The cover can be added by hand.
+- **Cast data**: `people`, `source_people`, `person_aliases` (merged profiles don't come back). Not shown on the site until Batch 3.
+- **Advertise** (`db/queries/audience.ts`): Cloudflare "visits" are not unique people, so the label is "Visits".
+- **Worker start (29 Dec):** the first deploy was refused, "Script startup exceeded CPU time limit" (10021). `minify` made the start slower:
+  ~670 ms against ~480 ms locally, so it is off. Once Workers Paid is confirmed, the early import of Next's code in `worker.ts` can go too
+  (~340 ms locally), because a request then has more than 10 ms CPU.
+- Not checked: "Hide empty categories" switched on (check on live).
+- Tests in `.wrangler/qa/` (local only): `rules/` (70 server checks: `node .wrangler/qa/rules/build.mjs && node .wrangler/qa/rules/out.mjs`),
+  `tags.test.ts`, `match.test.ts`, `forms.cjs`, `admin.cjs`, `wide-local.cjs` (test users: `b1-seed.cjs`, cleanup `b1-clean.sql`).
+
+- [x] §27 Trending: weekly rank, but pack tickets show lifetime downloads. Now: `trending-board.tsx` passes `p.downloads`. Use `week`
+      everywhere, label lifetime counts, define ties and zero weeks (falls back to lifetime without saying so)
+- [x] §19 `/packs`, category, source, search, kit and creator lists: search, filters, sort and page in the URL, survive refresh and
+      Back, "Clear filters". Now: mostly `useState`, only `?type=` / `?q=` are in the URL
+- [x] Observations: `/packs` 4K gives zero results. Now: no 4K pack exists. Show only options that have results
+- [x] §19 Typo-tolerant search ("captn america"), accents, spacing, aliases, abbreviations; also in the request box so a typo never
+      makes a duplicate request. Now: plain `includes()` in `lib/search.ts`. Discord search too
+- [x] Small files in KB, not "0.0 MB" (`lib/clips.ts` size label)
+- [x] Units: tracks / folders / tutorials instead of "files" (`/resources`, homepage kit)
+- [x] §19 Empty category: Request a pack + browse others; owner option to hide empty categories (direct links keep working)
+- [x] §19 Tutorials: topic field + filter, difficulty filter. Now: 22 of 22 are "beginner" (the form keeps the last level after a save)
+- [x] §12 Rename genres (music, SFX, pictures, tutorials, overlays); links to resources stay. Now: only "add" exists
+- [x] §14 Approval: global toggle + per-creator "publish without approval". Now: owner publishes, everyone else waits
+- [x] §31 Upload guidelines box on top of every upload form, per type
+- [x] §31 Minimums, UI + server: ScenePack 60 s, Intro 60 s, separate clips 10, combined clips 10 declared. Unknown length (link) = owner
+      review. Old packs stay
+- [x] §31 Bulk upload permission per creator; queue, progress and result per item; one bad item doesn't lose the others. Now: kit forms
+      take 50 files per save, packs one at a time
+- [x] §20 Intros: own type (not a clip pack), Raw / Upscaled / Interpolated, one or many videos, each its own card. DB: `packs` CHECK
+- [x] §10 Overlays: own kit type, page, genres, permission. Now: "Overlays" is a picture category
+- [x] §04 Title status: now New / Working / Remaking, "Completed" is missing
+- [x] §11 Link uploads: thumbnail optional, title backdrop as fallback. Uploads: automatic frame (exists), replaceable. Now: required
+- [x] §06 Automatic pack title "Character - ScenePack", editable title
+- [x] §08 Bulk music: read song, artist and cover from the file first, then look up; manual correction. Now: file name only
+- [x] Cast, director, creator, studio data per title (stable ids, owner can correct / merge); backfill for existing titles
+- [x] §15 Announcement bar colours (text + background) with live preview. Now: fixed tones
+- [x] §15 Emojis in admin + Discord: nothing to do (client, 28 Dec: already done)
+- [x] §16 "Abhishek Kumar" → L4XYVS (`lib/business.ts`): Contact, DMCA, Delivery. The real name stays in Terms, Privacy, Refunds (client, 28 Dec:
+      only where it is legally required)
+- [x] §27 Advertise: real numbers with a period, or "unavailable". Now: null = "Live at launch"
+
+## Batch 2: design system, navigation, home
+
+- [ ] §02 Dark + lime, no gradient background; cursor particles; own cursor animation; animated headings, buttons, cards
+- [ ] §25 Performance Mode toggle (footer + settings), kept across pages and reloads; reduced motion; lighter on touch
+- [ ] §03 Desktop: centred compact pill: logo, Premium, Home, Creator Kit, Audios, Tools (Coming Soon), Browse, search, account;
+      "Approved layout" also lists Requests
+- [ ] §03 / §21 Phone: bottom navigation Home | Browse | Search | Creator Kit | Account / More, safe area, keyboard; replaces the menu.
+      Must not collide with the audio dock, clip bar, pack dock
+- [ ] §03 Footer: visual category shortcuts, Creator Kit grid, big interactive L4PACKS.COM, Performance Mode
+- [ ] §01 / §24 Home order: compact hero + one search → library carousel (categories + kit, arrows, swipe) → ranked Trending Titles
+      (Top 10 with enough data) → audios → New This Week (titles) → tutorials → SFX folders → category rows → Browse Resources
+- [ ] §01 / §29 No characters on the homepage (Trending Characters, character wall, spotlight). Admin → Homepage "spotlight" changes too
+- [ ] §04 Smaller, equal title cards, 2:3, keep the animation, status on hover (visible on touch)
+- [ ] §19 Skeletons match the layout; entrance effects never hide loaded content
+
+## Batch 3: title page, pack page, people, gateway
+
+- [ ] Title page: visible backdrop, compact poster + title, one line of facts, short overview + "More info", cast / director chips +
+      strip + "View all", tabs All / ScenePacks / Clip Packs / Intros with counts, related titles last
+- [ ] §05 / §29 Square character portraits in the selector and group headings, with name, count, selected state
+- [ ] §05 Larger pack cards, better sort + filters, season; phone filter sheet with Apply / Clear; fix the clipped metadata (§29)
+- [ ] §06 Quick edit (status, title, description, pack, title details) in dialogs on the page; server checks permission + category +
+      approval. The page is static: load the edit buttons in the browser
+- [ ] Pack page per type: ScenePack preview first; separate clips = grid + sticky panel, phone one sticky bar above the bottom nav;
+      combined + Intro without clip controls
+- [ ] People pages: actor / voice actor / director → titles + packs; roles kept apart; no empty or duplicate pages
+- [ ] §13 Gateway: sponsor on top, pack details below. Logic unchanged
+
+## Batch 4: Creator Kit and lists
+
+- [ ] Hub: heading → 6 category cards → recent / trending highlights with "View all"
+- [ ] §08 Music: cover cards, search song / artist / creator, style chips, version, tags; 2 columns wide, 1 on phones; trending
+- [ ] Voice lines: same cards, title + character filter, language + source tag optional
+- [ ] §09 SFX: square colourful folders with counts → folder page, breadcrumb
+- [ ] Pictures: type, size and format visible on touch; Overlays gallery with type / format / transparency filter
+- [ ] Tutorials: software + difficulty + topic
+- [ ] §19 Search page: tabs All, ScenePacks, Clip Packs, Intros, Music, SFX, Pictures, Overlays…; title posters first; tags
+- [ ] Category pages, All packs, Fresh, Trending: same filters and facts
+- [ ] Requests: Most Requested This Month (real votes); test request #4 removed. Creators: labels, resource tabs
+- [ ] Premium, Support, About, Contact, policies: compact pass
+
+## Batch 5: YouTube Clipper (§30)
+
+- [ ] ScenePack + Combined only. Link → title, channel, length, thumbnail; preview; full length or ranges; red YOUTUBE badge, link
+      and credit to the channel
+- [ ] **Open decision before this batch:** the client wants link-only import (28 Dec). Workers can't process video, and YouTube forbids
+      downloading without written approval (his own gate in §30). Our proposal was: the creator adds the original file, the browser cuts it
+
+## Batch 6: QA (§21, §22, §28, §23)
+
+- [ ] 320, 360, 390, 430, 768, 1024, 1440; landscape; reduced motion; keyboard; slow network; real iOS + Android (Ravish / client)
+- [ ] Full path: search → title → character → clips → login → gateway → download; quota, Premium and owner bypass
+- [ ] §31 tests: 59 / 60 s, 9 / 10 clips, combined count, short SFX, mixed bulk, account without bulk permission
+- [ ] Test data: backup, list for the client, delete only after his OK, reset test analytics
+- [ ] Policies match the real behaviour (approval rules, analytics, Premium)
+
+## Must not change
+
+Sponsor cards and their places, gateway logic, countdown, quota, Premium / owner bypass, Discord-only login, ZIP + resume,
+clip selection, category permissions, tickets, bot.
+
+## Questions for the client
+
+All 4 answered on 28 Dec, see the end of `docs/roadmap-decisions.md`.
+
+## Cloudflare paid plan (client, 28 Dec)
+
+- [ ] Confirm in the dashboard that Workers Paid is active (9 requests still hit a resource limit on 28 Dec, 16:00-17:00 UTC, after he wrote)
+- [ ] `lib/cloudflare-usage.ts` still shows the free limits: switch to the paid ones, or the admin gets wrong warnings
+- [ ] Then test one big single file (several GB) and a bigger ZIP on live
+
+Our defaults (tell him, no question): approval = trusted creators publish directly, the global switch turns approval off for all
+creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon" in the menu; Overlays = image or video files.
+
+## Note for us
+
+On 4 Dec the owner of editpacks complained about copied structure. This document names editpacks again (bottom navigation,
+quick edit, Clipper). Take the function only, with our own layout.

@@ -28,6 +28,10 @@ export function useSocial() {
   return { ...social, discordLink: discordLink(social) };
 }
 
+/** Menu, footer aur tabs ke liye: owner chahe toh khaali categories nahi. `keep` = jo page khula hai */
+export const shownCategories = (nav: Pick<SiteNav, "categories" | "site">, keep?: CategoryId) =>
+  nav.site.hideEmpty ? nav.categories.filter((c) => c.packs > 0 || c.id === keep) : nav.categories;
+
 export function useCategory(id: CategoryId): Category {
   const c = use(SiteData).categories.find((k) => k.id === id);
   // Category kabhi delete nahi hoti (ids fixed), par context khaali ho (galti) toh bhi page na tute

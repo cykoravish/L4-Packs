@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Check, Download, Heart, Link2, Play } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { authClient } from "@/lib/auth-client";
-import { cn, countOf } from "@/lib/utils";
+import { cn, countOf, formatGb } from "@/lib/utils";
 import { toggleSaved, useSavedIds } from "./downloads-client";
 
 type DockInfo = {
@@ -72,7 +72,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
     >
       <Download className="size-4.5 transition-transform group-hover:translate-y-px" />
       {info.action}
-      <span className="font-mono text-[12px] opacity-60">{info.sizeGb} GB</span>
+      <span className="font-mono text-[12px] opacity-60">{formatGb(info.sizeGb)}</span>
     </Link>
   );
 
@@ -144,7 +144,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
                 </span>
                 <span className="block truncate font-mono text-[10.5px] text-white/45">
                   {info.quality}
-                  {info.clips ? ` · ${countOf(info.clips, "clip")}` : ""} · {info.sizeGb} GB
+                  {info.clips ? ` · ${countOf(info.clips, "clip")}` : ""} · {formatGb(info.sizeGb)}
                 </span>
               </span>
               <a

@@ -1,19 +1,21 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { CategoryId, CharacterEntry, Pack, Source } from "@/lib/catalog";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, countOf, formatCount } from "@/lib/utils";
 import { CfHeading, CharacterCard, Move, PackTicket } from "./cf";
 import { KitChip } from "./kit";
 import { useCategory, useSiteData } from "./site-data";
+import { oneOf, useUrlState } from "./use-url-state";
 
 type Filter = "all" | CategoryId;
+const defaults = { category: "all" };
 
 /** Ek filter (sab ya ek category) ka chart, server pe bana (app/(site)/trending/page.tsx) */
 export type ChartTitle = Source & { move: number };
-export type Chart = { characters: CharacterEntry[]; titles: ChartTitle[]; packs: Pack[] };
+/** weekly: numbers aur rank pichle 7 din ke. Warna is hafte koi download nahi, sab kuch "all time" */
+export type Chart = { weekly: boolean; characters: CharacterEntry[]; titles: ChartTitle[]; packs: Pack[] };
 export type TrendingCharts = Partial<Record<Filter, Chart>>;
 
 /**
@@ -21,12 +23,16 @@ export type TrendingCharts = Partial<Record<Filter, Chart>>;
  * titles ka chart (rank, upar/neeche, downloads ki bar) aur sabse zyada download hue packs.
  */
 export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
-  const [filter, setFilter] = useState<Filter>("all");
   const { categories } = useSiteData();
-  const chart = charts[filter] ?? { characters: [], titles: [], packs: [] };
+  const { values, set } = useUrlState(defaults);
+  const filter: Filter = oneOf(values.category, Object.keys(charts) as Filter[], "all");
+  const setFilter = (category: Filter) => set({ category });
+  const chart = charts[filter] ?? { weekly: true, characters: [], titles: [], packs: [] };
   const topCharacters = chart.characters;
   const titles = chart.titles;
   const topPacks = chart.packs;
+  const { weekly } = chart;
+  const span = weekly ? "in the last 7 days" : "of all time";
 
   // "Top Anime characters", K-Pop / actors pe "Top K-Pop moments" (category ka groupLabel)
   const cat = filter === "all" ? null : categories.find((c) => c.id === filter);
@@ -43,7 +49,7 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
           <div role="group" aria-label="Category" className="cfs-chips no-scrollbar flex gap-1 overflow-x-auto">
             <KitChip on={filter === "all"} onClick={() => setFilter("all")} label="Everything" />
             {shown.map((c) => (
-              <KitChip key={c.id} on={filter === c.id} onClick={() => setFilter(c.id)} label={c.plural} count={c.titles} />
+              <KitChip key={c.id} on={filter === c.id} onClick={() => setFilter(c.id)} label={c.plural} />
             ))}
           </div>
         </div>
@@ -62,11 +68,11 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
         )}
         {topCharacters.length > 0 && (
           <section className="shell">
-            <CfHeading title={`Top ${label}${group}`} text="Ranked by downloads this week. Arrows show the move since last week." />
+            <CfHeading title={`Top ${label}${group}`} text={weekly ? "Ranked by downloads in the last 7 days. Arrows show the move since the week before." : "No downloads this week yet, so this is the all-time ranking."} />
             <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
               {topCharacters.map((c, i) => (
                 <li key={c.key} className="max-sm:nth-[n+7]:hidden">
-                  <CharacterCard c={c} rank={i + 1} />
+                  <CharacterCard c={c} rank={i + 1} weekly={weekly} />
                 </li>
               ))}
             </ol>
@@ -75,18 +81,18 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
 
         {titles.length > 0 && (
           <section className="shell">
-            <CfHeading title={`The ${label}title chart`} text={`Top ${titles.length} titles by downloads this week.`} />
-            <TitleChart titles={titles} />
+            <CfHeading title={`The ${label}title chart`} text={`${countOf(titles.length, "title")}, ranked by downloads ${span}.`} />
+            <TitleChart titles={titles} weekly={weekly} />
           </section>
         )}
 
         {topPacks.length > 0 && (
           <section className="shell">
-            <CfHeading title="Most downloaded packs" text="The single packs editors grabbed the most." href="/packs" linkLabel="All packs" />
+            <CfHeading title="Most downloaded packs" text={`The single packs editors grabbed the most ${span}.`} href="/packs" linkLabel="All packs" />
             <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {topPacks.map((p) => (
                 <li key={p.id}>
-                  <PackTicket p={p} meta={`${formatCount(p.downloads)} dl`} />
+                  <PackTicket p={p} meta={weekly ? `${formatCount(p.week)} this week` : `${formatCount(p.downloads)} dl`} />
                 </li>
               ))}
             </ul>
@@ -98,9 +104,7 @@ export function TrendingBoard({ charts }: { charts: TrendingCharts }) {
 }
 
 /** Ranked list: xl pe do columns (1–10 left, 11–20 right), har row mein #1 ke mukable downloads ki bar */
-function TitleChart({ titles }: { titles: ChartTitle[] }) {
-  // Is hafte koi download nahi (nayi site) toh kul downloads pe
-  const weekly = titles.some((s) => s.week > 0);
+function TitleChart({ titles, weekly }: { titles: ChartTitle[]; weekly: boolean }) {
   const value = (s: Source) => (weekly ? s.week : s.downloads);
   const max = Math.max(1, value(titles[0]));
   const rows = Math.ceil(titles.length / 2);
@@ -133,7 +137,7 @@ function ChartRow({ s, i, value, max }: { s: ChartTitle; i: number; value: numbe
                 <span className="block truncate text-[14px] font-semibold text-white/90 group-hover:text-white">{s.title}</span>
                 <span className="mt-0.5 block truncate text-[12px] text-white/45">
                   {category.label}
-                  {!category.people && s.year ? ` · ${s.year}` : ""} · {s.packs} packs
+                  {!category.people && s.year ? ` · ${s.year}` : ""} · {countOf(s.packs, "pack")}
                 </span>
               </span>
               {/* Bar sirf jab jagah ho */}

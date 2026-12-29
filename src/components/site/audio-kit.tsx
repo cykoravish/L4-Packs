@@ -1,13 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
 import { ArrowRight, AudioWaveform, Check, Download, Folder, Info, LoaderCircle, Music, Pause, Play } from "lucide-react";
 import { useKitDownload } from "./downloads-client";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { play, useAudio, useProgress, type Track } from "@/components/audio/audio-store";
 import type { CategoryId } from "@/lib/catalog";
 import type { KitAudio, KitGroup } from "@/lib/kit-pages";
+import { filterText } from "@/lib/text-match";
 import { cn, formatCount } from "@/lib/utils";
 import { KitChip, KitToolbar } from "./kit";
 import { useSiteData } from "./site-data";
@@ -44,7 +44,8 @@ function waveBars(item: AudioItem, bars: number) {
   return Array.from({ length: bars }, (_, i) => Math.max(0.08, p[Math.min(p.length - 1, Math.floor((i / bars) * p.length))] / max));
 }
 import { ToolbarSearch, ToolbarSelect } from "./toolbar";
-import { useUrlQuery } from "./use-url-query";
+import { ClearFilters } from "./empty-list";
+import { oneOf, useUrlState } from "./use-url-state";
 
 /* ---------------- Ek audio row ---------------- */
 
@@ -195,6 +196,10 @@ function Empty({ query, onReset, none }: { query: string; onReset: () => void; n
   );
 }
 
+const musicDefaults = { q: "", genre: "all", sort: "trending" };
+const sfxDefaults = { q: "", folder: "all" };
+const voiceDefaults = { q: "", category: "all" };
+
 type Sort = "trending" | "newest" | "az";
 const sortLabels: [Sort, string][] = [
   ["trending", "Most downloaded"],
@@ -210,24 +215,24 @@ const usedGroups = (groups: KitGroup[], items: AudioItem[]) => groups.filter((g)
 /* ---------------- /music ---------------- */
 
 export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; groups: KitGroup[] }) {
-  const [query, setQuery] = useUrlQuery();
-  const [kind, setKind] = useState("all");
+  const { values, set, active, clear } = useUrlState(musicDefaults);
   const musicKinds = usedGroups(groups, music);
-  const [sort, setSort] = useState<Sort>("trending");
-  const q = query.trim().toLowerCase();
-  const list = music.filter((m) => (kind === "all" || m.group === kind) && (!q || `${m.title} ${m.subtitle}`.toLowerCase().includes(q))).sort(sorter(sort));
+  const kind = oneOf(values.genre, musicKinds.map((k) => k.id), "all");
+  const sort = oneOf(values.sort, sortLabels.map(([s]) => s), "trending");
+  const list = filterText(music, values.q, (m) => `${m.title} ${m.subtitle}`).filter((m) => kind === "all" || m.group === kind).sort(sorter(sort));
 
   return (
     <div>
       <KitToolbar
-        search={<ToolbarSearch value={query} onChange={setQuery} placeholder="Search tracks or artists…" />}
-        controls={<ToolbarSelect label="Sort" value={sort} onChange={(v) => setSort(v as Sort)} options={sortLabels} className="flex" />}
+        search={<ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder="Search tracks or artists…" />}
+        controls={<ToolbarSelect label="Sort" value={sort} onChange={(v) => set({ sort: v })} options={sortLabels} className="flex" />}
         chips={
           <>
-            <KitChip on={kind === "all"} onClick={() => setKind("all")} label="All genres" count={music.length} />
+            <KitChip on={kind === "all"} onClick={() => set({ genre: "all" })} label="All genres" count={music.length} />
             {musicKinds.map((k) => (
-              <KitChip key={k.id} on={kind === k.id} onClick={() => setKind(k.id)} label={k.label} count={music.filter((m) => m.group === k.id).length} />
+              <KitChip key={k.id} on={kind === k.id} onClick={() => set({ genre: k.id })} label={k.label} count={music.filter((m) => m.group === k.id).length} />
             ))}
+            {active > 0 && <ClearFilters count={active} onClear={clear} />}
           </>
         }
       />
@@ -242,7 +247,7 @@ export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; gro
             ))}
           </AudioList>
         ) : (
-          <Empty none={music.length === 0} query={query.trim()} onReset={() => { setQuery(""); setKind("all"); }} />
+          <Empty none={music.length === 0} query={values.q.trim()} onReset={clear} />
         )}
       </div>
     </div>
@@ -252,26 +257,28 @@ export function MusicBrowser({ items: music, groups }: { items: AudioItem[]; gro
 /* ---------------- /sfx ---------------- */
 
 export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioItem[]; groups: KitGroup[] }) {
-  const [query, setQuery] = useUrlQuery();
-  const [folder, setFolder] = useState("all");
+  const { values, set, active, clear } = useUrlState(sfxDefaults);
   const sfxFolders = usedGroups(allFolders, sfx);
-  const q = query.trim().toLowerCase();
+  const folder = oneOf(values.folder, sfxFolders.map((f) => f.id), "all");
+  // Folder ka naam bhi chale ("whoosh" likho toh us folder ki saari sounds)
+  const found = filterText(sfx, values.q, (s) => `${s.title} ${s.subtitle}`);
   const groups = sfxFolders
     .filter((f) => folder === "all" || f.id === folder)
-    .map((f) => ({ ...f, items: sfx.filter((s) => s.group === f.id && (!q || s.title.toLowerCase().includes(q))) }))
+    .map((f) => ({ ...f, items: found.filter((s) => s.group === f.id) }))
     .filter((g) => g.items.length > 0);
   const queue = groups.flatMap((g) => g.items);
 
   return (
     <div>
       <KitToolbar
-        search={<ToolbarSearch value={query} onChange={setQuery} placeholder="Search sound effects…" />}
+        search={<ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder="Search sound effects…" />}
         chips={
           <>
-            <KitChip on={folder === "all"} onClick={() => setFolder("all")} label="All folders" count={sfx.length} />
+            <KitChip on={folder === "all"} onClick={() => set({ folder: "all" })} label="All folders" count={sfx.length} />
             {sfxFolders.map((f) => (
-              <KitChip key={f.id} on={folder === f.id} onClick={() => setFolder(f.id)} label={f.label} count={sfx.filter((s) => s.group === f.id).length} />
+              <KitChip key={f.id} on={folder === f.id} onClick={() => set({ folder: f.id })} label={f.label} count={sfx.filter((s) => s.group === f.id).length} />
             ))}
+            {active > 0 && <ClearFilters count={active} onClear={clear} />}
           </>
         }
       />
@@ -290,7 +297,7 @@ export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioIte
             </AudioList>
           </section>
         ))}
-        {groups.length === 0 && <Empty none={sfx.length === 0} query={query.trim()} onReset={() => { setQuery(""); setFolder("all"); }} />}
+        {groups.length === 0 && <Empty none={sfx.length === 0} query={values.q.trim()} onReset={clear} />}
       </div>
     </div>
   );
@@ -299,15 +306,12 @@ export function SfxBrowser({ items: sfx, groups: allFolders }: { items: AudioIte
 /* ---------------- /voice-lines ---------------- */
 
 export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
-  const [query, setQuery] = useUrlQuery();
-  const [category, setCategory] = useState<"all" | CategoryId>("all");
+  const { values, set, active, clear } = useUrlState(voiceDefaults);
   const { categories } = useSiteData();
-  const q = query.trim().toLowerCase();
   const categoryOf = (v: AudioItem) => v.source!.category;
   const cats = [...new Set(voiceLines.map(categoryOf))];
-  const list = voiceLines.filter(
-    (v) => (category === "all" || categoryOf(v) === category) && (!q || `${v.title} ${v.character ?? ""} ${v.source!.title}`.toLowerCase().includes(q)),
-  );
+  const category = oneOf(values.category, cats, "all" as CategoryId | "all");
+  const list = filterText(voiceLines, values.q, (v) => `${v.title} ${v.character ?? ""} ${v.source!.title}`).filter((v) => category === "all" || categoryOf(v) === category);
   // Title ke hisaab se groups, jis order mein pehli baar aaye
   const groups = [...new Set(list.map((v) => v.source!.slug))].map((slug) => {
     const lines = list.filter((v) => v.source!.slug === slug);
@@ -318,13 +322,14 @@ export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
   return (
     <div>
       <KitToolbar
-        search={<ToolbarSearch value={query} onChange={setQuery} placeholder="Search a line, character or title…" />}
+        search={<ToolbarSearch value={values.q} onChange={(q) => set({ q })} placeholder="Search a line, character or title…" />}
         chips={
           <>
-            <KitChip on={category === "all"} onClick={() => setCategory("all")} label="Everything" count={voiceLines.length} />
+            <KitChip on={category === "all"} onClick={() => set({ category: "all" })} label="Everything" count={voiceLines.length} />
             {cats.map((c) => (
-              <KitChip key={c} on={category === c} onClick={() => setCategory(c)} label={categories.find((k) => k.id === c)?.plural ?? c} count={voiceLines.filter((v) => categoryOf(v) === c).length} />
+              <KitChip key={c} on={category === c} onClick={() => set({ category: c })} label={categories.find((k) => k.id === c)?.plural ?? c} count={voiceLines.filter((v) => categoryOf(v) === c).length} />
             ))}
+            {active > 0 && <ClearFilters count={active} onClear={clear} />}
           </>
         }
       />
@@ -349,7 +354,7 @@ export function VoiceBrowser({ items: voiceLines }: { items: AudioItem[] }) {
             </AudioList>
           </section>
         ))}
-        {groups.length === 0 && <Empty none={voiceLines.length === 0} query={query.trim()} onReset={() => { setQuery(""); setCategory("all"); }} />}
+        {groups.length === 0 && <Empty none={voiceLines.length === 0} query={values.q.trim()} onReset={clear} />}
       </div>
     </div>
   );

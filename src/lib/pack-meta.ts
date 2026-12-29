@@ -1,5 +1,5 @@
-import type { ClipProcessing, Pack } from "@/lib/catalog";
-import { countOf } from "./utils";
+import { typeLabel, type ClipProcessing, type Pack } from "@/lib/catalog";
+import { countOf, formatGb } from "./utils";
 
 // Pack ki info ke labels, ek hi jagah (client spec 10 Dec: docs/pack-system-spec.md).
 // Scenepack aur clip pack alag info dikhate hain, isliye har component yahin se label le.
@@ -29,11 +29,13 @@ export function scenepackTypeLabel(p: Pick<Pack, "scenepackType" | "customType">
   return "Normal";
 }
 
-/** "Scenepack", "Parallel scenepack", "Fight scenes scenepack", "Clip pack" */
+/** "ScenePack", "Parallel ScenePack", "Fight scenes ScenePack", "Clip Pack", "Intro" */
 export function packKindLabel(p: Pick<Pack, "type" | "scenepackType" | "customType">) {
-  if (p.type === "clippack") return "Clip pack";
-  return p.scenepackType && p.scenepackType !== "normal" ? `${scenepackTypeLabel(p)} scenepack` : "Scenepack";
+  return p.type === "scenepack" && p.scenepackType && p.scenepackType !== "normal" ? `${scenepackTypeLabel(p)} ScenePack` : typeLabel[p.type];
 }
+
+/** "Captain America - ScenePack": uploader ne naam na likha ho toh (client, 27 Dec) */
+export const autoTitle = (character: string, p: Pick<Pack, "type" | "scenepackType" | "customType">) => `${character} - ${packKindLabel(p)}`;
 
 /**
  * Alag-alag clip files wala pack: sirf isi mein clip library milti hai (select, ek clip, ZIP).
@@ -45,8 +47,8 @@ export const hasClipLibrary = (p: Pick<Pack, "type" | "format" | "host">) =>
 /** Google / link preview ka text jab uploader ne description na likha ho */
 export function describePack(p: Pack, title: string) {
   const from = `${title}${p.season ? ` ${p.season}` : ""}`;
-  const details = [p.quality, p.fps ? `${p.fps} fps` : "", clipsLabel(p), p.sizeGb ? `${p.sizeGb} GB` : ""].filter(Boolean).join(", ");
-  return `${p.character} ${packKindLabel(p).toLowerCase()} from ${from}: ${details}. Preview it and download it free on L4PACKS.`;
+  const details = [p.quality, p.fps ? `${p.fps} fps` : "", clipsLabel(p), p.sizeGb ? formatGb(p.sizeGb) : ""].filter(Boolean).join(", ");
+  return `${p.character} ${packKindLabel(p)} from ${from}: ${details}. Preview it and download it free on L4PACKS.`;
 }
 
 /** Clips ka chhota text: "24 clips" / "24 separate clips". Scenepack pe kuch nahi */
@@ -64,12 +66,13 @@ export function packSpecs(p: Pack, opts: { downloads: string }): [label: string,
     ["Quality", p.quality],
     ["FPS", p.fps ? `${p.fps}` : "—"],
     ["Length", p.duration],
-    ["Size", `${p.sizeGb} GB`],
+    ["Size", formatGb(p.sizeGb)],
   ];
   if (p.type === "scenepack") return [["Type", scenepackTypeLabel(p)], ...tail, ["Downloads", opts.downloads]];
   return [
-    ["Clips", `${p.clips ?? 0}`],
+    ...(p.type === "clippack" ? ([["Clips", `${p.clips ?? 0}`]] as [string, string][]) : []),
     ["Processing", processingLabel(p, true) ?? "Raw"],
     ...tail,
+    ...(p.type === "intro" ? ([["Downloads", opts.downloads]] as [string, string][]) : []),
   ];
 }

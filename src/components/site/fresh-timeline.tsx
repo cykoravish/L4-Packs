@@ -3,13 +3,15 @@
 import { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import type { CategoryId, PackType } from "@/lib/catalog";
+import { packTypes, type CategoryId, type PackType } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import { PackTicket } from "./cf";
 import type { ListPack } from "./pack-bits";
 import { useSiteData } from "./site-data";
 import { KitChip } from "./kit";
 import { ToolbarSelect } from "./toolbar";
+import { ClearFilters } from "./empty-list";
+import { oneOf, useUrlState } from "./use-url-state";
 
 const STEP = 12;
 const PHONE_FIRST = 4;
@@ -23,6 +25,8 @@ const buckets = [
 ] as const;
 
 type TypeFilter = "all" | PackType;
+const typeLabels: [TypeFilter, string][] = [["all", "All drops"], ...packTypes];
+const defaults = { type: "all", category: "all" };
 
 /**
  * /new ki timeline: packs din ke hisaab se (Today → This month). lg pe left mein sticky din ka label
@@ -30,8 +34,9 @@ type TypeFilter = "all" | PackType;
  */
 export function FreshTimeline({ packs }: { packs: ListPack[] }) {
   const { categories } = useSiteData();
-  const [type, setType] = useState<TypeFilter>("all");
-  const [category, setCategory] = useState<"all" | CategoryId>("all");
+  const { values, set, active, clear } = useUrlState(defaults);
+  const type = oneOf(values.type, typeLabels.map(([t]) => t), "all");
+  const category = oneOf(values.category, categories.map((c) => c.id), "all" as CategoryId | "all");
   const [open, setOpen] = useState<Record<string, number>>({});
 
   // Ek baar: har pack ke ghante (sort + khaane ke liye)
@@ -60,21 +65,18 @@ export function FreshTimeline({ packs }: { packs: ListPack[] }) {
       <div className="@container z-30 -mx-1.5 rounded-2xl border border-white/[0.07] bg-[#0c0d0e]/[0.97] p-1.5 shadow-[0_18px_40px_-26px_rgb(0_0_0/0.9)] backdrop-blur-xl md:sticky md:top-[62px]">
         <div className="flex items-center gap-1.5">
           <div role="group" aria-label="Pack type" className="cfs-chips no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
-            {(
-              [
-                ["all", "All drops"],
-                ["scenepack", "Scenepacks"],
-                ["clippack", "Clip packs"],
-              ] as [TypeFilter, string][]
-            ).map(([id, label]) => (
-              <KitChip key={id} on={type === id} onClick={() => reset(() => setType(id))} label={label} />
-            ))}
+            {typeLabels
+              .filter(([id]) => id === "all" || id === type || recent.some((x) => x.p.type === id))
+              .map(([id, label]) => (
+                <KitChip key={id} on={type === id} onClick={() => reset(() => set({ type: id }))} label={label} />
+              ))}
+            {active > 0 && <ClearFilters count={active} onClear={() => reset(clear)} />}
           </div>
           <ToolbarSelect
             label="Category"
             value={category}
-            onChange={(v) => reset(() => setCategory(v as "all" | CategoryId))}
-            options={[["all", "All categories"], ...categories.filter((c) => c.titles > 0).map((c) => [c.id, c.plural] as [string, string])]}
+            onChange={(v) => reset(() => set({ category: v }))}
+            options={[["all", "All categories"], ...categories.filter((c) => c.id === category || recent.some((x) => x.category === c.id)).map((c) => [c.id, c.plural] as [string, string])]}
             className={cn("flex max-[420px]:max-w-[42%] [&>select]:w-full", category !== "all" && "ring-accent-400/50")}
           />
           <span className="hidden px-2 font-mono text-[11px] whitespace-nowrap text-white/40 @min-[640px]:inline">

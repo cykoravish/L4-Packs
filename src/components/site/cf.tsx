@@ -3,11 +3,12 @@ import { ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Minus } from "lucide-reac
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { ResourceIcon } from "@/components/ui/category-icon";
 import { posterFrameClass } from "@/components/ui/poster-frame";
-import type { CharacterEntry, Pack } from "@/lib/catalog";
+import { typeLabel, type CharacterEntry, type Pack } from "@/lib/catalog";
 import type { Resource } from "@/lib/kit-pages";
+import { kitCount } from "@/lib/kit-rules";
 
 export type { CharacterEntry };
-import { formatCount, countOf } from "@/lib/utils";
+import { formatCount, formatGb, countOf } from "@/lib/utils";
 
 
 /* ---------------- Background ---------------- */
@@ -96,7 +97,8 @@ export function Move({ move }: { move: number }) {
 }
 
 /** Character ka 2:3 card: purane PackCard wala motion (tilt + parallax + lime edge + hover info) */
-export function CharacterCard({ c, rank, sizes = "(min-width: 1024px) 16vw, (min-width: 640px) 30vw, 45vw" }: { c: CharacterEntry; rank?: number; sizes?: string }) {
+/** `weekly`: is hafte ki ranking mein, toh number bhi is hafte ka (client 27 Dec: rank hafte ka tha, number kul). */
+export function CharacterCard({ c, rank, weekly, sizes = "(min-width: 1024px) 16vw, (min-width: 640px) 30vw, 45vw" }: { c: CharacterEntry; rank?: number; weekly?: boolean; sizes?: string }) {
   return (
     <Link href={c.href} prefetchOnView data-tilt className="group/pack block outline-none">
       <div className={posterFrameClass("pack")} suppressHydrationWarning>
@@ -112,7 +114,7 @@ export function CharacterCard({ c, rank, sizes = "(min-width: 1024px) 16vw, (min
           <p className="poster-info-row font-display text-[15px] leading-[1.1] font-bold tracking-[-0.01em] text-white">{c.name}</p>
           <p className="poster-info-row mt-1 truncate text-[11px] text-white/60">{c.sourceTitle}</p>
           <p className="poster-info-row mt-2 flex items-center justify-between font-mono text-[10.5px] text-white/85">
-            <span>{countOf(c.packs, "pack")} · {formatCount(c.downloads)}</span>
+            <span>{weekly ? `${countOf(c.week, "download")} this week` : `${countOf(c.packs, "pack")} · ${formatCount(c.downloads)}`}</span>
             <span className="grid size-7 place-items-center rounded-full bg-accent-400 text-on-accent">
               <ArrowUpRight className="size-3.5 transition-transform duration-500 ease-(--ease-spring) group-hover/pack:rotate-45" />
             </span>
@@ -129,14 +131,14 @@ export function CharacterCard({ c, rank, sizes = "(min-width: 1024px) 16vw, (min
   );
 }
 
-export function TrendingCharacters({ list }: { list: CharacterEntry[] }) {
+export function TrendingCharacters({ list, weekly }: { list: CharacterEntry[]; weekly: boolean }) {
   return (
     <section className="shell">
-      <CfHeading id="characters" title="Trending characters" text="Who editors are downloading this week." href="/trending" />
+      <CfHeading id="characters" title={weekly ? "Trending characters" : "Top characters"} text={weekly ? "Who editors are downloading this week." : "The most downloaded characters so far."} href="/trending" />
       <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {list.map((c, i) => (
           <li key={c.key}>
-            <CharacterCard c={c} rank={i + 1} />
+            <CharacterCard c={c} rank={i + 1} weekly={weekly} />
           </li>
         ))}
       </ol>
@@ -186,11 +188,11 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
         <span className="mt-1.5 truncate text-[14.5px] font-semibold text-white">{p.character}</span>
         <span className="truncate text-[12px] text-white/50">{p.sourceTitle}</span>
         <span className="mt-auto flex gap-2.5 pt-2 font-mono text-[10.5px] whitespace-nowrap text-white/45">
-          {/* Chhota card: sirf "Scenepack" / "Clip pack" (poora type source page pe) */}
-          <span className="min-w-0 truncate">{p.type === "scenepack" ? "Scenepack" : "Clip pack"}</span>
+          {/* Chhota card: sirf "ScenePack" / "Clip Pack" / "Intro" (poora type source page pe) */}
+          <span className="min-w-0 truncate">{typeLabel[p.type]}</span>
           {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
           <span className="shrink-0">{p.clips ? countOf(p.clips, "clip") : p.fps ? `${p.fps} fps` : p.duration}</span>
-          <span className="shrink-0">{meta ?? `${p.sizeGb} GB`}</span>
+          <span className="shrink-0">{meta ?? formatGb(p.sizeGb)}</span>
         </span>
       </span>
     </Link>
@@ -200,12 +202,12 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
 /* ---------------- Creator kit: audio, pictures, tutorials ---------------- */
 
 export function CreatorKit({ kits: resources }: { kits: Resource[] }) {
-  // Paanchon kits (music, SFX, voice lines, pictures, tutorials), sab ke apne pages
-  const items = resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: countOf(r.count, "file"), icon: <ResourceIcon id={r.id} className="size-5" /> }));
+  // Paanchon kits (music, SFX, voice lines, pictures, overlays, tutorials), sab ke apne pages
+  const items = resources.map((r) => ({ key: r.id, label: r.label, text: r.description, href: r.href, count: kitCount(r.kind, r.count), icon: <ResourceIcon id={r.id} className="size-5" /> }));
   return (
     <section className="shell">
       <CfHeading id="kit" title="Creator kit" text="Everything else your edit needs, in one place." href="/resources" linkLabel="Open the kit" />
-      <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
         {items.map((it) => (
           <li key={it.key}>
             <Link

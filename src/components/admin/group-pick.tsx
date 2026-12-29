@@ -5,13 +5,13 @@ import { LoaderCircle, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { newKitGroup } from "@/app/admin/upload/actions";
 import { input } from "@/components/site/form-bits";
-import { groupName, type GroupedKit, type KitGroup } from "@/lib/kit-rules";
+import { groupName, type GroupKind, type KitGroup } from "@/lib/kit-rules";
 import { cn } from "@/lib/utils";
 
 const chip = "h-10 rounded-xl border px-3.5 text-[13px] transition-colors";
 
 /** Genre / folder / app. `canAdd` (content.manage): nayi yahin se, turant sab uploaders ko dikhti hai. */
-export function GroupPick({ kind, groups, value, canAdd, onPick }: { kind: GroupedKit; groups: KitGroup[]; value: string | null; canAdd: boolean; onPick: (id: string) => void }) {
+export function GroupPick({ kind, groups, value, canAdd, onPick }: { kind: GroupKind; groups: KitGroup[]; value: string | null; canAdd: boolean; onPick: (id: string) => void }) {
   const [added, setAdded] = useState<KitGroup[]>([]);
   const [name, setName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

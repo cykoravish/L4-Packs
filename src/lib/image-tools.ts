@@ -14,6 +14,12 @@ export class ImageError extends Error {}
 
 export const savedImage = (src: string | null): PickedImage => (src ? { kind: "saved", src } : null);
 
+/** Video se nikala frame → form ki image */
+export const frameImage = (blob: Blob): PickedImage => {
+  const file = new File([blob], "frame", { type: blob.type });
+  return { kind: "file", file, preview: URL.createObjectURL(file) };
+};
+
 const MAX_FILE = 25 * 1024 * 1024;
 export function checkFile(file: File): string | null {
   if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) return "Use a JPG, PNG or WebP image.";

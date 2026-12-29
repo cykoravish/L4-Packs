@@ -1,19 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CloudUpload, Film, FileVideo, Image as ImageIcon, Layers, Link2, Scissors } from "lucide-react";
+import { ArrowRight, Clapperboard, CloudUpload, Files, Film, FileVideo, Image as ImageIcon, Layers, Link2, Scissors } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { editPack } from "@/app/admin/uploads/actions";
 import { checkDuplicates, savePack } from "@/app/admin/upload/actions";
 import { Field, primaryBtn, Segmented } from "@/components/site/form-bits";
-import { ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
+import { typeLabel, typePlural } from "@/lib/catalog";
+import { frameImage, ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
+import { autoTitle } from "@/lib/pack-meta";
 import {
+  belowMinimum,
   formatLength,
   fpsOptions,
   kindName,
   linkHost,
   MAX_CLIPS,
+  MIN_CLIPS,
+  PACK_TITLE_MAX,
   parseLength,
   processings,
   qualities,
@@ -32,10 +37,12 @@ import {
 import { statusName } from "@/lib/review-rules";
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn, formatSize } from "@/lib/utils";
-import { probeVideo, qualityOf, randomFrame } from "@/lib/video-probe";
+import { probeVideo, qualityOf, randomFrame, THUMB_W } from "@/lib/video-probe";
 import { byName, FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, Choice, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox, Step } from "./form-steps";
 import { ImageField, PickedPreview } from "./image-field";
+import { PackBulk } from "./pack-bulk";
+import { PackNotes } from "./upload-notes";
 import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
 /**
@@ -45,7 +52,8 @@ import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "
  */
 
 type StepId = "kind" | "style" | "format" | "method" | "details";
-type Method = "upload" | "link";
+// "many": kai videos, har ek apna pack (pack-bulk.tsx)
+type Method = "upload" | "link" | "many";
 
 const spText: Record<ScenepackType, string> = {
   normal: "Every scene of the character, in story order.",
@@ -60,13 +68,14 @@ const procText: Record<Processing, string> = {
 };
 
 // "pack" = ek video, "pack-clips" = separate clips. Alag scope: format badalne pe files na milein
-const VIDEO = "pack", CLIPS = "pack-clips";
-const THUMB_W = 1280, CLIP_W = 480;
+const VIDEO = "pack", CLIPS = "pack-clips", MANY = "pack-many";
+const CLIP_W = 480;
 
 const start = {
   kind: null as PackKind | null,
   spType: null as ScenepackType | null,
   customType: "",
+  title: "",
   processing: null as Processing | null,
   format: null as ClipFormat | null,
   method: null as Method | null,
@@ -89,13 +98,14 @@ const start = {
   allow: false,
   note: "",
 };
-type Draft = typeof start;
+export type Draft = typeof start;
 
 const fromPack = (p: PackEdit): Draft => ({
   ...start,
   kind: p.type,
   spType: p.scenepackType,
   customType: p.customType,
+  title: p.title,
   processing: p.processing,
   format: p.format,
   method: p.method,
@@ -120,10 +130,12 @@ const fromPack = (p: PackEdit): Draft => ({
 let kept: Draft | null = null;
 
 type Seen = { file: File; seconds: number | null };
-type Saved = { status: "published" | "pending"; name: string; kind: string; source: UploadSource };
+type Saved = { title: string; text: string; source: UploadSource };
+/** `direct`: bina approval ke live ja sakta hai, `bulk`: ek saath kai videos */
+export type UploadRights = { direct: boolean; bulk: boolean };
 
 /** `edit`: maujooda pack badalna (My uploads, approvals). Files tab tak wahi jab tak "Replace" na dabao. */
-export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: boolean; edit?: PackEdit; back?: string }) {
+export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }: UploadRights & { owner: boolean; edit?: PackEdit; back?: string }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(() => (edit ? fromPack(edit) : (kept ?? start)));
   const [replace, setReplace] = useState(false);
@@ -154,6 +166,7 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
   const files = draft.method === "upload" && !keep ? uploads : [];
   const video = separate ? null : (files[0]?.file ?? null);
   const host = linkHost(draft.link.trim());
+  const canBulk = bulk && !edit && !separate;
 
   // ---------- Steps
   const styleDone = kind === "scenepack" ? draft.spType !== null && (draft.spType !== "custom" || draft.customType.trim().length > 1) : draft.processing !== null;
@@ -194,7 +207,8 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
     };
   }, [sample, separate]);
   const readLength = video && seen?.file === video ? seen.seconds : null;
-  const askLength = draft.method === "link" || (video !== null && seen?.file === video && seen.seconds === null);
+  const typedLength = video !== null && seen?.file === video && seen.seconds === null;
+  const askLength = draft.method === "link" || typedLength;
   const seconds = keep ? edit.seconds : separate && !folder ? null : askLength ? parseLength(draft.length) : readLength;
 
   // ---------- Duplicate check
@@ -221,6 +235,15 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
   const twins = checked && checked.query === query ? checked.list : [];
   const twinsOk = !twins.length || (owner ? draft.allow : draft.note.trim().length > 4);
 
+  // ---------- Client ke minimums (§31), server bhi yahi check karta hai. Purane pack ki wahi file ho toh nahi
+  const clipCount = separate && !folder ? files.length : Number(draft.clipCount);
+  const untouched = edit !== undefined && edit.type === kind && (keep || (draft.method === "link" && draft.link.trim() === edit.link && seconds === edit.seconds && clipCount === edit.clipCount));
+  const short = kind && !untouched && (kind !== "clippack" || clipCount > 0) ? belowMinimum({ type: kind, seconds, clips: clipCount }) : null;
+
+  // ---------- Kahan jaayega: live ya approval. Jo hum khud check nahi kar sakte woh owner dekhta hai
+  const checkBy = draft.method === "link" ? "The owner checks packs behind a link first." : typedLength ? "The owner checks the length first." : twins.length ? "The owner checks duplicates first." : source && !source.published ? "This title waits for the owner's approval." : null;
+  const live = owner || (direct && !checkBy);
+
   // ---------- Kya bacha hai
   const unsent = files.filter((f) => f.state !== "done");
   const total = files.reduce((n, f) => n + f.file.size, 0);
@@ -240,7 +263,7 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
     draft.method === "link" && !(Number(draft.linkGb) > 0) && "Type the size",
     video !== null && seen?.file !== video && "Reading the video",
     askLength && !seconds && (!folder || draft.length !== "") && (folder ? "Fix the length" : "Type the length"),
-    !draft.thumb && "Add a thumbnail",
+    short && (kind === "clippack" ? `Add at least ${MIN_CLIPS} clips` : "Use a longer video, at least 1 minute"),
     owner && !draft.credit.trim() && "Type the credit",
   ].filter(Boolean) as string[];
   const stepsDone = kind !== null && steps.slice(0, -1).every((s) => done[s]);
@@ -260,11 +283,12 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
       setBusy("Saving");
       const input: PackInput = {
         type: kind,
+        title: draft.title,
         scenepackType: draft.spType,
         customType: draft.customType,
         processing: draft.processing,
         format: draft.format,
-        method: draft.method,
+        method: draft.method === "link" ? "link" : "upload",
         sourceId: source.id,
         characterId: character.id,
         newCharacter: character.name,
@@ -278,6 +302,7 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
         credit: draft.credit,
         thumb: thumb ?? "",
         seconds,
+        typedLength,
         link: draft.link,
         linkGb: Number(draft.linkGb),
         uploadId: separate ? null : (list[0]?.uploadId ?? null),
@@ -298,9 +323,10 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
       const result = await savePack(input);
       if (result.ok) {
         forgetUploads(files.map((f) => f.id));
-        setSaved({ status: result.value!.status, name: character.name, kind: styleName, source });
+        const published = result.value!.status === "published";
+        setSaved({ title: published ? "Pack saved as published" : "Sent for approval", text: `${character.name}, ${source.title}. ${styleName}. ${published ? DEMO_NOTE : APPROVAL_NOTE}`, source });
         // Agla pack aksar usi title ka hota hai: choices rehne do, sirf is pack ki cheezein saaf (fps bhi: purana reh jaaye toh galat publish ho sakta hai)
-        setDraft((d) => ({ ...d, character: null, season: "", fps: null, clipCount: "", description: "", link: "", linkGb: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "" }));
+        setDraft((d) => ({ ...d, character: null, title: "", season: "", fps: null, clipCount: "", description: "", link: "", linkGb: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "" }));
         setSeen(null);
         window.scrollTo({ top: 0 });
       } else {
@@ -318,10 +344,10 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
   if (saved)
     return (
       <DoneCard
-        title={saved.status === "published" ? "Pack saved as published" : "Sent for approval"}
-        text={`${saved.name}, ${saved.source.title}. ${saved.kind}. ${saved.status === "published" ? DEMO_NOTE : APPROVAL_NOTE}`}
+        title={saved.title}
+        text={saved.text}
         actions={[
-          [`Another pack for ${saved.source.title}`, () => setSaved(null)],
+          [`${kind === "intro" ? "More intros" : "Another pack"} for ${saved.source.title}`, () => setSaved(null)],
           [
             "Different title",
             () => {
@@ -333,18 +359,22 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
       />
     );
 
+  const many = draft.method === "many";
   return (
-    <fieldset disabled={busy !== null} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+    <>
+    <PackNotes kind={kind} format={kind === "clippack" ? draft.format : null} />
+    <fieldset disabled={busy !== null} className={cn("grid min-w-0 items-start gap-4", !(many && open === "details") && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
       <ol className="min-w-0 space-y-3">
-        <Step {...step("kind")} title="What are you uploading?" summary={kind === "scenepack" ? "Scenepack" : kind ? "Clip pack" : null}>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Choice on={kind === "scenepack"} icon={<Film />} title="Scenepack" text="One complete video of a character's scenes. Always raw footage." onClick={() => choose({ kind: "scenepack", format: null, processing: null })} />
-            <Choice on={kind === "clippack"} icon={<Scissors />} title="Clip pack" text="Short clips, raw or processed, as one video or as separate files." onClick={() => choose({ kind: "clippack", spType: null })} />
+        <Step {...step("kind")} title="What are you uploading?" summary={kind && typeLabel[kind]}>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <Choice on={kind === "scenepack"} icon={<Film />} title="ScenePack" text="One complete video of a character's scenes. Always raw footage." onClick={() => choose({ kind: "scenepack", format: null, processing: null })} />
+            <Choice on={kind === "clippack"} icon={<Scissors />} title="Clip Pack" text="Short clips, raw or processed, as one video or as separate files." onClick={() => choose({ kind: "clippack", spType: null, ...(draft.kind !== "clippack" && { method: null }) })} />
+            <Choice on={kind === "intro"} icon={<Clapperboard />} title="Intro" text="One opening or intro video. Raw, upscaled or interpolated." onClick={() => choose({ kind: "intro", format: null, spType: null })} />
           </div>
         </Step>
 
         {reached("style") && (
-          <Step {...step("style")} title={kind === "scenepack" ? "Scenepack type" : "Processing"} summary={kind === "scenepack" ? (draft.spType === "custom" ? draft.customType.trim() : scenepackTypes[draft.spType ?? "normal"]) : processings[draft.processing ?? "raw"]}>
+          <Step {...step("style")} title={kind === "scenepack" ? "ScenePack type" : "Processing"} summary={kind === "scenepack" ? (draft.spType === "custom" ? draft.customType.trim() : scenepackTypes[draft.spType ?? "normal"]) : processings[draft.processing ?? "raw"]}>
             {kind === "scenepack" ? (
               <>
                 <div className="grid gap-2.5 sm:grid-cols-3">
@@ -387,14 +417,14 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
           <Step {...step("format")} title="How are the clips delivered?" summary={separate ? "Separate clips" : "One combined video"}>
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Choice on={draft.format === "combined"} icon={<FileVideo />} title="One combined video" text="All clips in one file. Editors download the whole video." onClick={() => choose({ format: "combined" })} />
-              <Choice on={separate} icon={<Layers />} title="Separate clips" text="Each clip is its own file, on L4 or in a Mega / Drive folder." onClick={() => choose({ format: "separate" })} />
+              <Choice on={separate} icon={<Layers />} title="Separate clips" text="Each clip is its own file, on L4 or in a Mega / Drive folder." onClick={() => choose({ format: "separate", ...(draft.method === "many" && { method: null }) })} />
             </div>
           </Step>
         )}
 
         {reached("method") && (
-          <Step {...step("method")} title="Where are the files?" summary={draft.method === "link" ? "Mega or Google Drive link" : "Upload to L4"}>
-            <div className="grid gap-2.5 sm:grid-cols-2">
+          <Step {...step("method")} title="Where are the files?" summary={draft.method === "link" ? "Mega or Google Drive link" : many ? "Several videos at once" : "Upload to L4"}>
+            <div className={cn("grid gap-2.5 sm:grid-cols-2", canBulk && "lg:grid-cols-3")}>
               <Choice on={draft.method === "upload"} icon={<CloudUpload />} title="Upload to L4" text={separate ? "Editors pick clips on L4, grab one, or get a ZIP." : "Files go to our storage, in original quality."} onClick={() => choose({ method: "upload" })} />
               <Choice
                 on={draft.method === "link"}
@@ -403,16 +433,39 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
                 text={separate ? "Editors get your folder link on our download page. No clip picker or ZIP on L4." : "The files stay where they are. Editors still go through our download page."}
                 onClick={() => choose({ method: "link" })}
               />
+              {canBulk && <Choice on={many} icon={<Files />} title="Several videos at once" text={`Each video becomes its own ${kind ? typeLabel[kind] : "pack"}, with its own character and name.`} onClick={() => choose({ method: "many" })} />}
             </div>
           </Step>
         )}
 
-        {reached("details") && (
+        {reached("details") && many && kind && (
+          <Step {...step("details")} title={`${typePlural[kind]} and details`}>
+            <PackBulk
+              draft={draft}
+              kind={kind}
+              scope={MANY}
+              owner={owner}
+              direct={direct}
+              onChange={set}
+              onDone={(title, text) => {
+                if (source) setSaved({ title, text, source });
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          </Step>
+        )}
+
+        {reached("details") && !many && (
           <Step {...step("details")} title="Pack details">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <SourcePick use="pack" value={source} onPick={(s) => set({ source: s, character: null, audio: "", allow: false, note: "" })} />
               {source && <CharacterPick key={source.id} use="pack" source={source} owner={owner} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />}
-              <Field label="Season / episode" hint="Like S1 EP2, S2 or Chapter 3. Leave it empty for films." className="sm:col-start-1">
+              {source && character && kind && (
+                <Field label="Pack title" hint="Optional. Without one it is named like the example.">
+                  <input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={PACK_TITLE_MAX} placeholder={autoTitle(character.name, { type: kind, scenepackType: draft.spType ?? undefined, customType: draft.customType.trim() })} className={field} />
+                </Field>
+              )}
+              <Field label="Season / episode" hint="Like S1 EP2, S2 or Chapter 3. Leave it empty for films.">
                 <input value={draft.season} onChange={(e) => set({ season: e.target.value, allow: false, note: "" })} maxLength={24} placeholder="Optional" className={field} />
               </Field>
               {source?.categoryId === "anime" && (
@@ -467,6 +520,11 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
                   )}
                 </>
               )}
+              {short && (
+                <p role="alert" className="mt-3 rounded-xl bg-rose-400/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-rose-200">
+                  {short}
+                </p>
+              )}
             </div>
 
             <div className="mt-5 grid items-start gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
@@ -487,7 +545,7 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
                 </Field>
               )}
               <div className="sm:col-start-1">
-                <ImageField label="Thumbnail" hint="Wide, 16:9. Filled in from the video when possible." value={draft.thumb} onChange={(thumb) => set({ thumb, thumbFrom: null })} frame="aspect-video w-full" sizes="420px" />
+                <ImageField label="Thumbnail (optional)" hint="Wide, 16:9. Filled in from the video when possible, else the title's own picture is used." value={draft.thumb} onChange={(thumb) => set({ thumb, thumbFrom: null })} frame="aspect-video w-full" sizes="420px" />
                 {sample && <FrameButton file={sample} onFrame={(thumb) => set({ thumb, thumbFrom: sample })} />}
               </div>
               <Field label="Description">
@@ -498,7 +556,7 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
         )}
       </ol>
 
-      <aside className="min-w-0 space-y-3 xl:sticky xl:top-[72px]">
+      <aside className={cn("min-w-0 space-y-3 xl:sticky xl:top-[72px]", many && open === "details" && "hidden")}>
         <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02]">
           <div className="relative aspect-video bg-white/[0.04] max-xl:hidden">
             {draft.thumb ? (
@@ -529,18 +587,14 @@ export function PackForm({ owner, edit, back = "/admin/uploads" }: { owner: bool
           </div>
         </div>
 
-        <SaveBox owner={owner} todo={todo} busy={busy} error={error} label={edit ? "Save changes" : "Publish pack"} ready={edit && owner ? "Ready to save" : undefined} onSave={save} />
+        <SaveBox live={live} note={direct && checkBy ? checkBy : undefined} todo={todo} busy={busy} error={error} label={edit ? "Save changes" : `Publish ${kind === "intro" ? "intro" : "pack"}`} ready={edit && owner ? "Ready to save" : undefined} onSave={save} />
       </aside>
     </fieldset>
+    </>
   );
 }
 
 /* ---------------- Pieces ---------------- */
-
-const frameImage = (blob: Blob): PickedImage => {
-  const file = new File([blob], "frame", { type: blob.type });
-  return { kind: "file", file, preview: URL.createObjectURL(file) };
-};
 
 // Ek baar bhej diya thumbnail dobara na jaaye (save fail hoke phir dabaya)
 const sentThumbs = new WeakMap<File, string>();

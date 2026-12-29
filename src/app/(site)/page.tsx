@@ -3,7 +3,7 @@ import { CfHero } from "@/components/site/cf-hero";
 import { LibrarySwitcher } from "@/components/site/library-switcher";
 import { CfHeading, CharacterWall, CreatorKit, FreshDrops, TrendingCharacters } from "@/components/site/cf";
 import { getCatalog, getHomeFeatured } from "@/db/queries/site";
-import { portraitFirst, type CharacterEntry } from "@/lib/catalog";
+import { portraitFirst, rankWeekly, type CharacterEntry } from "@/lib/catalog";
 import { popularNames } from "@/lib/search";
 import { pageMeta, SITE_DESCRIPTION } from "@/lib/seo";
 import { formatCount } from "@/lib/utils";
@@ -25,7 +25,8 @@ export default async function HomePage() {
   const [catalog, featured] = await Promise.all([getCatalog(), getHomeFeatured()]);
   const all = portraitFirst(catalog.characters);
   const wall = all.slice(0, 28);
-  const trendingList = all.slice(0, 6);
+  const trending = rankWeekly(catalog.characters, (c) => c.name);
+  const trendingList = trending.items.slice(0, 6);
 
   // Spotlight: admin ki picks (Admin → Homepage). Na hon toh trending ke baad ke characters, har title se ek
   let spotlight: CharacterEntry[];
@@ -70,7 +71,7 @@ export default async function HomePage() {
       )}
 
       <div className="mt-20 space-y-20">
-        {trendingList.length > 0 && <TrendingCharacters list={trendingList} />}
+        {trendingList.length > 0 && <TrendingCharacters list={trendingList} weekly={trending.weekly} />}
         {tabs.length > 0 && (
           <section className="shell">
             <CfHeading id="library" title="The library" text="Pick a category. Top titles first." />

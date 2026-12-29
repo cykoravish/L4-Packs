@@ -1,10 +1,10 @@
 "use server";
 
-import { addKitGroup, createKitItems, createTutorial, findKitDuplicates, readTutorial } from "@/db/queries/kit";
+import { addKitGroup, createKitItems, createTutorial, findKitDuplicates, readTutorial, renameKitGroup } from "@/db/queries/kit";
 import { createPack, findDuplicates } from "@/db/queries/packs";
 import { searchUploadSources, uploadCharacters } from "@/db/queries/upload-common";
 import { runAction, type ActionResult } from "@/lib/admin-action";
-import type { GroupedKit, KitDuplicate, KitDuplicateQuery, KitGroup, KitInput, KitSaved, TutorialInfo, TutorialInput } from "@/lib/kit-rules";
+import type { GroupKind, KitDuplicate, KitDuplicateQuery, KitGroup, KitInput, KitSaved, TutorialInfo, TutorialInput } from "@/lib/kit-rules";
 import type { DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCharacter, UploadFor } from "@/lib/pack-rules";
 
 // Upload forms ke server actions. Kaun kya kar sakta hai: db/queries/{packs,kit,upload-common}.ts check karte hain.
@@ -41,7 +41,11 @@ export async function saveKit(input: KitInput): Promise<ActionResult<KitSaved>> 
   return runAction<KitSaved>("upload/kit", soft, async (actor) => ({ message: "Saved", value: await createKitItems(actor, input) }));
 }
 
-export async function newKitGroup(kind: GroupedKit, label: string): Promise<ActionResult<KitGroup>> {
+export async function renameGroup(kind: GroupKind, id: string, label: string): Promise<ActionResult<KitGroup>> {
+  return runAction<KitGroup>("upload/group-name", soft, async (actor) => ({ message: "Saved", value: await renameKitGroup(actor, kind, id, label) }));
+}
+
+export async function newKitGroup(kind: GroupKind, label: string): Promise<ActionResult<KitGroup>> {
   return runAction<KitGroup>("upload/group", soft, async (actor) => ({ message: "Added", value: await addKitGroup(actor, kind, label) }));
 }
 

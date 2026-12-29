@@ -16,7 +16,7 @@ export default async function SettingsPage() {
     <>
       <AdminHeading
         title="Settings"
-        text={owner ? "Site-wide things: the announcement bar, maintenance mode, social links and the official emails." : "The announcement bar at the top of the site."}
+        text={owner ? "Site-wide things: the announcement bar, upload approval, maintenance mode, social links and the official emails." : "The announcement bar at the top of the site."}
       />
       <div className="mt-6">
         <SiteSettingsForm settings={settings} owner={owner} />

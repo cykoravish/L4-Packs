@@ -14,8 +14,10 @@ import { SocialLinks } from "./social-links";
  */
 export async function SiteFooter() {
   const { categories, kits: resources, site } = await getSiteNav();
+  // site-data.tsx client file hai, uska function yahan nahi chal sakta: wahi rule
+  const shown = site.hideEmpty ? categories.filter((c) => c.packs > 0) : categories;
   const discord = discordLink(site.social);
-  const packs: NavLink[] = categories.map((c) => ({ label: c.plural, href: c.href }));
+  const packs: NavLink[] = shown.map((c) => ({ label: c.plural, href: c.href }));
   const kit: NavLink[] = [{ label: "Overview", href: "/resources" }, ...resources.map((r) => ({ label: r.label, href: r.href }))];
   const discover: NavLink[] = [...discoverLinks, { label: "Request a pack", href: "/request" }];
 

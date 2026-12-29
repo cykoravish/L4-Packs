@@ -3,28 +3,32 @@
 import type { PackStatus } from "./pack-rules";
 
 /** Files wale kits ek hi form se (kit-form.tsx), tutorial YouTube link se (tutorial-form.tsx) */
-export type FileKit = "music" | "sfx" | "voice-line" | "picture";
+export type FileKit = "music" | "sfx" | "voice-line" | "picture" | "overlay";
 export type KitKind = FileKit | "tutorial";
 /** Jinke groups hote hain: genre, folder, picture category (18 Dec), app */
-export type GroupedKit = "music" | "sfx" | "picture" | "tutorial";
+export type GroupedKit = "music" | "sfx" | "picture" | "overlay" | "tutorial";
+/** Naam admin se badalne wali saari lists: upar wali + tutorials ke topics */
+export type GroupKind = GroupedKit | "topic";
 
 type KitText = { one: string; many: string; title: string; text: string };
 export const kits: Record<KitKind, KitText> = {
   music: { one: "track", many: "tracks", title: "Upload music", text: "Add one track or a whole batch of the same genre." },
   sfx: { one: "sound", many: "sounds", title: "Upload SFX", text: "Add one sound or a whole folder at once." },
   "voice-line": { one: "voice line", many: "voice lines", title: "Upload voice lines", text: "Pick the character once, then add all their lines." },
-  picture: { one: "picture", many: "pictures", title: "Upload pictures", text: "Any picture: stills, wallpapers, renders, overlays, textures. Kept in original quality." },
+  picture: { one: "picture", many: "pictures", title: "Upload pictures", text: "Any picture: stills, wallpapers, renders, textures. Kept in original quality." },
+  overlay: { one: "overlay", many: "overlays", title: "Upload overlays", text: "Light leaks, grain, particles, frames: images or videos to lay over an edit." },
   tutorial: { one: "tutorial", many: "tutorials", title: "Add a tutorial", text: "Paste a YouTube link. The title and thumbnail fill in on their own." },
 };
 export const isKitKind = (k: unknown): k is KitKind => typeof k === "string" && Object.hasOwn(kits, k);
 export const isFileKit = (k: unknown): k is FileKit => isKitKind(k) && k !== "tutorial";
-export const isGroupedKit = (k: unknown): k is GroupedKit => k === "music" || k === "sfx" || k === "picture" || k === "tutorial";
-export const groupName: Record<GroupedKit, string> = { music: "Genre", sfx: "Folder", picture: "Category", tutorial: "App" };
+export const isGroupedKit = (k: unknown): k is GroupedKit => k === "music" || k === "sfx" || k === "picture" || k === "overlay" || k === "tutorial";
+export const groupName: Record<GroupKind, string> = { music: "Genre", sfx: "Folder", picture: "Category", overlay: "Category", tutorial: "App", topic: "Topic" };
+export const isGroupKind = (k: unknown): k is GroupKind => typeof k === "string" && Object.hasOwn(groupName, k);
 
 /** "1 track", "12 tracks" */
 export const kitCount = (kind: KitKind, n: number) => `${n} ${n === 1 ? kits[kind].one : kits[kind].many}`;
 
-/** Ek save mein itni files */
+/** Ek request mein itni files. Form isse zyada ko hisson mein bhejta hai, ginti ki koi had nahi (client, 27 Dec) */
 export const MAX_KIT = 50;
 /** Waveform ki itni bars, har ek 0-100 */
 export const PEAKS = 56;
@@ -84,8 +88,12 @@ export type KitItem = {
   /** Audio */
   seconds: number | null;
   peaks: number[] | null;
-  /** Picture */
+  /** Picture / overlay (video ka: ek frame) */
   picture: { width: number; height: number; image: string } | null;
+  /** Music ka cover, file se / online mila / khud chuna */
+  cover: string | null;
+  /** Overlay */
+  transparent: boolean;
 };
 export type KitInput = {
   kind: FileKit;
@@ -107,7 +115,7 @@ export type KitDuplicateQuery = Pick<KitInput, "kind" | "groupId" | "sourceId" |
 /** `item` = list mein kaunsi file. sameFile: bilkul wahi file; warna sirf naam same hai */
 export type KitDuplicate = { item: number; sameFile: boolean; title: string; status: PackStatus; credit: string; when: string };
 
-export type TutorialInput = { link: string; title: string; groupId: string; level: TutorialLevel; seconds: number | null; image: string };
+export type TutorialInput = { link: string; title: string; groupId: string; topicId: string; level: TutorialLevel; seconds: number | null; image: string };
 /** Ek maujooda item badalna. Jo field is kind pe nahi lagta woh server ignore karta hai */
 export type KitEditInput = {
   id: number;
@@ -115,7 +123,9 @@ export type KitEditInput = {
   title: string;
   artist: string;
   groupId: string | null;
+  topicId: string | null;
   level: TutorialLevel | null;
+  transparent: boolean;
   seconds: number | null;
   image: string | null;
   credit: string;

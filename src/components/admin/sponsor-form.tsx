@@ -295,7 +295,7 @@ export function SponsorForm(props: Props) {
           <p className="mb-3 font-mono text-[10px] tracking-[0.14em] text-white/40 uppercase">Preview</p>
           <Preview k={k} d={d} image={image} video={videoSrc} />
         </div>
-        <SaveBox owner todo={todo} busy={busy} error={error} label={item ? "Save changes" : k === "site" ? "Add the card" : "Add the sponsor"} ready="Ready to save" onSave={save} />
+        <SaveBox live todo={todo} busy={busy} error={error} label={item ? "Save changes" : k === "site" ? "Add the card" : "Add the sponsor"} ready="Ready to save" onSave={save} />
       </div>
     </fieldset>
   );

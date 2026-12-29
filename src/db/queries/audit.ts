@@ -101,6 +101,7 @@ export async function lastAuditId() {
 
 function targetHref(r: Omit<AuditRow, "total">) {
   if (r.target_type === "user") return `/admin/users/${r.target_id}`;
+  if (r.action.startsWith("person.")) return r.action === "person.delete" ? null : `/admin/sources/people?q=${encodeURIComponent(r.target_label)}`;
   if (r.target_type === "category") return "/admin/sources/categories";
   if (r.target_id === "homepage") return "/admin/content/homepage";
   // Ek hi upload ka record: uska page (trash mein ho tab bhi). Hamesha ke liye delete hua toh link nahi
@@ -197,6 +198,10 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "content.restore") return { text: `restored ${d.what} from the trash:`, note: null };
   if (action === "content.purge") return { text: `deleted ${d.what} for good:`, note: typeof d.size === "string" ? `${d.size} freed` : null };
   if (action === "featured.update") return { text: `changed the ${d.slot} on the`, note: String(d.change) };
+  if (action === "person.update") return { text: "renamed", note: `Was: ${d.from}` };
+  if (action === "person.merge") return { text: `merged ${d.from} into`, note: null };
+  if (action === "person.delete") return { text: "deleted the cast profile", note: null };
+  if (action === "kit.rename") return { text: `renamed the ${d.what}`, note: `Was: ${d.from}` };
   if (action === "kit.group") return { text: `added the ${d.what}`, note: null };
   if (action === "category.update") return { text: "edited the category", note: null };
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };

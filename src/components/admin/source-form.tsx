@@ -14,6 +14,7 @@ import { CharacterCards, CharacterDialog, characterList, ImportDialog, smallButt
 import { ConfirmDialog } from "./confirm-dialog";
 import { ImageField } from "./image-field";
 import { TitleFinder } from "./title-finder";
+import { FactsPanel, factRows, loadFacts } from "./title-facts";
 import { DoneNote } from "./user-controls";
 
 // 16px phone pe: isse chhota ho toh iPhone input pe zoom kar deta hai
@@ -37,7 +38,10 @@ export function SourceForm({ manage, categories, source, startCategory }: Props)
     ref: source?.ref ?? null,
     poster: savedImage(source?.poster ?? null) as PickedImage,
     backdrop: savedImage(source?.backdrop ?? null) as PickedImage,
+    genres: source?.genres.join(", ") ?? "",
+    people: factRows(source?.people ?? []),
   }));
+  const [facts, setFacts] = useState<{ loading: boolean; error: string | null }>({ loading: false, error: null });
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +58,20 @@ export function SourceForm({ manage, categories, source, startCategory }: Props)
   const category = categories.find((c) => c.id === draft.categoryId) ?? categories[0];
   const linked = refProvider(draft.ref);
 
+  /** Genres + cast. `keep`: haath ka likha rehne do, sirf khaali jagah bharo */
+  async function fillFacts(ref: string, keep: boolean) {
+    if (ref.startsWith("tmdb:person")) return;
+    setFacts({ loading: true, error: null });
+    try {
+      const f = await loadFacts(ref);
+      setDraft((d) => (d.ref !== ref ? d : { ...d, genres: keep && d.genres.trim() ? d.genres : f.genres.join(", "), people: keep && d.people.length ? d.people : factRows(f.people) }));
+      setDirty(true);
+      setFacts({ loading: false, error: f.genres.length || f.people.length ? null : "Nothing found for this title. Fill it in by hand." });
+    } catch (e) {
+      setFacts({ loading: false, error: e instanceof Error ? e.message : "Try again." });
+    }
+  }
+
   // Naye title mein sab kuch bharo; purane mein sirf khaali jagah, uska likha hua kabhi na badle
   const fill = (t: FoundTitle) => {
     const remote = (url: string | null): PickedImage => (url ? { kind: "remote", url } : null);
@@ -68,6 +86,7 @@ export function SourceForm({ manage, categories, source, startCategory }: Props)
           }
         : { ref: t.ref, title: t.title, year: String(t.year ?? ""), description: t.description, poster: remote(t.poster), backdrop: remote(t.backdrop) },
     );
+    fillFacts(t.ref, source !== null);
   };
 
   async function save() {
@@ -95,6 +114,8 @@ export function SourceForm({ manage, categories, source, startCategory }: Props)
           tag: draft.tag || null,
           published: draft.published,
           ref: draft.ref,
+          genres: draft.genres.split(","),
+          people: draft.people.map(({ ref, name, role, character, image }) => ({ ref, name, role, character, image })),
           poster,
           backdrop,
         },
@@ -172,12 +193,13 @@ export function SourceForm({ manage, categories, source, startCategory }: Props)
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Tag on the poster</p>
-                    <select aria-label="Tag on the poster" value={draft.tag} onChange={(e) => set({ tag: e.target.value as SourceTag | "" })} className={field}>
+                    <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Status on the poster</p>
+                    <select aria-label="Status on the poster" value={draft.tag} onChange={(e) => set({ tag: e.target.value as SourceTag | "" })} className={field}>
                       <option value="">None</option>
                       <option value="new">New</option>
-                      <option value="working">In progress</option>
+                      <option value="working">Working on it</option>
                       <option value="remaking">Remaking</option>
+                      <option value="completed">Completed</option>
                     </select>
                   </div>
                 </>
@@ -206,6 +228,17 @@ export function SourceForm({ manage, categories, source, startCategory }: Props)
               </div>
             )}
           </Panel>
+
+          <FactsPanel
+            sourceRef={draft.ref}
+            genres={draft.genres}
+            people={draft.people}
+            loading={facts.loading}
+            error={facts.error}
+            onGenres={(genres) => set({ genres })}
+            onPeople={(people) => set({ people })}
+            onLoad={() => fillFacts(draft.ref!, false)}
+          />
 
           {!source && (
             <Panel
@@ -248,8 +281,8 @@ export function SourceForm({ manage, categories, source, startCategory }: Props)
             (dirty || error || done) && "sticky bottom-3 z-10",
           )}
         >
-          <button type="submit" disabled={busy !== null || !dirty} className={cn(primaryBtn, "h-10")}>
-            {busy ?? (source ? "Save changes" : "Add title")}
+          <button type="submit" disabled={busy !== null || !dirty || facts.loading} className={cn(primaryBtn, "h-10")}>
+            {busy ?? (facts.loading ? "Getting the cast…" : source ? "Save changes" : "Add title")}
           </button>
           {error ? (
             <p role="alert" className="min-w-0 flex-1 text-[13px] text-rose-200">

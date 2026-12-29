@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Image as ImageIcon, Pause, Play } from "lucide-react";
+import { ArrowLeftRight, Image as ImageIcon, ImagePlus, Pause, Play, X } from "lucide-react";
 import { checkKitDuplicates, saveKit } from "@/app/admin/upload/actions";
 import { Field, Segmented } from "@/components/site/form-bits";
 import { probeAudio, type AudioProbe } from "@/lib/audio-probe";
-import { ImageError, savedImage, storeImage } from "@/lib/image-tools";
+import { checkFile, frameImage, ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
 import {
   groupName,
+  isGroupedKit,
   kitCount,
   kits,
   MAX_KIT,
@@ -17,25 +18,39 @@ import {
   type FileKit,
   type KitDuplicate,
   type KitGroup,
+  type KitInput,
   type KitItem,
   type TrackOrder,
 } from "@/lib/kit-rules";
 import { formatLength, parseLength, type UploadSource } from "@/lib/pack-rules";
-import { probePicture, type PictureProbe } from "@/lib/picture-probe";
+import { probeOverlay, probePicture, type PictureProbe } from "@/lib/picture-probe";
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn } from "@/lib/utils";
 import { FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, DEMO_NOTE, DoneCard, field, SaveBox } from "./form-steps";
 import { GroupPick } from "./group-pick";
 import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
+import { KitNotes } from "./upload-notes";
 
 /**
- * Music, SFX, voice lines aur pictures ka upload. Common cheez (genre / folder / character) ek baar, phir kai files
- * ek saath: naam file ke naam se, length + waveform / picture size file se. Har naam badla ja sakta hai.
+ * Music, SFX, voice lines, pictures aur overlays ka upload. Common cheez (genre / folder / character) ek baar, phir kai files
+ * ek saath ("bulk" permission, ginti ki koi had nahi): naam file ke andar se ya file ke naam se, length + waveform / size file se.
+ * Har naam badla ja sakta hai. Save hisson mein hota hai: jo file fail ho sirf wahi list mein bachti hai, wajah ke saath.
  */
 
 /** Haath se badla hua. Jo na badla ho woh file se aata hai */
-type Edit = { title?: string; artist?: string; length?: string };
+type Edit = {
+  title?: string;
+  artist?: string;
+  length?: string;
+  /** Music ka cover, ya us overlay ka preview jo browser nahi khol paaya. null = hata diya */
+  image?: PickedImage;
+  width?: number;
+  height?: number;
+  transparent?: boolean;
+};
+/** Ek request mein itni files */
+const CHUNK = 20;
 const start = {
   groupId: null as string | null,
   source: null as UploadSource | null,
@@ -57,6 +72,7 @@ const labels: Record<FileKit, string> = {
   sfx: "Choose or drop the sounds",
   "voice-line": "Choose or drop the voice lines",
   picture: "Choose or drop the pictures",
+  overlay: "Choose or drop the overlays",
 };
 
 /** Har file ek baar padho; jaise-jaise padhi jaaye list bharti hai */
@@ -74,13 +90,33 @@ function useProbes<T>(files: readonly UploadItem[], probe: (f: File) => Promise<
 }
 
 // Save fail hoke phir dabaya: jo preview ja chuka woh dobara na jaaye
-const sentPreviews = new WeakMap<File, string>();
+const sentPreviews = new WeakMap<Blob, string>();
+async function sendOnce(image: PickedImage) {
+  const key = image?.kind === "file" ? image.file : null;
+  const old = key && sentPreviews.get(key);
+  if (old) return old;
+  const src = await storeImage(image);
+  if (key && src) sentPreviews.set(key, src);
+  return src;
+}
+// Tag se nikle cover ki image ek hi baar bane, warna har render pe naya URL
+const covers = new WeakMap<Blob, PickedImage>();
+function coverImage(cover: Blob | null | undefined): PickedImage {
+  if (!cover) return null;
+  const old = covers.get(cover);
+  if (old) return old;
+  const image = frameImage(cover);
+  covers.set(cover, image);
+  return image;
+}
 
-export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; owner: boolean; groups: KitGroup[]; canManage: boolean }) {
+export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind: FileKit; owner: boolean; /** Bina approval ke live */ direct: boolean; bulk: boolean; groups: KitGroup[]; canManage: boolean }) {
   const [draft, setDraft] = useState<Draft>(() => kept[kind] ?? start);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ title: string; text: string } | null>(null);
+  /** Save nahi hui files, wajah ke saath */
+  const [refused, setRefused] = useState<Record<string, string>>({});
   const player = usePlayer();
   useEffect(() => {
     // Save ho gaya aur "Another…" dabaye bina chale gaye: wapas aao toh form khaali mile
@@ -91,16 +127,18 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
     setError(null);
   };
   const edit = (id: string, next: Edit) => {
+    setRefused(({ [id]: _, ...rest }) => rest);
     setDraft((d) => ({ ...d, edits: { ...d.edits, [id]: { ...d.edits[id], ...next } } }));
     setError(null);
   };
 
   const scope = `kit-${kind}`;
   const files = useUploads(scope).items;
-  const picture = kind === "picture";
-  const grouped = kind === "music" || kind === "sfx" || kind === "picture" ? kind : null;
+  const overlay = kind === "overlay";
+  const picture = kind === "picture" || overlay;
+  const grouped = isGroupedKit(kind) ? kind : null;
   const titled = kind === "voice-line" || kind === "picture" ? kind : null;
-  const read = useProbes<AudioProbe | PictureProbe>(files, picture ? probePicture : probeAudio);
+  const read = useProbes<AudioProbe | PictureProbe>(files, overlay ? probeOverlay : picture ? probePicture : probeAudio);
   const { source, character } = draft;
 
   // ---------- Har file ki details: haath ka likha, warna file se
@@ -108,21 +146,29 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
     const e = draft.edits[item.id] ?? {};
     const probe = read.get(item.file);
     if (picture) {
-      const size = probe as PictureProbe | undefined;
+      const p = probe as PictureProbe | undefined;
+      // Browser video na khol paaya (ProRes MOV): khud chuni picture hi preview aur size deti hai
+      const size = p === null && e.image && e.width && e.height ? { width: e.width, height: e.height, preview: preview(e.image), alpha: false, seconds: null, frame: null } : p;
       // Camera / download ke naam (IMG_2034) bekaar hote hain: title ho toh usse naam banao, warna file ka naam
       const base = character?.name ?? source?.title;
       const auto = base ? `${base}${files.length > 1 ? ` ${files.indexOf(item) + 1}` : ""}` : titleFromFile(item.file.name);
-      return { item, probed: probe !== undefined, size, title: e.title ?? auto, artist: "", seconds: null, peaks: null, askLength: false, length: "" };
+      const image: PickedImage = e.image ?? (size?.frame ? coverImage(size.frame) : { kind: "file", file: item.file, preview: "" });
+      return { item, probed: probe !== undefined, size, image, title: e.title ?? auto, artist: "", seconds: size?.seconds ?? null, peaks: null, askLength: false, length: "", transparent: e.transparent ?? size?.alpha ?? false, tagged: false };
     }
     const audio = probe as AudioProbe | undefined;
     const fromFile = kind === "music" ? trackFromFile(item.file.name, draft.order) : { title: titleFromFile(item.file.name), artist: "" };
+    // Pehle file ke andar ke tags, phir file ka naam (client, 27 Dec)
+    const tags = kind === "music" ? audio?.tags : undefined;
     const askLength = audio !== undefined && audio.seconds === null;
     return {
       item,
       probed: probe !== undefined,
       size: undefined,
-      title: e.title ?? fromFile.title,
-      artist: e.artist ?? (fromFile.artist || draft.artist),
+      image: e.image !== undefined ? e.image : coverImage(tags?.cover),
+      title: e.title ?? (tags?.title || fromFile.title),
+      artist: e.artist ?? (tags?.artist || fromFile.artist || draft.artist),
+      transparent: false,
+      tagged: Boolean(tags?.title || tags?.artist),
       seconds: askLength ? parseLength(e.length ?? "") : (audio?.seconds ?? null),
       peaks: audio?.peaks ?? null,
       askLength,
@@ -133,7 +179,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
 
   // ---------- Duplicate check
   const query =
-    rows.length && rows.length <= MAX_KIT
+    rows.length
       ? JSON.stringify([draft.groupId, source?.id ?? null, character?.id ?? null, character?.name ?? "", rows.map((r) => [r.title.trim(), r.artist.trim(), r.item.state === "done" ? r.item.uploadId : ""])])
       : null;
   const [checked, setChecked] = useState<{ query: string; list: KitDuplicate[] } | null>(null);
@@ -143,9 +189,15 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
     let live = true;
     const [groupId, sourceId, characterId, newCharacter, items] = JSON.parse(query) as [string | null, number | null, number | null, string, [string, string, string][]];
     const timer = setTimeout(async () => {
-      const r = await checkKitDuplicates({ kind, groupId, sourceId, characterId, newCharacter, items: items.map(([title, artist, uploadId]) => ({ title, artist, uploadId })) }).catch(() => null);
-      // Fail ho toh chup: save karte waqt server phir bhi check karta hai
-      if (live && r?.ok) setChecked({ query, list: r.value ?? [] });
+      const list: KitDuplicate[] = [];
+      for (let from = 0; from < items.length && live; from += MAX_KIT) {
+        const part = items.slice(from, from + MAX_KIT).map(([title, artist, uploadId]) => ({ title, artist, uploadId }));
+        const r = await checkKitDuplicates({ kind, groupId, sourceId, characterId, newCharacter, items: part }).catch(() => null);
+        // Fail ho toh chup: save karte waqt server phir bhi check karta hai
+        if (!r?.ok) return;
+        list.push(...(r.value ?? []).map((d) => ({ ...d, item: d.item + from })));
+      }
+      if (live) setChecked({ query, list });
     }, 500);
     return () => {
       live = false;
@@ -166,11 +218,11 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
     kind === "voice-line" && !source && "Pick the title",
     kind === "voice-line" && source && !character && (source.people ? "Name the role or moment" : "Pick the character"),
     !files.length && `Add the ${kits[kind].many}`,
-    files.length > MAX_KIT && `Remove ${files.length - MAX_KIT}, you can save ${MAX_KIT} at once`,
+    !bulk && files.length > 1 && `Keep one file, you can add one ${kits[kind].one} at a time`,
     failed && "Fix or remove the failed files",
     unsent.length > 0 && !failed && `Wait for the upload (${percent}%)`,
     rows.some((r) => !r.probed) && !unsent.length && "Reading the files",
-    rows.some((r) => r.size === null) && "Remove the pictures that can't be opened",
+    rows.some((r) => r.size === null) && (overlay ? "Add a preview picture where the file can't be opened" : "Remove the pictures that can't be opened"),
     rows.some((r) => !r.title.trim()) && `Name every ${kits[kind].one}`,
     kind === "music" && rows.some((r) => !r.artist.trim()) && "Type the artist of every track",
     rows.some((r) => r.askLength && !r.seconds) && "Type the missing lengths",
@@ -178,33 +230,24 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
     owner && !draft.credit.trim() && "Type the credit",
   ].filter(Boolean) as string[];
 
+  // Duplicate wali files (creator) alag hisse mein: unki wajah se baaki files approval mein na atkein
+  const toOwner = !direct || source?.published === false;
+  const heldBack = !toOwner && !owner ? twins.size : 0;
+
   async function save() {
     if (busy || todo.length) return;
     player.stop();
     setError(null);
+    setRefused({});
     setBusy("Saving");
+    const done = { published: 0, pending: 0 };
+    const failedRows: Record<string, string> = {};
+    let stopped = false;
+    const count = () => done.published + done.pending;
     try {
-      const items: KitItem[] = [];
-      for (const r of rows) {
-        let image = "";
-        if (r.size) {
-          setBusy(rows.length > 1 ? `Saving previews: ${items.length + 1} of ${rows.length}` : "Saving the preview");
-          image = sentPreviews.get(r.item.file) ?? (await storeImage({ kind: "file", file: r.item.file, preview: "" })) ?? "";
-          sentPreviews.set(r.item.file, image);
-        }
-        items.push({
-          uploadId: r.item.uploadId!,
-          title: r.title,
-          artist: r.artist,
-          seconds: r.seconds,
-          peaks: r.peaks,
-          picture: r.size ? { width: r.size.width, height: r.size.height, image } : null,
-        });
-      }
-      setBusy("Saving");
       const photo = await storeNewPhoto(character);
       if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
-      const result = await saveKit({
+      const common: Omit<KitInput, "items"> = {
         kind,
         groupId: draft.groupId,
         sourceId: source?.id ?? null,
@@ -212,25 +255,77 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
         newCharacter: character?.name ?? "",
         newCharacterImage: photo,
         credit: draft.credit,
-        items,
         allowDuplicate: draft.allow,
         duplicateNote: draft.note,
-      });
-      if (result.ok) {
-        forgetUploads(files.map((f) => f.id));
-        const what = kitCount(kind, result.value!.count);
-        const live = result.value!.status === "published";
-        setSaved({ title: live ? `${what} saved as published` : `${what} sent for approval`, text: live ? DEMO_NOTE : items.length > 1 ? "They go live when the owner approves them." : APPROVAL_NOTE });
-        // Agla batch aksar usi genre / character ka hota hai: woh rehne do
-        setDraft((d) => ({ ...d, edits: {}, allow: false, note: "" }));
-        setChecked(null);
-        window.scrollTo({ top: 0 });
-      } else {
-        setError(result.message);
-        setCheckAgain((n) => n + 1);
+      };
+      const send = async (part: { row: (typeof rows)[number]; item: KitItem }[]) => {
+        const r = await saveKit({ ...common, items: part.map((p) => p.item) });
+        if (!r.ok) return r.message;
+        done[r.value!.status] += r.value!.count;
+        forgetUploads(part.map((p) => p.row.item.id));
+        return null;
+      };
+
+      const parts = [rows.filter((r) => !twins.has(r.item.id)), rows.filter((r) => twins.has(r.item.id))].flatMap((list) =>
+        Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, n) => list.slice(n * CHUNK, (n + 1) * CHUNK)),
+      );
+      let prepared = 0;
+      for (const part of parts) {
+        const ready: { row: (typeof rows)[number]; item: KitItem }[] = [];
+        for (const row of part) {
+          prepared++;
+          setBusy(rows.length > 1 ? `Saving ${prepared} of ${rows.length}` : "Saving");
+          try {
+            const image = row.image ? await sendOnce(row.image) : null;
+            ready.push({
+              row,
+              item: {
+                uploadId: row.item.uploadId!,
+                title: row.title,
+                artist: row.artist,
+                seconds: row.seconds,
+                peaks: row.peaks,
+                picture: row.size ? { width: row.size.width, height: row.size.height, image: image ?? "" } : null,
+                cover: picture ? null : image,
+                transparent: row.transparent,
+              },
+            });
+          } catch (e) {
+            if (!(e instanceof ImageError)) throw e;
+            failedRows[row.item.id] = e.message;
+          }
+        }
+        if (!ready.length) continue;
+        const message = await send(ready);
+        if (!message) continue;
+        // Ek file ki galti se poora hissa rukta hai: ek ek karke bhejo, sirf galat wali bachegi
+        if (ready.length === 1) failedRows[ready[0].row.item.id] = message;
+        else
+          for (const one of ready) {
+            const why = await send([one]);
+            if (why) failedRows[one.row.item.id] = why;
+          }
       }
     } catch (e) {
-      setError(e instanceof ImageError ? e.message : "Couldn't reach the server. Check your connection and try again.");
+      stopped = true;
+      setError(e instanceof ImageError ? e.message : `Couldn't reach the server${count() ? ` after ${kitCount(kind, count())}` : ""}. Check your connection and save again.`);
+    }
+
+    const left = Object.keys(failedRows).length;
+    // Bachi hui files ke naam wahi rahein (picture ke auto naam ginti se bante hain)
+    const kept = Object.fromEntries(rows.filter((r) => failedRows[r.item.id]).map((r) => [r.item.id, { ...draft.edits[r.item.id], title: r.title }]));
+    const text = [done.published && `${kitCount(kind, done.published)} ${done.published === 1 ? "is" : "are"} live on the site`, done.pending && `${kitCount(kind, done.pending)} sent for approval`].filter(Boolean).join(", ");
+    if (count() === rows.length) {
+      setSaved({ title: done.pending ? (done.published ? "Saved" : `${kitCount(kind, done.pending)} sent for approval`) : `${kitCount(kind, done.published)} published`, text: done.published && done.pending ? `${text}.` : done.published ? DEMO_NOTE : done.pending > 1 ? "They go live when the owner approves them." : APPROVAL_NOTE });
+      // Agla batch aksar usi genre / character ka hota hai: woh rehne do
+      setDraft((d) => ({ ...d, edits: {}, allow: false, note: "" }));
+      setChecked(null);
+      window.scrollTo({ top: 0 });
+    } else if (left) {
+      setDraft((d) => ({ ...d, edits: { ...d.edits, ...kept } }));
+      setRefused(failedRows);
+      if (!stopped) setError(`${text ? `${text}. ` : ""}${left === 1 ? "1 file wasn't saved" : `${left} files weren't saved`}, the reason is in the list.`);
+      setCheckAgain((n) => n + 1);
     }
     setBusy(null);
   }
@@ -254,6 +349,8 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
     );
 
   return (
+    <>
+    <KitNotes kind={kind} bulk={bulk} />
     <fieldset disabled={busy !== null} className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5">
         {grouped && <GroupPick kind={grouped} groups={groups} value={draft.groupId} canAdd={canManage} onPick={(groupId) => set({ groupId, allow: false, note: "" })} />}
@@ -261,14 +358,14 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
           <div className="grid items-start gap-4 sm:grid-cols-2">
             <SourcePick use={titled} optional={picture} value={source} onPick={(s) => set({ source: s, character: null, allow: false, note: "" })} />
             {source && (
-              <CharacterPick key={source.id} use={titled} source={source} owner={owner} optional={picture} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />
+              <CharacterPick key={source.id} use={titled} source={source} owner={direct} optional={picture} value={character} onPick={(c) => set({ character: c, ...(c?.name !== character?.name && { allow: false, note: "" }) })} />
             )}
           </div>
         )}
         {(kind === "music" || owner) && (
           <div className="grid items-start gap-4 sm:grid-cols-2">
             {kind === "music" && (
-              <Field label="Artist" hint="Fills in tracks that have no artist in the file name.">
+              <Field label="Artist" hint="Fills in tracks where the file doesn't say it.">
                 <input value={draft.artist} onChange={(e) => set({ artist: e.target.value })} maxLength={80} placeholder="Optional" className={field} />
               </Field>
             )}
@@ -283,7 +380,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
         <div className="border-t border-white/[0.06] pt-5">
           {kind === "music" && (
             <div className="mb-4 max-w-sm">
-              <p className="mb-1.5 text-[12.5px] font-medium text-white/75">How are your files named?</p>
+              <p className="mb-1.5 text-[12.5px] font-medium text-white/75">How are your files named? Used when a track has no details inside.</p>
               <Segmented value={draft.order} options={Object.entries(trackOrders)} onChange={(v) => set({ order: v as TrackOrder })} />
             </div>
           )}
@@ -291,7 +388,7 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
           <FileUploads
             scope={scope}
             kind={kind}
-            multiple
+            multiple={bulk}
             label={labels[kind]}
             row={(item) => {
               const r = byId.get(item.id);
@@ -299,7 +396,13 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
               const twin = twins.get(item.id);
               const name = item.file.name;
               return {
-                lead: picture ? <Preview probe={r.size} /> : <PlayButton name={name} on={player.playing === item.id} onClick={() => player.toggle(item)} />,
+                lead: picture ? (
+                  <Preview src={r.size?.preview} checker={r.transparent} />
+                ) : kind === "music" ? (
+                  <Cover image={r.image} name={name} playing={player.playing === item.id} onPlay={() => player.toggle(item)} />
+                ) : (
+                  <PlayButton name={name} on={player.playing === item.id} onClick={() => player.toggle(item)} />
+                ),
                 body: (
                   <>
                     <div className={cn("grid gap-2", kind === "music" && "sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]", picture && "sm:grid-cols-[minmax(0,1fr)_200px]")}>
@@ -346,12 +449,40 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
                         {r.peaks && <Wave peaks={r.peaks} on={player.playing === item.id} />}
                       </p>
                     )}
-                    {r.size && (
+                    {kind === "music" && r.probed && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/50">
+                        <ImagePick label={r.image ? "Change cover" : "Add a cover"} onPick={(image) => edit(item.id, { image })} />
+                        {r.image && (
+                          <button type="button" onClick={() => edit(item.id, { image: null })} className="inline-flex items-center gap-1 hover:text-white">
+                            <X className="size-3.5" /> Remove cover
+                          </button>
+                        )}
+                        {r.tagged && <span>Song details read from the file</span>}
+                      </p>
+                    )}
+                    {r.size && !(overlay && r.seconds !== null) && (
                       <p className="mt-2 text-[12px] text-white/55 tabular-nums">
                         {r.size.width} × {r.size.height}
                       </p>
                     )}
-                    {r.size === null && <p className="mt-2 text-[12px] text-rose-200">This picture can&apos;t be opened. Remove it and try another file.</p>}
+                    {r.size === null && !overlay && <p className="mt-2 text-[12px] text-rose-200">This picture can&apos;t be opened. Remove it and try another file.</p>}
+                    {r.size === null && overlay && (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-amber-200">
+                        Your browser can&apos;t open this file, so add a picture that shows it.
+                        <ImagePick label="Choose a preview" onPick={(image, width, height) => edit(item.id, { image, width, height })} />
+                      </p>
+                    )}
+                    {overlay && r.size && (
+                      <label className="mt-1.5 flex w-fit cursor-pointer items-center gap-2 py-1 text-[12.5px] text-white/75">
+                        <input type="checkbox" checked={r.transparent} onChange={(e) => edit(item.id, { transparent: e.target.checked })} className="size-4 accent-accent-400" />
+                        Transparent background
+                      </label>
+                    )}
+                    {refused[item.id] && (
+                      <p role="alert" className="mt-2 text-[12px] leading-snug text-rose-200">
+                        Not saved: {refused[item.id]}
+                      </p>
+                    )}
                     {twin && (
                       <p className="mt-2 text-[12px] leading-snug text-amber-200">
                         {twin.sameFile ? "The same file is already on L4" : "Already on L4"} as “{twin.title}”, by {twin.credit}, {twin.when}
@@ -384,9 +515,13 @@ export function KitForm({ kind, owner, groups, canManage }: { kind: FileKit; own
       </div>
 
       <aside className="min-w-0 xl:sticky xl:top-[72px]">
-        <SaveBox owner={owner} todo={todo} busy={busy} error={error} label={files.length ? `Publish ${kitCount(kind, files.length)}` : "Publish"} onSave={save} />
+        <SaveBox
+          live={!toOwner && heldBack < Math.max(1, files.length)}
+          note={heldBack ? "Duplicates go to the owner first." : direct && toOwner ? "This title is new, so the owner checks it first." : undefined}
+          todo={todo} busy={busy} error={error} label={files.length ? `Publish ${kitCount(kind, files.length)}` : "Publish"} onSave={save} />
       </aside>
     </fieldset>
+    </>
   );
 }
 
@@ -443,11 +578,54 @@ function Wave({ peaks, on }: { peaks: number[]; on: boolean }) {
   );
 }
 
-function Preview({ probe }: { probe: PictureProbe | undefined }) {
+const preview = (image: PickedImage) => (!image ? "" : image.kind === "file" ? image.preview : image.kind === "saved" ? image.src : image.url);
+
+/** Chuni picture ki asli size bhi (overlay ko chahiye) */
+function ImagePick({ label, onPick }: { label: string; onPick: (image: PickedImage, width: number, height: number) => void }) {
+  const [error, setError] = useState<string | null>(null);
   return (
-    <span className="grid size-16 place-items-center overflow-hidden rounded-lg bg-white/[0.06] text-white/30 sm:size-20">
+    <label className="inline-flex cursor-pointer items-center gap-1 text-white/75 underline-offset-2 focus-within:underline hover:text-white">
+      <ImagePlus className="size-3.5" /> {label}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif"
+        className="sr-only"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          const wrong = checkFile(file);
+          const size = wrong ? null : await createImageBitmap(file).catch(() => null);
+          setError(wrong ?? (size ? null : "That picture can't be opened."));
+          if (!size) return;
+          const { width, height } = size;
+          size.close();
+          onPick({ kind: "file", file, preview: URL.createObjectURL(file) }, width, height);
+        }}
+      />
+      {error && <span className="text-rose-200">{error}</span>}
+    </label>
+  );
+}
+
+/** Music: cover pe hi play button */
+function Cover({ image, name, playing, onPlay }: { image: PickedImage; name: string; playing: boolean; onPlay: () => void }) {
+  return (
+    <button type="button" onClick={onPlay} aria-label={`${playing ? "Stop" : "Play"} ${name}`} className="relative grid size-16 place-items-center overflow-hidden rounded-lg bg-white/[0.06]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {probe ? <img src={probe.preview} alt="" className="size-full object-cover" /> : <ImageIcon className="size-5" />}
+      {image && <img src={preview(image)} alt="" className="absolute inset-0 size-full object-cover" />}
+      <span className={cn("relative grid size-8 place-items-center rounded-full", playing ? "bg-accent-400 text-on-accent" : "bg-black/60 text-white")}>
+        {playing ? <Pause className="size-3.5 fill-current" /> : <Play className="ml-0.5 size-3.5 fill-current" />}
+      </span>
+    </button>
+  );
+}
+
+function Preview({ src, checker }: { src: string | undefined; checker: boolean }) {
+  return (
+    <span className={cn("grid size-16 place-items-center overflow-hidden rounded-lg text-white/30 sm:size-20", checker ? "checker" : "bg-white/[0.06]")}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : <ImageIcon className="size-5" />}
     </span>
   );
 }

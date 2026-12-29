@@ -4,11 +4,13 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { Download, Play, Search, SlidersHorizontal, X } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import type { Pack, PackType } from "@/lib/catalog";
+import { packTypes, type Pack, type PackType } from "@/lib/catalog";
 import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
-import { cn, formatCount, countOf } from "@/lib/utils";
+import { filterText } from "@/lib/text-match";
+import { cn, formatCount, formatGb, countOf } from "@/lib/utils";
 import { PreviewDialog } from "./preview-dialog";
 import { ToolbarSelect } from "./toolbar";
+import { oneOf, useUrlState } from "./use-url-state";
 import { Avatar, cropFor, rowTitle, type CharacterHead, type ListPack } from "./pack-bits";
 import { CreditLink } from "./creator-bits";
 
@@ -20,11 +22,8 @@ const sortLabels: [Sort, string][] = [
   ["downloads", "Most downloaded"],
   ["season", "By season"],
 ];
-const typeLabels: ["all" | PackType, string][] = [
-  ["all", "All"],
-  ["scenepack", "Scenepacks"],
-  ["clippack", "Clips"],
-];
+const typeLabels: ["all" | PackType, string][] = [["all", "All"], ...packTypes];
+const defaults = { q: "", type: "all", season: "all", character: "all", sort: "newest" };
 
 /** "S2 EP5" → "S2" (season filter episodes ko saath rakhta hai) */
 const seasonOf = (p: Pack) => p.season?.split(" EP")[0];
@@ -49,11 +48,9 @@ export function SourcePacks({
   sourceTitle: string;
   groupLabel: string;
 }) {
-  const [query, setQuery] = useState("");
-  const [type, setType] = useState<"all" | PackType>("all");
-  const [season, setSeason] = useState("all");
-  const [sort, setSort] = useState<Sort>("newest");
-  const [character, setCharacter] = useState("all");
+  // Filters URL mein: refresh, Back aur share pe wahi (client, 26 Dec). Character = uska slug
+  const { values, set, active: activeCount, clear: reset } = useUrlState(defaults);
+  const query = values.q;
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
@@ -61,15 +58,19 @@ export function SourcePacks({
   const seasons = [...new Set(packs.map(seasonOf).filter(Boolean) as string[])].sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true }),
   );
-  const q = query.trim().toLowerCase();
-  const filtered = packs
-    .filter(
-      (p) =>
-        (type === "all" || p.type === type) &&
-        (season === "all" || seasonOf(p) === season) &&
-        (character === "all" || p.character === character) &&
-        (!q || `${p.character} ${p.season ?? ""} ${p.description} ${p.quality}`.toLowerCase().includes(q)),
-    )
+  const type = oneOf(values.type, typeLabels.map(([t]) => t), "all");
+  const season = oneOf(values.season, seasons, "all");
+  const sort = oneOf(values.sort, sortLabels.map(([s]) => s), "newest");
+  const character = characters.find((c) => c.slug === values.character)?.name ?? "all";
+  // Sirf wahi types jinke packs is title mein hain
+  const types = new Set(packs.map((p) => p.type));
+  const setType = (v: "all" | PackType) => set({ type: v });
+  const setSeason = (v: string) => set({ season: v });
+  const setSort = (v: Sort) => set({ sort: v });
+  const setCharacter = (name: string) => set({ character: characters.find((c) => c.name === name)?.slug ?? "all" });
+
+  const filtered = filterText(packs, query, (p) => `${p.character} ${p.title} ${p.season ?? ""} ${p.description} ${p.quality}`)
+    .filter((p) => (type === "all" || p.type === type) && (season === "all" || seasonOf(p) === season) && (character === "all" || p.character === character))
     .sort((a, b) =>
       sort === "downloads"
         ? b.downloads - a.downloads
@@ -82,18 +83,11 @@ export function SourcePacks({
     .filter((g) => g.items.length);
   // Popup ka prev / next isi order mein chalta hai (jaise list mein dikh raha hai)
   const ordered = groups.flatMap((g) => g.items);
-  const active = q !== "" || type !== "all" || season !== "all" || character !== "all";
+  const active = activeCount > 0;
   const sheetCount = Number(type !== "all") + Number(season !== "all") + Number(sort !== "newest");
   // Filter badalne pe rows dobara stagger ke saath aati hain (search typing pe nahi)
   const listKey = `${type}|${season}|${character}|${sort}`;
 
-  const reset = () => {
-    setQuery("");
-    setType("all");
-    setSeason("all");
-    setCharacter("all");
-    setSort("newest");
-  };
   const openPreview = (id: string) => {
     setPreviewId(id);
     setPreviewOpen(true);
@@ -113,19 +107,19 @@ export function SourcePacks({
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => set({ q: e.target.value })}
               placeholder={`Search ${sourceTitle} packs…`}
               className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-white/35 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
-              <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="grid size-6 place-items-center rounded-md text-white/50 hover:text-white">
+              <button type="button" onClick={() => set({ q: "" })} aria-label="Clear search" className="grid size-6 place-items-center rounded-md text-white/50 hover:text-white">
                 <X className="size-3.5" />
               </button>
             )}
           </label>
 
           {/* Desktop: sab controls isi line mein */}
-          <Segmented value={type} onChange={setType} className="hidden @min-[720px]:flex" />
+          <Segmented value={type} types={types} onChange={setType} className="hidden @min-[720px]:flex" />
           {seasons.length > 1 && (
             <ToolbarSelect
               label="Season"
@@ -250,7 +244,7 @@ export function SourcePacks({
           </div>
 
           <SheetGroup title="Type">
-            <Segmented value={type} onChange={setType} className="flex w-full [&>button]:flex-1" />
+            <Segmented value={type} types={types} onChange={setType} className="flex w-full [&>button]:flex-1" />
           </SheetGroup>
           {seasons.length > 1 && (
             <SheetGroup title="Season">
@@ -326,7 +320,7 @@ function PackRow({
       <button
         type="button"
         onClick={onPreview}
-        aria-label={`Preview ${character} ${rowTitle(p)}`}
+        aria-label={`Preview ${rowTitle(p)}`}
         suppressHydrationWarning
         className="img-skeleton relative aspect-video w-full overflow-hidden rounded-md bg-ink-800 ring-1 ring-white/[0.07]"
       >
@@ -357,12 +351,12 @@ function PackRow({
         {/* Kam jagah: specs ek line mein (columns chaudi list mein dikhte hain) */}
         <p className="mt-1 truncate font-mono text-[10.5px] leading-snug whitespace-nowrap text-white/55 @3xl:hidden">
           <span className="font-semibold text-accent-300">{p.quality}</span>
-          {p.clips ? ` · ${countOf(p.clips, "clip")}` : ""}{p.fps ? ` · ${p.fps} fps` : ""} · {p.sizeGb} GB · ↓ {formatCount(p.downloads)}
+          {p.clips ? ` · ${countOf(p.clips, "clip")}` : ""}{p.fps ? ` · ${p.fps} fps` : ""} · {formatGb(p.sizeGb)} · ↓ {formatCount(p.downloads)}
         </p>
         {/* Tags (SUB / DUB, Mega / Drive) yahan, taaki title kabhi na kate */}
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] leading-snug whitespace-nowrap text-white/40">
           {/* Clip pack: processing + "pick clips" (alag files). Scenepack pe clip count nahi (client spec) */}
-          {p.type === "clippack" && p.processing !== "raw" && <Tag lime>{processingLabel(p, true)}</Tag>}
+          {p.type !== "scenepack" && p.processing !== "raw" && <Tag lime>{processingLabel(p, true)}</Tag>}
           {hasClipLibrary(p) && <Tag>Pick clips</Tag>}
           {p.audio && <Tag>{p.audio}</Tag>}
           {p.host !== "r2" && <Tag>{p.host === "mega" ? "MEGA" : "DRIVE"}</Tag>}
@@ -380,7 +374,7 @@ function PackRow({
       </span>
       <span className={stat}>{p.fps ? `${p.fps} fps` : "—"}</span>
       <span className={stat}>{p.duration}</span>
-      <span className={stat}>{p.sizeGb} GB</span>
+      <span className={stat}>{formatGb(p.sizeGb)}</span>
       <span className={stat}>↓ {formatCount(p.downloads)}</span>
 
       {/* Actions */}
@@ -424,10 +418,10 @@ function Tag({ lime, children }: { lime?: boolean; children: React.ReactNode }) 
   );
 }
 
-function Segmented({ value, onChange, className }: { value: "all" | PackType; onChange: (v: "all" | PackType) => void; className?: string }) {
+function Segmented({ value, types, onChange, className }: { value: "all" | PackType; types: ReadonlySet<PackType>; onChange: (v: "all" | PackType) => void; className?: string }) {
   return (
     <div role="radiogroup" aria-label="Pack type" className={cn("h-9 shrink-0 items-center rounded-xl bg-white/[0.04] p-1 ring-1 ring-white/[0.06]", className)}>
-      {typeLabels.map(([t, l]) => (
+      {typeLabels.filter(([t]) => t === "all" || t === value || types.has(t)).map(([t, l]) => (
         <button
           key={t}
           type="button"

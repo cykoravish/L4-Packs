@@ -582,3 +582,6 @@ body:has(.cfa-dock[data-on]) { padding-bottom: 84px; }
 @media (prefers-reduced-motion: reduce) {
   .cfa-dock { transition: opacity 0.2s; transform: none; }
 }
+
+/* ---------- Transparent files ke peeche chaukhaane (overlays, 28 Dec) ---------- */
+.checker { background: repeating-conic-gradient(#1d1f21 0 25%, #2a2d30 0 50%) 0 0 / 20px 20px; }

@@ -420,3 +420,23 @@ removed). "Slight delay" with downloads and with the role removal. Only the real
 
 **23:01, old website (l4xyvs.com):** no migration. "We'll start completely fresh and upload everything again." Continue with the
 launch work.
+
+## Client's 28 Dec replies (Discord, 10:59 to 20:28, read 29 Dec)
+
+Answers to our 4 questions about the Master Changes document:
+- **Order** (bugs + upload changes first, then the design): OK.
+- **YouTube Clipper:** he wants the link-based workflow: paste a YouTube link, preview, full video or trim, publish with the YouTube
+  badge and channel credit. He suggests looking at open-source YouTube downloaders on GitHub. (His own document, §30, asks us to
+  check the ingestion method and YouTube's terms first, and not to host unlicensed videos.)
+- **Name:** L4XYVS everywhere, except where the real operator name is legally required.
+- **Emojis:** already done, nothing to change.
+
+**Screenshots (12:28, 12:30), function only, never the layout:** clipper form (link + "Probe", then title, category, type, character, season,
+quality, audio, credit, description); quick edit of a title (audio, badge, background, logo, year, description); quick edit of a
+pack (thumbnail from a video frame or upload, title, character + more characters, season, quality, description, credit, tags, type, dub / sub,
+early access); pack rows with a red YOUTUBE badge and "Sourced from <channel> on YouTube".
+
+**20:24:** he bought the Cloudflare subscription: go on with the remaining Cloudflare work and testing.
+
+**20:28, waiting for an answer:** have we started on the document, and can he upload scenepacks and other resources in the meantime? His uploads
+must not be affected. (He had already started: 10 Harry Potter packs on 28 Dec, 21:43 to 22:52 IST.)

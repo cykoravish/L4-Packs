@@ -1,7 +1,7 @@
 import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can, isOwner } from "@/lib/permissions";
-import { emailKeys, parseSiteSettings, socialKeys, type SiteSettings } from "@/lib/site-settings";
+import { contrast, emailKeys, isHex, MIN_CONTRAST, parseSiteSettings, socialKeys, type SiteSettings } from "@/lib/site-settings";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
 import { invalid, text } from "./clean";
@@ -19,9 +19,9 @@ export async function getSiteSettingsFresh(): Promise<SiteSettings> {
   return parseSiteSettings(raw);
 }
 
-export type SettingsSection = "announcement" | "maintenance" | "links";
+export type SettingsSection = "announcement" | "maintenance" | "links" | "browse" | "approval";
 
-const sectionLabel: Record<SettingsSection, string> = { announcement: "announcement", maintenance: "maintenance mode", links: "links and emails" };
+const sectionLabel: Record<SettingsSection, string> = { announcement: "announcement", maintenance: "maintenance mode", links: "links and emails", browse: "empty categories", approval: "upload approval" };
 
 const day = (v: unknown) => {
   if (v === null || v === undefined || v === "") return null;
@@ -37,7 +37,7 @@ const httpsUrl = (v: unknown, name: string) => {
 
 /** Ek section badlo (form har section alag save karta hai). Baaki settings jaisi thi waisi */
 export async function saveSiteSettings(actor: Actor, section: unknown, raw: Record<string, unknown>) {
-  if (section !== "announcement" && section !== "maintenance" && section !== "links") throw invalid("That can't be saved.");
+  if (section !== "announcement" && section !== "maintenance" && section !== "links" && section !== "browse" && section !== "approval") throw invalid("That can't be saved.");
   if (section === "announcement" ? !can(actor, "content.manage") : !isOwner(actor)) throw new ActionError("forbidden", "Only the owner can change this.");
   const now = await getSiteSettingsFresh();
   const next: SiteSettings = structuredClone(now);
@@ -46,16 +46,26 @@ export async function saveSiteSettings(actor: Actor, section: unknown, raw: Reco
     const t = text(raw.text, "The announcement", 160, raw.on === true);
     const href = text(raw.href, "The link", 300, false);
     if (href && !/^\/(?!\/)/.test(href) && !/^https:\/\/[^\s]+$/i.test(href)) throw invalid("The link must start with https:// or / (a page on l4packs.com).");
+    const custom = raw.tone === "custom";
+    if (custom && (!isHex(raw.bg) || !isHex(raw.fg))) throw invalid("Colours must look like #c3ef2e.");
+    if (custom && contrast(raw.bg as string, raw.fg as string) < MIN_CONTRAST) throw invalid("The text is too hard to read on that background. Pick colours that are further apart.");
     next.announcement = {
       on: raw.on === true,
       text: t,
       href,
       cta: href ? text(raw.cta, "The link text", 30, false) || "Read more" : "",
-      tone: raw.tone === "info" || raw.tone === "warning" ? raw.tone : "lime",
+      tone: raw.tone === "info" || raw.tone === "warning" || raw.tone === "custom" ? raw.tone : "lime",
+      // Doosri tone pe bhi yaad: wapas Custom kare toh wahi rang milein
+      bg: isHex(raw.bg) ? raw.bg.toLowerCase() : now.announcement.bg,
+      fg: isHex(raw.fg) ? raw.fg.toLowerCase() : now.announcement.fg,
       endsOn: day(raw.endsOn),
     };
   } else if (section === "maintenance") {
     next.maintenance = { on: raw.on === true, message: text(raw.message, "The message", 300) };
+  } else if (section === "browse") {
+    next.hideEmpty = raw.hideEmpty === true;
+  } else if (section === "approval") {
+    next.approveAll = raw.approveAll === true;
   } else {
     const social = (raw.social ?? {}) as Record<string, unknown>;
     const emails = (raw.emails ?? {}) as Record<string, unknown>;
@@ -78,7 +88,7 @@ export async function saveSiteSettings(actor: Actor, section: unknown, raw: Reco
       targetType: "settings",
       targetId: "site",
       targetLabel: "Site settings",
-      details: { section: sectionLabel[section], ...(section === "maintenance" ? { on: next.maintenance.on } : section === "announcement" ? { on: next.announcement.on } : {}) },
+      details: { section: sectionLabel[section], ...(section === "maintenance" ? { on: next.maintenance.on } : section === "announcement" ? { on: next.announcement.on } : section === "browse" ? { on: next.hideEmpty } : section === "approval" ? { on: next.approveAll } : {}) },
     }),
   ]);
   return next;

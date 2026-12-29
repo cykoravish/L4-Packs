@@ -105,7 +105,7 @@ export default async function AboutPage() {
           />
           <Explain
             title="Creator kit"
-            text="Music, SFX, voice lines, pictures and tutorials: the pieces around the footage that finish an edit."
+            text="Music, SFX, voice lines, pictures, overlays and tutorials: the pieces around the footage that finish an edit."
             href="/resources"
             label="Open the creator kit"
           />

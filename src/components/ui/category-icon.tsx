@@ -5,6 +5,7 @@ import {
   Crown,
   Drama,
   Gamepad2,
+  Blend,
   Image as ImageIcon,
   MessageSquareQuote,
   MicVocal,
@@ -36,6 +37,7 @@ const resourceIcons = {
   music: Music,
   sfx: AudioWaveform,
   pictures: ImageIcon,
+  overlays: Blend,
   tutorials: PlayCircle,
 } satisfies Record<ResourceId, unknown>;
 

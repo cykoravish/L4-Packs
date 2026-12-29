@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/site/page-header";
 import { InfoSection } from "@/components/site/info";
 import { AdInquiry } from "@/components/site/ad-inquiry";
 import { getSiteSettings } from "@/db/queries/site-config";
+import { getAudience } from "@/db/queries/audience";
 import { audienceStats } from "@/lib/site-stats";
 import { getCatalog } from "@/db/queries/site";
 import { pageMeta } from "@/lib/seo";
@@ -17,14 +18,15 @@ export const metadata: Metadata = pageMeta({
 
 /**
  * /advertise (12 Dec, client point 8, "important": sponsorships = main kamai).
- * Stats: client ka rule, nakli numbers nahi. Jo abhi track nahi hota woh "Live at launch" dikhata hai
+ * Stats: client ka rule, nakli numbers nahi. Jo source jawab na de woh "Unavailable" dikhata hai
  * (lib/site-stats.ts). Placements ke chhote wireframes asli slots dikhate hain (PromoRail, gateway, home).
  */
 export const revalidate = 21600;
 
 export default async function AdvertisePage() {
   const { emails } = await getSiteSettings();
-  const stats = audienceStats(await getCatalog());
+  const [catalog, audience] = await Promise.all([getCatalog(), getAudience()]);
+  const stats = audienceStats(catalog, audience);
 
   return (
     <div className="pt-14">
@@ -52,7 +54,7 @@ export default async function AdvertisePage() {
       <InfoSection
         eyebrow="Audience"
         title="The numbers"
-        text="Every figure here comes straight from our own data. Numbers we have not started tracking yet go live at launch."
+        text="Measured, never estimated. The page updates a few times a day."
       >
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {stats.map((s) => (
@@ -66,11 +68,12 @@ export default async function AdvertisePage() {
               <dt className="text-[12px] text-white/50">{s.label}</dt>
               <dd className="mt-2">
                 {s.value === null ? (
-                  <span className="font-mono text-[12px] tracking-wide text-white/35 uppercase">Live at launch</span>
+                  <span className="font-mono text-[12px] tracking-wide text-white/35 uppercase">Unavailable</span>
                 ) : (
                   <span className="font-display text-[1.7rem] leading-none font-bold">{formatCount(s.value)}</span>
                 )}
-                <span className="mt-2 block font-mono text-[10px] text-white/30">{s.source}</span>
+                <span className="mt-2 block text-[12px] text-white/60">{s.period}</span>
+                <span className="mt-0.5 block text-[11px] text-white/40">{s.source}</span>
               </dd>
             </div>
           ))}

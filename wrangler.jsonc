@@ -17,6 +17,8 @@
 	"compatibility_date": "2026-12-01",
 	// nodejs_compat = Worker mein Node ke APIs (Buffer, crypto, net …) milte hain
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	// minify jaan-boojh ke nahi (29 Dec): file 360 KiB chhoti hoti hai par Worker ka startup ~480 → ~670 ms, aur Cloudflare ne deploy
+	// rok diya ("Script startup exceeded CPU time limit", 10021). Naapna: npx wrangler check startup
 	// Static files (JS, CSS, fonts, images) seedhe Cloudflare CDN se serve hote hain
 	"assets": {
 		"directory": ".open-next/assets",

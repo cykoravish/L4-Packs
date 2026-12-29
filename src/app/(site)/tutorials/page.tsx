@@ -32,7 +32,7 @@ export default async function Page() {
         ]}
       />
       <div className="shell mt-10">
-        <TutorialGrid tutorials={kit.tutorials} />
+        <TutorialGrid tutorials={kit.tutorials} topics={kit.groups.topic} />
       </div>
     </div>
   );

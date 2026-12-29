@@ -237,7 +237,7 @@ export function DiscordRoleControls({ userId, title, plan, staff, creator, audio
       </div>
       <p className="mt-2 text-[12px] leading-relaxed text-white/45">
         {staff ? "They get the staff role now." : "The staff role counts once they are staff."}{" "}
-        {creator ? "They get the creator role now." : "The creator role counts once they can upload packs, pictures or tutorials."}
+        {creator ? "They get the creator role now." : "The creator role counts once they can upload packs, pictures, overlays or tutorials."}
         {audio && " Music, SFX or voice lines also give Audio Creator."}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">

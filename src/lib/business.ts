@@ -3,7 +3,8 @@
  * Premium ke daam admin → Premium mein (lib/premium-rules.ts).
  * Client ka phone aur ghar ka address public nahi dikhana.
  */
-export const operator = { name: "Abhishek Kumar", country: "India" };
+/** `name` = asli naam, sirf Terms, Privacy aur Refunds mein (kaanooni). Baaki har jagah `brand` (client, 28 Dec). */
+export const operator = { name: "Abhishek Kumar", brand: "L4XYVS", country: "India" };
 
 
 /** Policy pages ki "Last updated" date */

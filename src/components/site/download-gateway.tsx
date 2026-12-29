@@ -15,7 +15,7 @@ import { useSiteData } from "./site-data";
 import { formatMb } from "@/lib/clips";
 import { mediaSrc } from "@/lib/media";
 import type { GatewaySponsor } from "@/lib/promo-rules";
-import { cn, countOf } from "@/lib/utils";
+import { cn, countOf, formatGb } from "@/lib/utils";
 import { trackPromo, usePromoView } from "./promo-track";
 
 /**
@@ -419,7 +419,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 function describe(pack: GatewayPack, picked: Clip[]) {
   if (pack.kitId) return { icon: <FileIcon className="size-3" />, label: `${pack.sourceTitle} file`, detail: null, size: pack.sizeText ?? "—" };
   if (pack.kind === "external") {
-    return { icon: <ExternalLink className="size-3" />, label: `${pack.hostName} link`, detail: null, size: `${pack.sizeGb} GB` };
+    return { icon: <ExternalLink className="size-3" />, label: `${pack.hostName} link`, detail: null, size: formatGb(pack.sizeGb) };
   }
   if (pack.kind === "library") {
     if (picked.length === 1) {
@@ -431,9 +431,9 @@ function describe(pack: GatewayPack, picked: Clip[]) {
       const shown = list.length > 12 ? `${list.slice(0, 12).join(", ")} +${list.length - 12} more` : list.join(", ");
       return { icon: <FileArchive className="size-3" />, label: `${countOf(picked.length, "clip")} · ZIP`, detail: `Clips ${shown}`, size: formatMb(mb) };
     }
-    return { icon: <FileArchive className="size-3" />, label: `Full ZIP · ${countOf(pack.clipCount ?? 0, "clip")}`, detail: null, size: `${pack.sizeGb} GB` };
+    return { icon: <FileArchive className="size-3" />, label: `Full ZIP · ${countOf(pack.clipCount ?? 0, "clip")}`, detail: null, size: formatGb(pack.sizeGb) };
   }
-  return { icon: <Film className="size-3" />, label: "Full video", detail: null, size: `${pack.sizeGb} GB` };
+  return { icon: <Film className="size-3" />, label: "Full video", detail: null, size: formatGb(pack.sizeGb) };
 }
 
 function Steps({ phase }: { phase: Phase }) {

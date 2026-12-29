@@ -26,7 +26,7 @@ export function UploadView({ u, linkUser, children }: { u: UploadDetail; linkUse
       <AdminHeading title={u.title} text={[u.place, u.facts].filter(Boolean).join(", ")} action={<StatusTag status={u.status} />} />
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
-          <UploadMedia type={u.type} title={u.title} image={u.image} file={u.file} clipsUrl={u.clipsUrl} clips={u.clips} video={u.video} link={u.link} />
+          <UploadMedia type={u.type} title={u.title} image={u.image} file={u.file} format={u.format} clipsUrl={u.clipsUrl} clips={u.clips} video={u.video} link={u.link} />
           <dl className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 max-lg:hidden">{details}</dl>
         </div>
         <aside className="min-w-0 space-y-3 lg:sticky lg:top-[72px]">

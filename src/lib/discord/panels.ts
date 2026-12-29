@@ -24,7 +24,7 @@ function about(s: DiscordSettings): Panel {
         {
           title: "About L4Packs",
           description: [
-            "**L4Packs** is a free library of scenepacks and clip packs for video editors: anime, movies, series, games and more, plus music, SFX, voice lines and pictures for your edits.",
+            "**L4Packs** is a free library of scenepacks and clip packs for video editors: anime, movies, series, games and more, plus music, SFX, voice lines, pictures and overlays for your edits.",
             "",
             "Every download happens on **l4packs.com**. Log in there once with Discord and your roles here update by themselves.",
           ].join("\n"),
@@ -247,7 +247,7 @@ function apply(): Panel {
         description: "Cut packs or make kit files for thousands of editors. Approved creators upload straight from the website and see their own downloads.",
         fields: [
           { name: "Scenepacks and clip packs", value: "Pick the categories you cut from (anime, movies, series, games…)." },
-          { name: "Creator kit", value: "Music, SFX, voice lines, pictures or tutorials." },
+          { name: "Creator kit", value: "Music, SFX, voice lines, pictures, overlays or tutorials." },
           { name: "What we look for", value: "Clean, high quality cuts · correct names and credits · uploading regularly" },
         ],
       }),
@@ -303,7 +303,7 @@ function ourAd(invite: string | null): Panel {
     content: [
       "**L4Packs: free scenepacks for video editors**",
       "",
-      "Anime, movies, series, games and more, cut clean in up to 4K. Plus music, SFX, voice lines and pictures for your edits.",
+      "Anime, movies, series, games and more, cut clean in up to 4K. Plus music, SFX, voice lines, pictures and overlays for your edits.",
       "",
       "- Search packs and music right inside Discord",
       "- Request any character, vote on what gets cut next",

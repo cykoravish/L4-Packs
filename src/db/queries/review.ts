@@ -42,10 +42,13 @@ type Facts = {
   season?: string | null;
   audio?: string | null;
   clips?: number;
+  title?: string | null;
   host?: string;
   // Kit
   artist?: string | null;
   group?: string | null;
+  topic?: string | null;
+  transparent?: number;
   level?: TutorialLevel | null;
   width?: number | null;
   height?: number | null;
@@ -67,20 +70,20 @@ export type Row = Omit<UploadRow, "ref" | "facts" | "audio" | "by" | "when" | "t
 };
 
 // Dono ke columns isi kram mein (UNION). uploaded_by NULL = demo rows, woh kabhi nahi dikhte
-const packsFrom = (trash: boolean) => `SELECT 'pack' AS type, p.id, coalesce(c.name, p.new_character, '') AS title, s.title AS place, p.thumb_url AS image, p.size_bytes AS size,
+const packsFrom = (trash: boolean) => `SELECT 'pack' AS type, p.id, coalesce(c.name, p.new_character, '') AS title, s.title AS place, coalesce(p.thumb_url, s.backdrop_url, s.poster_url) AS image, p.size_bytes AS size,
     p.duration_seconds AS seconds, p.file_key AS fileKey, p.status, p.reject_reason AS reason, p.duplicate_note AS duplicateNote, p.new_character AS newName, p.new_character_image AS newImage, s.pending AS newTitle,
     p.uploaded_by AS byId, p.created_at AS createdAt, p.updated_at AS version, s.category_id AS category, p.deleted_at AS deletedAt,
     json_object('kind', p.type, 'spType', p.scenepack_type, 'custom', p.scenepack_custom, 'processing', p.processing, 'format', p.format, 'quality', p.quality,
-      'fps', p.fps, 'season', p.season_label, 'audio', p.audio, 'clips', p.clips, 'host', p.host) AS facts
+      'fps', p.fps, 'season', p.season_label, 'audio', p.audio, 'clips', p.clips, 'host', p.host, 'title', p.title) AS facts
   FROM packs p JOIN sources s ON s.id = p.source_id LEFT JOIN characters c ON c.id = p.character_id
   WHERE p.uploaded_by IS NOT NULL AND p.deleted_at IS ${trash ? "NOT NULL" : "NULL"}`;
 const kitFrom = (trash: boolean) => `SELECT r.kind AS type, r.id, r.title, coalesce(s.title, g.label, '') AS place, r.image_url AS image, r.size_bytes AS size,
     r.duration_seconds AS seconds, r.file_key AS fileKey, r.status, r.reject_reason AS reason, r.duplicate_note AS duplicateNote, r.new_character AS newName, r.new_character_image AS newImage, s.pending AS newTitle,
     r.uploaded_by AS byId, r.created_at AS createdAt, r.updated_at AS version, s.category_id AS category, r.deleted_at AS deletedAt,
-    json_object('artist', r.artist, 'group', g.label, 'level', r.level, 'width', r.width, 'height', r.height,
+    json_object('artist', r.artist, 'group', g.label, 'topic', tp.label, 'transparent', r.transparent, 'level', r.level, 'width', r.width, 'height', r.height,
       'character', coalesce(c.name, r.new_character), 'host', r.host) AS facts
   FROM resources r LEFT JOIN sources s ON s.id = r.source_id LEFT JOIN characters c ON c.id = r.character_id
-    LEFT JOIN kit_groups g ON g.kind = r.kind AND g.id = r.group_id
+    LEFT JOIN kit_groups g ON g.kind = r.kind AND g.id = r.group_id LEFT JOIN kit_groups tp ON tp.kind = 'topic' AND tp.id = r.topic_id
   WHERE r.uploaded_by IS NOT NULL AND r.deleted_at IS ${trash ? "NOT NULL" : "NULL"}`;
 /** `trash`: sirf trash wale, warna sirf baaki (queries/content.ts bhi yahi use karta hai) */
 export const uploadRows = { pack: packsFrom, kit: kitFrom };
@@ -106,7 +109,7 @@ function factLine(r: Row) {
         ]
       : r.type === "tutorial"
         ? [f.artist && `by ${f.artist}`, f.level && tutorialLevels[f.level], length]
-        : [f.artist, f.character, r.type === "picture" && f.group, f.width && `${f.width} × ${f.height}`, length, size];
+        : [f.artist, f.character, (r.type === "picture" || r.type === "overlay") && f.group, f.width && `${f.width} × ${f.height}`, length, size];
   return parts.filter(Boolean).join(", ");
 }
 
@@ -266,6 +269,7 @@ export async function getUpload(ref: string, trash = false) {
     ? [
         ["Title", row.place],
         ["Character", row.title],
+        ["Pack title", f.title],
         ["Kind", kindName({ type: f.kind!, scenepackType: f.spType ?? null, customType: f.custom ?? null, processing: f.processing ?? null })],
         ["Processing", f.processing && processings[f.processing]],
         ["Season / episode", f.season],
@@ -277,10 +281,12 @@ export async function getUpload(ref: string, trash = false) {
     : [
         ["Artist", row.type === "tutorial" ? null : f.artist],
         ["Channel", row.type === "tutorial" ? f.artist : null],
-        [row.type === "music" ? "Genre" : row.type === "sfx" ? "Folder" : row.type === "picture" ? "Category" : "App", f.group],
+        [row.type === "music" ? "Genre" : row.type === "sfx" ? "Folder" : row.type === "picture" || row.type === "overlay" ? "Category" : "App", f.group],
         // Bina title ki picture ka place = uski category (kitFrom), woh "Title" nahi
         ["Title", row.type === "voice-line" || (row.type === "picture" && row.place !== f.group) ? row.place : null],
         ["Character", f.character],
+        ["Topic", f.topic],
+        ["Transparent", row.type === "overlay" ? (f.transparent ? "Yes" : "No") : null],
         ["Level", f.level && tutorialLevels[f.level]],
         ["Picture size", f.width ? `${f.width} × ${f.height}` : null],
       ];
@@ -304,6 +310,7 @@ export async function getUpload(ref: string, trash = false) {
     link: extra!.link,
     video: row.type === "tutorial" && extra!.link ? youtubeId(extra!.link) : null,
     file: row.fileKey ? await fileUrl({ key: row.fileKey }) : null,
+    format: row.fileKey?.split(".").pop()?.toLowerCase() ?? "",
     clipsUrl: clips?.results.length ? await fileUrl({ pack: r.id }) : null,
     clips: clips?.results ?? [],
   };
@@ -568,13 +575,13 @@ export async function getPackEdit(actor: Actor, id: number): Promise<(PackEdit &
   const r = await db
     .prepare(
       `SELECT ${EDIT_COLUMNS}, x.type, x.scenepack_type AS scenepackType, x.scenepack_custom AS customType, x.processing, x.format, x.season_label AS season, x.audio, x.quality, x.fps,
-              x.clips, x.description, x.credit, x.thumb_url AS thumb, x.duration_seconds AS seconds, x.external_url AS link, x.size_bytes AS size, x.host
+              x.clips, x.title, x.description, x.credit, x.thumb_url AS thumb, x.duration_seconds AS seconds, x.external_url AS link, x.size_bytes AS size, x.host
        FROM packs x ${EDIT_JOINS}`,
     )
     .bind(id)
     .first<
       EditRow & { type: PackKind; scenepackType: ScenepackType | null; customType: string | null; processing: Processing | null; format: ClipFormat | null; season: string | null; audio: "sub" | "dub" | null } & {
-        quality: Quality; fps: number | null; clips: number; description: string; credit: string; thumb: string | null; seconds: number | null; link: string | null; size: number | null; host: string;
+        quality: Quality; fps: number | null; clips: number; title: string | null; description: string; credit: string; thumb: string | null; seconds: number | null; link: string | null; size: number | null; host: string;
       }
     >();
   if (!r || !r.byId || !canEdit(actor, r)) return null;
@@ -585,6 +592,7 @@ export async function getPackEdit(actor: Actor, id: number): Promise<(PackEdit &
     status: r.status,
     reason: r.reason,
     type: r.type,
+    title: r.title ?? "",
     scenepackType: r.scenepackType,
     customType: r.customType ?? "",
     processing: r.processing,
@@ -613,11 +621,11 @@ export async function getKitEdit(actor: Actor, id: number): Promise<KitEdit | nu
   const db = await getDb();
   const r = await db
     .prepare(
-      `SELECT ${EDIT_COLUMNS}, x.kind, x.title, x.artist, x.group_id AS groupId, x.level, x.duration_seconds AS seconds, x.image_url AS image, x.credit
+      `SELECT ${EDIT_COLUMNS}, x.kind, x.title, x.artist, x.group_id AS groupId, x.topic_id AS topicId, x.transparent, x.level, x.duration_seconds AS seconds, x.image_url AS image, x.credit
        FROM resources x ${EDIT_JOINS}`,
     )
     .bind(id)
-    .first<EditRow & { kind: KitKind; title: string; artist: string | null; groupId: string | null; level: TutorialLevel | null; seconds: number | null; image: string | null; credit: string }>();
+    .first<EditRow & { kind: KitKind; title: string; artist: string | null; groupId: string | null; topicId: string | null; transparent: number; level: TutorialLevel | null; seconds: number | null; image: string | null; credit: string }>();
   if (!r || !r.byId || !canEdit(actor, r)) return null;
   const { ref, version, status, reason } = { ref: `kit-${id}`, version: r.version, status: r.status, reason: r.reason };
   return {
@@ -626,6 +634,8 @@ export async function getKitEdit(actor: Actor, id: number): Promise<KitEdit | nu
     title: r.title,
     artist: r.artist ?? "",
     groupId: r.groupId,
+    topicId: r.topicId,
+    transparent: r.transparent === 1,
     level: r.level,
     seconds: r.seconds,
     image: r.image,

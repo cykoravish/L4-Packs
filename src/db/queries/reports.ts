@@ -1,4 +1,5 @@
 import "server-only";
+import { isPackType, typeLabel } from "@/lib/catalog";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can, isOwner } from "@/lib/permissions";
 import {
@@ -41,7 +42,7 @@ async function packLabel(db: D1Database, id: number) {
     .bind(id)
     .first<{ id: number; host: string; character: string; title: string; season: string | null; type: string }>()
     .then((p) =>
-      p ? { ...p, label: `${[p.character, [p.title, p.season].filter(Boolean).join(" ")].filter(Boolean).join(" · ")} (${p.type === "clippack" ? "Clip pack" : "Scenepack"})` } : null,
+      p ? { ...p, label: `${[p.character, [p.title, p.season].filter(Boolean).join(" ")].filter(Boolean).join(" · ")} (${isPackType(p.type) ? typeLabel[p.type] : p.type})` } : null,
     );
 }
 

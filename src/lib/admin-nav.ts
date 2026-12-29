@@ -20,6 +20,7 @@ const groups = [
       { key: "upload", label: "Upload", href: "/admin/upload/pack", access: "owner", ready: true },
       { key: "content", label: "All content", href: "/admin/content", access: "content.manage", ready: true },
       { key: "sources", label: "Sources & categories", href: "/admin/sources", access: "content.manage", ready: true },
+      { key: "genres", label: "Genres & folders", href: "/admin/genres", access: "content.manage", ready: true },
       { key: "approvals", label: "Upload approvals", href: "/admin/approvals", access: "owner", ready: true },
       { key: "requests", label: "Requests", href: "/admin/requests", access: "request.manage", ready: true },
       { key: "reports", label: "Reports", href: "/admin/reports", access: "report.manage", ready: true },
@@ -73,7 +74,7 @@ export type UploadSection = { key: "upload.pack" | ResourcePermission; label: st
 export function uploadSections(u: Access): UploadSection[] {
   const kit = (Object.keys(resourcePermissions) as ResourcePermission[]).filter((p) => can(u, p));
   return [
-    ...(canUploadAnyPack(u) ? [{ key: "upload.pack" as const, label: "Scenepacks & clip packs", href: "/admin/upload/pack" }] : []),
+    ...(canUploadAnyPack(u) ? [{ key: "upload.pack" as const, label: "Packs & intros", href: "/admin/upload/pack" }] : []),
     ...kit.map((key) => ({ key, label: resourcePermissions[key], href: `/admin/upload/${key.slice("upload.".length)}` })),
   ];
 }

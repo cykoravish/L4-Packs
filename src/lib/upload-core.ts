@@ -231,7 +231,7 @@ export async function handleKitAudio(req: Request, env: Env): Promise<Response> 
 }
 
 /**
- * Site ki gallery ke liye: published GIF picture ki asli file (?id=<resource id>). Upload pe browser jo WebP sizes
+ * Site ki gallery ke liye: published GIF / overlay video ki asli file (?id=<resource id>). Upload pe browser jo WebP sizes
  * banata hai woh sirf pehla frame hota hai, isliye chalti GIF yahin se. Sirf GIF: baaki pictures ki asli file download se hi.
  */
 export async function handleKitPicture(req: Request, env: Env): Promise<Response> {
@@ -239,11 +239,12 @@ export async function handleKitPicture(req: Request, env: Env): Promise<Response
   if (!Number.isInteger(id) || id <= 0) return new Response("File not found.", { status: 404 });
   const row = await env.DB.prepare(
     `SELECT file_key AS key FROM resources
-     WHERE id = ?1 AND status = 'published' AND deleted_at IS NULL AND host = 'r2' AND kind = 'picture'`,
+     WHERE id = ?1 AND status = 'published' AND deleted_at IS NULL AND host = 'r2' AND kind IN ('picture', 'overlay')`,
   )
     .bind(id)
     .first<{ key: string }>();
-  if (!row || !row.key.toLowerCase().endsWith(".gif")) return new Response("File not found.", { status: 404 });
+  // Overlay ka video popup mein chalta hai (tap ke baad), baaki pictures sirf download se
+  if (!row || !/\.(gif|mp4|webm|mov)$/i.test(row.key)) return new Response("File not found.", { status: 404 });
   return serveKey(req, env, row.key, { cache: "public, max-age=86400", download: null });
 }
 
