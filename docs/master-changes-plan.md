@@ -129,10 +129,22 @@ Built 29 Dec (no migration). Notes:
 
 ## Batch 5: YouTube Clipper (§30)
 
-- [ ] ScenePack + Combined only. Link → title, channel, length, thumbnail; preview; full length or ranges; red YOUTUBE badge, link
-      and credit to the channel
+- [x] ScenePack + Combined only. Link → title, channel, thumbnail; preview; full length or ranges; red YOUTUBE badge, link
+      and credit to the channel (built 30 Dec, **not deployed, migration 0035**)
 - [x] **Decided (client, 29 Dec 21:06):** link → title, channel, thumbnail. The creator uploads the authorised original file, full or trimmed in the
       browser, original quality. YouTube badge + channel credit. Permissions and approval unchanged. No download from YouTube
+
+How it works (30 Dec):
+
+- Upload form → "Where are the files?" → "YouTube video". The permission checkbox is required, the server checks it too.
+- `lib/mp4-cut.ts` cuts MP4 / MOV in the browser without re-encoding and without copying the file, so a 5 GB video cuts at once. Only the cut is
+  uploaded. One part is frame exact (edit list). With several parts each one starts at the keyframe before the mark, and the form says so.
+- MKV, WebM, fragmented MP4 and files that already have several edits: full video only, with a message.
+- Resolution comes from the file and can't be picked by hand. **Our default: under 1080p is refused** (the site has no 720p label).
+- The server reads title and channel from YouTube itself (`db/queries/youtube.ts`). They stay saved if the video is deleted later.
+- Badge: pack cards, Fresh cards, popup, pack page. Credit line: popup + pack page. The approval page links to the original video.
+- Tested in Chrome (local copy of the live data): frames identical to the original, sound within 6 ms, 64-bit file mode, publish, approval,
+  edit, 390 + 1440 px, wrong requests refused. Build OK, Worker 2639 of 3072 KiB (`.wrangler/qa/build-shim.mjs` = deploy build on the QA copy). Not tested: a real MOV, a real multi-GB file, Premiere / After Effects / CapCut, Safari.
 
 ## Batch 6: QA (§21, §22, §28, §23)
 

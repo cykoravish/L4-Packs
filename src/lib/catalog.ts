@@ -2,6 +2,7 @@ import type { DownloadSettings } from "./download-rules";
 import type { SiteSettings } from "./site-settings";
 import type { PremiumPlan } from "./premium-rules";
 import type { Resource } from "./kit-pages";
+import type { YoutubeCredit } from "./pack-rules";
 import type { PersonRole } from "./source-info";
 import { hoursSince } from "./utils";
 
@@ -110,6 +111,8 @@ export type Pack = {
   audio?: AudioTrack;
   /** "16:05" ("—" agar pata nahi) */
   duration: string;
+  /** Kis YouTube video se bana (client, 29 Dec): badge + channel ka credit */
+  youtube?: YoutubeCredit;
   /** 0 = pata nahi */
   fps: number;
   /** Kisne cut kiya (creator ka naam) */

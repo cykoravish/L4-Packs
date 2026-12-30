@@ -9,7 +9,9 @@ import { cn, formatCount, formatGb } from "@/lib/utils";
 import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { Portrait, rowTitle, type ListPack } from "./pack-bits";
 import { PreviewFrame } from "./preview-frame";
+import { YoutubeBadge } from "@/components/ui/badges";
 import { CreditLink } from "./creator-bits";
+import { YoutubeCredit } from "./youtube-credit";
 
 /**
  * Source page ka preview popup (client, 8 Dec: "more polished, consistent with the site").
@@ -124,6 +126,7 @@ export function PreviewDialog({
             {/* Info */}
             <div className="flex min-w-0 flex-col">
               <div className="flex flex-wrap items-center gap-1.5">
+                {pack.youtube && <YoutubeBadge />}
                 <Chip lime>{typeLabel[pack.type]}</Chip>
                 {/* Scenepack hamesha raw footage; clip pack apni processing batata hai */}
                 <Chip>{pack.type === "scenepack" ? "Raw footage" : processingLabel(pack)}</Chip>
@@ -143,7 +146,8 @@ export function PreviewDialog({
                 ))}
               </dl>
 
-              <p className="mt-3 text-[11.5px] text-white/45">
+              {pack.youtube && <YoutubeCredit video={pack.youtube} className="mt-3 text-[11.5px]" />}
+              <p className={cn("text-[11.5px] text-white/45", pack.youtube ? "mt-1" : "mt-3")}>
                 Cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/75" />
                 {/* Clip pack ki tiles mein Downloads nahi hai, isliye yahan */}
                 {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}

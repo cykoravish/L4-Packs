@@ -48,6 +48,10 @@ type PackRow = {
   host: Pack["host"];
   thumb: string | null;
   preview: string | null;
+  ytId: string | null;
+  ytTitle: string | null;
+  ytChannel: string | null;
+  ytUrl: string | null;
   publishedAt: string | null;
   createdAt: string;
   uploaderId: string | null;
@@ -92,6 +96,7 @@ const loadRaw = cache(
                     (SELECT json_group_array(character_id) FROM (SELECT character_id FROM pack_characters WHERE pack_id = p.id AND character_id IS NOT NULL ORDER BY position)) AS extras, p.type, p.scenepack_type AS spType, p.scenepack_custom AS custom,
                     p.processing, p.format, p.quality, p.fps, p.season_label AS season, p.audio, p.duration_seconds AS seconds, p.clips,
                     p.size_bytes AS size, p.credit, p.description, p.host, p.thumb_url AS thumb, p.preview_url AS preview,
+                    p.youtube_id AS ytId, p.youtube_title AS ytTitle, p.youtube_channel AS ytChannel, p.youtube_channel_url AS ytUrl,
                     p.published_at AS publishedAt, p.created_at AS createdAt, p.uploaded_by AS uploaderId, coalesce(u.display_name, u.name) AS uploader,
                     coalesce(d.downloads, 0) AS downloads, coalesce(d.week, 0) AS week, coalesce(d.prev, 0) AS prev
              FROM packs p
@@ -125,7 +130,7 @@ const loadRaw = cache(
         uploaders: uploaders.results as UploaderRow[],
       };
     },
-    ["site-catalog-v4"],
+    ["site-catalog-v5"],
     { tags: SITE_TAGS, revalidate: SITE_TTL },
   ),
 );
@@ -186,6 +191,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       creatorId: r.uploaderId,
       creatorSlug: slugFor(r.uploaderId, r.credit || r.uploader || L4_TEAM.name),
       host: r.host,
+      ...(r.ytId && { youtube: { id: r.ytId, title: r.ytTitle ?? "", channel: r.ytChannel ?? "", channelUrl: r.ytUrl } }),
       description: r.description,
     });
   }

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Actor } from "@/lib/guard";
 import { autoTitle } from "@/lib/pack-meta";
+import { youtubeUrl } from "@/lib/kit-rules";
 import { castName, fpsOptions, type PackInput } from "@/lib/pack-rules";
 import { can, isOwner } from "@/lib/permissions";
 import type { QuickData } from "@/lib/quick-edit";
@@ -88,6 +89,7 @@ export async function saveQuick(actor: Actor, body: Record<string, unknown>): Pr
     newCharacter: p.character?.id ? "" : (p.character?.name ?? ""),
     extras: p.extras.map(({ id, name }) => ({ id, name })),
     newCharacterImage: p.character?.id ? null : (p.character?.image ?? null),
+    youtube: p.youtube && { link: youtubeUrl(p.youtube.id), rights: true },
     typedLength: false,
     uploadId: null,
     clips: [],

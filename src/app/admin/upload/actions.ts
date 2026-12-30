@@ -3,9 +3,10 @@
 import { addKitGroup, createKitItems, createTutorial, findKitDuplicates, readTutorial, renameKitGroup } from "@/db/queries/kit";
 import { createPack, findDuplicates } from "@/db/queries/packs";
 import { searchUploadSources, uploadCharacters } from "@/db/queries/upload-common";
+import { lookUpYoutube } from "@/db/queries/youtube";
 import { runAction, type ActionResult } from "@/lib/admin-action";
 import type { GroupKind, KitDuplicate, KitDuplicateQuery, KitGroup, KitInput, KitSaved, TutorialInfo, TutorialInput } from "@/lib/kit-rules";
-import type { DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCharacter, UploadFor } from "@/lib/pack-rules";
+import type { DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCharacter, UploadFor, YoutubeCredit } from "@/lib/pack-rules";
 
 // Upload forms ke server actions. Kaun kya kar sakta hai: db/queries/{packs,kit,upload-common}.ts check karte hain.
 
@@ -25,6 +26,10 @@ export async function findUploadCharacters(use: UploadFor, sourceId: number): Pr
 
 export async function checkDuplicates(query: DuplicateQuery): Promise<ActionResult<DuplicatePack[]>> {
   return runAction<DuplicatePack[]>("upload/duplicates", read, async (actor) => ({ message: "", value: await findDuplicates(actor, query) }));
+}
+
+export async function lookUpVideo(link: string): Promise<ActionResult<YoutubeCredit>> {
+  return runAction<YoutubeCredit>("upload/youtube-info", read, async (actor) => ({ message: "", value: await lookUpYoutube(actor, link) }));
 }
 
 export async function savePack(input: PackInput): Promise<ActionResult<{ id: number; status: "published" | "pending" }>> {

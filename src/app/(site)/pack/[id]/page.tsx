@@ -21,6 +21,8 @@ import { cn, countOf, dots, formatCount, formatGb, pluralIn } from "@/lib/utils"
 import { CreditLink } from "@/components/site/creator-bits";
 import { SourceCard } from "@/components/site/source-card";
 import { ReportPack } from "@/components/site/report-pack";
+import { YoutubeBadge } from "@/components/ui/badges";
+import { YoutubeCredit } from "@/components/site/youtube-credit";
 import { ViewBeacon } from "@/components/site/view-beacon";
 
 // Pack page (naya design, 11 Dec). Client spec §7: popup jaisa visual style, par info aur buttons
@@ -105,6 +107,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           <Link href={`/source/${source.slug}`} className="font-medium text-white/90 hover:text-accent-300">{source.title}</Link>
           {" · "}cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/90" /> · {pack.ago}{pack.downloads > 0 && ` · ${countOf(pack.downloads, "download")}`}
         </p>
+        {pack.youtube && <YoutubeCredit video={pack.youtube} className="mt-1.5 text-[13px] leading-relaxed sm:text-[13.5px]" />}
         {/* Kai characters ek pack mein: sab ke naam, har ek apne packs pe */}
         {several && (
           <p className="mt-2 text-[13px] leading-relaxed text-white/60">
@@ -118,6 +121,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           </p>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {pack.youtube && <YoutubeBadge className="h-[23px] px-2 text-[11px]" />}
           {chips.map((c) => (
             <span key={c.text} className={cn("rounded-md px-2 py-1 text-[11.5px] leading-none font-medium", c.lime ? "bg-accent-400/14 text-accent-300" : "text-white/70 ring-1 ring-white/12")}>
               {c.text}

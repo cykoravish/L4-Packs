@@ -8,6 +8,7 @@ import { ImageError, storeImage, type PickedImage } from "@/lib/image-tools";
 import { tutorialLevels, youtubeId, type KitGroup, type TutorialInfo, type TutorialLevel } from "@/lib/kit-rules";
 import { parseLength } from "@/lib/pack-rules";
 import { cn } from "@/lib/utils";
+import { bestThumb } from "@/lib/youtube-thumb";
 import { APPROVAL_NOTE, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox } from "./form-steps";
 import { GroupPick } from "./group-pick";
 import { ImageField } from "./image-field";
@@ -30,19 +31,6 @@ type Draft = typeof start;
 let kept: Draft | null = null;
 
 type Found = { id: string; info: TutorialInfo | null; thumb: PickedImage; error: string | null };
-
-/** Sabse badi thumbnail jo is video ki hai. Na ho toh YouTube 120px ki khaali image deta hai. */
-function bestThumb(id: string): Promise<PickedImage> {
-  const url = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
-  return new Promise((done) => {
-    const img = new Image();
-    const end = (ok: boolean) => done({ kind: "remote", url: ok ? url : `https://i.ytimg.com/vi/${id}/hqdefault.jpg` });
-    img.onload = () => end(img.naturalWidth > 200);
-    img.onerror = () => end(false);
-    img.referrerPolicy = "no-referrer";
-    img.src = url;
-  });
-}
 
 export function TutorialForm({ direct, groups, topics, canAddGroups }: { /** Bina approval ke live */ direct: boolean; groups: KitGroup[]; topics: KitGroup[]; canAddGroups: boolean }) {
   const [draft, setDraft] = useState<Draft>(() => kept ?? start);

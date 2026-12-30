@@ -37,6 +37,11 @@ export function belowMinimum(p: { type: PackKind; seconds: number | null; clips:
 
 export const PACK_TITLE_MAX = 80;
 
+/** Pack kis YouTube video se bana (client, 29 Dec). Naam aur channel hamesha YouTube ke bataye hue, uploader ka credit alag */
+export type YoutubeCredit = { id: string; title: string; channel: string; channelUrl: string | null };
+/** YouTube Clipper sirf ek video wale packs ke liye: ScenePack, ya combined Clip Pack */
+export const canBeFromYoutube = (p: { type: PackKind | null; format: ClipFormat | null }) => p.type === "scenepack" || (p.type === "clippack" && p.format === "combined");
+
 /** Main character ke alawa itne aur ek hi pack mein (client, 29 Dec: ek video do baar upload na karni pade) */
 export const MAX_EXTRAS = 9;
 /** "Steve Rogers", "Steve & Tony", "Steve, Tony & Thor", zyada hon toh "Steve, Tony & 4 more" */
@@ -145,6 +150,8 @@ export type PackInput = {
   /** method "upload": ek video, ya separate clips (order = clip number) */
   uploadId: string | null;
   clips: { uploadId: string; seconds: number | null; thumb: string | null; preview: string | null }[];
+  /** YouTube Clipper: original video ka link. `rights` = uploader ne maana ki uske paas iska haq hai. null = YouTube se nahi */
+  youtube: { link: string; rights: boolean } | null;
   /** Duplicate ho tab: owner seedha allow karta hai, creator wajah likhta hai */
   allowDuplicate: boolean;
   duplicateNote: string;
@@ -153,7 +160,7 @@ export type PackInput = {
 };
 export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link"> & { packId?: number };
 /** Edit form ko bharne ke liye pack ki saari values */
-export type PackEdit = Omit<PackInput, "extras" | "typedLength" | "uploadId" | "clips" | "edit" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
+export type PackEdit = Omit<PackInput, "extras" | "typedLength" | "uploadId" | "clips" | "edit" | "youtube" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
   ref: string;
   id: number;
   version: string;
@@ -162,6 +169,7 @@ export type PackEdit = Omit<PackInput, "extras" | "typedLength" | "uploadId" | "
   source: UploadSource;
   character: { id: number | null; name: string; image: string | null } | null;
   extras: { id: number | null; name: string; image: string | null }[];
+  youtube: YoutubeCredit | null;
   size: number;
 };
 export type DuplicatePack = {

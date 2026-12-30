@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, Clapperboard, CloudUpload, Files, Film, FileVideo, Image as ImageIcon, Layers, Link2, Scissors } from "lucide-react";
+import { ArrowRight, Clapperboard, CloudUpload, Files, Film, FileVideo, Image as ImageIcon, Layers, Link2, MonitorPlay, Scissors } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { editPack } from "@/app/admin/uploads/actions";
@@ -11,8 +11,10 @@ import { typeLabel, typePlural } from "@/lib/catalog";
 import { frameImage, ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
 import { autoTitle } from "@/lib/pack-meta";
 import { clipPreview, montagePreview, packPreview, storePreview, within } from "@/lib/preview-maker";
+import { youtubeId, youtubeUrl } from "@/lib/kit-rules";
 import {
   belowMinimum,
+  canBeFromYoutube,
   castName,
   formatLength,
   fpsOptions,
@@ -38,9 +40,11 @@ import {
   type UploadSource,
 } from "@/lib/pack-rules";
 import { statusName } from "@/lib/review-rules";
-import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
+import { addFiles, forgetUploads, removeUploads, useUploads, type UploadItem } from "@/lib/uploader";
+import { uploadKinds } from "@/lib/upload-rules";
 import { cn, formatGb, formatSize } from "@/lib/utils";
 import { probeVideo, qualityOf, randomFrame, THUMB_W } from "@/lib/video-probe";
+import { isYoutubeThumb } from "@/lib/youtube-thumb";
 import { byName, FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, Choice, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox, Step } from "./form-steps";
 import { ImageField, PickedPreview } from "./image-field";
@@ -48,6 +52,8 @@ import { PackBulk } from "./pack-bulk";
 import { PackNotes } from "./upload-notes";
 import { PreviewField } from "./preview-field";
 import { CharacterPick, MoreCharacters, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
+import { noTrim, VideoTrim, type TrimState, type VideoFacts } from "./video-trim";
+import { YoutubeLink, type YoutubeFound } from "./youtube-link";
 
 /**
  * Pack upload form (client spec §5, docs/pack-system-spec.md): sirf wahi steps aur fields jo is pack pe lagte hain.
@@ -56,8 +62,8 @@ import { CharacterPick, MoreCharacters, SourcePick, storeNewPhoto, type PickedCh
  */
 
 type StepId = "kind" | "style" | "format" | "method" | "details";
-// "many": kai videos, har ek apna pack (pack-bulk.tsx)
-type Method = "upload" | "link" | "many";
+// "many": kai videos, har ek apna pack (pack-bulk.tsx). "youtube": link + original file, chaaho toh trim (client, 29 Dec)
+type Method = "upload" | "link" | "many" | "youtube";
 
 const spText: Record<ScenepackType, string> = {
   normal: "Every scene of the character, in story order.",
@@ -72,7 +78,7 @@ const procText: Record<Processing, string> = {
 };
 
 // "pack" = ek video, "pack-clips" = separate clips. Alag scope: format badalne pe files na milein
-const VIDEO = "pack", CLIPS = "pack-clips", MANY = "pack-many";
+const VIDEO = "pack", CLIPS = "pack-clips", MANY = "pack-many", TUBE = "pack-youtube";
 const CLIP_W = 480;
 
 const start = {
@@ -107,6 +113,14 @@ const start = {
   qualityFrom: null as File | null,
   allow: false,
   note: "",
+  /** YouTube Clipper */
+  ytLink: "",
+  ytFound: null as YoutubeFound | null,
+  ytRights: false,
+  /** Chuni hui original file, trim se pehle. Jo upload hoti hai woh `facts.file` */
+  ytFile: null as File | null,
+  trim: noTrim as TrimState,
+  facts: null as VideoFacts | null,
 };
 export type Draft = typeof start;
 
@@ -121,7 +135,7 @@ const fromPack = (p: PackEdit): Draft => ({
   title: p.title,
   processing: p.processing,
   format: p.format,
-  method: p.method,
+  method: p.youtube ? "youtube" : p.method,
   source: p.source,
   character: p.character,
   extras: p.extras,
@@ -140,12 +154,15 @@ const fromPack = (p: PackEdit): Draft => ({
   preview: p.preview,
   allow: p.allowDuplicate,
   note: p.duplicateNote,
+  ytLink: p.youtube ? youtubeUrl(p.youtube.id) : "",
+  ytFound: p.youtube && { info: p.youtube, thumb: savedImage(p.thumb) },
+  ytRights: p.youtube !== null,
 });
 
 // Doosre admin page pe jaao toh upload chalta rehta hai, form bhi wahin ka wahin mile. Tab band / reload pe saaf.
 let kept: Draft | null = null;
 
-type Seen = { file: File; seconds: number | null };
+type Seen = { file: File; seconds: number | null; quality: Quality | null; size: string | null };
 type Saved = { title: string; text: string; source: UploadSource };
 /** `direct`: bina approval ke live ja sakta hai, `bulk`: ek saath kai videos */
 export type UploadRights = { direct: boolean; bulk: boolean };
@@ -174,15 +191,17 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   // Separate clips link se: files unke folder mein hain, isliye ginti aur size likhne padte hain
   const folder = separate && draft.method === "link";
   // Edit ki files alag scope mein: naye pack ke form ki files se na milein
-  const scope = `${separate ? CLIPS : VIDEO}${edit ? `-${edit.ref}` : ""}`;
+  const youtube = draft.method === "youtube";
+  const scope = `${separate ? CLIPS : youtube ? TUBE : VIDEO}${edit ? `-${edit.ref}` : ""}`;
   const uploads = useUploads(scope).items;
   // Combined ↔ separate badla toh purani files kaam ki nahi, nayi chahiye
-  const canKeep = edit?.method === "upload" && draft.method === "upload" && separate === (edit.format === "separate");
+  const canKeep = edit?.method === "upload" && (youtube || draft.method === "upload") && separate === (edit.format === "separate");
   const keep = canKeep && !replace;
-  const files = draft.method === "upload" && !keep ? uploads : [];
+  const files = (youtube || draft.method === "upload") && !keep ? uploads : [];
   const video = separate ? null : (files[0]?.file ?? null);
   const host = linkHost(draft.link.trim());
   const canBulk = bulk && !edit && !separate;
+  const fromTube = canBeFromYoutube({ type: kind, format: draft.format });
 
   // ---------- Steps
   const styleDone = kind === "scenepack" ? draft.spType !== null && (draft.spType !== "custom" || draft.customType.trim().length > 1) : draft.processing !== null;
@@ -206,7 +225,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
       // Clip ka apna thumbnail chhota hota hai, pack ke liye bada frame
       const frame = separate && p.frame ? ((await randomFrame(sample, THUMB_W)) ?? p.frame) : p.frame;
       if (!live) return;
-      setSeen({ file: sample, seconds: p.seconds });
+      setSeen({ file: sample, seconds: p.seconds, quality: qualityOf(p), size: p.width ? `${p.width} × ${p.height}` : null });
       setDraft((d) => {
         const thumb = !d.thumb || (d.thumbFrom !== null && d.thumbFrom !== sample);
         const quality = !d.quality || (d.qualityFrom !== null && d.qualityFrom !== sample);
@@ -231,10 +250,18 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   }, [clipKey]);
   const previewFile = draft.method === "link" ? draft.previewFile : video;
   const previewJob = previewFile ? packPreview(previewFile) : separate && sorted.length ? montagePreview(sorted.map((f) => f.file)) : null;
-  const readLength = video && seen?.file === video ? seen.seconds : null;
-  const typedLength = video !== null && seen?.file === video && seen.seconds === null;
+  // YouTube wali file ki list hum khud padh chuke hain (lib/mp4-cut.ts): browser na chala paaye tab bhi length pata hai
+  const facts = draft.facts && draft.facts.file === video ? draft.facts : null;
+  const readLength = video && seen?.file === video ? (seen.seconds ?? facts?.seconds ?? null) : null;
+  const typedLength = video !== null && seen?.file === video && readLength === null;
+  // YouTube: resolution wahi jo file mein hai, haath se nahi (client §30: "no false 4K")
+  const measured = youtube && video ? (facts ?? (seen?.file === video && seen.size ? { quality: seen.quality, size: seen.size } : null)) : null;
   const askLength = draft.method === "link" || typedLength;
   const seconds = keep ? edit.seconds : separate && !folder ? null : askLength ? parseLength(draft.length) : readLength;
+
+  const fromFile = youtube && !keep && (measured !== null || seen?.file !== video || !video);
+  // Save aur dikhana dono isi se: pehle haath se chuna "4K" file wali value ko na dabaye. YouTube video REMUX nahi hoti
+  const quality = measured ? measured.quality : youtube && !keep && draft.quality === "REMUX" ? null : draft.quality;
 
   // ---------- Duplicate check
   const query =
@@ -277,10 +304,14 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
     !source && "Pick the title",
     source && !character && (source.people ? "Name the role or moment" : "Pick the character"),
     !twinsOk && (owner ? "Confirm the duplicate" : "Say why the duplicate should be added"),
-    !draft.quality && "Choose the resolution",
+    !quality && !fromFile && "Choose the resolution",
     !draft.fps && "Choose the fps",
     kind === "clippack" && (folder || !separate) && !(Number(draft.clipCount) > 0) && "Type the clip count",
-    draft.method === "upload" && !keep && !files.length && (separate ? "Add the clip files" : "Add the video file"),
+    youtube && (!draft.ytLink.trim() ? "Paste the YouTube link" : !youtubeId(draft.ytLink) ? "Fix the YouTube link" : draft.ytFound?.info.id !== youtubeId(draft.ytLink) && "Wait for the YouTube video, or use another link"),
+    youtube && !draft.ytRights && "Confirm that you may use this video",
+    youtube && !keep && draft.ytFile && !files.length && "Choose the full video or a cut",
+    measured && !measured.quality && "Use a video in 1080p or higher",
+    (draft.method === "upload" || (youtube && !draft.ytFile)) && !keep && !files.length && (separate ? "Add the clip files" : youtube ? "Add the original video file" : "Add the video file"),
     separate && files.length > MAX_CLIPS && `Remove clips, the limit is ${MAX_CLIPS}`,
     unsent.some((f) => f.state === "error") && "Fix or remove the failed files",
     unsent.length > 0 && !unsent.some((f) => f.state === "error") && `Wait for the upload (${Math.floor((sent / total) * 100)}%)`,
@@ -295,7 +326,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   const todo = !kind ? ["Choose what you are uploading"] : !stepsDone ? ["Finish the steps first"] : missing;
 
   async function save() {
-    if (busy || todo.length || !kind || !source || !character || !draft.quality || !draft.fps || !draft.method) return;
+    if (busy || todo.length || !kind || !source || !character || !quality || !draft.fps || !draft.method) return;
     setError(null);
     setBusy("Saving");
     try {
@@ -323,7 +354,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         extras: draft.extras.map(({ id, name }) => ({ id, name })),
         season: draft.season,
         audio: draft.audio || null,
-        quality: draft.quality,
+        quality,
         fps: draft.fps,
         clipCount: Number(draft.clipCount),
         description: draft.description,
@@ -338,6 +369,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         clips,
         allowDuplicate: draft.allow,
         duplicateNote: draft.note,
+        youtube: youtube ? { link: draft.ytLink, rights: draft.ytRights } : null,
       };
       if (edit) {
         const r = await editPack({ ...input, edit: { id: edit.id, version: edit.version, keepFiles: keep } });
@@ -355,7 +387,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         const published = result.value!.status === "published";
         setSaved({ title: published ? "Pack saved as published" : "Sent for approval", text: `${castName([character, ...draft.extras].map((c) => c.name))}, ${source.title}. ${styleName}. ${published ? DEMO_NOTE : APPROVAL_NOTE}`, source });
         // Agla pack aksar usi title ka hota hai: choices rehne do, sirf is pack ki cheezein saaf (fps bhi: purana reh jaaye toh galat publish ho sakta hai)
-        setDraft((d) => ({ ...d, character: null, extras: [], preview: null, previewFile: null, title: "", season: "", fps: null, clipCount: "", description: "", link: "", linkSize: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "" }));
+        setDraft((d) => ({ ...d, character: null, extras: [], preview: null, previewFile: null, title: "", season: "", fps: null, clipCount: "", description: "", link: "", linkSize: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "", ytLink: "", ytFound: null, ytRights: false, ytFile: null, trim: noTrim, facts: null }));
         setSeen(null);
         window.scrollTo({ top: 0 });
       } else {
@@ -391,14 +423,14 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   const many = draft.method === "many";
   return (
     <>
-    <PackNotes kind={kind} format={kind === "clippack" ? draft.format : null} />
+    <PackNotes kind={kind} format={kind === "clippack" ? draft.format : null} youtube={youtube} />
     <fieldset disabled={busy !== null} className={cn("grid min-w-0 items-start gap-4", !(many && open === "details") && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
       <ol className="min-w-0 space-y-3">
         <Step {...step("kind")} title="What are you uploading?" summary={kind && typeLabel[kind]}>
           <div className="grid gap-2.5 sm:grid-cols-3">
             <Choice on={kind === "scenepack"} icon={<Film />} title="ScenePack" text="One complete video of a character's scenes. Always raw footage." onClick={() => choose({ kind: "scenepack", format: null, processing: null })} />
             <Choice on={kind === "clippack"} icon={<Scissors />} title="Clip Pack" text="Short clips, raw or processed, as one video or as separate files." onClick={() => choose({ kind: "clippack", spType: null, ...(draft.kind !== "clippack" && { method: null }) })} />
-            <Choice on={kind === "intro"} icon={<Clapperboard />} title="Intro" text="One opening or intro video. Raw, upscaled or interpolated." onClick={() => choose({ kind: "intro", format: null, spType: null })} />
+            <Choice on={kind === "intro"} icon={<Clapperboard />} title="Intro" text="One opening or intro video. Raw, upscaled or interpolated." onClick={() => choose({ kind: "intro", format: null, spType: null, ...(youtube && { method: null }) })} />
           </div>
         </Step>
 
@@ -446,14 +478,14 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
           <Step {...step("format")} title="How are the clips delivered?" summary={separate ? "Separate clips" : "One combined video"}>
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Choice on={draft.format === "combined"} icon={<FileVideo />} title="One combined video" text="All clips in one file. Editors download the whole video." onClick={() => choose({ format: "combined" })} />
-              <Choice on={separate} icon={<Layers />} title="Separate clips" text="Each clip is its own file, on L4 or in a Mega / Drive folder." onClick={() => choose({ format: "separate", ...(draft.method === "many" && { method: null }) })} />
+              <Choice on={separate} icon={<Layers />} title="Separate clips" text="Each clip is its own file, on L4 or in a Mega / Drive folder." onClick={() => choose({ format: "separate", ...((youtube || draft.method === "many") && { method: null }) })} />
             </div>
           </Step>
         )}
 
         {reached("method") && (
-          <Step {...step("method")} title="Where are the files?" summary={draft.method === "link" ? "Mega or Google Drive link" : many ? "Several videos at once" : "Upload to L4"}>
-            <div className={cn("grid gap-2.5 sm:grid-cols-2", canBulk && "lg:grid-cols-3")}>
+          <Step {...step("method")} title="Where are the files?" summary={draft.method === "link" ? "Mega or Google Drive link" : youtube ? "YouTube video, with the original file" : many ? "Several videos at once" : "Upload to L4"}>
+            <div className={cn("grid gap-2.5 sm:grid-cols-2", canBulk !== fromTube && "lg:grid-cols-3")}>
               <Choice on={draft.method === "upload"} icon={<CloudUpload />} title="Upload to L4" text={separate ? "Editors pick clips on L4, grab one, or get a ZIP." : "Files go to our storage, in original quality."} onClick={() => choose({ method: "upload" })} />
               <Choice
                 on={draft.method === "link"}
@@ -462,6 +494,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
                 text={separate ? "Editors get your folder link on our download page. No clip picker or ZIP on L4." : "The files stay where they are. Editors still go through our download page."}
                 onClick={() => choose({ method: "link" })}
               />
+              {fromTube && <Choice on={youtube} icon={<MonitorPlay />} title="YouTube video" text="Paste the link, add the original file, use all of it or trim it. The channel gets the credit." onClick={() => choose({ method: "youtube", ...(!edit && { quality: null, qualityFrom: null }) })} />}
               {canBulk && <Choice on={many} icon={<Files />} title="Several videos at once" text={`Each video becomes its own ${kind ? typeLabel[kind] : "pack"}, with its own character and name.`} onClick={() => choose({ method: "many" })} />}
             </div>
           </Step>
@@ -536,8 +569,23 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
                 </div>
               ) : (
                 <>
+                  {youtube && (
+                    <div className="mb-5">
+                      <YoutubeLink
+                        link={draft.ytLink}
+                        found={draft.ytFound}
+                        rights={draft.ytRights}
+                        onLink={(ytLink) => set({ ytLink, ...(youtubeId(ytLink) !== youtubeId(draft.ytLink) && { ytRights: false }) })}
+                        onFound={(ytFound) =>
+                          // Haath se chuna thumbnail nahi badalta; video ka frame ya pichhli YouTube wali tasveer badal jaati hai
+                          setDraft((d) => ({ ...d, ytFound, ...((!d.thumb || d.thumbFrom || isYoutubeThumb(d.thumb)) && { thumb: ytFound.thumb, thumbFrom: null }) }))
+                        }
+                        onRights={(ytRights) => set({ ytRights })}
+                      />
+                    </div>
+                  )}
                   <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[12.5px]">
-                    <p className="font-medium text-white/75">{separate ? "Clip files" : "Video file"}</p>
+                    <p className="font-medium text-white/75">{separate ? "Clip files" : youtube ? "Original video file" : "Video file"}</p>
                     {canKeep && replace && (
                       <button type="button" onClick={() => setReplace(false)} className="text-white/60 underline underline-offset-2 hover:text-white">
                         Keep the current {separate ? "clips" : "file"}
@@ -557,7 +605,29 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
                     </div>
                   )}
                   {/* key: combined ↔ separate badle toh purane adhoore uploads ki list bhi badle */}
-                  {!keep && <FileUploads key={scope} scope={scope} kind={separate ? "clip" : "pack-video"} multiple={separate} label={separate ? "Choose or drop all the clips" : "Choose or drop the video"} />}
+                  {!keep && youtube && !files.length ? (
+                    draft.ytFile && kind ? (
+                      <VideoTrim
+                        file={draft.ytFile}
+                        kind={kind}
+                        value={draft.trim}
+                        onChange={(trim) => set({ trim })}
+                        onUse={(file, facts) => {
+                          set({ facts, ...(facts?.quality && { quality: facts.quality, qualityFrom: file }), ...(facts?.fps && fpsOptions(draft.processing).includes(facts.fps) && { fps: facts.fps }) });
+                          addFiles(scope, "pack-video", [file]);
+                        }}
+                        onRemove={() => set({ ytFile: null, trim: noTrim, facts: null })}
+                      />
+                    ) : (
+                      <PickVideo onPick={(ytFile) => set({ ytFile, trim: noTrim, facts: null })} />
+                    )
+                  ) : null}
+                  {!keep && youtube && files.length > 0 && draft.ytFile && (
+                    <button type="button" onClick={() => removeUploads(files.map((f) => f.id))} className="mb-2 text-[12.5px] text-white/60 underline underline-offset-2 hover:text-white">
+                      Change the cut or the file
+                    </button>
+                  )}
+                  {!keep && (!youtube || files.length > 0) && <FileUploads key={scope} scope={scope} kind={separate ? "clip" : "pack-video"} multiple={separate} label={separate ? "Choose or drop all the clips" : "Choose or drop the video"} />}
                   {!keep && separate && <p className="mt-2 text-[11.5px] text-white/45">{canKeep ? "The new clips take the place of all the old ones. " : ""}Clips are numbered by file name.</p>}
                   {askLength && (
                     <div className="mt-4 max-w-[220px]">
@@ -566,7 +636,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
                   )}
                 </>
               )}
-              {short && (
+              {short && !(youtube && !files.length) && (
                 <p role="alert" className="mt-3 rounded-xl bg-rose-400/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-rose-200">
                   {short}
                 </p>
@@ -575,7 +645,14 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
 
             <div className="mt-5 grid items-start gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
               <Group label="Resolution">
-                <Segmented value={draft.quality ?? ""} options={qualities.map((q) => [q, q])} onChange={(v) => set({ quality: v as Quality, qualityFrom: null })} />
+                {fromFile ? (
+                  <p className={cn("flex h-11 items-center rounded-xl border border-white/10 bg-[#0f1011] px-3.5 text-[13.5px]", measured && !measured.quality && "border-rose-400/50 text-rose-200")}>
+                    {measured && (measured.quality ?? "Too small")}
+                    <span className={cn("text-white/50", measured && "ml-1.5")}>{measured ? `(${measured.size}, from the file)` : "Read from your file"}</span>
+                  </p>
+                ) : (
+                  <Segmented value={quality ?? ""} options={qualities.filter((q) => !youtube || q !== "REMUX").map((q) => [q, q])} onChange={(v) => set({ quality: v as Quality, qualityFrom: null })} />
+                )}
               </Group>
               <Group label={draft.processing?.includes("interpolated") ? "Fps after interpolation" : "Fps"}>
                 <Segmented value={String(draft.fps ?? "")} options={fpsOptions(draft.processing).map((f) => [String(f), String(f)])} onChange={(v) => set({ fps: Number(v) })} />
@@ -620,7 +697,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
             <p className="mt-2.5 text-[12.5px] leading-relaxed text-white/60">
               {[
                 styleName,
-                draft.quality,
+                quality,
                 draft.fps && `${draft.fps} fps`,
                 separate && !folder
                   ? (keep ? edit.clipCount : files.length) > 0 && `${keep ? edit.clipCount : files.length} separate clips`
@@ -642,6 +719,41 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
 }
 
 /* ---------------- Pieces ---------------- */
+
+/** YouTube Clipper: file chunte hi upload nahi hoti, pehle trim ka mauka */
+function PickVideo({ onPick }: { onPick: (f: File) => void }) {
+  const [wrong, setWrong] = useState(false);
+  const { types } = uploadKinds["pack-video"];
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    const ok = (types as readonly string[]).includes(f.name.split(".").pop()!.toLowerCase());
+    setWrong(!ok);
+    if (ok) onPick(f);
+  };
+  return (
+    <label
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        pick(e.dataTransfer.files[0]);
+      }}
+      className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/15 bg-white/[0.015] px-4 py-6 text-center transition-colors focus-within:border-accent-400/60 hover:border-white/30"
+    >
+      <input
+        type="file"
+        accept={types.map((t) => `.${t}`).join(",")}
+        className="sr-only"
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <CloudUpload className="mb-2 size-6 text-accent-300" />
+      <span className="text-[13.5px] font-medium text-white">Choose or drop the original video</span>
+      <span className={cn("mt-1 text-[12px]", wrong ? "text-rose-200" : "text-white/50")}>{wrong ? `Use ${types.map((t) => t.toUpperCase()).join(", ")}.` : "Nothing uploads until you pick the full video or a cut."}</span>
+    </label>
+  );
+}
 
 // Ek baar bhej diya thumbnail dobara na jaaye (save fail hoke phir dabaya)
 const sentThumbs = new WeakMap<File, string>();

@@ -33,6 +33,7 @@ import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
 import { addCharacter, changed, changeStamp, chosenCharacter, forbidden, mustEdit, publishesDirect, readyFiles, seconds, uploadSource, whole } from "./upload-common";
+import { readYoutube } from "./youtube";
 
 // Creator Kit ke uploads: music, SFX, voice lines, pictures, overlays (files) aur tutorials (YouTube link)
 
@@ -347,7 +348,7 @@ export async function updateKitItem(actor: Actor, raw: KitEditInput): Promise<{ 
 
 /* ---------------- Tutorials ---------------- */
 
-/** YouTube se naam aur channel (oEmbed, API key nahi lagti). Length isme nahi aati. */
+/** YouTube se naam aur channel (queries/youtube.ts). Length isme nahi aati. */
 export async function readTutorial(actor: Actor, link: unknown): Promise<TutorialInfo> {
   mustUpload(actor, "tutorial");
   const id = youtubeId(String(link ?? ""));
@@ -359,12 +360,8 @@ export async function readTutorial(actor: Actor, link: unknown): Promise<Tutoria
     .first<{ title: string }>();
   if (old) throw invalid(`This video is already on L4 as “${old.title}”.`);
 
-  const res = await fetch(`https://www.youtube.com/oembed?${new URLSearchParams({ format: "json", url })}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
-  if (res?.status === 401 || res?.status === 403) throw invalid("This video can't be shown on other sites. Pick another one.");
-  if (res?.status === 400 || res?.status === 404) throw invalid("YouTube can't find this video. It may be private or deleted.");
-  const data = res?.ok ? ((await res.json().catch(() => null)) as { title?: unknown; author_name?: unknown } | null) : null;
-  if (typeof data?.title !== "string") throw invalid("YouTube didn't answer. Try again in a moment.");
-  return { id, title: data.title.trim().slice(0, 120), channel: String(data.author_name ?? "").trim().slice(0, 80) };
+  const { title, channel } = await readYoutube(url);
+  return { id, title, channel };
 }
 
 export async function createTutorial(actor: Actor, raw: TutorialInput): Promise<KitSaved> {

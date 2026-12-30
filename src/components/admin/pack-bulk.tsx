@@ -114,6 +114,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
         if (!photos.has(c)) photos.set(c, await storeNewPhoto(c));
         const result = await savePack({
           bulk: true,
+          youtube: null,
           type: kind,
           title: r.row.title ?? "",
           scenepackType: draft.spType,

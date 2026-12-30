@@ -268,11 +268,11 @@ export async function getUpload(ref: string, trash = false) {
     db
       .prepare(
         pack
-          ? `SELECT p.credit, p.description, p.external_url AS link, p.preview_url AS preview, s.published AS open, s.slug FROM packs p JOIN sources s ON s.id = p.source_id WHERE p.id = ?1`
-          : `SELECT r.credit, '' AS description, r.external_url AS link, NULL AS preview, coalesce(s.published, 1) AS open, s.slug FROM resources r LEFT JOIN sources s ON s.id = r.source_id WHERE r.id = ?1`,
+          ? `SELECT p.credit, p.description, p.external_url AS link, p.preview_url AS preview, s.published AS open, s.slug, p.youtube_id AS youtube, p.youtube_title AS ytTitle, p.youtube_channel AS ytChannel FROM packs p JOIN sources s ON s.id = p.source_id WHERE p.id = ?1`
+          : `SELECT r.credit, '' AS description, r.external_url AS link, NULL AS preview, coalesce(s.published, 1) AS open, s.slug, NULL AS youtube, NULL AS ytTitle, NULL AS ytChannel FROM resources r LEFT JOIN sources s ON s.id = r.source_id WHERE r.id = ?1`,
       )
       .bind(r.id)
-      .first<{ credit: string; description: string; link: string | null; preview: string | null; open: number; slug: string | null }>(),
+      .first<{ credit: string; description: string; link: string | null; preview: string | null; open: number; slug: string | null; youtube: string | null; ytTitle: string | null; ytChannel: string | null }>(),
     pack
       ? db
           .prepare("SELECT number, name, size_bytes AS size, duration_seconds AS seconds, thumb_url AS thumb FROM pack_clips WHERE pack_id = ?1 ORDER BY number")
@@ -314,6 +314,8 @@ export async function getUpload(ref: string, trash = false) {
     ["Size", row.size ? formatSize(row.size) : null],
     ["Stored on", f.host === "mega" ? "Mega" : f.host === "drive" ? "Google Drive" : f.host === "youtube" ? "YouTube" : "L4"],
     ["Credit", row.type === "tutorial" ? null : extra!.credit],
+    ["YouTube video", extra!.ytTitle],
+    ["YouTube channel", extra!.ytChannel],
     ["Description", extra!.description],
   );
   return {
@@ -328,6 +330,8 @@ export async function getUpload(ref: string, trash = false) {
     newImage: row.newImage,
     link: extra!.link,
     preview: extra!.preview,
+    /** Pack is YouTube video se bana: owner yahin se asli video khol ke dekhe */
+    youtube: extra!.youtube,
     video: row.type === "tutorial" && extra!.link ? youtubeId(extra!.link) : null,
     file: row.fileKey ? await fileUrl({ key: row.fileKey }) : null,
     format: row.fileKey?.split(".").pop()?.toLowerCase() ?? "",
@@ -625,6 +629,7 @@ export async function getPackEdit(actor: Actor, id: number, quick = false): Prom
     .prepare(
       `SELECT ${EDIT_COLUMNS}, x.type, x.scenepack_type AS scenepackType, x.scenepack_custom AS customType, x.processing, x.format, x.season_label AS season, x.audio, x.quality, x.fps,
               x.clips, x.title, x.description, x.credit, x.thumb_url AS thumb, x.preview_url AS preview, x.duration_seconds AS seconds, x.external_url AS link, x.size_bytes AS size, x.host,
+              CASE WHEN x.youtube_id IS NOT NULL THEN json_object('id', x.youtube_id, 'title', x.youtube_title, 'channel', x.youtube_channel, 'channelUrl', x.youtube_channel_url) END AS youtube,
               (SELECT json_group_array(json_object('id', e.character_id, 'name', coalesce(k.name, e.new_character), 'image', k.image_url))
                FROM (SELECT * FROM pack_characters WHERE pack_id = x.id ORDER BY position) AS e LEFT JOIN characters k ON k.id = e.character_id) AS extras
        FROM packs x ${EDIT_JOINS}`,
@@ -632,7 +637,7 @@ export async function getPackEdit(actor: Actor, id: number, quick = false): Prom
     .bind(id)
     .first<
       EditRow & { type: PackKind; scenepackType: ScenepackType | null; customType: string | null; processing: Processing | null; format: ClipFormat | null; season: string | null; audio: "sub" | "dub" | null } & {
-        quality: Quality; fps: number | null; clips: number; title: string | null; description: string; credit: string; thumb: string | null; preview: string | null; seconds: number | null; link: string | null; size: number | null; host: string; extras: string;
+        quality: Quality; fps: number | null; clips: number; title: string | null; description: string; credit: string; thumb: string | null; preview: string | null; seconds: number | null; link: string | null; size: number | null; host: string; extras: string; youtube: string | null;
       }
     >();
   if (!r || !r.byId || !canEdit(actor, r, quick)) return null;
@@ -652,6 +657,7 @@ export async function getPackEdit(actor: Actor, id: number, quick = false): Prom
     source: toSource(r.source)!,
     character: toCharacter(r),
     extras: JSON.parse(r.extras),
+    youtube: r.youtube ? JSON.parse(r.youtube) : null,
     season: r.season ?? "",
     audio: r.audio,
     quality: r.quality,

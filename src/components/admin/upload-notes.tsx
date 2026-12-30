@@ -11,7 +11,15 @@ import { uploadKinds } from "@/lib/upload-rules";
 const types = (k: keyof typeof uploadKinds) => uploadKinds[k].types.map((t) => t.toUpperCase()).join(", ");
 const RIGHTS = "Only upload what you are allowed to share.";
 
-function packNotes(kind: PackKind | null, format: ClipFormat | null): string[] {
+function packNotes(kind: PackKind | null, format: ClipFormat | null, youtube: boolean): string[] {
+  if (youtube)
+    return [
+      "Only use a YouTube video that is yours, or that the channel allowed you to use.",
+      "Add the original video file. L4 doesn't download from YouTube.",
+      kind === "scenepack" ? "The part you use must be at least 1 minute long." : `At least ${MIN_CLIPS} clips in the video. Type the real clip count.`,
+      "The video needs to be 1080p or higher. The channel is credited on the pack, next to your name.",
+      `Files: ${types("pack-video")}. MP4 and MOV can be trimmed.`,
+    ];
   if (!kind)
     return [
       "ScenePack: at least 1 minute. Intro: any length.",
@@ -36,8 +44,8 @@ const kitNotes: Record<FileKit | "tutorial", string[]> = {
   tutorial: ["Link one public YouTube video.", "Set the app, topic and level yourself, so editors find it with the filters."],
 };
 
-export function PackNotes({ kind, format }: { kind: PackKind | null; format: ClipFormat | null }) {
-  return <Notes lines={packNotes(kind, format)} />;
+export function PackNotes({ kind, format, youtube }: { kind: PackKind | null; format: ClipFormat | null; youtube: boolean }) {
+  return <Notes lines={packNotes(kind, format, youtube)} />;
 }
 export function KitNotes({ kind, bulk }: { kind: FileKit | "tutorial"; bulk: boolean }) {
   const tutorial = kind === "tutorial";

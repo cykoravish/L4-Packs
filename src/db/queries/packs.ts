@@ -1,8 +1,10 @@
 import "server-only";
 import type { Actor } from "@/lib/guard";
 import { isClipThumb, isPreview } from "@/lib/media";
+import { youtubeId } from "@/lib/kit-rules";
 import {
   belowMinimum,
+  canBeFromYoutube,
   castName,
   fpsOptions,
   isOneOf,
@@ -20,6 +22,7 @@ import {
   type PackStatus,
   type DuplicateQuery,
   type PackInput,
+  type YoutubeCredit,
 } from "@/lib/pack-rules";
 import { can, isOwner } from "@/lib/permissions";
 import { UNUSED } from "@/lib/upload-core";
@@ -29,6 +32,7 @@ import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
 import { imageUrl, invalid, isUnique, text } from "./clean";
 import { addCharacter, changed, changeStamp, chosenCharacter, chosenExtras, forbidden, mustEdit, publishesDirect, purge, readyFiles, saveExtras, seconds, uploadSource, whole } from "./upload-common";
+import { readYoutube } from "./youtube";
 
 // Pack upload form: duplicate check aur save. Title / character / files wala hissa: upload-common.ts
 
@@ -79,7 +83,7 @@ export async function findDuplicates(actor: Actor, raw: DuplicateQuery): Promise
 /* ---------------- Save ---------------- */
 
 /** Edit ke waqt pack ki abhi wali files: form "wahi file rehne do" bole toh size / length yahin se */
-type Current = { id: number; host: string; type: string; format: string | null; fileKey: string | null; size: number; seconds: number | null; clips: number; link: string | null };
+type Current = { id: number; host: string; type: string; format: string | null; fileKey: string | null; size: number; seconds: number | null; clips: number; link: string | null; youtube: string | null };
 
 /**
  * Form ki har value jaanch ke saaf. Naya pack aur edit dono isi se, taaki rules ek hi jagah rahein.
@@ -167,6 +171,19 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
     length = seconds(raw.seconds, "length");
   }
 
+  // ---- YouTube ka credit: naam aur channel khud YouTube se poochho, browser ki baat pe nahi
+  let youtube: YoutubeCredit | null = null;
+  if (raw.youtube) {
+    if (!canBeFromYoutube({ type: raw.type, format }) || raw.method !== "upload") throw invalid("A YouTube video can only be used for a ScenePack or a combined Clip Pack.");
+    const old = current?.youtube ? (JSON.parse(current.youtube) as YoutubeCredit) : null;
+    // Wahi video: likha hua credit rehne do (video baad mein delete ho gayi ho toh bhi pack badla ja sake)
+    if (old && old.id === youtubeId(String(raw.youtube.link))) youtube = old;
+    else {
+      if (raw.youtube.rights !== true) throw invalid("Confirm that you are allowed to use this video.");
+      youtube = await readYoutube(raw.youtube.link);
+    }
+  }
+
   // ---- Client ke minimums. Purane packs waise hi rehte hain: edit mein sirf tab jab files / numbers badle hon
   const same = current !== null && current.type === raw.type && (raw.edit?.keepFiles || (link !== null && link === current.link && length === current.seconds && clips === current.clips));
   const short = same ? null : belowMinimum({ type: raw.type, seconds: length, clips });
@@ -190,11 +207,12 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   if (isDuplicate && !exception) throw already();
 
   return {
-    ...{ owner, title, unverified, s, character, extras, preview, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
+    ...{ owner, title, unverified, youtube, s, character, extras, preview, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
     label: `${castName([character, ...extras].map((c) => c.name))}, ${s.title}`,
     kind: kindName({ type: raw.type, scenepackType, customType, processing }),
   };
 }
+const youtubeParams = (y: YoutubeCredit | null) => [y?.id ?? null, y?.title ?? null, y?.channel ?? null, y?.channelUrl ?? null] as const;
 const already = () => invalid("This pack is already on L4. Check the box about the duplicate.");
 
 /** Separate clips ki rows. Size aur crc32 uploads se; kram = clip number. `stamp`: edit mein, sirf jab pack sach mein badla ho */
@@ -228,11 +246,12 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
         .prepare(
           `INSERT INTO packs (id, source_id, character_id, new_character, new_character_image, type, scenepack_type, scenepack_custom, processing, format, quality, fps,
                               season_label, season_key, audio, duration_seconds, clips, size_bytes, credit, description, host, file_key, external_url,
-                              thumb_url, status, duplicate_ok, duplicate_note, uploaded_by, published_at, title, preview_url)
+                              thumb_url, status, duplicate_ok, duplicate_note, uploaded_by, published_at, title, preview_url,
+                              youtube_id, youtube_title, youtube_channel, youtube_channel_url)
            SELECT ?8, ?1, coalesce(?2, CASE WHEN ?9 = 'published' THEN (SELECT id FROM characters WHERE source_id = ?1 AND slug = ?10) END),
                   CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?3 END, CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?30 END,
                   ?11, ?4, nullif(?5, ''), ?12, ?13, ?14, ?15, nullif(?16, ''), ?6, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?7,
-                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END, ?31, ?32
+                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END, ?31, ?32, ?33, ?34, ?35, ?36
            WHERE (?29 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))`,
         )
@@ -241,13 +260,14 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
           id, status, character.slug, raw.type, p.processing, p.format, raw.quality, raw.fps, p.season, p.audio,
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb,
           owner && isDuplicate ? 1 : 0, !owner && isDuplicate ? p.note : null, actor.id, isDuplicate ? 1 : 0, character.image, p.title, p.preview,
+          ...youtubeParams(p.youtube),
         ),
       auditAfterChange(db, actor, {
         action: "pack.create",
         targetType: "pack",
         targetId: String(id),
         targetLabel: p.label,
-        details: { status, kind: p.kind, duplicate: isDuplicate },
+        details: { status, kind: p.kind, duplicate: isDuplicate, ...(p.youtube && { youtube: p.youtube.id }) },
       }),
       ...(clipRows.length ? [insertClips(db, id, clipRows, null)] : []),
       ...saveExtras(db, id, s.id, p.extras, status === "published", null),
@@ -282,7 +302,8 @@ export async function updatePack(actor: Actor, raw: PackInput, quick = false): P
   const id = Number(raw?.edit?.id) || 0;
   const cur = await db
     .prepare(
-      `SELECT id, host, type, format, external_url AS link, file_key AS fileKey, size_bytes AS size, duration_seconds AS seconds, clips, status, uploaded_by AS byId, updated_at AS version
+      `SELECT id, host, type, format, external_url AS link, file_key AS fileKey, size_bytes AS size, duration_seconds AS seconds, clips, status, uploaded_by AS byId, updated_at AS version,
+              CASE WHEN youtube_id IS NOT NULL THEN json_object('id', youtube_id, 'title', youtube_title, 'channel', youtube_channel, 'channelUrl', youtube_channel_url) END AS youtube
        FROM packs WHERE id = ?1 AND deleted_at IS NULL`,
     )
     .bind(id)
@@ -313,7 +334,8 @@ export async function updatePack(actor: Actor, raw: PackInput, quick = false): P
              type = ?11, scenepack_type = ?4, scenepack_custom = nullif(?5, ''), processing = ?12, format = ?13, quality = ?14, fps = ?15,
              season_label = nullif(?16, ''), season_key = ?6, audio = ?17, duration_seconds = ?18, clips = ?19, size_bytes = ?20, credit = ?21,
              description = ?22, host = ?23, file_key = ?24, external_url = ?7, thumb_url = ?25, status = ?26, published_at = CASE WHEN ?26 = 'published' THEN coalesce(published_at, CURRENT_TIMESTAMP) ELSE published_at END, duplicate_ok = ?27, duplicate_note = ?28,
-             updated_at = ?29, title = ?35, preview_url = ?36
+             updated_at = ?29, title = ?35, preview_url = ?36,
+             youtube_id = ?37, youtube_title = ?38, youtube_channel = ?39, youtube_channel_url = ?40
            WHERE id = ?8 AND updated_at = ?30 AND status = ?31 AND deleted_at IS NULL
              AND (?32 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))
@@ -324,6 +346,7 @@ export async function updatePack(actor: Actor, raw: PackInput, quick = false): P
           id, live ? 1 : 0, p.character.slug, raw.type, p.processing, p.format, raw.quality, raw.fps, p.season, p.audio,
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb, status,
           p.owner && p.isDuplicate ? 1 : 0, !p.owner && p.isDuplicate ? p.note : null, stamp, cur.version, cur.status, p.isDuplicate ? 1 : 0, JSON.stringify(p.clipRows), p.character.image, p.title, p.preview,
+          ...youtubeParams(p.youtube),
         ),
       auditAfterChange(db, actor, { action: "upload.edit", targetType: "pack", targetId: String(id), targetLabel: p.label, details: { again: cur.status === "rejected" && !p.owner, files: replaced && !quick } }),
       // Neeche ke sab kaam tabhi jab upar wala badlav hua ho (updated_at = hamara stamp)

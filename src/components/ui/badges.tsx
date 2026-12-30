@@ -26,6 +26,18 @@ export function StatusBadge({ status, className }: { status: SourceStatus; class
   );
 }
 
+/** Pack kisi YouTube video se bana (client, 29 Dec): laal badge. Channel ka credit: site/youtube-credit.tsx */
+export function YoutubeBadge({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-md bg-[#e60023] px-1.5 py-1 text-[10px] leading-none font-bold tracking-[0.04em] whitespace-nowrap text-white", className)}>
+      <svg viewBox="0 0 10 10" aria-hidden className="size-2 fill-current">
+        <path d="M2 .8v8.4L9.2 5z" />
+      </svg>
+      YOUTUBE
+    </span>
+  );
+}
+
 export function TypeBadge({ type, className }: { type: PackType; className?: string }) {
   return (
     <span
