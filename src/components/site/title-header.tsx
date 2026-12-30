@@ -48,7 +48,8 @@ export function TitleAside({ source, category, info }: { source: Source; categor
           <Image src={source.poster} alt={`${source.title} poster`} fill preload sizes="(min-width: 1536px) 272px, (min-width: 1024px) 232px, 150px" className={cn("poster-img object-cover", category.people && "object-top")} />
           <div className="poster-glare" />
           <div className="poster-edge" />
-          {source.status && <StatusBadge status={source.status} className="absolute top-2.5 left-2.5 hidden lg:inline-flex" />}
+          {/* Status sirf poster pe (client, 29 Dec). Phone ka poster chhota hai: bina nishaan, taaki badge kate nahi */}
+          {source.status && <StatusBadge status={source.status} className="absolute top-1.5 left-1.5 max-sm:px-1.5 max-sm:text-[10px] max-sm:[&>svg]:hidden lg:top-2.5 lg:left-2.5" />}
         </div>
       </div>
       <dl className="mt-5 hidden divide-y divide-white/[0.08] text-[13.5px] lg:block">
@@ -91,7 +92,6 @@ export function TitleIntro({ source, category, packs, characters, info, blurb, c
         <h1 className="live-head mt-2.5 font-display text-[clamp(1.75rem,4.4vw,3.6rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance wrap-anywhere">{source.title}</h1>
         {/* Desktop pe yahi sab poster ke neeche hai */}
         <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-white/75 sm:text-[13.5px] lg:hidden">
-          {source.status && <StatusBadge status={source.status} />}
           {facts.map((f, i) => (
             <span key={i} className="flex items-center gap-2.5">
               {f}

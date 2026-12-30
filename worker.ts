@@ -37,6 +37,25 @@ const NIGHTLY = "0 22 * * *";
 
 const app = next as Required<Pick<ExportedHandler<CloudflareEnv>, "fetch">>;
 
+/** Woh pages jo aaj 404 hain aur kal ban sakte hain (title ka pehla pack aate hi) */
+const CAN_APPEAR = /^\/(source|pack|people|creators|sfx)\/[^/]+$/;
+
+/**
+ * Admin ke badlav ke baad purana page ek baar milta hai aur naya peeche banta hai. Page theek hai toh chalta hai, par purana 404 matlab
+ * abhi-abhi chhapa title / pack "nahi mila" (30 Dec, /people/marvel-studios). Isliye purane 404 pe naye page ka thoda intezaar (max ~3 s).
+ * Page sach mein nahi hai toh naya 404 cache mein aa jaata hai aur intezaar wahin khatam.
+ */
+async function site(req: Parameters<typeof app.fetch>[0], env: CloudflareEnv, ctx: ExecutionContext, pathname: string) {
+  let res = await app.fetch(req, env, ctx);
+  if (req.method !== "GET" || !CAN_APPEAR.test(pathname)) return res;
+  for (let i = 0; i < 6 && res.status === 404 && res.headers.get("x-opennext-cache") === "STALE"; i++) {
+    await res.body?.cancel();
+    await new Promise((done) => setTimeout(done, 500));
+    res = await app.fetch(req, env, ctx);
+  }
+  return res;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const { pathname } = new URL(req.url);
@@ -52,7 +71,7 @@ export default {
       const quick = await fastSession(req, env);
       if (quick) return quick;
     }
-    return app.fetch(req, env, ctx);
+    return site(req, env, ctx, pathname);
   },
   async scheduled(event, env) {
     // Har 10 min (D2): Discord roles ki queue + #new-sources, kuch na ho toh ek D1 read.

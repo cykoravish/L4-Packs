@@ -949,9 +949,11 @@
       real Discord server.** Now the bot can't write from localhost (`localBlocked` in `lib/discord/api.ts`; test server only: `DISCORD_LOCAL_OK=1`).
       After every fresh copy of the live DB, also delete the settings `discord`, `discord-team` and `patreon` from the copy.
     - Dev server only: a brand-new pack page can 404 once (old catalog). Production waits for fresh data.
-  - **Client's design review (29 Dec evening) is built, NOT deployed (no migration).** List: the plan, "Client's design review".
+  - **Client's design review (29 Dec evening) is LIVE (29 Dec 14:16 UTC, `d1c5752`; 153 pages 200 twice).** Next deploy: rank / status badge gap on phones. List: the plan, "Client's design review".
     - Page start = `--head`, sticky bars = `--stick` + `.stick-bar` (globals.css / site.css). Never a fixed `top-16`.
     - New card = `data-tilt` outside + `.poster-frame` or `.soft-frame` inside. Photos of people always through `personPhoto()`.
+  - **30 Dec: client's 3 small points + a 404 fix are built, not deployed** (list: the plan, "Client's 29 Dec night points"). He approved the design and the
+    YouTube Clipper (original file + trim in the browser). **Next: the Clipper** (Batch 5, needs a migration), then one deploy for both (Ravish, 30 Dec).
   - **Batch 2 (new look, navigation, homepage), no migration.** Centred pill header, phone bottom nav
     (`site/bottom-nav.tsx`, height in `--bottom-nav`; every fixed bottom bar must sit on it), particles + cursor (`site/effects.tsx`),
     Performance Mode (`html[data-perf]`, `useMotion()`), home = titles only, no characters (`site/home.tsx`), admin "spotlight" removed.

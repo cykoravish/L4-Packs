@@ -73,7 +73,7 @@ export function PosterCard({ source, className, showCategory = true, fluid = fal
         <div className="poster-glare" />
         <div className="poster-edge" />
         {source.status && (
-          <StatusBadge status={source.status} className={cn("absolute top-2", rank ? "right-2" : "left-2")} />
+          <StatusBadge status={source.status} className={cn("absolute top-2", rank ? "right-1.5 max-lg:[&>svg]:hidden lg:right-2" : "left-2")} />
         )}
         {rank !== undefined && (
           // Card se juda hua dark notch: top 3 lime mein, baaki white

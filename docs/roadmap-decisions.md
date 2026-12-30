@@ -479,3 +479,25 @@ Still to do:
 11. YouTube Clipper: he wrote "feasibility", no clear yes to our proposal of 14:57 yet.
 
 Already live before he read our 19:00 message: previews, search after Enter only, several characters, Discord pack post, bulk duplicates, public name.
+
+## Client's 29 Dec evening reply (Discord, 19:06, read at about 20:05)
+
+Answer to our 19:00 message, before he saw the design review update (sent by Ravish at 20:01):
+- He will test the new points and add the previews for the 11 Mega / Drive packs himself.
+- Asked for the status of: his UI refinements, the intro length rule, the overlay / SFX folders. All three are answered in our 20:01 message.
+- **YouTube Clipper:** he still prefers the link-based workflow (full video or trim, ScenePacks + Combined Clip Packs only) and wants to confirm
+  what is feasible before we start. Our 20:01 message says: no direct download from a link, the creator adds the original file. Answered at 21:06, below.
+
+## Client's 29 Dec night reply (Discord, 21:06 + 2 phone screenshots at 21:07, read 30 Dec)
+
+The latest design looks good on desktop and mobile. Keep the current design and working features. Small issues left:
+1. Mobile source page: the status badge shows twice (poster + beside the title). Only one, on the poster, sized so it isn't clipped.
+2. Mobile pack cards look uneven: better placement of thumbnail, title, metadata and buttons when the title wraps. Compact, even spacing, no
+   empty space below the thumbnail.
+3. Filter by one character: a pack with several characters shows twice (Rubeus Hagrid: 2 packs, 3 cards, #1193 twice). Each pack only once.
+
+He finishes the remaining functionality tests and reports anything else.
+
+**YouTube Clipper: yes to our proposal.** Paste the YouTube link → title, channel and thumbnail are filled in. Then upload the authorised original
+video, use the full video or trim it before publishing. Keep the original quality, the YouTube badge and the channel credit. Only ScenePacks and
+Combined Clip Packs. Creator permissions and approval stay as they are.

@@ -131,8 +131,8 @@ Built 29 Dec (no migration). Notes:
 
 - [ ] ScenePack + Combined only. Link → title, channel, length, thumbnail; preview; full length or ranges; red YOUTUBE badge, link
       and credit to the channel
-- [ ] **Open decision before this batch:** the client wants link-only import (28 Dec). Workers can't process video, and YouTube forbids
-      downloading without written approval (his own gate in §30). Our proposal was: the creator adds the original file, the browser cuts it
+- [x] **Decided (client, 29 Dec 21:06):** link → title, channel, thumbnail. The creator uploads the authorised original file, full or trimmed in the
+      browser, original quality. YouTube badge + channel credit. Permissions and approval unchanged. No download from YouTube
 
 ## Batch 6: QA (§21, §22, §28, §23)
 
@@ -179,7 +179,7 @@ creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon
   - A preview is only recorded while the Chrome window is visible. Hidden or covered window = it waits (`b1d520e`; before that it saved frozen videos)
   - 11 Mega / Drive packs have none: choose the video in their edit form
 
-## Client's design review (29 Dec evening, built 29 Dec, no migration, not deployed yet)
+## Client's design review (29 Dec evening, LIVE 29 Dec 14:16 UTC, `d1c5752`)
 
 His list: end of `docs/roadmap-decisions.md`.
 
@@ -196,7 +196,17 @@ His list: end of `docs/roadmap-decisions.md`.
 - [x] SFX, overlays, pictures, music: a whole folder can be dropped, sub-folders are matched to our folders by name (`FolderMap`, `lib/file-folders.ts`)
 - [x] Cloudflare page: extra cost instead of a red alarm, warning only for fresh CPU failures. Live 29 Dec: 0 failures in 20,941 requests
 - [ ] Big ZIP + one big single file again on live
-- [ ] YouTube Clipper: his decision
+- [x] YouTube Clipper: his decision (29 Dec, 21:06): yes to our proposal, see Batch 5
+
+## Client's 29 Dec night points (built 30 Dec, no migration, not deployed yet)
+
+- [x] Phone source page: one status badge, on the poster, without the icon so it fits (320 to 1440 px checked)
+- [x] Phone pack cards: thumbnail + text on top, buttons in one full-width row below, no empty space under the thumbnail
+- [x] Any filter (character, search, season, quality, audio) shows each pack once. Without a filter a pack still shows under each of its characters
+- [x] Rank + status badge on phones (home Top 10)
+- [x] Ours: a title / pack that just got published gave its first visitor an old cached 404. `worker.ts` `site()` now waits up to 3 s for the new
+      page. Tested in the local Worker with the build (control request: 404, with the fix: 200). Real missing pages stay 404
+- Checked 30 Dec: tsc, build with the 68 live packs, Worker 2628 KiB gzip
 
 ## Note for us
 

@@ -99,7 +99,12 @@ export function SourcePacks({ packs, characters, sourceTitle, groupLabel }: { pa
     .filter((p) => filters.every((f) => f.value === "all" || (f.key === "season" ? sameSeason(p.season, f.value) || sameSeason(seasonOf(p), f.value) : p[f.key] === f.value)));
   const countFor = (t: "all" | PackType) => (t === "all" ? matches.length : matches.filter((p) => p.type === t).length);
   const shown = matches.filter((p) => type === "all" || p.type === type).sort(compare[sort]);
-  const groups = characters.map((c) => ({ ...c, items: shown.filter((p) => p.cast.some((m) => m.slug === c.slug)) })).filter((g) => g.items.length);
+  // Kai characters wala pack bina filter ke har character ke neeche dikhta hai. Filter laga ho toh ek hi baar (client, 29 Dec): chune hue
+  // character ke neeche, warna apne pehle character ke neeche. Tab "2 packs" = 2 cards.
+  const narrowed = !!character || !!values.q.trim() || filters.some((f) => f.value !== "all");
+  const groups = (character ? [character] : characters)
+    .map((c) => ({ ...c, items: shown.filter((p) => (narrowed && !character ? p.characterSlug === c.slug : p.cast.some((m) => m.slug === c.slug))) }))
+    .filter((g) => g.items.length);
   // Popup ka prev / next isi order mein (jaise list mein dikh raha hai)
   const ordered = [...new Set(groups.flatMap((g) => g.items))];
   const sheetCount = filters.filter((f) => f.value !== "all").length + Number(sort !== "newest");
@@ -329,7 +334,7 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
   const extra = dots(p.type !== "scenepack" && processingLabel(p, true), p.audio && (p.audio === "dub" ? "Dub" : "Sub"));
   return (
     <li id={anchor ? `p-${p.id}` : undefined} data-tilt className="cfs-anchor group/pk scroll-mt-[calc(var(--stick)+72px)]">
-      <div className="cfs-card soft-frame relative flex gap-3 rounded-2xl border border-white/[0.08] bg-[#0c0d0e] p-2 group-hover/pk:border-white/15 group-hover/pk:bg-[#111213] @lg:items-center @lg:gap-4 @lg:p-2.5 @4xl:gap-5">
+      <div className="cfs-card soft-frame relative grid grid-cols-[132px_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-2xl border border-white/[0.08] bg-[#0c0d0e] p-2 group-hover/pk:border-white/15 group-hover/pk:bg-[#111213] @lg:flex @lg:items-center @lg:gap-4 @lg:p-2.5 @4xl:gap-5">
         <span aria-hidden className="poster-edge" />
         {/* Tasveer = popup (badi tasveer + details), naam = pack ka page. Download sirf apne button se */}
         <button
@@ -337,7 +342,7 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
           onClick={onPreview}
           aria-label={`Quick look: ${name}`}
           suppressHydrationWarning
-          className="img-skeleton relative aspect-video w-[132px] shrink-0 self-start overflow-hidden rounded-xl bg-ink-800 @lg:w-[176px] @lg:self-center @4xl:w-[196px]"
+          className="img-skeleton relative min-h-[74px] overflow-hidden rounded-xl bg-ink-800 @lg:aspect-video @lg:min-h-0 @lg:w-[176px] @lg:shrink-0 @lg:self-center @4xl:w-[196px]"
         >
           <Image src={p.thumb} alt="" fill sizes="(min-width: 640px) 200px, 140px" className="poster-img object-cover" />
           {p.duration !== "—" && <span className={cn(tag, "absolute right-1.5 bottom-1.5")}>{p.duration}</span>}
@@ -348,10 +353,11 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
           </span>
         </button>
 
-        <div className="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-center @lg:gap-4 @4xl:gap-5">
-          <div className="min-w-0 @lg:flex-1">
+        {/* Phone: tasveer + naam upar, buttons poori chaudai mein neeche (client, 29 Dec: tasveer ke neeche khaali jagah nahi) */}
+        <div className="contents @lg:flex @lg:min-w-0 @lg:flex-1 @lg:items-center @lg:gap-4 @4xl:gap-5">
+          <div className="min-w-0 self-center @lg:flex-1">
             <span className={cn("mb-1.5 hidden w-fit rounded-md px-1.5 py-1 text-[11px] leading-none font-medium @lg:block", p.type === "scenepack" ? "bg-accent-400/14 text-accent-300" : "bg-white/[0.09] text-white/85")}>{typeLabel[p.type]}</span>
-            <p className="line-clamp-2 text-[14px] leading-snug font-semibold text-white @lg:text-[15.5px]">
+            <p className="line-clamp-3 text-[14px] leading-snug font-semibold text-white @lg:line-clamp-2 @lg:text-[15.5px]">
               <Link href={`/pack/${p.id}`} title={name} className="transition-colors hover:text-accent-200">
                 {name}
               </Link>
@@ -373,7 +379,7 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
           <Stat value={formatGb(p.sizeGb)} label="Size" />
           <Stat value={formatCount(p.downloads)} label={p.downloads === 1 ? "Download" : "Downloads"} />
 
-          <div className="mt-auto flex items-center gap-1.5 pt-2.5 @lg:mt-0 @lg:w-[168px] @lg:shrink-0 @lg:flex-wrap @lg:pt-0">
+          <div className="col-span-2 flex items-center gap-1.5 @lg:w-[168px] @lg:shrink-0 @lg:flex-wrap">
             <Link
               href={`/download/${p.id}`}
               prefetch={false}
