@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect } from "react";
 import { AudioWaveform, Mic, Music, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X } from "lucide-react";
 import { close, next, prev, seek, setVolume, toggle, useAudio, type Track } from "./audio-store";
+import { mediaSrc } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 const kitLabel: Record<Track["kit"], string> = { music: "Music", sfx: "SFX", "voice-line": "Voice line" };
@@ -138,7 +139,9 @@ function useMediaSession(track: Track | null) {
       ms.metadata = null;
       return;
     }
-    ms.metadata = new MediaMetadata({ title: track.title, artist: track.subtitle, album: "L4Packs", artwork: track.image ? [{ src: track.image }] : [] });
+    // Seedha `track.image` 404 deta hai (R2 pe sirf 320 / 640 / 1280 size hain)
+    const cover = track.image && (mediaSrc(track.image, 640) ?? track.image);
+    ms.metadata = new MediaMetadata({ title: track.title, artist: track.subtitle, album: "L4Packs", artwork: cover ? [{ src: cover }] : [] });
     const actions: [MediaSessionAction, () => void][] = [
       ["play", toggle],
       ["pause", toggle],
