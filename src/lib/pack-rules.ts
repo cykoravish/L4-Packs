@@ -42,6 +42,42 @@ export type YoutubeCredit = { id: string; title: string; channel: string; channe
 /** YouTube Clipper sirf ek video wale packs ke liye: ScenePack, ya combined Clip Pack */
 export const canBeFromYoutube = (p: { type: PackKind | null; format: ClipFormat | null }) => p.type === "scenepack" || (p.type === "clippack" && p.format === "combined");
 
+/**
+ * Kisi aur ka content, uski ijazat se (client, 30 Dec): kis platform ka, asli creator ka naam, link ho toh. Uploader ka credit alag.
+ * YouTube Clipper wale packs pe nahi: unka credit YouTube khud batata hai (YoutubeCredit).
+ */
+export type OriginPlatform = "instagram" | "discord" | "telegram" | "youtube" | "other";
+export type Origin = { platform: OriginPlatform; creator: string; link: string | null };
+export type OriginInput = { platform: OriginPlatform | null; creator: string; link: string; /** "Ijazat hai" ka tick */ rights: boolean };
+export const originPlatforms: Record<OriginPlatform, string> = { instagram: "Instagram", discord: "Discord", telegram: "Telegram", youtube: "YouTube", other: "Other" };
+export const ORIGIN_MAX = 60;
+/** Kahan ka: "Instagram", "Other" pe link ki site ("tiktok.com"), link bhi na ho toh null */
+export const originPlace = (o: Origin) => (o.platform !== "other" ? originPlatforms[o.platform] : o.link ? new URL(o.link).hostname.replace(/^www\./, "") : null);
+export const originText = (o: Origin) => [o.creator, originPlace(o)].filter(Boolean).join(", ");
+const originHosts: Partial<Record<OriginPlatform, RegExp>> = {
+  instagram: /^(www\.|m\.)?(instagram\.com|instagr\.am)$/,
+  discord: /^((www|ptb|canary)\.)?(discord\.(com|gg)|discordapp\.com)$/,
+  telegram: /^(www\.|web\.)?(t\.me|telegram\.(me|org))$/,
+  youtube: /^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/,
+};
+/** "instagram.com/x" bhi chalta hai → https link. Platform ka nahi, ya link hi nahi = null (badge aur link kabhi alag jagah ke na hon) */
+export function originLink(platform: OriginPlatform, raw: string): string | null {
+  const typed = raw.trim();
+  const link = /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed.replace(/^http:/i, "https:") : `https://${typed}`;
+  if (!typed || /\s/.test(typed) || !URL.canParse(link)) return null;
+  const u = new URL(link);
+  if (u.protocol !== "https:" || u.username || u.password || u.port || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(u.hostname)) return null;
+  const host = originHosts[platform];
+  return !host || host.test(u.hostname) ? u.href : null;
+}
+/** Form mein abhi kya kam hai. null = theek. Server bhi yahi dikhata hai */
+export function originProblem(o: OriginInput): string | null {
+  if (!isOneOf(originPlatforms, o.platform)) return "Choose where the original is from";
+  if (!o.creator.trim()) return "Type the original creator's name";
+  if (o.link.trim() && !originLink(o.platform, o.link)) return o.platform === "other" ? "Fix the link to the original" : `Use a link from ${originPlatforms[o.platform]}, or pick another platform`;
+  return o.rights ? null : "Confirm that you may share this content";
+}
+
 /** Main character ke alawa itne aur ek hi pack mein (client, 29 Dec: ek video do baar upload na karni pade) */
 export const MAX_EXTRAS = 9;
 /** "Steve Rogers", "Steve & Tony", "Steve, Tony & Thor", zyada hon toh "Steve, Tony & 4 more" */
@@ -152,6 +188,8 @@ export type PackInput = {
   clips: { uploadId: string; seconds: number | null; thumb: string | null; preview: string | null }[];
   /** YouTube Clipper: original video ka link. `rights` = uploader ne maana ki uske paas iska haq hai. null = YouTube se nahi */
   youtube: { link: string; rights: boolean } | null;
+  /** Kisi aur ka content: asli creator ka credit. null = apna */
+  origin: OriginInput | null;
   /** Duplicate ho tab: owner seedha allow karta hai, creator wajah likhta hai */
   allowDuplicate: boolean;
   duplicateNote: string;
@@ -160,7 +198,7 @@ export type PackInput = {
 };
 export type DuplicateQuery = Pick<PackInput, "type" | "scenepackType" | "customType" | "sourceId" | "characterId" | "newCharacter" | "season" | "link"> & { packId?: number };
 /** Edit form ko bharne ke liye pack ki saari values */
-export type PackEdit = Omit<PackInput, "extras" | "typedLength" | "uploadId" | "clips" | "edit" | "youtube" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
+export type PackEdit = Omit<PackInput, "extras" | "typedLength" | "uploadId" | "clips" | "edit" | "youtube" | "origin" | "sourceId" | "characterId" | "newCharacter" | "newCharacterImage" | "fps"> & {
   ref: string;
   id: number;
   version: string;
@@ -170,6 +208,7 @@ export type PackEdit = Omit<PackInput, "extras" | "typedLength" | "uploadId" | "
   character: { id: number | null; name: string; image: string | null } | null;
   extras: { id: number | null; name: string; image: string | null }[];
   youtube: YoutubeCredit | null;
+  origin: Origin | null;
   size: number;
 };
 export type DuplicatePack = {

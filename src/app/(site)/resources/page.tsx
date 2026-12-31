@@ -11,7 +11,7 @@ import { byUse, sfxFolders, type KitAudio } from "@/lib/kit-pages";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Creator Kit: music, SFX, voice lines, pictures, overlays, tutorials",
+  title: "Creator Kit: music, SFX and overlays",
   description: "Everything your edit needs besides the clips: music, sound effects, voice lines, pictures, overlays and tutorials. All free.",
   path: "/resources",
 });

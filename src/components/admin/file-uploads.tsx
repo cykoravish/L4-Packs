@@ -25,14 +25,21 @@ type FileUploadsProps = {
   folders?: boolean;
   /** Dropzone aur list ke beech */
   between?: React.ReactNode;
+  /** Lambi list mein yeh files sabse upar: jinme kuch karna hai */
+  first?: (item: UploadItem) => boolean;
 };
+/** Ek baar mein itni rows. 2,500 sounds ki saari rows bante hi page jam jaata tha */
+const SHOW = 50;
 
-export function FileUploads({ scope, kind, multiple = false, label, row, folders = false, between }: FileUploadsProps) {
+export function FileUploads({ scope, kind, multiple = false, label, row, folders = false, between, first }: FileUploadsProps) {
   const { items: added, speed } = useUploads(scope);
   // Clips ka number naam ke order se banta hai (byName), list bhi wahi dikhaye
   const items = useMemo(() => (kind === "clip" ? byName(added) : added), [added, kind]);
   const [over, setOver] = useState(false);
   const { types } = uploadKinds[kind];
+  const [shown, setShown] = useState(SHOW);
+  const top = (i: UploadItem) => i.state === "error" || (first?.(i) ?? false);
+  const list = items.length <= shown ? items : [...items.filter(top), ...items.filter((i) => !top(i))].slice(0, shown);
   const add = (list: FileList | null) => {
     const files = [...(list ?? [])];
     if (files.length) addFiles(scope, kind, multiple ? files : files.slice(0, 1));
@@ -110,10 +117,18 @@ export function FileUploads({ scope, kind, multiple = false, label, row, folders
             items.length > 6 && !row && "max-h-96 overflow-y-auto overscroll-contain",
           )}
         >
-          {items.map((i, n) => (
-            <Row key={i.id} item={i} number={kind === "clip" ? n + 1 : undefined} speed={items.length === 1 ? speed : 0} extra={row?.(i)} />
+          {list.map((i) => (
+            <Row key={i.id} item={i} number={kind === "clip" ? items.indexOf(i) + 1 : undefined} speed={items.length === 1 ? speed : 0} extra={row?.(i)} />
           ))}
         </ul>
+      )}
+      {list.length < items.length && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px] text-white/55">
+          <button type="button" onClick={() => setShown(shown + SHOW)} className={textButton}>
+            Show {Math.min(SHOW, items.length - list.length)} more
+          </button>
+          Showing {list.length} of {items.length.toLocaleString("en-US")}. Files that need something from you are at the top. The rest are saved too.
+        </p>
       )}
     </div>
   );

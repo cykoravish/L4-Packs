@@ -2,7 +2,7 @@ import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can, isOwner } from "@/lib/permissions";
-import { removeUpload, signTicket, UNUSED } from "@/lib/upload-core";
+import { purgeUploads, removeUpload, signTicket, UNUSED } from "@/lib/upload-core";
 import {
   allKinds,
   canUploadKind,
@@ -18,7 +18,7 @@ import {
   type UnfinishedUpload,
   type UploadKind,
 } from "@/lib/upload-rules";
-import { formatAgo, formatSize } from "@/lib/utils";
+import { countOf, formatAgo, formatSize } from "@/lib/utils";
 import { getDb } from "../d1";
 import { parseDbTime } from "../types";
 import { auditAfterChange } from "./audit";
@@ -188,34 +188,87 @@ export async function storageUsage() {
   return { limits, used, total: limits.totalMb * 1e6, kinds: results };
 }
 
-export const STORAGE_LIST = 100;
-export type StoredFile = { id: string; name: string; kind: UploadKind; size: number; status: string; parts: number; when: string; by: string | null };
+export const STORAGE_LIST = 200;
+/**
+ * Abhi kaam mein (client, 30 Dec: chalta hua upload kabhi delete na ho). Ya toh khud pichhle ghante mein hili, ya usi bande ki usi
+ * type ki koi file hili aur yeh 24 ghante se nayi hai: bade bulk upload mein pehli file ghanton pehle poori ho chuki hoti hai, form
+ * phir bhi khula hota hai. `u` = uploads.
+ */
+const MOVED = (x: string) => `max(${x}.created_at, coalesce(${x}.ready_at, ''), coalesce((SELECT max(p.created_at) FROM upload_parts p WHERE p.upload_id = ${x}.id), ''))`;
+// Andar wali list ek hi baar banti hai (IN). EXISTS har file ke liye dobara chalti thi: 2,600 files pe 10 second
+const BUSY = `(u.status <> 'deleting' AND (${MOVED("u")} > datetime('now', '-1 hour') OR (u.created_at > datetime('now', '-1 day')
+  AND coalesce(u.user_id || ' ' || u.kind, '') IN (SELECT o.user_id || ' ' || o.kind FROM uploads o WHERE o.user_id IS NOT NULL AND ${MOVED("o")} > datetime('now', '-1 hour')))))`;
+export type StoredFile = { /** Abhi upload ho rahi hai ya khule form mein hai */ busy: boolean; id: string; name: string; kind: UploadKind; size: number; status: string; parts: number; when: string; by: string | null };
 
-/** Jo files kisi pack / resource mein nahi lagi: adhoori aur poori dono */
-export async function looseFiles() {
-  const db = await getDb();
-  const { results } = await db
+/** Kitni hain, kitni abhi delete ho sakti hain aur unka size. `until`: ginti kab tak ki files ki hai */
+export type LooseTotals = { count: number; free: number; bytes: number; until: string };
+const LOOSE = `FROM uploads AS u WHERE u.status <> 'deleting' AND ${UNUSED}`;
+const freeTotals = (db: D1Database, until: string | null) =>
+  db
     .prepare(
-      `SELECT u.id, u.name, u.kind, u.size_bytes AS size, u.status, u.created_at AS createdAt, us.name AS by,
+      `SELECT count(*) AS count, coalesce(sum(1 - busy), 0) AS free, coalesce(sum(CASE WHEN busy THEN 0 ELSE size END), 0) AS bytes, coalesce(?1, CURRENT_TIMESTAMP) AS until
+       FROM (SELECT u.size_bytes AS size, ${BUSY} AS busy ${LOOSE} AND u.created_at <= coalesce(?1, CURRENT_TIMESTAMP))`,
+    )
+    .bind(until);
+
+/** Jo files kisi pack / resource mein nahi lagi: adhoori aur poori dono. List mein sabse nayi, ginti sab ki */
+export async function looseFiles(): Promise<{ files: StoredFile[]; totals: LooseTotals }> {
+  const db = await getDb();
+  const [list, sums] = await db.batch([
+    db
+    .prepare(
+      `SELECT u.id, u.name, u.kind, u.size_bytes AS size, u.status, u.created_at AS createdAt, us.name AS by, ${BUSY} AS busy,
               (SELECT count(*) FROM upload_parts p WHERE p.upload_id = u.id) AS parts
        FROM uploads AS u LEFT JOIN users us ON us.id = u.user_id
-       WHERE ${UNUSED} ORDER BY u.created_at DESC LIMIT ?1`,
-    )
-    .bind(STORAGE_LIST)
-    .all<Omit<StoredFile, "when"> & { createdAt: string }>();
-  return results.map(({ createdAt, ...f }): StoredFile => ({ ...f, when: formatAgo(Date.now() - parseDbTime(createdAt).getTime()) }));
+       WHERE u.status <> 'deleting' AND ${UNUSED} ORDER BY u.created_at DESC, u.id LIMIT ?1`,
+      )
+      .bind(STORAGE_LIST),
+    freeTotals(db, null),
+  ]);
+  return {
+    files: (list.results as (Omit<StoredFile, "when" | "busy"> & { createdAt: string; busy: number })[]).map(({ createdAt, busy, ...f }): StoredFile => ({ ...f, busy: busy === 1, when: formatAgo(Date.now() - parseDbTime(createdAt).getTime()) })),
+    totals: sums.results[0] as LooseTotals,
+  };
 }
 
-export async function deleteLooseFile(actor: Actor, id: string) {
+/**
+ * Chuni hui files hamesha ke liye (client, 30 Dec: kai ek saath), ya woh saari jo page kholte waqt gini gayi thi. Lagi hui (UNUSED) ya abhi upload ho rahi (BUSY) file yahin SQL mein
+ * ruk jaati hai, chahe page purana ho. "deleting" ke baad koi form use laga nahi sakta (sab status 'ready' maangte hain).
+ */
+export type LoosePick = { ids: string[] } | { until: string; free: number };
+export async function deleteLooseFiles(actor: Actor, raw: LoosePick): Promise<string> {
   if (!isOwner(actor)) throw new ActionError("forbidden", "Only the owner can delete files.");
   const env = await getEnv();
-  const file = await env.DB.prepare("SELECT name, size_bytes AS size FROM uploads WHERE id = ?1").bind(String(id)).first<{ name: string; size: number }>();
-  if (!file) return; // pehle hi hat chuki
-  if (!(await removeUpload(env, String(id)))) throw invalid("This file is in use, so it can't be deleted.");
-  // R2 wala kaam batch mein nahi aa sakta, isliye record alag se
-  await env.DB.prepare(
-    "INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, 'file.delete', 'file', ?3, ?4, ?5)",
-  )
-    .bind(actor.id, actor.name, String(id), file.name, JSON.stringify({ size: formatSize(file.size) }))
+  let which: string;
+  let value: string;
+  let left = 0;
+  if (raw && "until" in raw) {
+    // Sab: sirf page khulne tak ki files, aur kabhi us ginti se zyada nahi jo confirm mein dikhi thi
+    if (!/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(String(raw.until))) throw invalid("Invalid request.");
+    const now = await freeTotals(env.DB, raw.until).first<LooseTotals>();
+    if (!now!.free) throw invalid("These files are already deleted.");
+    if (now!.free > Number(raw.free)) throw invalid("The list has changed in the meantime. Reload the page and check it again.");
+    which = "u.created_at <= ?1 AND u.status <> 'deleting'";
+    value = raw.until;
+  } else {
+    if (!Array.isArray(raw?.ids) || !raw.ids.length || raw.ids.length > STORAGE_LIST) throw invalid("Select the files first.");
+    which = "u.id IN (SELECT value FROM json_each(?1)) AND u.status <> 'deleting'";
+    value = JSON.stringify([...new Set(raw.ids.map(String))]);
+  }
+  const { results: gone } = await env.DB.prepare(`UPDATE uploads AS u SET status = 'deleting' WHERE ${which} AND NOT ${BUSY} AND ${UNUSED} RETURNING id, name, size_bytes AS size`)
+    .bind(value)
+    .all<{ id: string; name: string; size: number }>();
+  if ("ids" in raw) left = (await env.DB.prepare(`SELECT count(*) AS n FROM uploads u WHERE ${which}`).bind(value).first<{ n: number }>())!.n;
+  if (!gone.length) throw invalid(left ? "These files are in use or still being uploaded, so they stay. Reload the page." : "These files are already deleted.");
+  const size = formatSize(gone.reduce((n, f) => n + f.size, 0));
+  await env.DB.prepare("INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_label, details) VALUES (?1, ?2, 'file.delete', 'file', ?3, ?4, ?5)")
+    .bind(actor.id, actor.name, gone.length === 1 ? gone[0].id : "many", gone.length > 1 ? `${gone[0].name} and ${gone.length - 1} more` : gone[0].name, JSON.stringify({ count: gone.length, size }))
     .run();
+  // R2 se hatana, 500 ek baar mein. Fail ho toh roz ka cleanup poora karta hai, row "deleting" hi rehti hai
+  try {
+    for (let i = 0; i < 10 && (await purgeUploads(env)) === 500; i++);
+  } catch (e) {
+    console.error("[storage] purge", e);
+  }
+  return `${gone.length === 1 ? "1 file" : `${gone.length.toLocaleString("en-US")} files`} deleted, ${size} freed${left ? `. ${countOf(left, "file")} in use, so kept` : ""}`;
 }

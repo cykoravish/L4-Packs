@@ -23,6 +23,12 @@ import { DoneNote } from "./user-controls";
 
 type Draft = { gatewayEnabled: boolean; countdown: string; limit: string; period: FreePeriod; kit: Record<FileKit, KitRule> };
 
+const knob = (on: boolean) => (
+  <span aria-hidden className={cn("relative block h-6 w-10 shrink-0 rounded-full transition-colors", on ? "bg-accent-400" : "bg-white/15")}>
+    <span className={cn("absolute top-0.5 left-0.5 size-5 rounded-full transition-transform duration-200", on ? "translate-x-4 bg-[#0b0c0d]" : "bg-white")} />
+  </span>
+);
+
 export function Switch({ on, label, text, onChange }: { on: boolean; label: string; text: string; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-4 text-left">
@@ -30,9 +36,16 @@ export function Switch({ on, label, text, onChange }: { on: boolean; label: stri
         <span className="block text-[14px] text-white/90">{label}</span>
         <span className="mt-0.5 block text-[12.5px] leading-snug text-white/50">{text}</span>
       </span>
-      <span aria-hidden className={cn("relative h-6 w-10 shrink-0 rounded-full transition-colors", on ? "bg-accent-400" : "bg-white/15")}>
-        <span className={cn("absolute top-0.5 left-0.5 size-5 rounded-full transition-transform duration-200", on ? "translate-x-4 bg-[#0b0c0d]" : "bg-white")} />
-      </span>
+      {knob(on)}
+    </button>
+  );
+}
+
+/** Table ke andar ka switch: sirf knob, naam screen reader ke liye */
+function CellSwitch({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} title={label} onClick={() => onChange(!on)} className="mx-auto grid h-11 w-14 place-items-center">
+      {knob(on)}
     </button>
   );
 }
@@ -112,82 +125,86 @@ export function DownloadSettingsForm({ settings }: { settings: DownloadSettings 
       className="grid min-w-0 gap-4"
     >
       <fieldset disabled={state.busy} className="grid min-w-0 gap-4">
-        <Panel title="Gateway" text="The page free members see before every download: the sponsor and a short countdown. Premium members always skip it.">
-          <div className="grid gap-4">
-            <Switch
-              on={draft.gatewayEnabled}
-              label="Show the gateway"
-              text={draft.gatewayEnabled ? "Free members wait for the countdown, then download." : "Off: free members download straight away."}
-              onChange={(v) => edit({ gatewayEnabled: v })}
-            />
-            <NumberField
-              label="Countdown"
-              unit="sec"
-              hint={`${COUNTDOWN_MIN} to ${COUNTDOWN_MAX} seconds`}
-              value={draft.countdown}
-              disabled={!draft.gatewayEnabled}
-              onChange={(v) => edit({ countdown: v })}
-            />
-          </div>
-        </Panel>
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">
+          <div className="grid min-w-0 gap-4">
+            <Panel title="Gateway" text="The page free members see before every download: the sponsor and a short countdown. Premium members always skip it.">
+              <div className="grid gap-4">
+                <Switch
+                  on={draft.gatewayEnabled}
+                  label="Show the gateway"
+                  text={draft.gatewayEnabled ? "Free members wait for the countdown, then download." : "Off: free members download straight away."}
+                  onChange={(v) => edit({ gatewayEnabled: v })}
+                />
+                <NumberField
+                  label="Countdown"
+                  unit="sec"
+                  hint={`${COUNTDOWN_MIN} to ${COUNTDOWN_MAX} seconds`}
+                  value={draft.countdown}
+                  disabled={!draft.gatewayEnabled}
+                  onChange={(v) => edit({ countdown: v })}
+                />
+              </div>
+            </Panel>
 
-        <Panel title="Free downloads" text="How many downloads a free member gets. Premium members have no limit. A clip ZIP counts as 1 download.">
-          <div className="grid gap-4">
-            <NumberField label="Free downloads" unit="each" hint={`1 to ${FREE_LIMIT_MAX}`} value={draft.limit} onChange={(v) => edit({ limit: v })} />
-            <div>
-              <span className="mb-1.5 block text-[14px] text-white/90">Refill</span>
-              <Segmented value={draft.period} options={periodOptions} onChange={(v) => edit({ period: v as FreePeriod })} />
-              <p className="mt-2 text-[12.5px] text-white/50">{resetText[draft.period]}</p>
+            <Panel title="Free downloads" text="How many downloads a free member gets. Premium members have no limit. A clip ZIP counts as 1 download.">
+              <div className="grid gap-4">
+                <NumberField label="Free downloads" unit="each" hint={`1 to ${FREE_LIMIT_MAX}`} value={draft.limit} onChange={(v) => edit({ limit: v })} />
+                <div>
+                  <span className="mb-1.5 block text-[14px] text-white/90">Refill</span>
+                  <Segmented value={draft.period} options={periodOptions} onChange={(v) => edit({ period: v as FreePeriod })} />
+                  <p className="mt-2 text-[12.5px] text-white/50">{resetText[draft.period]}</p>
+                </div>
+              </div>
+            </Panel>
+
+            <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-[13px] leading-relaxed text-white/65">
+              Free members get{" "}
+              <span className="text-white">
+                {limit >= 1 ? limit : "…"} downloads {perPeriod[draft.period]}
+              </span>
+              {draft.gatewayEnabled ? (
+                <>
+                  {" "}
+                  and wait <span className="text-white">{countdown >= COUNTDOWN_MIN ? countdown : "…"} seconds</span> each time.
+                </>
+              ) : (
+                ", with no wait."
+              )}{" "}
+              The Premium and Terms pages show the same numbers.
             </div>
           </div>
-        </Panel>
 
-        <Panel title="Creator Kit downloads" text="Music, SFX, voice lines, pictures and overlays. Members always need to log in. Off = free and unlimited, straight to the file. You and Premium members skip both.">
-          <div className="grid gap-1">
-            {kitTypes.map(([k, label]) => {
-              const rule = draft.kit[k];
-              const set = (patch: Partial<KitRule>) => edit({ kit: { ...draft.kit, [k]: { ...rule, ...patch } } });
-              return (
-                <div key={k} className="grid gap-3 border-t border-white/[0.06] py-3.5 first:border-t-0 first:pt-0 last:pb-0">
-                  <p className="font-mono text-[11px] tracking-[0.12em] text-white/45 uppercase">{label}</p>
-                  <Switch
-                    on={rule.counted}
-                    label="Counts toward free downloads"
-                    text={rule.counted ? "Each file uses 1 of the member's free downloads." : "Unlimited: doesn't use free downloads."}
-                    onChange={(v) => set({ counted: v })}
-                  />
-                  <Switch
-                    on={rule.gateway}
-                    label="Goes through the gateway"
-                    text={
-                      rule.gateway
-                        ? draft.gatewayEnabled
-                          ? "Opens the download page with the sponsor and countdown."
-                          : "Waits only while the gateway above is on."
-                        : "Downloads straight away from the list."
-                    }
-                    onChange={(v) => set({ gateway: v })}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </Panel>
-
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-[13px] leading-relaxed text-white/65">
-          Free members get{" "}
-          <span className="text-white">
-            {limit >= 1 ? limit : "…"} downloads {perPeriod[draft.period]}
-          </span>
-          {draft.gatewayEnabled ? (
-            <>
-              {" "}
-              and wait <span className="text-white">{countdown >= COUNTDOWN_MIN ? countdown : "…"} seconds</span> each time.
-            </>
-          ) : (
-            ", with no wait."
-          )}{" "}
-          The Premium and Terms pages show the same numbers.
+          <Panel title="Creator Kit downloads" text="Members always need to log in. With both off, a file is free, unlimited and downloads straight away. You and Premium members skip both.">
+            <table className="w-full table-fixed text-left">
+              <thead>
+                <tr className="align-bottom text-[12px] leading-snug text-white/50">
+                  <th scope="col" className="pb-2 font-medium">Type</th>
+                  <th scope="col" className="w-[30%] px-1 pb-2 text-center font-medium">Uses a free download</th>
+                  <th scope="col" className="w-[30%] px-1 pb-2 text-center font-medium">Shows the gateway</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kitTypes.map(([k, label]) => {
+                  const rule = draft.kit[k];
+                  const set = (patch: Partial<KitRule>) => edit({ kit: { ...draft.kit, [k]: { ...rule, ...patch } } });
+                  return (
+                    <tr key={k} className="border-t border-white/[0.06]">
+                      <th scope="row" className="py-1 text-[14px] font-normal text-white/90">{label}</th>
+                      <td>
+                        <CellSwitch on={rule.counted} label={`${label}: each file uses 1 free download`} onChange={(v) => set({ counted: v })} />
+                      </td>
+                      <td>
+                        <CellSwitch on={rule.gateway} label={`${label}: goes through the gateway`} onChange={(v) => set({ gateway: v })} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!draft.gatewayEnabled && kitTypes.some(([k]) => draft.kit[k].gateway) && (
+              <p className="mt-3 text-[12.5px] text-amber-200">The gateway is off right now, so these files download straight away too.</p>
+            )}
+          </Panel>
         </div>
 
         <div className="flex min-h-10 flex-wrap items-center gap-3">

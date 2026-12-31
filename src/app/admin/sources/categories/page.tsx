@@ -13,7 +13,7 @@ export default async function CategoriesPage() {
     <>
       <BackLink href="/admin/sources">Sources</BackLink>
       <AdminHeading title="Categories" text="Names, descriptions and the order they show up in." />
-      <div className="mt-6 max-w-3xl">
+      <div className="mt-6 max-w-5xl">
         <CategoryList categories={await listCategories()} />
       </div>
     </>

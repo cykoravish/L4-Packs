@@ -3,7 +3,7 @@ import { Gem, Gift, HeartHandshake, Link2 } from "lucide-react";
 import { AdminHeading, Panel, StatCard } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { PremiumPlanForm } from "@/components/admin/premium-admin";
 import { FreshNotice } from "@/components/admin/user-controls";
@@ -96,10 +96,10 @@ export default async function PremiumAdminPage({ searchParams }: PageProps<"/adm
       <section className="mt-8">
         <h2 className="text-[16px] font-semibold">Members</h2>
         <p className="mt-0.5 text-[12.5px] text-white/55">To give or remove Premium yourself, open the member under Users.</p>
-        <div className="mt-4 space-y-3">
-          <AdminSearch q={q} path={PATH} keep={{ view: v }} label="Search members" placeholder="Member or Patreon name" />
-          <FilterChips label="Filter members" items={views.map(([k, label]) => ({ label, href: listHref(PATH, { view: k === "active" ? null : k, q }), on: k === view }))} />
-        </div>
+        <ListToolbar className="mt-4"
+          chips={<FilterChips label="Filter members" items={views.map(([k, label]) => ({ label, href: listHref(PATH, { view: k === "active" ? null : k, q }), on: k === view }))} />}
+          search={<AdminSearch q={q} path={PATH} keep={{ view: v }} label="Search members" placeholder="Member or Patreon name" />}
+        />
         <div className="mt-5">
           {items.length ? (
             <>

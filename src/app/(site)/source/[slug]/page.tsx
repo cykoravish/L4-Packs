@@ -4,12 +4,13 @@ import { PosterCard } from "@/components/ui/poster-card";
 import { CfHeading } from "@/components/site/cf";
 import { SourcePacks, type CharacterHead } from "@/components/site/source-packs";
 import { TitleAside, TitleBackdrop, TitleIntro, type TitleInfo } from "@/components/site/title-header";
+import { JsonLd } from "@/components/site/json-ld";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { getCatalog, getCredits } from "@/db/queries/site";
-import { catalogIndex, characterSlug, describeSource } from "@/lib/catalog";
-import { ogImage, pageMeta } from "@/lib/seo";
+import { catalogIndex, characterSlug, describeSource, sourceMeta } from "@/lib/catalog";
+import { breadcrumbs, ogImage, pageMeta } from "@/lib/seo";
 import { formatCount, hoursSince, pluralIn } from "@/lib/utils";
 
 // Title page. Phone: poster + naam, details, cast, packs. Desktop (client, 29 Dec: pehle jaisa): baayein poster + details jo saath
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/source/[slug]">):
   const wide = !category.ambient && source.backdrop;
   return pageMeta({
     title: `${source.title} scenepacks & clips`,
-    description: describeSource(source),
+    description: sourceMeta(source, data.index.packsForSource(source.slug)),
     path: `/source/${source.slug}`,
     image: ogImage(wide ? source.backdrop : source.poster, `${source.title} scenepacks on L4PACKS`),
   });
@@ -84,6 +85,7 @@ export default async function SourcePage({ params }: PageProps<"/source/[slug]">
   return (
     // pt-14: header ki jagah
     <div className="relative isolate pt-14">
+      <JsonLd data={breadcrumbs([category.plural, category.href], [source.title, `/source/${source.slug}`])} />
       <TitleBackdrop source={source} category={category} />
 
       <div className="shell grid grid-cols-[104px_minmax(0,1fr)] items-end gap-x-4 gap-y-5 pt-20 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-x-7 sm:pt-36 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-x-9 lg:pt-24 xl:grid-cols-[232px_minmax(0,1fr)_256px] 2xl:grid-cols-[272px_minmax(0,1fr)_296px] 2xl:gap-x-11">

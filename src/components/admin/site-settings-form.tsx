@@ -48,12 +48,18 @@ function Footer({ s, onSave, label = "Save", blocked = false }: { s: ReturnType<
 
 export function SiteSettingsForm({ settings, owner }: { settings: SiteSettings; owner: boolean }) {
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
-      <AnnouncementPanel value={settings.announcement} />
-      {owner && <ApprovalPanel approveAll={settings.approveAll} />}
-      {owner && <MaintenancePanel value={settings.maintenance} />}
-      {owner && <BrowsePanel hideEmpty={settings.hideEmpty} />}
-      {owner && <LinksPanel social={settings.social} emails={settings.emails} />}
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-4">
+        <AnnouncementPanel value={settings.announcement} />
+        {owner && <MaintenancePanel value={settings.maintenance} />}
+      </div>
+      {owner && (
+        <div className="grid min-w-0 gap-4">
+          <ApprovalPanel approveAll={settings.approveAll} />
+          <BrowsePanel hideEmpty={settings.hideEmpty} />
+          <LinksPanel social={settings.social} emails={settings.emails} />
+        </div>
+      )}
     </div>
   );
 }

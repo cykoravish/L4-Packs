@@ -13,7 +13,7 @@ export default async function GatewayPage() {
   return (
     <>
       <AdminHeading title="Download gateway" text="The sponsor wait before each download, and how many free downloads members get." />
-      <div className="mt-6 max-w-2xl">
+      <div className="mt-6">
         <DownloadSettingsForm settings={settings} />
       </div>
     </>

@@ -4,7 +4,7 @@ import { primaryBtn } from "@/components/site/button-styles";
 import { AdminHeading } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { MyUploads } from "@/components/admin/my-uploads";
 import { countUploads, listUploads } from "@/db/queries/review";
@@ -49,16 +49,18 @@ export default async function MyUploadsPage({ searchParams }: PageProps<"/admin/
         </div>
       ) : (
         <>
-          <div className="mt-6 space-y-3">
-            <FilterChips
-              label="Filter by status"
-              items={[
-                { label: "All", href: listHref(PATH, { q }), on: !status, count: count(null) },
-                ...tabs.map(([s, label]) => ({ label, href: listHref(PATH, { q, status: s }), on: s === status, count: count(s) })),
-              ]}
-            />
-            <AdminSearch q={q} path={PATH} keep={{ status }} label="Search my uploads" placeholder="Name or title" />
-          </div>
+          <ListToolbar
+            chips={
+              <FilterChips
+                label="Filter by status"
+                items={[
+                  { label: "All", href: listHref(PATH, { q }), on: !status, count: count(null) },
+                  ...tabs.map(([s, label]) => ({ label, href: listHref(PATH, { q, status: s }), on: s === status, count: count(s) })),
+                ]}
+              />
+            }
+            search={<AdminSearch q={q} path={PATH} keep={{ status }} label="Search my uploads" placeholder="Name or title" />}
+          />
           {items.length ? (
             <MyUploads rows={items} owner={isOwner(actor)} />
           ) : (

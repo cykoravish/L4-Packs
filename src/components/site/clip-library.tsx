@@ -7,7 +7,7 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { Clip } from "@/lib/clips";
 import { formatMb } from "@/lib/clips";
 import { cn } from "@/lib/utils";
-import { PreviewFrame } from "./preview-frame";
+import { PreviewFrame, PreviewNote } from "./preview-frame";
 
 const CLIP_PAGE = 24;
 
@@ -333,6 +333,7 @@ function ClipDialog({
 
           <div key={clip.n} className="cfs-swap p-4 sm:p-5">
             <PreviewFrame image={clip.thumb ?? thumb} video={clip.preview} label={`clip ${pad(clip.n)}`} duration={clip.duration} imageClass={clip.thumb ? undefined : "scale-[1.6]"} position={clip.thumb ? undefined : clip.crop} sizes="(min-width: 900px) 820px, 100vw" />
+            <PreviewNote video={clip.preview} />
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="mr-auto font-mono text-[12px] text-white/55">

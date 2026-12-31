@@ -29,7 +29,7 @@ export function CastStrip({ title, people }: { title: string; people: CastCard[]
             <Link href={`/people/${p.slug}`} data-tilt className="group block outline-none">
               <span className="soft-frame relative flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#0c0d0e]/80 p-1.5 pr-3 group-focus-visible:border-accent-400">
               <span aria-hidden className="poster-edge" />
-              <Portrait name={p.name} image={p.image} sizes="96px" className="size-12 text-[16px]" />
+              <Portrait name={p.name} image={p.image} sizes="48px" className="size-12 text-[16px]" />
               <span className="min-w-0">
                 <span className="block truncate text-[13px] leading-tight font-semibold text-white group-hover:text-accent-200">{p.name}</span>
                 <span className="mt-0.5 block truncate text-[11.5px] text-white/50">{p.note}</span>

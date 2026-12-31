@@ -8,7 +8,7 @@ import { PackTicket } from "@/components/site/cf";
 import { Portrait } from "@/components/site/pack-bits";
 import { getCatalog, getPerson, listPersonSlugs } from "@/db/queries/site";
 import { catalogIndex, type Pack } from "@/lib/catalog";
-import { ogImage, pageMeta } from "@/lib/seo";
+import { BACKDROP_SIZES, ogImage, pageMeta } from "@/lib/seo";
 import { personRoles, type PersonRole } from "@/lib/source-info";
 import { countOf } from "@/lib/utils";
 
@@ -76,7 +76,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[slug]">
       <header className="shell relative isolate pt-8 pb-2 sm:pt-14">
         {/* Peeche unke pehle title ka backdrop */}
         <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[340px] overflow-hidden sm:h-[420px]">
-          <Image src={credits[0].source.backdrop} alt="" fill sizes="100vw" quality={60} className="object-cover object-[50%_25%] opacity-50" />
+          <Image src={credits[0].source.backdrop} alt="" fill sizes={BACKDROP_SIZES} quality={60} className="object-cover object-[50%_25%] opacity-50" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#08090a] via-[#08090a]/70 to-[#08090a]/35" />
         </div>
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] text-white/50">

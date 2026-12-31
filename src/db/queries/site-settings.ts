@@ -45,7 +45,7 @@ export async function saveSiteSettings(actor: Actor, section: unknown, raw: Reco
   if (section === "announcement") {
     const t = text(raw.text, "The announcement", 160, raw.on === true);
     const href = text(raw.href, "The link", 300, false);
-    if (href && !/^\/(?!\/)/.test(href) && !/^https:\/\/[^\s]+$/i.test(href)) throw invalid("The link must start with https:// or / (a page on l4packs.com).");
+    if (href && !/^\/(?![/\\])/.test(href) && !/^https:\/\/[^\s]+$/i.test(href)) throw invalid("The link must start with https:// or / (a page on l4packs.com).");
     const custom = raw.tone === "custom";
     if (custom && (!isHex(raw.bg) || !isHex(raw.fg))) throw invalid("Colours must look like #c3ef2e.");
     if (custom && contrast(raw.bg as string, raw.fg as string) < MIN_CONTRAST) throw invalid("The text is too hard to read on that background. Pick colours that are further apart.");

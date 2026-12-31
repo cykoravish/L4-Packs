@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AdminHeading, Panel } from "@/components/admin/admin-bits";
 import { LimitsForm, LooseFiles } from "@/components/admin/storage-controls";
-import { looseFiles, STORAGE_LIST, storageUsage, type StoredFile } from "@/db/queries/uploads";
+import { looseFiles, storageUsage, type StoredFile } from "@/db/queries/uploads";
 import { requireAdmin } from "@/lib/guard";
 import { partCount, uploadKinds, WARN_AT } from "@/lib/upload-rules";
 import { cn, formatSize } from "@/lib/utils";
@@ -11,14 +11,13 @@ export const metadata: Metadata = { title: "Storage" };
 function fileText(f: StoredFile) {
   const parts = [uploadKinds[f.kind].label, formatSize(f.size)];
   if (f.status === "uploading") parts.push(`${Math.floor((f.parts / partCount(f.size)) * 100)}% uploaded`);
-  if (f.status === "deleting") parts.push("being deleted");
   return parts.join(", ");
 }
 
 /** Jagah kitni bhari, limits, aur woh files jo kahin nahi lagi. Poora Storage hissa (kaunsi file kahan lagi) Phase 7 mein. */
 export default async function StoragePage() {
   await requireAdmin("owner");
-  const [usage, files] = await Promise.all([storageUsage(), looseFiles()]);
+  const [usage, { files, totals }] = await Promise.all([storageUsage(), looseFiles()]);
   const share = usage.used / usage.total;
   const percent = Math.min(100, share * 100);
   const warn = share >= WARN_AT;
@@ -67,15 +66,17 @@ export default async function StoragePage() {
 
           <Panel title="Files not used by anything" text="Unfinished uploads are removed on their own after 3 days. Finished files stay until you delete them.">
             <LooseFiles
+              totals={totals}
               files={files.map((f) => ({
                 id: f.id,
+                size: f.size,
+                busy: f.busy,
                 name: f.name,
                 text: fileText(f),
                 by: f.by ?? "Deleted account",
                 when: f.when,
               }))}
             />
-            {files.length === STORAGE_LIST && <p className="mt-3 text-[12px] text-white/50">Showing the newest {STORAGE_LIST}.</p>}
           </Panel>
         </div>
         <LimitsForm limits={usage.limits} />

@@ -1,6 +1,6 @@
 "use server";
 
-import { deleteLooseFile, saveStorageLimits } from "@/db/queries/uploads";
+import { deleteLooseFiles, saveStorageLimits, type LoosePick } from "@/db/queries/uploads";
 import { runAction, type ActionResult } from "@/lib/admin-action";
 import type { StorageLimits } from "@/lib/upload-rules";
 
@@ -13,9 +13,6 @@ export async function saveLimits(limits: StorageLimits): Promise<ActionResult> {
   });
 }
 
-export async function deleteFile(id: string): Promise<ActionResult> {
-  return runAction("storage", { fresh: false, touches: "admin" }, async (actor) => {
-    await deleteLooseFile(actor, id);
-    return "File deleted";
-  });
+export async function deleteFiles(pick: LoosePick): Promise<ActionResult> {
+  return runAction("storage", { fresh: false, touches: "admin" }, (actor) => deleteLooseFiles(actor, pick));
 }

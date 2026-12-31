@@ -1,6 +1,6 @@
 "use server";
 
-import { addKitGroup, createKitItems, createTutorial, findKitDuplicates, readTutorial, renameKitGroup } from "@/db/queries/kit";
+import { addKitGroup, createKitItems, createTutorial, findKitDuplicates, readTutorial, removeKitGroup, renameKitGroup } from "@/db/queries/kit";
 import { createPack, findDuplicates } from "@/db/queries/packs";
 import { searchUploadSources, uploadCharacters } from "@/db/queries/upload-common";
 import { lookUpYoutube } from "@/db/queries/youtube";
@@ -48,6 +48,11 @@ export async function saveKit(input: KitInput): Promise<ActionResult<KitSaved>> 
 
 export async function renameGroup(kind: GroupKind, id: string, label: string): Promise<ActionResult<KitGroup>> {
   return runAction<KitGroup>("upload/group-name", soft, async (actor) => ({ message: "Saved", value: await renameKitGroup(actor, kind, id, label) }));
+}
+
+/** Andar ki files `moveTo` mein jaati hain */
+export async function deleteGroup(kind: GroupKind, id: string, moveTo: string | null): Promise<ActionResult> {
+  return runAction("upload/group-delete", soft, (actor) => removeKitGroup(actor, kind, id, moveTo));
 }
 
 export async function newKitGroup(kind: GroupKind, label: string): Promise<ActionResult<KitGroup>> {

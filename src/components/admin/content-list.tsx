@@ -81,13 +81,15 @@ export function ContentList({ rows, view, owner }: { rows: ContentRow[]; view: C
           <li key={r.ref} className={cn("flex items-center gap-3 px-4 py-3 transition-colors", pick.has(r.ref) ? "bg-accent-400/[0.05]" : "hover:bg-white/[0.02]")}>
             <SelectRow title={r.title} checked={pick.has(r.ref)} onToggle={() => pick.toggle(r.ref)} />
             <UploadLead row={r} />
-            <Link href={`/admin/content/${r.ref}`} className="group min-w-0 flex-1 py-0.5">
-              <span className="flex items-center gap-1 text-[14px] font-medium text-white">
-                <span className="truncate underline-offset-2 group-hover:underline">{r.title}</span>
-                <ChevronRight className="size-4 shrink-0 text-white/35" />
+            <Link href={`/admin/content/${r.ref}`} className="group min-w-0 flex-1 py-0.5 xl:grid xl:grid-cols-[minmax(0,1fr)_200px] xl:items-center xl:gap-x-6">
+              <span className="min-w-0">
+                <span className="flex items-center gap-1 text-[14px] font-medium text-white">
+                  <span className="truncate underline-offset-2 group-hover:underline">{r.title}</span>
+                  <ChevronRight className="size-4 shrink-0 text-white/35" />
+                </span>
+                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-white/55">{rowFacts(r)}</span>
               </span>
-              <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-white/55">{rowFacts(r)}</span>
-              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-white/45">
+              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-white/45 xl:mt-0 xl:justify-end xl:text-right">
                 {view === "trash" && <StatusTag status={r.status} />}
                 {r.by}, {view === "trash" ? `deleted ${r.deleted}` : r.when}
               </span>

@@ -13,6 +13,9 @@ import {
   MAX_CLIPS,
   MAX_LINK_GB,
   MIN_CLIPS,
+  ORIGIN_MAX,
+  originLink,
+  originProblem,
   PACK_TITLE_MAX,
   processings,
   qualities,
@@ -21,6 +24,7 @@ import {
   type DuplicatePack,
   type PackStatus,
   type DuplicateQuery,
+  type Origin,
   type PackInput,
   type YoutubeCredit,
 } from "@/lib/pack-rules";
@@ -184,6 +188,15 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
     }
   }
 
+  // ---- Kisi aur ka content (client, 30 Dec): asli creator ka credit. YouTube Clipper mein channel hi credit hai
+  let origin: Origin | null = null;
+  if (raw.origin && !youtube) {
+    const problem = originProblem({ ...raw.origin, creator: String(raw.origin.creator ?? ""), link: String(raw.origin.link ?? "") });
+    if (problem) throw invalid(`${problem}.`);
+    const platform = raw.origin.platform!;
+    origin = { platform, creator: text(raw.origin.creator, "The original creator", ORIGIN_MAX), link: originLink(platform, text(raw.origin.link, "The link to the original", 500, false)) };
+  }
+
   // ---- Client ke minimums. Purane packs waise hi rehte hain: edit mein sirf tab jab files / numbers badle hon
   const same = current !== null && current.type === raw.type && (raw.edit?.keepFiles || (link !== null && link === current.link && length === current.seconds && clips === current.clips));
   const short = same ? null : belowMinimum({ type: raw.type, seconds: length, clips });
@@ -207,12 +220,13 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   if (isDuplicate && !exception) throw already();
 
   return {
-    ...{ owner, title, unverified, youtube, s, character, extras, preview, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
+    ...{ owner, title, unverified, youtube, origin, s, character, extras, preview, match, separate, clipRows, isDuplicate, note, processing, format, season, audio, length, clips, size, credit, description, host, fileKey, thumb },
     label: `${castName([character, ...extras].map((c) => c.name))}, ${s.title}`,
     kind: kindName({ type: raw.type, scenepackType, customType, processing }),
   };
 }
 const youtubeParams = (y: YoutubeCredit | null) => [y?.id ?? null, y?.title ?? null, y?.channel ?? null, y?.channelUrl ?? null] as const;
+const originParams = (o: Origin | null) => [o?.platform ?? null, o?.creator ?? null, o?.link ?? null] as const;
 const already = () => invalid("This pack is already on L4. Check the box about the duplicate.");
 
 /** Separate clips ki rows. Size aur crc32 uploads se; kram = clip number. `stamp`: edit mein, sirf jab pack sach mein badla ho */
@@ -237,7 +251,8 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
   const { owner, s, character, clipRows, isDuplicate } = p;
   const status = owner || (!isDuplicate && !p.unverified && s.published === 1 && (await publishesDirect(db, actor))) ? "published" : "pending";
   const insert = async () => {
-    const last = await db.prepare("SELECT coalesce(max(id), 0) AS id FROM packs").first<{ id: number }>();
+    // last_ids: hamesha ke liye delete ho chuke pack ka number naye ko nahi milta (0036)
+    const last = await db.prepare("SELECT max(coalesce((SELECT max(id) FROM packs), 0), coalesce((SELECT id FROM last_ids WHERE item_kind = 'pack'), 0)) AS id").first<{ id: number }>();
     const id = (last?.id ?? 0) + 1;
     const results = await db.batch([
       addCharacter(db, s.id, character, status === "published"),
@@ -247,11 +262,11 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
           `INSERT INTO packs (id, source_id, character_id, new_character, new_character_image, type, scenepack_type, scenepack_custom, processing, format, quality, fps,
                               season_label, season_key, audio, duration_seconds, clips, size_bytes, credit, description, host, file_key, external_url,
                               thumb_url, status, duplicate_ok, duplicate_note, uploaded_by, published_at, title, preview_url,
-                              youtube_id, youtube_title, youtube_channel, youtube_channel_url)
+                              youtube_id, youtube_title, youtube_channel, youtube_channel_url, origin_platform, origin_creator, origin_link)
            SELECT ?8, ?1, coalesce(?2, CASE WHEN ?9 = 'published' THEN (SELECT id FROM characters WHERE source_id = ?1 AND slug = ?10) END),
                   CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?3 END, CASE WHEN ?2 IS NULL AND ?9 <> 'published' THEN ?30 END,
                   ?11, ?4, nullif(?5, ''), ?12, ?13, ?14, ?15, nullif(?16, ''), ?6, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?7,
-                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END, ?31, ?32, ?33, ?34, ?35, ?36
+                  ?25, ?9, ?26, ?27, ?28, CASE WHEN ?9 = 'published' THEN CURRENT_TIMESTAMP END, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39
            WHERE (?29 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))`,
         )
@@ -261,13 +276,14 @@ export async function createPack(actor: Actor, raw: PackInput): Promise<{ id: nu
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb,
           owner && isDuplicate ? 1 : 0, !owner && isDuplicate ? p.note : null, actor.id, isDuplicate ? 1 : 0, character.image, p.title, p.preview,
           ...youtubeParams(p.youtube),
+          ...originParams(p.origin),
         ),
       auditAfterChange(db, actor, {
         action: "pack.create",
         targetType: "pack",
         targetId: String(id),
         targetLabel: p.label,
-        details: { status, kind: p.kind, duplicate: isDuplicate, ...(p.youtube && { youtube: p.youtube.id }) },
+        details: { status, kind: p.kind, duplicate: isDuplicate, ...(p.youtube && { youtube: p.youtube.id }), ...(p.origin && { origin: p.origin.platform }) },
       }),
       ...(clipRows.length ? [insertClips(db, id, clipRows, null)] : []),
       ...saveExtras(db, id, s.id, p.extras, status === "published", null),
@@ -335,7 +351,8 @@ export async function updatePack(actor: Actor, raw: PackInput, quick = false): P
              season_label = nullif(?16, ''), season_key = ?6, audio = ?17, duration_seconds = ?18, clips = ?19, size_bytes = ?20, credit = ?21,
              description = ?22, host = ?23, file_key = ?24, external_url = ?7, thumb_url = ?25, status = ?26, published_at = CASE WHEN ?26 = 'published' THEN coalesce(published_at, CURRENT_TIMESTAMP) ELSE published_at END, duplicate_ok = ?27, duplicate_note = ?28,
              updated_at = ?29, title = ?35, preview_url = ?36,
-             youtube_id = ?37, youtube_title = ?38, youtube_channel = ?39, youtube_channel_url = ?40
+             youtube_id = ?37, youtube_title = ?38, youtube_channel = ?39, youtube_channel_url = ?40,
+             origin_platform = ?41, origin_creator = ?42, origin_link = ?43
            WHERE id = ?8 AND updated_at = ?30 AND status = ?31 AND deleted_at IS NULL
              AND (?32 = 1 OR NOT EXISTS (SELECT 1 FROM packs p WHERE ${DUPLICATE}))
              AND (?24 IS NULL OR EXISTS (SELECT 1 FROM uploads WHERE file_key = ?24 AND status = 'ready'))
@@ -347,6 +364,7 @@ export async function updatePack(actor: Actor, raw: PackInput, quick = false): P
           p.length === null ? null : Math.max(1, Math.round(p.length)), p.clips, p.size, p.credit, p.description, p.host, p.fileKey, p.thumb, status,
           p.owner && p.isDuplicate ? 1 : 0, !p.owner && p.isDuplicate ? p.note : null, stamp, cur.version, cur.status, p.isDuplicate ? 1 : 0, JSON.stringify(p.clipRows), p.character.image, p.title, p.preview,
           ...youtubeParams(p.youtube),
+          ...originParams(p.origin),
         ),
       auditAfterChange(db, actor, { action: "upload.edit", targetType: "pack", targetId: String(id), targetLabel: p.label, details: { again: cur.status === "rejected" && !p.owner, files: replaced && !quick } }),
       // Neeche ke sab kaam tabhi jab upar wala badlav hua ho (updated_at = hamara stamp)

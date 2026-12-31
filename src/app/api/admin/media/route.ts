@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, requireUser } from "@/lib/guard";
 import { MEDIA_FILES } from "@/lib/media";
 import { can, canAddTitles } from "@/lib/permissions";
+import { sameOrigin } from "@/lib/site-api";
 
 /**
  * Poster / character photo / thumbnail / picture preview upload. Browser ne sizes pehle hi bana di hain (lib/image-tools.ts): yahan sirf check
@@ -24,6 +25,7 @@ function imageType(b: Uint8Array) {
 const bad = (message: string) => Response.json({ message }, { status: 400 });
 
 export async function POST(req: Request) {
+  if (!sameOrigin(req)) return Response.json({ message: "Open this from l4packs.com." }, { status: 403 });
   try {
     const actor = await requireUser();
     const ok = canAddTitles(actor) || can(actor, "upload.tutorial");

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AdminHeading } from "@/components/admin/admin-bits";
 import { AdminLink } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { ReportAdminList } from "@/components/admin/report-admin-list";
 import { listReports, REPORTS_PER_PAGE, type ReportFilter, type ReportKindFilter } from "@/db/queries/reports";
@@ -51,7 +51,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
             : "Problems members found on packs. Fix the pack (or tell the owner), then mark the report."
         }
       />
-      <div className="mt-6 space-y-3">
+      <ListToolbar
+        chips={<FilterChips label="Filter by status" items={statusChips.map(([s, label]) => ({ label, href: listHref(PATH, { ...keep, status: s === "open" ? null : s, q }), on: s === status, count: counts[s] }))} />}
+        search={<AdminSearch q={q} path={PATH} keep={keep} label="Search reports" placeholder="Pack, details or name" />}
+      >
         {pack && (
           <p className="text-[13px] text-white/60">
             Showing every report for pack #{pack}.{" "}
@@ -60,10 +63,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
             </AdminLink>
           </p>
         )}
-        <AdminSearch q={q} path={PATH} keep={keep} label="Search reports" placeholder="Pack, details or name" />
-        <FilterChips label="Filter by status" items={statusChips.map(([s, label]) => ({ label, href: listHref(PATH, { ...keep, status: s === "open" ? null : s, q }), on: s === status, count: counts[s] }))} />
         {owner && <FilterChips label="Filter by type" items={kindChips.map(([k, label]) => ({ label, href: listHref(PATH, { ...keep, kind: k === "all" ? null : k, q }), on: k === kind }))} />}
-      </div>
+      </ListToolbar>
       <div className="mt-5">
         {items.length ? (
           <ReportAdminList items={items} owner={owner} />

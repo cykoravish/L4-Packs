@@ -203,6 +203,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "person.merge") return { text: `merged ${d.from} into`, note: null };
   if (action === "person.delete") return { text: "deleted the cast profile", note: null };
   if (action === "kit.rename") return { text: `renamed the ${d.what}`, note: `Was: ${d.from}` };
+  if (action === "kit.remove") return { text: `deleted the ${d.what}`, note: d.to ? `${d.moved} moved to ${d.to}` : null };
   if (action === "kit.group") return { text: `added the ${d.what}`, note: null };
   if (action === "category.update") return { text: "edited the category", note: null };
   if (action === "settings.storage") return { text: "changed the", note: `Total: ${d.total}` };
@@ -216,7 +217,7 @@ function describe(action: string, d: Record<string, unknown>, self: boolean): { 
   if (action === "premium.grant")
     return { text: "gave Premium to", note: [typeof d.until === "string" ? `Until ${formatDay(d.until)}` : "No end date", typeof d.note === "string" && d.note].filter(Boolean).join(". ") };
   if (action === "premium.revoke") return { text: "removed the given Premium of", note: null };
-  if (action === "file.delete") return { text: "deleted the file", note: String(d.size) };
+  if (action === "file.delete") return { text: Number(d.count) > 1 ? `deleted ${d.count} unused files:` : "deleted the file", note: `${d.size} freed` };
   // DB backups (queries/backups.ts)
   if (action === "backup.create") return { text: "made a database backup", note: String(d.size) };
   if (action === "backup.download") return { text: "downloaded the database backup", note: String(d.size) };

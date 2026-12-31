@@ -61,6 +61,8 @@ const groups = [
 ] as const satisfies { title: string; items: readonly Item[] }[];
 
 export type AdminKey = (typeof groups)[number]["items"][number]["key"] | "upload.pack" | ResourcePermission | "my-uploads" | "my-stats";
+/** Sidebar ke item pe chhoti ginti: kitni cheezein admin ka intezaar kar rahi hain */
+export type Waiting = Partial<Record<AdminKey, number>>;
 export type AdminNavItem = { key: AdminKey; label: string; href: string; ready: boolean };
 export type AdminNavGroup = { title: string; items: AdminNavItem[] };
 

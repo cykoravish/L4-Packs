@@ -4,7 +4,7 @@ import { AdminHeading, Panel, StatCard } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { BlockButton, UnblockButton } from "@/components/admin/download-admin";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { downloadTotals, DOWNLOADS_PAGE, listBlocked, listDownloads, type AdminDownload, type DownloadFilter } from "@/db/queries/downloads";
@@ -83,9 +83,10 @@ export default async function DownloadsPage({ searchParams }: PageProps<"/admin/
         </div>
       )}
 
-      <div className="mt-6 space-y-3">
-        <AdminSearch q={q} path={PATH} keep={{ filter: f(filter), user }} label="Search downloads" placeholder="Member or pack name" />
-        <FilterChips label="Filter downloads" items={filters.map(([v, label]) => ({ label, href: listHref(PATH, { filter: f(v), q, user }), on: v === filter }))} />
+      <ListToolbar
+        chips={<FilterChips label="Filter downloads" items={filters.map(([v, label]) => ({ label, href: listHref(PATH, { filter: f(v), q, user }), on: v === filter }))} />}
+        search={<AdminSearch q={q} path={PATH} keep={{ filter: f(filter), user }} label="Search downloads" placeholder="Member or pack name" />}
+      >
         {user && (
           <p className="flex items-center gap-2 text-[13px] text-white/60">
             <span className="min-w-0 truncate">
@@ -96,7 +97,7 @@ export default async function DownloadsPage({ searchParams }: PageProps<"/admin/
             </Link>
           </p>
         )}
-      </div>
+      </ListToolbar>
 
       <div className="mt-5">
         {items.length ? (

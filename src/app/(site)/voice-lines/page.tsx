@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 const resource = kitPages.find((k) => k.id === "voice-lines")!;
 
 export const metadata: Metadata = pageMeta({
-  title: "Voice lines",
+  title: "Voice lines for edits",
   description: resource.description,
   path: "/voice-lines",
 });

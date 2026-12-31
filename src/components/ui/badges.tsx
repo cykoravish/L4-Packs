@@ -1,6 +1,8 @@
-import { Check, RefreshCw, Scissors, Sparkles, type LucideIcon } from "lucide-react";
-import { typeLabel, type PackType, type SourceStatus } from "@/lib/catalog";
+import { AtSign, Check, RefreshCw, Scissors, Send, Sparkles, type LucideIcon } from "lucide-react";
+import { typeLabel, type Pack, type PackType, type SourceStatus } from "@/lib/catalog";
+import { originPlatforms, type OriginPlatform } from "@/lib/pack-rules";
 import { cn } from "@/lib/utils";
+import { DiscordIcon, InstagramIcon, YouTubeIcon } from "./brand-icons";
 
 /** Har status ka apna bhara hua rang + nishaan: door se pehchaan mein aaye (client, 29 Dec) */
 const statusStyles: Record<SourceStatus, { label: string; icon: LucideIcon; className: string }> = {
@@ -36,6 +38,35 @@ export function YoutubeBadge({ className }: { className?: string }) {
       YOUTUBE
     </span>
   );
+}
+
+export function OriginIcon({ platform, className }: { platform: OriginPlatform; className?: string }) {
+  const Icon = { instagram: InstagramIcon, discord: DiscordIcon, telegram: Send, youtube: YouTubeIcon, other: AtSign }[platform];
+  return <Icon aria-hidden className={className} />;
+}
+
+// Rang platform ke apne, par itne gehre ki safed text saaf padha jaaye
+const originStyles: Record<Exclude<OriginPlatform, "youtube">, string> = {
+  instagram: "bg-[linear-gradient(90deg,#7b2fb0,#c22c74)]",
+  discord: "bg-[#4a56d6]",
+  telegram: "bg-[#1b74a6]",
+  other: "bg-[#4b5054]",
+};
+/** Kisi aur ka content kis platform ka hai (client, 30 Dec). Naam aur link: site/origin-credit.tsx */
+export function OriginBadge({ platform, className }: { platform: OriginPlatform; className?: string }) {
+  if (platform === "youtube") return <YoutubeBadge className={className} />;
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] leading-none font-bold tracking-[0.04em] whitespace-nowrap text-white uppercase", originStyles[platform], className)}>
+      <OriginIcon platform={platform} className="size-2.5" />
+      {platform === "other" ? "Credited" : originPlatforms[platform]}
+    </span>
+  );
+}
+
+/** Pack ka platform badge: YouTube Clipper, ya kisi aur ka content. Dono na hon toh kuch nahi */
+export function PlatformBadge({ pack, className }: { pack: Pick<Pack, "youtube" | "origin">; className?: string }) {
+  if (pack.youtube) return <YoutubeBadge className={className} />;
+  return pack.origin ? <OriginBadge platform={pack.origin.platform} className={className} /> : null;
 }
 
 export function TypeBadge({ type, className }: { type: PackType; className?: string }) {

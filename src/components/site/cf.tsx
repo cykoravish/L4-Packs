@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Minus } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
-import { YoutubeBadge } from "@/components/ui/badges";
+import { PlatformBadge } from "@/components/ui/badges";
 import { posterFrameClass } from "@/components/ui/poster-frame";
 import { typeLabel, type CharacterEntry, type Pack } from "@/lib/catalog";
 
@@ -101,7 +101,7 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
       <span className="flex min-w-0 flex-1 flex-col py-0.5">
         <span className="flex items-center justify-between gap-2 text-[12px] text-white/50">
           <span className="min-w-0 truncate">{p.ago}</span>
-          {p.youtube && <YoutubeBadge className="ml-auto px-1 py-0.75 text-[9px]" />}
+          <PlatformBadge pack={p} className="ml-auto px-1 py-0.75 text-[9px]" />
           <span className="rounded-md bg-accent-400/12 px-1.5 py-0.5 text-[11px] text-accent-300">{p.quality}</span>
         </span>
         <span className="mt-1.5 truncate text-[14.5px] font-semibold text-white">{p.character}</span>

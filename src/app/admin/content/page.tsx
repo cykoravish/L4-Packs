@@ -5,7 +5,7 @@ import { AdminSearch } from "@/components/admin/admin-search";
 import { ContentList } from "@/components/admin/content-list";
 import { EmptyTrash } from "@/components/admin/empty-trash";
 import { FilterSelects } from "@/components/admin/filter-selects";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { PreviewBackfill } from "@/components/admin/preview-backfill";
 import { FreshNotice } from "@/components/admin/user-controls";
@@ -64,21 +64,24 @@ export default async function ContentPage({ searchParams }: PageProps<"/admin/co
           </Link>
         }
       />
-      <div className="mt-6 space-y-3">
-        <FilterChips label="Filter by status" items={views} />
-        {(count(view) > 0 || q) && (
-          <div className="flex flex-wrap gap-2">
-            <AdminSearch key={view} q={q} path={PATH} keep={keep} label="Search content" placeholder="Name, title or uploader" />
-            <FilterSelects
-              path={PATH}
-              keep={{ view: keep.view, type, q }}
-              selects={[
-                { name: "category", label: "Category", value: category ?? "", options: [["", "Every category"], ...categories.map((c): [string, string] => [c.id, c.plural])] },
-                { name: "sort", label: "Sort by", value: sort, options: Object.entries(contentSorts) as [string, string][] },
-              ]}
-            />
-          </div>
-        )}
+      <ListToolbar
+        chips={<FilterChips label="Filter by status" items={views} />}
+        search={
+          (count(view) > 0 || q) && (
+            <>
+              <AdminSearch key={view} q={q} path={PATH} keep={keep} label="Search content" placeholder="Name, title or uploader" />
+              <FilterSelects
+                path={PATH}
+                keep={{ view: keep.view, type, q }}
+                selects={[
+                  { name: "category", label: "Category", value: category ?? "", options: [["", "Every category"], ...categories.map((c): [string, string] => [c.id, c.plural])] },
+                  { name: "sort", label: "Sort by", value: sort, options: Object.entries(contentSorts) as [string, string][] },
+                ]}
+              />
+            </>
+          )
+        }
+      >
         {types.length > 1 && (
           <FilterChips
             label="Filter by type"
@@ -88,7 +91,7 @@ export default async function ContentPage({ searchParams }: PageProps<"/admin/co
             ]}
           />
         )}
-      </div>
+      </ListToolbar>
 
       {view === "live" && missing > 0 && <PreviewBackfill count={missing} />}
 

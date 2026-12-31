@@ -23,6 +23,7 @@ import {
   MAX_CLIPS,
   MAX_LINK_GB,
   MIN_CLIPS,
+  originProblem,
   PACK_TITLE_MAX,
   parseLength,
   processings,
@@ -31,6 +32,7 @@ import {
   seasonKey,
   type ClipFormat,
   type DuplicatePack,
+  type OriginInput,
   type PackEdit,
   type PackInput,
   type PackKind,
@@ -49,6 +51,7 @@ import { byName, FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, Choice, DEMO_NOTE, DoneCard, field, Group, LengthField, SaveBox, Step } from "./form-steps";
 import { ImageField, PickedPreview } from "./image-field";
 import { PackBulk } from "./pack-bulk";
+import { OriginField } from "./origin-field";
 import { PackNotes } from "./upload-notes";
 import { PreviewField } from "./preview-field";
 import { CharacterPick, MoreCharacters, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
@@ -113,6 +116,8 @@ const start = {
   qualityFrom: null as File | null,
   allow: false,
   note: "",
+  /** Kisi aur ka content: asli creator ka credit (YouTube Clipper mein nahi, wahan channel hi credit hai) */
+  origin: null as OriginInput | null,
   /** YouTube Clipper */
   ytLink: "",
   ytFound: null as YoutubeFound | null,
@@ -157,6 +162,7 @@ const fromPack = (p: PackEdit): Draft => ({
   ytLink: p.youtube ? youtubeUrl(p.youtube.id) : "",
   ytFound: p.youtube && { info: p.youtube, thumb: savedImage(p.thumb) },
   ytRights: p.youtube !== null,
+  origin: p.origin && { ...p.origin, link: p.origin.link ?? "", rights: true },
 });
 
 // Doosre admin page pe jaao toh upload chalta rehta hai, form bhi wahin ka wahin mile. Tab band / reload pe saaf.
@@ -321,6 +327,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
     askLength && !seconds && (!folder || draft.length !== "") && (folder ? "Fix the length" : "Type the length"),
     short && (kind === "clippack" ? `Add at least ${MIN_CLIPS} clips` : "Use a longer video, at least 1 minute"),
     owner && !draft.credit.trim() && "Type the credit",
+    !youtube && draft.origin && originProblem(draft.origin),
   ].filter(Boolean) as string[];
   const stepsDone = kind !== null && steps.slice(0, -1).every((s) => done[s]);
   const todo = !kind ? ["Choose what you are uploading"] : !stepsDone ? ["Finish the steps first"] : missing;
@@ -370,6 +377,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         allowDuplicate: draft.allow,
         duplicateNote: draft.note,
         youtube: youtube ? { link: draft.ytLink, rights: draft.ytRights } : null,
+        origin: youtube ? null : draft.origin,
       };
       if (edit) {
         const r = await editPack({ ...input, edit: { id: edit.id, version: edit.version, keepFiles: keep } });
@@ -387,7 +395,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         const published = result.value!.status === "published";
         setSaved({ title: published ? "Pack saved as published" : "Sent for approval", text: `${castName([character, ...draft.extras].map((c) => c.name))}, ${source.title}. ${styleName}. ${published ? DEMO_NOTE : APPROVAL_NOTE}`, source });
         // Agla pack aksar usi title ka hota hai: choices rehne do, sirf is pack ki cheezein saaf (fps bhi: purana reh jaaye toh galat publish ho sakta hai)
-        setDraft((d) => ({ ...d, character: null, extras: [], preview: null, previewFile: null, title: "", season: "", fps: null, clipCount: "", description: "", link: "", linkSize: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "", ytLink: "", ytFound: null, ytRights: false, ytFile: null, trim: noTrim, facts: null }));
+        setDraft((d) => ({ ...d, character: null, extras: [], preview: null, previewFile: null, title: "", season: "", fps: null, clipCount: "", description: "", link: "", linkSize: "", length: "", thumb: null, thumbFrom: null, allow: false, note: "", ytLink: "", ytFound: null, ytRights: false, ytFile: null, trim: noTrim, facts: null, origin: null }));
         setSeen(null);
         window.scrollTo({ top: 0 });
       } else {
@@ -511,6 +519,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
               onChange={set}
               onDone={(title, text) => {
                 if (source) setSaved({ title, text, source });
+                set({ origin: null }); // agli baar ke videos kisi aur ke ho sakte hain
                 window.scrollTo({ top: 0 });
               }}
             />
@@ -667,6 +676,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
                   <input value={draft.credit} onChange={(e) => set({ credit: e.target.value })} maxLength={40} className={field} />
                 </Field>
               )}
+              {!youtube && <OriginField value={draft.origin} onChange={(origin) => set({ origin })} className="sm:col-span-2" />}
               <div className="sm:col-start-1">
                 <ImageField label="Thumbnail (optional)" hint="Wide, 16:9. Filled in from the video when possible, else the title's own picture is used." value={draft.thumb} onChange={(thumb) => set({ thumb, thumbFrom: null })} frame="aspect-video w-full" sizes="420px" />
                 {sample && <FrameButton file={sample} onFrame={(thumb) => set({ thumb, thumbFrom: sample })} />}

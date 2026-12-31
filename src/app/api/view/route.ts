@@ -1,4 +1,5 @@
 import { recordView } from "@/db/queries/stats";
+import { sameOrigin } from "@/lib/site-api";
 
 // Creator analytics ke views: browser pack page kholne pe (ya kit item chalane / kholne pe) ek baar beacon bhejta hai
 // (components/site/view-beacon.ts: ek item ek din mein ek hi baar). Bots + bina browser wale requests gine nahi jaate.
@@ -6,7 +7,7 @@ const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|discord|
 
 export async function POST(req: Request) {
   const ua = req.headers.get("user-agent") ?? "";
-  if (!ua || BOT.test(ua)) return new Response(null, { status: 204 });
+  if (!sameOrigin(req) || !ua || BOT.test(ua)) return new Response(null, { status: 204 });
   let body: unknown;
   try {
     body = JSON.parse(await req.text());

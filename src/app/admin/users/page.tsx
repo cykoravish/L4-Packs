@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AdminHeading } from "@/components/admin/admin-bits";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState, MemberList } from "@/components/admin/member-list";
 import { isUserView, listUsers, USERS_PER_PAGE, userViewCounts, type UserView } from "@/db/queries/users";
 import { requireAdmin } from "@/lib/guard";
@@ -37,19 +37,23 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         text={owner ? "Open someone to change their role, permissions or status." : "Open someone to suspend or ban their account."}
       />
 
-      <div className="mt-6 space-y-3">
-        <AdminSearch
-          q={q}
-          path={PATH}
-          keep={{ view: viewParam(view) }}
-          label="Search users"
-          placeholder={owner ? "Name, email or Discord ID" : "Name or Discord ID"}
-        />
-        <FilterChips
-          label="Filter users"
-          items={viewLabels.map(([v, label]) => ({ label, href: listHref(PATH, { view: viewParam(v), q }), on: v === view, count: counts[v] }))}
-        />
-      </div>
+      <ListToolbar
+        chips={
+          <FilterChips
+            label="Filter users"
+            items={viewLabels.map(([v, label]) => ({ label, href: listHref(PATH, { view: viewParam(v), q }), on: v === view, count: counts[v] }))}
+          />
+        }
+        search={
+          <AdminSearch
+            q={q}
+            path={PATH}
+            keep={{ view: viewParam(view) }}
+            label="Search users"
+            placeholder={owner ? "Name, email or Discord ID" : "Name or Discord ID"}
+          />
+        }
+      />
 
       <div className="mt-4">
         {users.length ? (

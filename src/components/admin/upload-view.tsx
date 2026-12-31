@@ -4,7 +4,7 @@ import type { UploadDetail } from "@/db/queries/review";
 import { previewUrl } from "@/lib/media";
 import { toAccess } from "@/lib/permissions";
 import { AdminHeading, RoleTag } from "./admin-bits";
-import { YoutubeBadge } from "@/components/ui/badges";
+import { OriginBadge, YoutubeBadge } from "@/components/ui/badges";
 import { youtubeUrl } from "@/lib/kit-rules";
 import { AdminLink as Link } from "./admin-link";
 import { UploadMedia } from "./upload-media";
@@ -35,6 +35,16 @@ export function UploadView({ u, linkUser, children }: { u: UploadDetail; linkUse
               <YoutubeBadge /> Compare with the original video on YouTube
             </a>
           )}
+          {u.origin &&
+            (u.origin.link ? (
+              <a href={u.origin.link} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-[13px] text-white/85 transition-colors hover:border-white/20 hover:text-white">
+                <OriginBadge platform={u.origin.platform} /> <span className="min-w-0 wrap-anywhere">Open the original by {u.origin.creator}</span>
+              </a>
+            ) : (
+              <p className="flex items-center gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-[13px] text-white/85">
+                <OriginBadge platform={u.origin.platform} /> <span className="min-w-0 wrap-anywhere">Made by {u.origin.creator}. No link was added.</span>
+              </p>
+            ))}
           {/* Link wala pack: asli video yahan nahi chal sakta, chhota preview ho toh wahi */}
           {!u.file && previewUrl(u.preview) && <video src={previewUrl(u.preview)!} muted loop autoPlay playsInline controls className="aspect-video w-full rounded-2xl bg-black object-contain" />}
           <dl className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 max-lg:hidden">{details}</dl>

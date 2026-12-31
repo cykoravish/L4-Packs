@@ -65,7 +65,7 @@ export function pickWeighted<T extends { weight: number }>(list: T[], r: number)
 }
 
 /** Hamare page (/premium) ya https / mailto: javascript: jaisa kuch nahi */
-export const isSafeHref = (v: string) => /^\/(?!\/)/.test(v) || /^https:\/\/[^\s]+$/i.test(v) || /^mailto:[^\s]+$/i.test(v);
+export const isSafeHref = (v: string) => /^\/(?![/\\])/.test(v) || /^https:\/\/[^\s]+$/i.test(v) || /^mailto:[^\s]+$/i.test(v);
 
 export const VIDEO_MAX_SECONDS = 120;
 export const TIMER_MIN = 3;

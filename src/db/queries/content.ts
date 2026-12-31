@@ -259,6 +259,12 @@ export async function purgeContent(actor: Actor, raw: string[] | null): Promise<
     const own = `SELECT x.file_key FROM ${sqlTable[t]} x WHERE x.deleted_at IS NOT NULL AND x.id IN (SELECT value FROM json_each(?1))`;
     const clips = "UNION ALL SELECT c.file_key FROM pack_clips c JOIN packs x ON x.id = c.pack_id WHERE x.deleted_at IS NOT NULL AND x.id IN (SELECT value FROM json_each(?1))";
     statements.push(db.prepare(`UPDATE uploads SET status = 'deleting' WHERE file_key IN (${own} ${t === "pack" ? clips : ""})`).bind(ids));
+    // Yeh number dobara kisi naye upload ko na mile: purane downloads isi number pe likhe hain (0036)
+    statements.push(
+      db
+        .prepare(`INSERT INTO last_ids (item_kind, id) SELECT ?2, max(id) FROM ${sqlTable[t]} WHERE ${ID_IN} HAVING max(id) IS NOT NULL ON CONFLICT (item_kind) DO UPDATE SET id = max(id, excluded.id)`)
+        .bind(ids, t === "pack" ? "pack" : "resource"),
+    );
     deletes.push(statements.length);
     statements.push(
       db.prepare(`DELETE FROM ${sqlTable[t]} WHERE ${ID_IN} AND deleted_at IS NOT NULL RETURNING id`).bind(ids),

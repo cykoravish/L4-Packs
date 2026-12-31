@@ -15,9 +15,25 @@ export const parsePage = (v: unknown) => Math.min(Math.max(1, Math.trunc(Number(
 /** ?q= → saaf text. `?q=a&q=b` array deta hai, woh ignore */
 export const parseQuery = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 100) : "");
 
+/**
+ * Har list ke upar ek hi patti: kaun si list (status) left mein, search right mein. Baaki filters neeche.
+ * Phone pe search sabse upar, phir chips.
+ */
+export function ListToolbar({ chips, search, children, className }: { chips: React.ReactNode; search?: React.ReactNode; children?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("mt-6 space-y-3", className)}>
+      <div className="flex flex-col gap-3 lg:flex-row-reverse lg:items-start lg:justify-between lg:gap-6">
+        {search && <div className="flex flex-wrap gap-2 lg:shrink-0 lg:flex-nowrap">{search}</div>}
+        <div className="min-w-0 lg:mr-auto">{chips}</div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function FilterChips({ label, items }: { label: string; items: { label: string; href: string; on: boolean; count?: number }[] }) {
   return (
-    <nav aria-label={label} className="cfs-chips no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav aria-label={label} className="cfs-chips no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible lg:[animation:none] lg:[mask-image:none]">
       {items.map((i) => (
         <Link
           key={i.label}

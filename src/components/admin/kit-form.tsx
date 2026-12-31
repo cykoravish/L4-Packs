@@ -85,11 +85,20 @@ const labels: Record<FileKit, string> = {
 function useProbes<T>(files: readonly UploadItem[], probe: (f: File) => Promise<T>) {
   const [read, setRead] = useState<ReadonlyMap<File, T>>(new Map());
   const asked = useRef(new WeakSet<File>());
+  /** Padhi ja chuki, par abhi dikhayi nahi: har file pe alag render se hazaaron files mein page rukta tha */
+  const fresh = useRef<[File, T][]>([]);
   useEffect(() => {
     for (const { file } of files) {
       if (asked.current.has(file)) continue;
       asked.current.add(file);
-      probe(file).then((r) => setRead((m) => new Map(m).set(file, r)));
+      probe(file).then((r) => {
+        if (fresh.current.push([file, r]) > 1) return;
+        setTimeout(() => {
+          const list = fresh.current;
+          fresh.current = [];
+          setRead((m) => new Map([...m, ...list]));
+        }, 200);
+      });
     }
   }, [files, probe]);
   return read;
@@ -164,7 +173,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
   const allFromFolders = files.length > 0 && [...counts.values()].reduce((n, c) => n + c, 0) === files.length;
 
   // ---------- Har file ki details: haath ka likha, warna file se
-  const rows = files.map((item) => {
+  const rows = files.map((item, n) => {
     const e = draft.edits[item.id] ?? {};
     const probe = read.get(item.file);
     if (picture) {
@@ -173,9 +182,9 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
       const size = p === null && e.image && e.width && e.height ? { width: e.width, height: e.height, preview: preview(e.image), alpha: false, seconds: null, frame: null } : p;
       // Camera / download ke naam (IMG_2034) bekaar hote hain: title ho toh usse naam banao, warna file ka naam
       const base = character?.name ?? source?.title;
-      const auto = base ? `${base}${files.length > 1 ? ` ${files.indexOf(item) + 1}` : ""}` : titleFromFile(item.file.name);
+      const auto = base ? `${base}${files.length > 1 ? ` ${n + 1}` : ""}` : titleFromFile(item.file.name);
       const image: PickedImage = e.image ?? (size?.frame ? coverImage(size.frame) : { kind: "file", file: item.file, preview: "" });
-      return { item, probed: probe !== undefined, size, image, title: e.title ?? auto, artist: "", seconds: size?.seconds ?? null, peaks: null, askLength: false, length: "", transparent: e.transparent ?? size?.alpha ?? false, tagged: false };
+      return { item, probed: probe !== undefined, size, image, title: e.title ?? auto, artist: "", seconds: size?.seconds ?? null, peaks: null, look: p === null, askLength: false, length: "", transparent: e.transparent ?? size?.alpha ?? false, tagged: false };
     }
     const audio = probe as AudioProbe | undefined;
     const fromFile = kind === "music" ? trackFromFile(item.file.name, draft.order) : { title: titleFromFile(item.file.name), artist: "" };
@@ -194,27 +203,34 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
       seconds: askLength ? parseLength(e.length ?? "") : (audio?.seconds ?? null),
       peaks: audio?.peaks ?? null,
       askLength,
+      /** Haath se kuch bharna hai: lambi list mein upar */
+      look: askLength || (kind === "music" && audio !== undefined && !(tags?.artist || fromFile.artist || draft.artist)),
       length: e.length ?? "",
     };
   });
   const byId = new Map(rows.map((r) => [r.item.id, r]));
 
   // ---------- Duplicate check
+  // Bahut saari files: upload poora hone pe ek hi baar, warna har pahunchi file pe saari dobara poochhi jaati
+  const settled = rows.length <= MAX_KIT || files.every((f) => f.state === "done" || f.state === "error" || f.state === "paused");
   const query =
-    rows.length
+    rows.length && settled
       ? JSON.stringify([source?.id ?? null, character?.id ?? null, character?.name ?? "", rows.map((r) => [r.title.trim(), r.artist.trim(), r.item.state === "done" ? r.item.uploadId : "", groupOf(r.item)])])
       : null;
   const [checked, setChecked] = useState<{ query: string; list: KitDuplicate[] } | null>(null);
   const [checkAgain, setCheckAgain] = useState(0);
+  /** Jawab yaad: ek naam badalne pe sirf wahi file dobara poochhi jaaye */
+  const answers = useRef(new Map<string, KitDuplicate | null>());
   useEffect(() => {
     if (!query) return;
     let live = true;
     const [sourceId, characterId, newCharacter, items] = JSON.parse(query) as [number | null, number | null, string, [string, string, string, string | null][]];
     const timer = setTimeout(async () => {
-      const list: KitDuplicate[] = [];
+      const keys = items.map((i) => JSON.stringify([kind, sourceId, characterId, newCharacter, ...i]));
+      const known = answers.current;
       // Ek sawaal mein ek hi folder: naam ka duplicate folder ke andar dekha jaata hai
       const asks = [...new Set(items.map((i) => i[3]))].flatMap((groupId) => {
-        const mine = items.flatMap((i, n) => (i[3] === groupId ? [n] : []));
+        const mine = items.flatMap((i, n) => (i[3] === groupId && !known.has(keys[n]) ? [n] : []));
         return Array.from({ length: Math.ceil(mine.length / MAX_KIT) }, (_, n) => ({ groupId, mine: mine.slice(n * MAX_KIT, (n + 1) * MAX_KIT) }));
       });
       for (const { groupId, mine } of asks) {
@@ -223,9 +239,15 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
         const r = await checkKitDuplicates({ kind, groupId, sourceId, characterId, newCharacter, items: part }).catch(() => null);
         // Fail ho toh chup: save karte waqt server phir bhi check karta hai
         if (!r?.ok) return;
-        list.push(...(r.value ?? []).map((d) => ({ ...d, item: mine[d.item] })));
+        for (const n of mine) known.set(keys[n], null);
+        for (const d of r.value ?? []) known.set(keys[mine[d.item]], d);
       }
-      if (live) setChecked({ query, list });
+      if (!live) return;
+      const list = items.flatMap((_, n) => {
+        const d = known.get(keys[n]);
+        return d ? [{ ...d, item: n }] : [];
+      });
+      setChecked({ query, list });
     }, 500);
     return () => {
       live = false;
@@ -349,11 +371,13 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
       // Agla batch aksar usi genre / character ka hota hai: woh rehne do
       setDraft((d) => ({ ...d, edits: {}, allow: false, note: "" }));
       setChecked(null);
+      answers.current.clear();
       window.scrollTo({ top: 0 });
     } else if (left) {
       setDraft((d) => ({ ...d, edits: { ...d.edits, ...kept } }));
       setRefused(failedRows);
       if (!stopped) setError(`${text ? `${text}. ` : ""}${left === 1 ? "1 file wasn't saved" : `${left} files weren't saved`}, the reason is in the list.`);
+      answers.current.clear();
       setCheckAgain((n) => n + 1);
     }
     setBusy(null);
@@ -420,6 +444,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
             multiple={bulk}
             label={labels[kind]}
             folders={grouped !== null}
+            first={(item) => Boolean(refused[item.id]) || twins.has(item.id) || (byId.get(item.id)?.look ?? false)}
             between={
               grouped &&
               found.length > 0 && (

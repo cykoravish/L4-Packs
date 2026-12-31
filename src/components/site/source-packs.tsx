@@ -10,7 +10,7 @@ import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
 import { seasonKey } from "@/lib/pack-rules";
 import { filterText } from "@/lib/text-match";
 import { cn, countOf, dots, formatCount, formatGb } from "@/lib/utils";
-import { YoutubeBadge } from "@/components/ui/badges";
+import { PlatformBadge } from "@/components/ui/badges";
 import { CreditLink } from "./creator-bits";
 import { toggleSaved, useSavedIds } from "./downloads-client";
 import { Portrait, rowTitle, type CharacterHead, type ListPack } from "./pack-bits";
@@ -205,7 +205,7 @@ export function SourcePacks({ packs, characters, sourceTitle, groupLabel }: { pa
           return (
             <section key={g.name} id={`c-${g.slug}`} aria-label={`${g.name} packs`} className="scroll-mt-[calc(var(--stick)+72px)]">
               <header className="flex items-center gap-3.5">
-                <Portrait name={g.name} image={g.image} sizes="128px" className="size-14 rounded-2xl text-[20px] sm:size-16" />
+                <Portrait name={g.name} image={g.image} sizes="64px" className="size-14 rounded-2xl text-[20px] sm:size-16" />
                 <div className="min-w-0">
                   <h2 className="font-display text-[1.25rem] leading-tight font-bold tracking-[-0.02em] text-white sm:text-[1.4rem]">{g.name}</h2>
                   <p className="mt-0.5 text-[12.5px] text-white/50">{countOf(g.items.length, "pack")}</p>
@@ -346,7 +346,7 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
           className="img-skeleton relative min-h-[74px] overflow-hidden rounded-xl bg-ink-800 @lg:aspect-video @lg:min-h-0 @lg:w-[176px] @lg:shrink-0 @lg:self-center @4xl:w-[196px]"
         >
           <Image src={p.thumb} alt="" fill sizes="(min-width: 640px) 200px, 140px" className="poster-img object-cover" />
-          {p.youtube && <YoutubeBadge className="absolute top-1.5 left-1.5" />}
+          <PlatformBadge pack={p} className="absolute top-1.5 left-1.5" />
           {p.duration !== "—" && <span className={cn(tag, "absolute right-1.5 bottom-1.5")}>{p.duration}</span>}
           <span aria-hidden className="absolute inset-0 hidden place-items-center opacity-0 transition-opacity group-hover/pk:opacity-100 @lg:grid">
             <span className="grid size-9 place-items-center rounded-full bg-accent-400 text-on-accent">
@@ -425,7 +425,7 @@ function CharacterCard({ on, onClick, label, count, image }: { on: boolean; onCl
             <LayoutGrid className="size-7" strokeWidth={1.6} />
           </span>
         ) : (
-          <Portrait name={label} image={image} sizes="192px" className="aspect-square w-full rounded-2xl text-[26px] ring-0" />
+          <Portrait name={label} image={image} sizes="(min-width: 640px) 192px, 96px" className="aspect-square w-full rounded-2xl text-[26px] ring-0" />
         )}
         {on && (
           <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-accent-400 text-on-accent">

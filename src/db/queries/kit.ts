@@ -110,6 +110,36 @@ export async function renameKitGroup(actor: Actor, kind: unknown, rawId: unknown
   return { id, label };
 }
 
+/**
+ * Genre / folder hatao (client, 30 Dec). Sirf owner. Us mein files hon toh pehle `moveTo` mein jaati hain, file kabhi delete nahi hoti
+ * (trash wali bhi: woh wapas aa sakti hain). Sab ek hi transaction mein; beech mein nayi file aa jaaye toh DB ka FK / NOT EXISTS rokta hai.
+ */
+export async function removeKitGroup(actor: Actor, kind: unknown, rawId: unknown, rawTo: unknown): Promise<string> {
+  if (!isOwner(actor)) throw forbidden("Only the owner can delete this.");
+  if (!isGroupKind(kind)) throw invalid("Invalid request.");
+  const id = String(rawId ?? "");
+  const to = rawTo ? String(rawTo) : null;
+  const db = await getDb();
+  const column = kind === "topic" ? "topic_id" : "group_id";
+  const rows = kind === "topic" ? "kind = 'tutorial'" : "kind = ?1";
+  const { results } = await db.prepare("SELECT id, label FROM kit_groups WHERE kind = ?1 AND id IN (?2, ?3)").bind(kind, id, to).all<KitGroup>();
+  const old = results.find((g) => g.id === id);
+  if (!old) throw invalid("This name was already deleted. Reload the page.");
+  const target = to === id ? undefined : results.find((g) => g.id === to);
+  if (to && !target) throw invalid("Pick another place for the files.");
+  // ?1 har query mein chahiye (topic wali mein bhi), warna D1 ginti ka error deta hai
+  const used = await db.prepare(`SELECT count(*) AS n FROM resources WHERE ${column} = ?2 AND ?1 = ?1 AND ${rows}`).bind(kind, id).first<{ n: number }>();
+  if (used!.n > 0 && !target) throw invalid(`There are files in “${old.label}” now. Pick where they should go.`);
+  const what = groupName[kind].toLowerCase();
+  const done = await db.batch([
+    ...(target ? [db.prepare(`UPDATE resources SET ${column} = ?3 WHERE ${column} = ?2 AND ?1 = ?1 AND ${rows}`).bind(kind, id, target.id)] : []),
+    db.prepare(`DELETE FROM kit_groups WHERE kind = ?1 AND id = ?2 AND NOT EXISTS (SELECT 1 FROM resources WHERE ${column} = ?2 AND ${rows})`).bind(kind, id),
+    auditAfterChange(db, actor, { action: "kit.remove", targetType: "resource", targetId: kind, targetLabel: old.label, details: { what, moved: used!.n, to: used!.n > 0 ? target!.label : null } }),
+  ]);
+  if (!done.at(-2)!.meta.changes) throw invalid("A file was added to it just now. Reload the page and try again.");
+  return used!.n > 0 ? `“${old.label}” deleted, ${used!.n === 1 ? "1 file is" : `${used!.n} files are`} in “${target!.label}” now` : `“${old.label}” deleted`;
+}
+
 async function mustGroup(db: D1Database, kind: GroupKind, id: unknown) {
   const g = await db.prepare("SELECT id FROM kit_groups WHERE kind = ?1 AND id = ?2").bind(kind, String(id ?? "")).first<{ id: string }>();
   if (!g) throw invalid(`Choose the ${groupName[kind].toLowerCase()}.`);
@@ -193,6 +223,9 @@ function cleanItem(kind: FileKit, i: KitItem) {
   return { ...base, width: whole(p.width, "picture size", 1, 100_000), height: whole(p.height, "picture size", 1, 100_000), image, ...(kind === "overlay" && { seconds: i.seconds === null ? null : seconds(i.seconds, `length of ${title}`), transparent: i.transparent === true ? 1 : 0 }) };
 }
 
+/** Agla number. last_ids: hamesha ke liye delete ho chuki file ka number naye ko nahi milta (0036) */
+const NEXT_ID = "(SELECT max(coalesce((SELECT max(id) FROM resources), 0), coalesce((SELECT id FROM last_ids WHERE item_kind = 'resource'), 0)) + 1)";
+
 /** Ek hi baar mein saari files: ya sab save hoti hain ya koi nahi */
 export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSaved> {
   if (!isFileKit(raw?.kind)) throw invalid("Invalid request.");
@@ -236,9 +269,9 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
       // Size server ke record se. Ek bhi file is beech hat gayi ho toh ginti nahi milti aur kuch nahi judta
       db
         .prepare(
-          `INSERT INTO resources (kind, title, artist, group_id, width, height, source_id, character_id, new_character, new_character_image, duration_seconds, peaks,
+          `INSERT INTO resources (id, kind, title, artist, group_id, width, height, source_id, character_id, new_character, new_character_image, duration_seconds, peaks,
                                   size_bytes, credit, image_url, transparent, host, file_key, status, duplicate_ok, duplicate_note, uploaded_by, published_at)
-           SELECT ?2, json_extract(j.value, '$.title'), json_extract(j.value, '$.artist'), ?3, json_extract(j.value, '$.width'),
+           SELECT ${NEXT_ID} + j.key, ?2, json_extract(j.value, '$.title'), json_extract(j.value, '$.artist'), ?3, json_extract(j.value, '$.width'),
                   json_extract(j.value, '$.height'), ?4, coalesce(?5, CASE WHEN ?7 = 'published' THEN (SELECT id FROM characters WHERE source_id = ?4 AND slug = ?8) END),
                   CASE WHEN ?5 IS NULL AND ?7 <> 'published' THEN ?6 END, CASE WHEN ?5 IS NULL AND ?7 <> 'published' THEN ?13 END, json_extract(j.value, '$.seconds'), json_extract(j.value, '$.peaks'),
                   u.size_bytes, ?9, json_extract(j.value, '$.image'), coalesce(json_extract(j.value, '$.transparent'), 0), 'r2', u.file_key, ?7,
@@ -380,8 +413,8 @@ export async function createTutorial(actor: Actor, raw: TutorialInput): Promise<
     await db.batch([
       db
         .prepare(
-          `INSERT INTO resources (kind, title, artist, group_id, level, duration_seconds, credit, image_url, host, external_url, status, uploaded_by, published_at, topic_id)
-           VALUES ('tutorial', ?1, ?2, ?3, ?4, ?5, ?2, ?6, 'youtube', ?7, ?8, ?9, CASE WHEN ?8 = 'published' THEN CURRENT_TIMESTAMP END, ?10)`,
+          `INSERT INTO resources (id, kind, title, artist, group_id, level, duration_seconds, credit, image_url, host, external_url, status, uploaded_by, published_at, topic_id)
+           VALUES (${NEXT_ID}, 'tutorial', ?1, ?2, ?3, ?4, ?5, ?2, ?6, 'youtube', ?7, ?8, ?9, CASE WHEN ?8 = 'published' THEN CURRENT_TIMESTAMP END, ?10)`,
         )
         .bind(title, info.channel, groupId, raw.level, length, image, youtubeUrl(info.id), status, actor.id, topicId),
       auditAfterChange(db, actor, { action: "kit.create", targetType: "resource", targetId: "tutorial", targetLabel: title, details: { status, what: kitCount("tutorial", 1), duplicates: 0 } }),

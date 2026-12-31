@@ -10,6 +10,7 @@ import { uploadKinds } from "@/lib/upload-rules";
 
 const types = (k: keyof typeof uploadKinds) => uploadKinds[k].types.map((t) => t.toUpperCase()).join(", ");
 const RIGHTS = "Only upload what you are allowed to share.";
+const CREDIT = "Made by someone else? Get their permission and credit them in the details.";
 
 function packNotes(kind: PackKind | null, format: ClipFormat | null, youtube: boolean): string[] {
   if (youtube)
@@ -26,13 +27,14 @@ function packNotes(kind: PackKind | null, format: ClipFormat | null, youtube: bo
       `Clip Pack: at least ${MIN_CLIPS} clips, as separate files or in one combined video.`,
       "No watermarks, no burned-in subtitles.",
       RIGHTS,
+      CREDIT,
     ];
   const files = `Files: ${types("pack-video")}. Files behind a Mega or Google Drive link are checked by the owner first.`;
-  if (kind === "scenepack") return ["At least 1 minute long.", "Raw footage of the character you pick, no watermarks or burned-in subtitles.", files, RIGHTS];
-  if (kind === "intro") return ["Any length works.", "Each video becomes its own Intro, they are never joined into a pack.", "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS];
-  if (format === "separate") return [`At least ${MIN_CLIPS} different clips in the pack, up to ${MAX_CLIPS}.`, "Clips are numbered by file name.", files, RIGHTS];
-  if (format === "combined") return [`At least ${MIN_CLIPS} clips in the video.`, "Type the real clip count. It is checked during the review.", files, RIGHTS];
-  return [`At least ${MIN_CLIPS} clips, as separate files or in one combined video.`, "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS];
+  if (kind === "scenepack") return ["At least 1 minute long.", "Raw footage of the character you pick, no watermarks or burned-in subtitles.", files, RIGHTS, CREDIT];
+  if (kind === "intro") return ["Any length works.", "Each video becomes its own Intro, they are never joined into a pack.", "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS, CREDIT];
+  if (format === "separate") return [`At least ${MIN_CLIPS} different clips in the pack, up to ${MAX_CLIPS}.`, "Clips are numbered by file name.", files, RIGHTS, CREDIT];
+  if (format === "combined") return [`At least ${MIN_CLIPS} clips in the video.`, "Type the real clip count. It is checked during the review.", files, RIGHTS, CREDIT];
+  return [`At least ${MIN_CLIPS} clips, as separate files or in one combined video.`, "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS, CREDIT];
 }
 
 const kitNotes: Record<FileKit | "tutorial", string[]> = {

@@ -10,7 +10,7 @@ import { pageMeta } from "@/lib/seo";
 import { cn, countOf, hoursSince } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
-  title: "Fresh drops",
+  title: "New scenepacks & clip packs",
   description: "Every new scenepack and clip pack on L4PACKS, day by day.",
   path: "/new",
 });

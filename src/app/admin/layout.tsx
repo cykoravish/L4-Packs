@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { waitingCounts } from "@/db/queries/admin";
 import { adminNav } from "@/lib/admin-nav";
 import { requireAdmin } from "@/lib/guard";
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const actor = await requireAdmin();
   return (
-    <AdminShell nav={adminNav(actor)} role={actor.role}>
+    <AdminShell nav={adminNav(actor)} role={actor.role} waiting={await waitingCounts(actor).catch(() => ({}))}>
       {children}
     </AdminShell>
   );

@@ -42,6 +42,9 @@ type Job = {
 };
 
 const PARALLEL = 3;
+// Chhoti files mein waqt bhejne mein nahi, server ke jawab mein jaata hai: 2,500 sounds 3-3 karke aadha ghanta lete the
+const PARALLEL_SMALL = 8;
+const SMALL = 1_000_000;
 const MAX_FAILS = 10; // ~4 min lagataar fail, phir ruk ke "Retry" dikhao
 const STALL_MS = 60_000; // itni der ek byte bhi na gaya: connection mar chuka
 const fingerprint = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
@@ -145,7 +148,9 @@ function started(j: Job, status: number, r: StartResult | undefined, message: st
 const flyingCount = () => jobs.reduce((n, j) => n + j.flying.size, 0);
 
 function pump() {
+  let flying = flyingCount();
   for (const j of jobs) {
+    const most = j.file.size < SMALL ? PARALLEL_SMALL : PARALLEL;
     if ((j.state !== "uploading" && j.state !== "retrying") || j.starting || j.finishing || j.waitUntil > Date.now()) continue;
     if (!j.server) {
       start([j]);
@@ -154,8 +159,10 @@ function pump() {
     const total = partCount(j.file.size);
     if (j.done.size === total) finish(j);
     for (let n = 1; n <= total; n++) {
-      if (flyingCount() >= PARALLEL) break;
-      if (!j.done.has(n) && !j.flying.has(n)) send(j, n);
+      if (flying >= most) break;
+      if (j.done.has(n) || j.flying.has(n)) continue;
+      send(j, n);
+      flying++;
     }
   }
 }

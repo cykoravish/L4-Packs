@@ -1,17 +1,13 @@
-import { Check, Download, Eye, Hourglass, Upload, Users } from "lucide-react";
+import { Check, Download, Eye, Upload, Users } from "lucide-react";
 import { ActivityList, AdminHeading, Panel, RoleTag, StatCard } from "@/components/admin/admin-bits";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { CreatorStatsView } from "@/components/admin/creator-stats";
 import { listHref, parsePage } from "@/components/admin/list-controls";
 import { AdminLink as Link } from "@/components/admin/admin-link";
-import { latestMembers, userTotals } from "@/db/queries/admin";
-import { waitingApplications } from "@/db/queries/applications";
-import { flaggedCount } from "@/db/queries/flagged";
+import { NeedsYou } from "@/components/admin/needs-you";
+import { latestMembers, userTotals, waitingCounts } from "@/db/queries/admin";
 import { listAudit } from "@/db/queries/audit";
-import { openReportCount } from "@/db/queries/reports";
-import { openRequestCount } from "@/db/queries/requests";
 import { uploadTotals } from "@/db/queries/packs";
-import { waitingTitles } from "@/db/queries/sources";
 import { getCreatorStats, listItemStats, STATS_PAGE } from "@/db/queries/stats";
 import { storageUsage } from "@/db/queries/uploads";
 import { teamInvite } from "@/db/queries/team";
@@ -37,19 +33,15 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
   const owner = isOwner(actor);
   const seesUsers = can(actor, "user.manage");
   if (!owner && canUploadAny(actor)) return <MyAnalytics actor={actor} page={parsePage((await searchParams).page)} seesUsers={seesUsers} />;
-  const [totals, members, activity, storage, uploads, titles, applications, flagged, downloads, views, reports, requests, cloudflare, backup, patreon, team] = await Promise.all([
+  const [totals, members, activity, storage, uploads, waiting, downloads, views, cloudflare, backup, patreon, team] = await Promise.all([
     owner ? userTotals() : null,
     seesUsers ? latestMembers() : null,
     owner ? listAudit({ limit: 6 }) : null,
     owner ? storageUsage() : null,
     owner ? uploadTotals() : null,
-    owner ? waitingTitles() : 0,
-    owner ? waitingApplications() : 0,
-    owner ? flaggedCount() : 0,
+    waitingCounts(actor),
     owner ? downloadTotals() : null,
     owner ? viewTotals() : null,
-    openReportCount(actor),
-    can(actor, "request.manage") ? openRequestCount() : 0,
     owner ? readCloudflareReport() : null,
     owner ? backupHealth().catch(() => null) : null,
     owner ? premiumProblem().catch(() => null) : null,
@@ -107,56 +99,24 @@ export default async function AdminOverview({ searchParams }: PageProps<"/admin"
         </p>
       )}
 
-      {applications > 0 && (
-        <p className="mt-6 rounded-xl bg-accent-400/[0.08] px-4 py-3 text-[13.5px] leading-relaxed text-white/85">
-          {applications === 1 ? "1 application is" : `${applications} applications are`} waiting for you.{" "}
-          <Link href="/admin/applications" className="font-medium text-accent-200 underline underline-offset-2">
-            Open Applications
-          </Link>
-        </p>
-      )}
-
-      {flagged > 0 && (
-        <p className="mt-6 rounded-xl bg-amber-300/10 px-4 py-3 text-[13.5px] leading-relaxed text-amber-100">
-          {flagged === 1 ? "1 download was" : `${flagged} downloads were`} flagged: many accounts on one network. They don&apos;t count as valid until you decide.{" "}
-          <Link href="/admin/creators/flagged" className="font-medium underline underline-offset-2">
-            Review them
-          </Link>
-        </p>
-      )}
-
-      {(reports > 0 || requests > 0) && (
-        <p className="mt-6 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-white/[0.04] px-4 py-3 text-[13.5px] leading-relaxed text-white/80">
-          {reports > 0 && (
-            <Link href="/admin/reports" className="font-medium hover:text-white">
-              {reports === 1 ? "1 open report" : `${reports} open reports`} <span className="text-accent-200 underline underline-offset-2">Open Reports</span>
-            </Link>
-          )}
-          {requests > 0 && (
-            <Link href="/admin/requests" className="font-medium hover:text-white">
-              {requests === 1 ? "1 request in the queue" : `${requests} requests in the queue`} <span className="text-accent-200 underline underline-offset-2">Open Requests</span>
-            </Link>
-          )}
-        </p>
-      )}
+      <NeedsYou counts={waiting} />
 
       {totals && (
-        <section aria-label="Totals" className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-5">
+        <section aria-label="Totals" className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatCard
-            className="max-xl:col-span-2"
             icon={<Users />}
             label="Total users"
             value={totals.total}
+            href="/admin/users"
             note={totals.newThisWeek > 0 ? `+${totals.newThisWeek} this week` : "No new users this week"}
           />
-          <StatCard icon={<Upload />} label="Uploads" value={uploads?.total} note="Packs and kit files added here" />
+          <StatCard icon={<Upload />} label="Uploads" value={uploads?.total} note="Packs and kit files added here" href="/admin/content" />
           <StatCard href="/admin/downloads" icon={<Download />} label="Downloads" value={downloads?.all} note={`${downloads?.today ?? 0} today`} />
-          <StatCard icon={<Eye />} label="Views" value={views?.all} note={`${views?.today ?? 0} today, packs and kit`} />
-          <StatCard href="/admin/approvals" icon={<Hourglass />} label="Approvals" value={(uploads?.pending ?? 0) + titles} note={uploads?.pending || titles ? "Uploads and titles waiting for you" : "Nothing is waiting"} />
+          <StatCard icon={<Eye />} label="Views" value={views?.all} note={`${views?.today ?? 0} today, packs and kit`} href="/admin/analytics" />
         </section>
       )}
 
-      <div className={`grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] ${owner ? "mt-4" : "mt-7"}`}>
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         {!owner && <YourAccess permissions={actor.permissions} />}
 
         {members && <NewestMembers members={members} />}

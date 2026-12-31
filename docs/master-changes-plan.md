@@ -130,7 +130,7 @@ Built 29 Dec (no migration). Notes:
 ## Batch 5: YouTube Clipper (§30)
 
 - [x] ScenePack + Combined only. Link → title, channel, thumbnail; preview; full length or ranges; red YOUTUBE badge, link
-      and credit to the channel (built 30 Dec, **not deployed, migration 0035**)
+      and credit to the channel (LIVE 30 Dec, migration 0035)
 - [x] **Decided (client, 29 Dec 21:06):** link → title, channel, thumbnail. The creator uploads the authorised original file, full or trimmed in the
       browser, original quality. YouTube badge + channel credit. Permissions and approval unchanged. No download from YouTube
 
@@ -210,7 +210,7 @@ His list: end of `docs/roadmap-decisions.md`.
 - [ ] Big ZIP + one big single file again on live
 - [x] YouTube Clipper: his decision (29 Dec, 21:06): yes to our proposal, see Batch 5
 
-## Client's 29 Dec night points (built 30 Dec, no migration, not deployed yet)
+## Client's 29 Dec night points (LIVE 30 Dec, no migration)
 
 - [x] Phone source page: one status badge, on the poster, without the icon so it fits (320 to 1440 px checked)
 - [x] Phone pack cards: thumbnail + text on top, buttons in one full-width row below, no empty space under the thumbnail
@@ -219,6 +219,35 @@ His list: end of `docs/roadmap-decisions.md`.
 - [x] Ours: a title / pack that just got published gave its first visitor an old cached 404. `worker.ts` `site()` now waits up to 3 s for the new
       page. Tested in the local Worker with the build (control request: 404, with the fix: 200). Real missing pages stay 404
 - Checked 30 Dec: tsc, build with the 68 live packs, Worker 2628 KiB gzip
+
+## Client's 30 Dec points (built 31 Dec, migration 0036, NOT deployed yet)
+
+His list: end of `docs/roadmap-decisions.md`. Everything is tested on a copy of the live data only.
+
+- [x] Source credit (`origin_*` columns, `admin/origin-field.tsx`, `site/origin-credit.tsx`): platform, creator, optional link, permission tick. Not for Clipper packs
+- [x] Storage: checkboxes, select all, count + size in the confirmation. Only files nothing uses; an unfinished upload counts about an hour after its last part
+- [x] Genres & folders: delete (owner only), content moves to another one first
+- [x] Smaller navbar logo, posters on the homepage library cards, preview quality note
+- [x] Admin polish: waiting counts in the sidebar (`waitingCounts`, `/api/admin/waiting`), `ListToolbar`, "waiting for you" on the Overview, denser lists and forms
+- [x] SEO: JSON-LD (`site/json-ld.tsx`), better titles + descriptions (`metaText`, `sourceMeta`), `/search` crawlable but noindex, smaller image sizes
+- [x] Ids are never used again after a permanent delete (`last_ids`, 0036)
+- [x] The bulk sound form froze with 2,500 files: fixed. **Live: staff account "LAXY" uploaded 2,561 SFX on 30 Dec that were never saved.** They are
+      in "Files not used by anything". Pick the same files again and save (finished files are not uploaded again) before deleting anything there
+- [x] Production build, 31 Dec: 2660 KiB gzip, 27 checks on the local Worker, 82 page checks (390 + 1440), no layout problems, no secrets in the built files
+- [x] Phone speed (slow 4G, 4x CPU), live → new: title page LCP 7.0 → 3.2 s, pack page 5.7 → 3.7 s. Homepage not faster (2.4 to 4 s in both, the numbers jump),
+      only lighter (images 1080 → 633 KB). `content-visibility` on its sections cuts the longest freeze by about a third but can break the scroll position on "back": not used
+- [x] Live: all 102 preview videos load; 32 Mega / Drive packs have none (the uploader adds them in the edit form). No failed Worker runs from 30 Dec 18:00 UTC to 31 Dec 04:08
+- [ ] Google Search Console, big ZIP + one big single file on live
+
+**Security audit, 31 Dec.** All code paths read, then attacked on a local copy with 8 kinds of users (guest, member, 2 creators, suspended, banned, 2 staff).
+- 93 admin actions called directly by each: only what that role may do worked, the database stayed the same for everyone else
+- Requests from another site, changed or shared download links, other people's uploads, private packs, fake Patreon messages: all refused
+- Free limit: 12 downloads at the same moment gave exactly 5. The countdown can't be skipped
+- No Mega / Drive link, file name, email or IP hash on 31 public pages or on admin pages of the wrong role. No secrets in git, 0 known package problems
+- Fixed: Better Auth's own `update-user` let any member change their name and photo (for example to "L4 Team"). `/api/auth` now answers only the
+  paths in `ALLOWED`. No sign of use on live (names + photos of all 19 accounts checked). Also: origin check on 3 upload / view routes, `/\site` links refused
+- Accepted: a started download can resume for 12 h even if the pack is hidden meanwhile
+- Scripts: `.wrangler/qa/sec/` (`act`, `api`, `auth`, `leak`, `limit`)
 
 ## Note for us
 

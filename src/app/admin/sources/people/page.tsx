@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AdminHeading } from "@/components/admin/admin-bits";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { BackLink } from "@/components/admin/back-link";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { PeopleList } from "@/components/admin/people-list";
 import { FillMissing } from "@/components/admin/title-facts";
@@ -28,16 +28,18 @@ export default async function PeoplePage({ searchParams }: PageProps<"/admin/sou
       <div className="mt-6">
         <FillMissing />
       </div>
-      <div className="mt-6 space-y-3">
-        <AdminSearch q={q} path={PATH} keep={{ view }} label="Search people" placeholder="Name" />
-        <FilterChips
-          label="Filter people"
-          items={[
-            { label: "Everyone", on: !twins, href: listHref(PATH, { q }) },
-            { label: "Same name twice", on: twins, href: listHref(PATH, { q, view: "twins" }) },
-          ]}
-        />
-      </div>
+      <ListToolbar
+        chips={
+          <FilterChips
+            label="Filter people"
+            items={[
+              { label: "Everyone", on: !twins, href: listHref(PATH, { q }) },
+              { label: "Same name twice", on: twins, href: listHref(PATH, { q, view: "twins" }) },
+            ]}
+          />
+        }
+        search={<AdminSearch q={q} path={PATH} keep={{ view }} label="Search people" placeholder="Name" />}
+      />
       <div className="mt-4">
         {people.length ? (
           <PeopleList people={people} />

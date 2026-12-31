@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { deleteFile, saveLimits } from "@/app/admin/storage/actions";
+import { deleteFiles, saveLimits } from "@/app/admin/storage/actions";
 import { input, primaryBtn } from "@/components/site/form-bits";
 import { allKinds, uploadKinds, type StorageLimits, type UploadKind } from "@/lib/upload-rules";
-import { cn } from "@/lib/utils";
+import { cn, formatSize } from "@/lib/utils";
 import { Panel } from "./admin-bits";
+import type { LooseTotals } from "@/db/queries/uploads";
 import { ConfirmDialog } from "./confirm-dialog";
 import { DoneNote } from "./user-controls";
 
@@ -90,44 +91,132 @@ export function LimitsForm({ limits }: { limits: StorageLimits }) {
   );
 }
 
-type LooseFile = { id: string; name: string; text: string; by: string; when: string };
+/** Poori ginti ("2,596 files"): delete se pehle "2.6K" kaafi nahi */
+const exact = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "file" : "files"}`;
+type LooseFile = { id: string; size: number; /** Abhi upload ho rahi hai: chun hi nahi sakte */ busy: boolean; name: string; text: string; by: string; when: string };
 
-export function LooseFiles({ files }: { files: LooseFile[] }) {
-  const [asking, setAsking] = useState<LooseFile | null>(null);
+/** Kai files ek saath (client, 30 Dec): checkbox, select all, aur confirm se pehle ginti + kul size. Asli rok server pe */
+export function LooseFiles({ files, totals }: { files: LooseFile[]; totals: LooseTotals }) {
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  /** List se zyada files: woh bhi jo yahan dikh nahi rahi */
+  const [whole, setWhole] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const free = files.filter((f) => !f.busy);
+  const picked = free.filter((f) => chosen.has(f.id));
+  const all = free.length > 0 && picked.length === free.length;
+  const some = picked.length > 0 && !all;
+  const more = totals.free > free.length;
+  const everything = whole && all && more;
+  const n = everything ? totals.free : picked.length;
+  const size = formatSize(everything ? totals.bytes : picked.reduce((n, f) => n + f.size, 0));
+  const count = exact(n);
+  const choose = (next: ReadonlySet<string>) => {
+    setChosen(next);
+    setWhole(false);
+    setDone(null);
+  };
+  const toggle = (id: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(id)) next.add(id);
+    choose(next);
+  };
+  const box = "size-4.5 shrink-0 accent-accent-400";
+
   return (
     <>
       {files.length ? (
-        <ul className={cn("divide-y divide-white/[0.06]", files.length > 8 && "max-h-[30rem] overflow-y-auto overscroll-contain pr-2")}>
-          {files.map((f) => (
-            <li key={f.id} className="flex items-center gap-3 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] text-white/90">{f.name}</span>
-                <span className="mt-0.5 block text-[12px] text-white/50">
-                  {f.text}. {f.by}, {f.when}
-                </span>
-              </span>
+        <>
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/[0.08] pb-2">
+            <label className={cn("flex min-h-10 items-center gap-3 text-[13px] text-white/75", free.length ? "cursor-pointer" : "opacity-50")}>
+              <input
+                type="checkbox"
+                checked={all}
+                disabled={!free.length}
+                ref={(el) => {
+                  if (el) el.indeterminate = some;
+                }}
+                onChange={() => choose(all ? new Set() : new Set(free.map((f) => f.id)))}
+                className={box}
+              />
+              Select all
+            </label>
+            <div className="flex items-center gap-3">
+              <p aria-live="polite" className="text-[13px] text-white/60 tabular-nums">
+                {picked.length > 0 ? `${count}, ${size}` : exact(totals.count)}
+              </p>
               <button
                 type="button"
-                aria-label={`Delete ${f.name}`}
+                disabled={!picked.length}
                 onClick={() => {
                   setDone(null);
-                  setAsking(f);
+                  setAsking(true);
                 }}
-                className="h-9 shrink-0 rounded-lg border border-white/12 px-3 text-[13px] text-white/85 transition-colors hover:border-rose-400/40 hover:text-rose-200"
+                className="h-10 rounded-xl bg-rose-500 px-4 text-[13px] font-semibold text-white transition-colors enabled:hover:bg-rose-400 disabled:bg-white/[0.07] disabled:text-white/40"
               >
-                Delete
+                Delete selected
               </button>
-            </li>
-          ))}
-        </ul>
+            </div>
+          </div>
+          {all && more && (
+            <p className="flex flex-wrap items-center gap-x-2 border-b border-white/[0.08] py-2 text-[13px] text-white/65">
+              {everything ? `All ${count} are selected.` : `The ${free.length} files shown are selected.`}
+              <button type="button" onClick={() => setWhole(!everything)} className="min-h-8 font-medium text-accent-300 underline-offset-2 hover:underline">
+                {everything ? "Only the ones shown" : `Select all ${exact(totals.free)}`}
+              </button>
+            </p>
+          )}
+          <ul className={cn("divide-y divide-white/[0.06]", files.length > 8 && "max-h-[30rem] overflow-y-auto overscroll-contain pr-2")}>
+            {files.map((f) => (
+              <li key={f.id}>
+                <label className={cn("flex items-center gap-3 py-2.5", !f.busy && "cursor-pointer")}>
+                  <input type="checkbox" checked={!f.busy && chosen.has(f.id)} disabled={f.busy} onChange={() => toggle(f.id)} className={box} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13.5px] text-white/90">{f.name}</span>
+                    <span className="mt-0.5 block text-[12px] text-white/50">
+                      {f.text}. {f.by}, {f.when}
+                    </span>
+                  </span>
+                  {f.busy && <span className="shrink-0 rounded-md bg-amber-300/12 px-1.5 py-1 text-[11px] leading-none font-medium text-amber-200">In progress</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+          {totals.count > files.length && (
+            <p className="mt-3 text-[12px] text-white/50">
+              Showing the newest {files.length} of {exact(totals.count)}.
+            </p>
+          )}
+          {free.length < files.length && <p className="mt-3 text-[12px] leading-relaxed text-white/50">Files in progress are still uploading or in an open upload form. You can delete them about an hour after the last activity.</p>}
+        </>
       ) : (
         <p className="text-[13px] text-white/55">Nothing here.</p>
       )}
       <DoneNote text={done} />
       {asking && (
-        <ConfirmDialog title="Delete this file?" confirmLabel="Delete file" danger action={() => deleteFile(asking.id)} onClose={() => setAsking(null)} onDone={setDone}>
-          <p className="wrap-anywhere">{asking.name} is deleted for good. If someone is still filling in the form for it, they will have to upload it again.</p>
+        <ConfirmDialog
+          title={`Delete ${count}?`}
+          confirmLabel={`Delete ${count}`}
+          danger
+          action={() => deleteFiles(everything ? { until: totals.until, free: totals.free } : { ids: picked.map((f) => f.id) })}
+          onClose={() => setAsking(false)}
+          onDone={(message) => {
+            choose(new Set());
+            setDone(message);
+          }}
+        >
+          <p>
+            <b className="font-semibold text-white">{count}, {size} in total.</b> {n === 1 ? "It is" : "They are"} deleted for good and can&apos;t be brought back.
+          </p>
+          <ul className="space-y-1 text-[12.5px] text-white/60">
+            {picked.slice(0, 5).map((f) => (
+              <li key={f.id} className="truncate">
+                {f.name}, {formatSize(f.size)}
+              </li>
+            ))}
+            {n > 5 && <li>and {(n - 5).toLocaleString("en-US")} more</li>}
+          </ul>
+          <p>Files that are part of an upload on L4 are never deleted here.</p>
         </ConfirmDialog>
       )}
     </>

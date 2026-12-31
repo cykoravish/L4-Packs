@@ -3,7 +3,7 @@ import { AdminHeading } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { ApprovalQueue } from "@/components/admin/approval-queue";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { countUploads, listUploads } from "@/db/queries/review";
 import { waitingTitles } from "@/db/queries/sources";
@@ -38,15 +38,18 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
           </Link>
         </p>
       )}
-      <div className="mt-6 space-y-3">
-        <FilterChips
-          label="Filter by status"
-          items={[
-            { label: "Waiting", href: PATH, on: !rejected, count: count("pending") },
-            { label: "Rejected", href: listHref(PATH, { status: "rejected" }), on: rejected, count: count("rejected") },
-          ]}
-        />
-        <AdminSearch key={status} q={q} path={PATH} keep={keep} label="Search uploads" placeholder="Name, title or uploader" />
+      <ListToolbar
+        chips={
+          <FilterChips
+            label="Filter by status"
+            items={[
+              { label: "Waiting", href: PATH, on: !rejected, count: count("pending") },
+              { label: "Rejected", href: listHref(PATH, { status: "rejected" }), on: rejected, count: count("rejected") },
+            ]}
+          />
+        }
+        search={<AdminSearch key={status} q={q} path={PATH} keep={keep} label="Search uploads" placeholder="Name, title or uploader" />}
+      >
         {types.length > 1 && (
           <FilterChips
             label="Filter by type"
@@ -56,7 +59,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/admin/
             ]}
           />
         )}
-      </div>
+      </ListToolbar>
 
       {items.length ? (
         <ApprovalQueue key={`${status}-${type}-${page}`} rows={items} rejected={rejected} />

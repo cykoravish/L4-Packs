@@ -4,7 +4,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { AdminHeading } from "@/components/admin/admin-bits";
 import { AdminLink as Link, LinkPending } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { listCategories, listSources, SOURCES_PER_PAGE, type SourceListItem } from "@/db/queries/sources";
 import { requireAdmin } from "@/lib/guard";
@@ -56,13 +56,15 @@ export default async function SourcesPage({ searchParams }: PageProps<"/admin/so
         }
       />
 
-      <div className="mt-6 space-y-3">
-        <AdminSearch q={q} path={PATH} keep={{ view: viewParam(view) }} label="Search titles" placeholder="Title or character" />
-        <FilterChips
-          label="Filter titles"
-          items={views.map((v) => ({ label: v.label, count: v.count, on: v.id === view, href: listHref(PATH, { view: viewParam(v.id), q }) }))}
-        />
-      </div>
+      <ListToolbar
+        chips={
+          <FilterChips
+            label="Filter titles"
+            items={views.map((v) => ({ label: v.label, count: v.count, on: v.id === view, href: listHref(PATH, { view: viewParam(v.id), q }) }))}
+          />
+        }
+        search={<AdminSearch q={q} path={PATH} keep={{ view: viewParam(view) }} label="Search titles" placeholder="Title or character" />}
+      />
 
       <div className="mt-4">
         {sources.length ? (

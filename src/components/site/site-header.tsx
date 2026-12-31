@@ -22,7 +22,7 @@ export function SiteHeader() {
     // site-header naam: page transition ke dauraan header apni jagah tika rehta hai
     <header style={{ viewTransitionName: "site-header" }} className="cfn-top pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-2 lg:pt-4">
       <div className="pointer-events-auto relative mx-auto flex h-12 w-full items-center gap-1 lg:h-[60px] lg:gap-1.5 lg:pr-2.5 lg:pl-5 rounded-full border border-white/10 bg-[#101112]/95 pr-1.5 pl-3 shadow-[0_18px_40px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl lg:w-fit">
-        <Logo />
+        <Logo small />
         <nav aria-label="Main" className="ml-3 hidden items-center gap-0.5 lg:flex">
           <TopLink href="/" on={pathname === "/"}>
             Home

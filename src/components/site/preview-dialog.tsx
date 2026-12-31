@@ -8,9 +8,10 @@ import { typeLabel } from "@/lib/catalog";
 import { cn, formatCount, formatGb } from "@/lib/utils";
 import { hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { Portrait, rowTitle, type ListPack } from "./pack-bits";
-import { PreviewFrame } from "./preview-frame";
-import { YoutubeBadge } from "@/components/ui/badges";
+import { PreviewFrame, PreviewNote } from "./preview-frame";
+import { PlatformBadge } from "@/components/ui/badges";
 import { CreditLink } from "./creator-bits";
+import { OriginCredit } from "./origin-credit";
 import { YoutubeCredit } from "./youtube-credit";
 
 /**
@@ -121,12 +122,15 @@ export function PreviewDialog({
 
           {/* -------- Body -------- */}
           <div key={pack.id} className="cfs-swap grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <PreviewFrame image={pack.thumb} video={pack.preview} label={rowTitle(pack)} duration={pack.duration} quality={pack.quality} sizes="(min-width: 1024px) 720px, 100vw" className="self-start" />
+            <div className="min-w-0 self-start">
+              <PreviewFrame image={pack.thumb} video={pack.preview} label={rowTitle(pack)} duration={pack.duration} quality={pack.quality} sizes="(min-width: 1024px) 720px, 100vw" />
+              <PreviewNote video={pack.preview} quality={pack.quality} />
+            </div>
 
             {/* Info */}
             <div className="flex min-w-0 flex-col">
               <div className="flex flex-wrap items-center gap-1.5">
-                {pack.youtube && <YoutubeBadge />}
+                <PlatformBadge pack={pack} />
                 <Chip lime>{typeLabel[pack.type]}</Chip>
                 {/* Scenepack hamesha raw footage; clip pack apni processing batata hai */}
                 <Chip>{pack.type === "scenepack" ? "Raw footage" : processingLabel(pack)}</Chip>
@@ -147,7 +151,8 @@ export function PreviewDialog({
               </dl>
 
               {pack.youtube && <YoutubeCredit video={pack.youtube} className="mt-3 text-[11.5px]" />}
-              <p className={cn("text-[11.5px] text-white/45", pack.youtube ? "mt-1" : "mt-3")}>
+              {pack.origin && <OriginCredit origin={pack.origin} className="mt-3 text-[11.5px]" />}
+              <p className={cn("text-[11.5px] text-white/45", pack.youtube || pack.origin ? "mt-1" : "mt-3")}>
                 Cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/75" />
                 {/* Clip pack ki tiles mein Downloads nahi hai, isliye yahan */}
                 {pack.type === "clippack" && <> · ↓ {formatCount(pack.downloads)}</>} · {pack.ago}

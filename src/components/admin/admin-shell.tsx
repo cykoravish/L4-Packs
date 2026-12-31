@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
@@ -44,7 +44,7 @@ import { NavProgress } from "@/components/layout/nav-progress";
 import { UserMenu } from "@/components/layout/user-menu";
 import { DiscordIcon } from "@/components/ui/brand-icons";
 import { Logo } from "@/components/ui/logo";
-import type { AdminKey, AdminNavGroup } from "@/lib/admin-nav";
+import type { AdminKey, AdminNavGroup, Waiting } from "@/lib/admin-nav";
 import type { Role } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { RoleTag } from "./admin-bits";
@@ -92,12 +92,48 @@ const isOn = (href: string, pathname: string) =>
 /** Owner ka ek hi "Upload" item hai: saare upload forms pe on rahe */
 const isCurrent = (i: { key: AdminKey; href: string }, pathname: string) => isOn(i.key === "upload" ? "/admin/upload" : i.href, pathname);
 
+/** Chhoti screen pe neeche ke items (Settings, Discord) chhupe hote hain: khula hua item hamesha dikhe */
+function showCurrent(box?: HTMLElement | null) {
+  const on = box?.querySelector<HTMLElement>("[aria-current=page]");
+  if (!box || !on) return;
+  const top = on.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  if (top < 0 || top + on.offsetHeight > box.clientHeight) box.scrollTop += top - box.clientHeight / 2;
+}
+
+const FRESH_FOR = 60_000;
+/**
+ * Sidebar ki ginti. Layout page badalne pe dobara nahi chalta, isliye 1 min se purani ginti chhote se API se
+ * taazi hoti hai (page badla ya tab pe wapas aaye). Koi action hua toh server se nayi `first` aati hai.
+ */
+function useWaiting(first: Waiting, pathname: string): Waiting {
+  const [now, setNow] = useState({ first, counts: first });
+  if (now.first !== first) setNow({ first, counts: first });
+  const at = useRef(0);
+  useEffect(() => {
+    at.current = Date.now();
+  }, [first]);
+  useEffect(() => {
+    const load = async () => {
+      if (document.hidden || Date.now() - at.current < FRESH_FOR) return;
+      at.current = Date.now();
+      const counts = await fetch("/api/admin/waiting").then((r) => (r.ok ? (r.json() as Promise<Waiting>) : null)).catch(() => null);
+      if (counts) setNow((n) => ({ ...n, counts }));
+    };
+    load();
+    document.addEventListener("visibilitychange", load);
+    return () => document.removeEventListener("visibilitychange", load);
+  }, [pathname]);
+  return now.counts;
+}
+
 /**
  * Admin panel ka frame: lg+ pe left sidebar (tika hua), usse chhoti screen pe top bar + drawer.
  * Drawer native <dialog> hai: focus andar rehta hai aur Esc se band, dono browser khud karta hai.
  */
-export function AdminShell({ nav, role, children }: { nav: AdminNavGroup[]; role: Role; children: React.ReactNode }) {
+export function AdminShell({ nav, role, waiting, children }: { nav: AdminNavGroup[]; role: Role; waiting: Waiting; children: React.ReactNode }) {
   const pathname = usePathname();
+  const counts = useWaiting(waiting, pathname);
+  const anyWaiting = nav.some((g) => g.items.some((i) => counts[i.key]));
   const drawer = useRef<HTMLDialogElement>(null);
   const current = nav.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title }))).find((i) => isCurrent(i, pathname));
 
@@ -129,7 +165,7 @@ export function AdminShell({ nav, role, children }: { nav: AdminNavGroup[]; role
           <Logo />
           <RoleTag role={role} />
         </div>
-        <NavList nav={nav} pathname={pathname} />
+        <NavList nav={nav} pathname={pathname} waiting={counts} />
       </aside>
 
       <dialog
@@ -155,7 +191,7 @@ export function AdminShell({ nav, role, children }: { nav: AdminNavGroup[]; role
               <X className="size-5" />
             </button>
           </div>
-          <NavList nav={nav} pathname={pathname} />
+          <NavList nav={nav} pathname={pathname} waiting={counts} />
         </div>
       </dialog>
 
@@ -163,13 +199,18 @@ export function AdminShell({ nav, role, children }: { nav: AdminNavGroup[]; role
         <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 border-b border-white/[0.06] bg-[#08090a]/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <button
             type="button"
-            aria-label="Open menu"
+            aria-label={anyWaiting ? "Open menu, something is waiting for you" : "Open menu"}
             aria-haspopup="dialog"
             aria-controls="admin-drawer"
-            onClick={() => drawer.current?.showModal()}
-            className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/12 text-white/80 transition-colors hover:border-white/30 lg:hidden"
+            onClick={() => {
+              drawer.current?.showModal();
+              // Band dialog ka koi size nahi hota, isliye scroll khulne ke baad
+              showCurrent(drawer.current?.querySelector("nav"));
+            }}
+            className="relative grid size-10 shrink-0 place-items-center rounded-xl border border-white/12 text-white/80 transition-colors hover:border-white/30 lg:hidden"
           >
             <Menu className="size-[18px]" />
+            {anyWaiting && <span aria-hidden className="absolute -top-1 -right-1 size-2.5 rounded-full bg-accent-400 ring-2 ring-[#08090a]" />}
           </button>
           <p className="min-w-0 flex-1 truncate text-[13.5px] text-white/50">
             {current?.group && <span className="max-sm:hidden">{current.group} / </span>}
@@ -196,18 +237,21 @@ export function AdminShell({ nav, role, children }: { nav: AdminNavGroup[]; role
   );
 }
 
-function NavList({ nav, pathname }: { nav: AdminNavGroup[]; pathname: string }) {
+function NavList({ nav, pathname, waiting }: { nav: AdminNavGroup[]; pathname: string; waiting: Waiting }) {
+  const list = useRef<HTMLElement>(null);
+  useEffect(() => showCurrent(list.current), [pathname]);
   return (
-    <nav aria-label="Admin" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 pt-4 pb-8">
+    <nav ref={list} aria-label="Admin" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pt-3 pb-6 [scrollbar-color:rgb(255_255_255/0.14)_transparent] [scrollbar-width:thin]">
       {nav.map((g) => (
         <div key={g.title}>
-          {g.title && <h2 className="mb-1 px-3 text-[12px] font-medium text-white/45">{g.title}</h2>}
-          <ul className="space-y-0.5">
+          {g.title && <h2 className="mb-0.5 px-3 text-[12px] font-medium text-white/45">{g.title}</h2>}
+          <ul className="space-y-px">
             {g.items.map((i) => {
               const Icon = icons[i.key];
               const on = isCurrent(i, pathname);
-              // Phone pe 44px ki row (ungli ke liye), desktop pe 36px
-              const row = "flex h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] lg:h-9";
+              const count = waiting[i.key];
+              // Phone pe 44px ki row (ungli ke liye), desktop pe 34px
+              const row = "flex h-11 items-center gap-2.5 rounded-xl px-3 text-[13.5px] lg:h-[34px]";
               return (
                 <li key={i.key}>
                   {i.ready ? (
@@ -221,7 +265,13 @@ function NavList({ nav, pathname }: { nav: AdminNavGroup[]; pathname: string }) 
                       )}
                     >
                       <Icon className={cn("size-4 shrink-0", on ? "text-accent-300" : "text-white/45")} />
-                      <span className="truncate">{i.label}</span>
+                      <span className="min-w-0 flex-1 truncate">{i.label}</span>
+                      {!!count && (
+                        <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent-400/15 px-1.5 text-[11px] font-semibold text-accent-300 tabular-nums">
+                          {count > 99 ? "99+" : count}
+                          <span className="sr-only"> waiting</span>
+                        </span>
+                      )}
                     </Link>
                   ) : (
                     <span className={cn(row, "cursor-default text-white/45")}>

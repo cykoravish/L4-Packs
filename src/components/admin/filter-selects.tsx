@@ -13,7 +13,7 @@ export function FilterSelects({ path, keep, selects }: { path: string; keep: Rec
   const [pending, start] = useTransition();
   const current = Object.fromEntries(selects.map((s) => [s.name, s.value]));
   return selects.map((s) => (
-    <label key={s.name} className="relative flex h-11 min-w-0 flex-1 items-center rounded-xl border border-white/10 bg-[#0f1011] transition-colors focus-within:border-accent-400/60 sm:flex-none">
+    <label key={s.name} className="relative flex h-11 min-w-0 flex-1 items-center rounded-xl border border-white/10 bg-[#0f1011] transition-colors focus-within:border-accent-400/60 sm:flex-none lg:h-9">
       <span className="sr-only">{s.label}</span>
       <select
         value={s.value}

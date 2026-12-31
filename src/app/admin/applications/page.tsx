@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { AdminHeading, RoleTag } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { FilterChips, listHref, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage, parseQuery } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { UserAvatar } from "@/components/layout/user-menu";
 import { APPLICATIONS_PER_PAGE, listApplications } from "@/db/queries/applications";
@@ -36,13 +36,15 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
     <>
       <AdminHeading title="Applications" text="People who applied as creators. Open one to look at their work and choose what they can upload." />
 
-      <div className="mt-6 space-y-3">
-        <AdminSearch q={q} path={PATH} keep={{ status: statusParam(status) }} label="Search applications" placeholder="Name" />
-        <FilterChips
-          label="Filter applications"
-          items={statusLabels.map(([s, label]) => ({ label, href: listHref(PATH, { status: statusParam(s), q }), on: s === status, count: counts[s] }))}
-        />
-      </div>
+      <ListToolbar
+        chips={
+          <FilterChips
+            label="Filter applications"
+            items={statusLabels.map(([s, label]) => ({ label, href: listHref(PATH, { status: statusParam(s), q }), on: s === status, count: counts[s] }))}
+          />
+        }
+        search={<AdminSearch q={q} path={PATH} keep={{ status: statusParam(status) }} label="Search applications" placeholder="Name" />}
+      />
 
       <div className="mt-4">
         {items.length ? (

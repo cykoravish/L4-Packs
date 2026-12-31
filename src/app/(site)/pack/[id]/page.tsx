@@ -8,20 +8,22 @@ import { CfHeading } from "@/components/site/cf";
 import { ClipLibrary } from "@/components/site/clip-library";
 import { Portrait, rowTitle } from "@/components/site/pack-bits";
 import { PackDownload } from "@/components/site/pack-download";
-import { PreviewFrame } from "@/components/site/preview-frame";
+import { PreviewFrame, PreviewNote } from "@/components/site/preview-frame";
 import { QuickEditPack } from "@/components/site/quick-edit-button";
+import { JsonLd } from "@/components/site/json-ld";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getCatalog, getPackClips } from "@/db/queries/site";
 import { catalogIndex, prebuiltPacks, typeLabel, type Pack } from "@/lib/catalog";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { clipsLabel, describePack, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
-import { ogImage, pageMeta } from "@/lib/seo";
+import { BACKDROP_SIZES, breadcrumbs, metaText, ogImage, pageMeta } from "@/lib/seo";
 import { cn, countOf, dots, formatCount, formatGb, pluralIn } from "@/lib/utils";
 import { CreditLink } from "@/components/site/creator-bits";
 import { SourceCard } from "@/components/site/source-card";
 import { ReportPack } from "@/components/site/report-pack";
-import { YoutubeBadge } from "@/components/ui/badges";
+import { PlatformBadge } from "@/components/ui/badges";
+import { OriginCredit } from "@/components/site/origin-credit";
 import { YoutubeCredit } from "@/components/site/youtube-credit";
 import { ViewBeacon } from "@/components/site/view-beacon";
 
@@ -53,7 +55,7 @@ export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Pro
   const wide = !category.ambient && source.backdrop;
   return pageMeta({
     title: `${rowTitle(pack)} — ${source.title} [${pack.quality}]`,
-    description: pack.description || describePack(pack, source.title),
+    description: metaText(pack.description, describePack(pack, source.title)),
     path: `/pack/${pack.id}`,
     // preview: title ki wide backdrop (people / manga: character ka portrait)
     image: ogImage(wide ? source.backdrop : pack.image, `${pack.character} — ${source.title} pack on L4PACKS`),
@@ -108,6 +110,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           {" · "}cut by <CreditLink name={pack.credit} slug={pack.creatorSlug} className="text-white/90" /> · {pack.ago}{pack.downloads > 0 && ` · ${countOf(pack.downloads, "download")}`}
         </p>
         {pack.youtube && <YoutubeCredit video={pack.youtube} className="mt-1.5 text-[13px] leading-relaxed sm:text-[13.5px]" />}
+        {pack.origin && <OriginCredit origin={pack.origin} className="mt-1.5 text-[13px] leading-relaxed sm:text-[13.5px]" />}
         {/* Kai characters ek pack mein: sab ke naam, har ek apne packs pe */}
         {several && (
           <p className="mt-2 text-[13px] leading-relaxed text-white/60">
@@ -121,7 +124,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
           </p>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {pack.youtube && <YoutubeBadge className="h-[23px] px-2 text-[11px]" />}
+          <PlatformBadge pack={pack} className="h-[23px] px-2 text-[11px]" />
           {chips.map((c) => (
             <span key={c.text} className={cn("rounded-md px-2 py-1 text-[11.5px] leading-none font-medium", c.lime ? "bg-accent-400/14 text-accent-300" : "text-white/70 ring-1 ring-white/12")}>
               {c.text}
@@ -180,14 +183,15 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
     // --shell-max: 1320px tak (preview / library had mein). 2xl+ pe 1640px: left mein source aside
     // aata hai (client, 12 Dec: 1920 pe dono taraf khaali jagah thi), preview utna hi rehta hai.
     <div className="pt-14 [--shell-max:1320px] 2xl:[--shell-max:1640px]">
+      <JsonLd data={breadcrumbs([category.plural, category.href], [source.title, `/source/${source.slug}`], [rowTitle(pack), `/pack/${pack.id}`])} />
       <ViewBeacon kind="pack" id={pack.id} />
       <div className="relative isolate">
         {/* Backdrop: title page jaisa, saaf dikhe (client, 27 Dec) */}
         <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[420px] overflow-hidden sm:h-[520px]">
           {category.ambient ? (
-            <Image src={source.poster} alt="" fill sizes="640px" quality={50} className="scale-125 object-cover opacity-55 blur-2xl saturate-125" />
+            <Image src={source.poster} alt="" fill sizes="160px" quality={50} className="scale-125 object-cover opacity-55 blur-2xl saturate-125" />
           ) : (
-            <Image src={source.backdrop} alt="" fill sizes="100vw" quality={60} className="object-cover object-[50%_25%] opacity-60" />
+            <Image src={source.backdrop} alt="" fill sizes={BACKDROP_SIZES} quality={60} className="object-cover object-[50%_25%] opacity-60" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#08090a] via-[#08090a]/70 to-[#08090a]/35" />
         </div>
@@ -218,6 +222,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
                 <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)] lg:gap-8">
                   <div className="cfh-in min-w-0 [animation-delay:60ms]">
                     <PreviewFrame image={pack.thumb} video={pack.preview} label={rowTitle(pack)} duration={pack.duration} quality={pack.quality} preload sizes="(min-width: 1024px) 60vw, 100vw" />
+                    <PreviewNote video={pack.preview} quality={pack.quality} />
                     {description && <div className="mt-4">{description}</div>}
                   </div>
                   {panel}

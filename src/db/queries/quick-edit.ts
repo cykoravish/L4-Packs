@@ -31,11 +31,12 @@ export async function getQuick(actor: Actor, kind: unknown, key: unknown): Promi
   const owner = isOwner(actor);
   return {
     kind: "pack",
-    values: { title: p.title, description: p.description, season: p.season, quality: p.quality, fps: p.fps, audio: p.audio, credit: p.credit, thumb: p.thumb },
+    values: { title: p.title, description: p.description, season: p.season, quality: p.quality, fps: p.fps, audio: p.audio, credit: p.credit, thumb: p.thumb, origin: p.origin && { ...p.origin, link: p.origin.link ?? "", rights: true } },
     version: p.version,
     label: `${cast(p) || "Pack"}, ${p.source.title}`,
     autoTitle: autoTitle(cast(p) || p.source.title, { type: p.type, scenepackType: p.scenepackType ?? undefined, customType: p.customType }),
     fpsOptions: fpsOptions(p.processing),
+    fromYoutube: p.youtube !== null,
     anime: p.source.categoryId === "anime",
     owner,
     approval: !owner && !(await publishesDirect(await getDb(), actor)),
@@ -84,6 +85,8 @@ export async function saveQuick(actor: Actor, body: Record<string, unknown>): Pr
     audio: v.audio ?? null,
     credit: v.credit,
     thumb: v.thumb,
+    // Purana khula hua page origin nahi bhejta: tab jo likha hai wahi rahe
+    origin: v.origin === undefined ? p.origin && { ...p.origin, link: p.origin.link ?? "", rights: true } : v.origin,
     sourceId: p.source.id,
     characterId: p.character?.id ?? null,
     newCharacter: p.character?.id ? "" : (p.character?.name ?? ""),

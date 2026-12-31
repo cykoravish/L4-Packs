@@ -39,7 +39,7 @@ export async function SiteFooter() {
                       src={art.get(c.id)!}
                       alt=""
                       fill
-                      sizes="256px"
+                      sizes="160px"
                       className={cn("object-cover opacity-35 transition-opacity duration-500 group-hover:opacity-60", c.people && "object-top")}
                     />
                   )}

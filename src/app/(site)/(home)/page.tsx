@@ -3,10 +3,11 @@ import { MusicRow } from "@/components/site/audio-card";
 import { BrowseResources, CategoryRows, HomeHero, LibraryCarousel, SfxFolders, TitleRow } from "@/components/site/home";
 import { TutorialRow } from "@/components/site/tutorial-grid";
 import { getCatalog, getHomeTitles, getKit, getSiteNav } from "@/db/queries/site";
+import { JsonLd } from "@/components/site/json-ld";
 import { categoryArt, newestTitles, rankWeekly } from "@/lib/catalog";
 import { byUse, sfxFolders, type KitTutorial } from "@/lib/kit-pages";
 import { popularNames } from "@/lib/search";
-import { pageMeta, SITE_DESCRIPTION } from "@/lib/seo";
+import { pageMeta, SITE_DESCRIPTION, siteJson } from "@/lib/seo";
 import { countOf, formatAgo } from "@/lib/utils";
 
 const homeMeta = pageMeta({
@@ -64,11 +65,12 @@ export default async function HomePage() {
   return (
     // pt-14: fixed header ki jagah
     <div className="pt-14">
+      <JsonLd data={siteJson(Object.values(nav.site.social).filter((u) => u !== null))} />
       <HomeHero chips={popularNames(catalog.characters, 5)} />
       <div className="space-y-16 sm:space-y-20">
         <LibraryCarousel
           categories={nav.site.hideEmpty ? catalog.categories.filter((c) => c.packs > 0) : catalog.categories}
-          art={categoryArt(catalog)}
+          art={categoryArt(catalog, true)}
           kits={catalog.kits}
         />
         {trending.items.length > 0 && (

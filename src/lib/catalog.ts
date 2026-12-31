@@ -1,8 +1,9 @@
+import { countOf } from "./utils";
 import type { DownloadSettings } from "./download-rules";
 import type { SiteSettings } from "./site-settings";
 import type { PremiumPlan } from "./premium-rules";
 import type { Resource } from "./kit-pages";
-import type { YoutubeCredit } from "./pack-rules";
+import type { Origin, YoutubeCredit } from "./pack-rules";
 import type { PersonRole } from "./source-info";
 import { hoursSince } from "./utils";
 
@@ -113,6 +114,8 @@ export type Pack = {
   duration: string;
   /** Kis YouTube video se bana (client, 29 Dec): badge + channel ka credit */
   youtube?: YoutubeCredit;
+  /** Kisi aur ka content, uski ijazat se (client, 30 Dec): platform badge + asli creator ka credit */
+  origin?: Origin;
   /** 0 = pata nahi */
   fps: number;
   /** Kisne cut kiya (creator ka naam) */
@@ -221,6 +224,13 @@ export const describeSource = (s: Pick<Source, "packs" | "characters">) =>
     ? `${s.packs} ${s.packs === 1 ? "pack" : "packs"} of ${s.characters.slice(0, 3).join(", ")}${s.characters.length > 3 ? " and more" : ""}, cut clean and ready to edit.`
     : "Packs for this title are on the way.";
 
+/** Google ke liye title page ki line: title ka naam zaroor ho (page wali line mein nahi hota, wahan upar likha hota hai) */
+export function sourceMeta(s: Pick<Source, "title" | "characters">, packs: Pack[]) {
+  const names = [...new Set(packs.map((p) => p.character))].filter((n) => n !== s.title).slice(0, 3).join(", ");
+  const best = ["REMUX", "4K", "2K", "1080p"].find((q) => packs.some((p) => p.quality === q));
+  return `Free ${s.title} scenepacks and clips${best ? ` in ${best}` : ""}: ${countOf(packs.length, "pack")}${names ? ` with ${names}` : ""}. Preview and download on L4PACKS.`;
+}
+
 /** Deploy ke build mein kitne packs ke page pehle se banein (sabse naye). Baaki pehli visit pe */
 export const prebuiltPacks = (packs: Pack[]) => packs.slice(0, 400).map((p) => ({ id: p.id }));
 
@@ -267,14 +277,14 @@ export function rankWeekly<T extends Ranked>(list: readonly T[], nameOf: (item: 
 /** Asli photo wale characters pehle (cards achhe dikhte hain), baaki unke baad: order downloads ka hi rehta hai */
 export const portraitFirst = (list: CharacterEntry[]) => [...list.filter((c) => c.portrait), ...list.filter((c) => !c.portrait)];
 
-/** Category ki tasveer: uske sabse zyada download hone wale title ka wide art (asli logon / manga mein poster) */
-export function categoryArt(c: Pick<Catalog, "categories" | "sources">): Map<CategoryId, string> {
+/** Category ki tasveer: uske sabse zyada download hone wale title ka wide art (asli logon / manga mein poster). `poster`: hamesha poster (homepage ke khade cards, client 30 Dec) */
+export function categoryArt(c: Pick<Catalog, "categories" | "sources">, poster = false): Map<CategoryId, string> {
   const top = new Map<CategoryId, Source>();
   for (const s of c.sources) {
     const best = top.get(s.category);
     if (s.packs > 0 && (!best || s.downloads > best.downloads)) top.set(s.category, s);
   }
-  return new Map([...top].map(([id, s]) => [id, c.categories.find((k) => k.id === id)?.ambient ? s.poster : s.backdrop]));
+  return new Map([...top].map(([id, s]) => [id, poster || c.categories.find((k) => k.id === id)?.ambient ? s.poster : s.backdrop]));
 }
 
 /**

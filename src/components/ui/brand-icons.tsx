@@ -1,4 +1,4 @@
-type IconProps = { className?: string };
+type IconProps = { className?: string; "aria-hidden"?: boolean };
 
 export function InstagramIcon({ className }: IconProps) {
   return (

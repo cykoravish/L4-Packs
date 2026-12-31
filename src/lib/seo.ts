@@ -34,6 +34,29 @@ export function ogImage(src: string, alt: string): OgImage {
   return { url: src.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+\//, "$1w780/"), alt };
 }
 
+/** Pack ka apna text tabhi jab woh sach mein kuch bataye: "credit- xyz" jaisi chhoti line Google mein kaam ki nahi */
+export const metaText = (own: string, fallback: string) => (own.trim().length >= 50 ? clip(own.trim().replace(/\s+/g, " ")) : fallback);
+const clip = (s: string) => (s.length <= 160 ? s : `${s.slice(0, 157).replace(/\s+\S*$/, "")}…`);
+
+/** Homepage: site ka naam, logo aur official profiles Google ko batata hai */
+export const siteJson = (profiles: string[]) => ({
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE_URL}/#site`, name: "L4Packs", alternateName: ["L4PACKS", "L4 Scenepacks"], url: `${SITE_URL}/`, description: SITE_DESCRIPTION, publisher: { "@id": `${SITE_URL}/#org` } },
+    { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: "L4Packs", url: `${SITE_URL}/`, logo: `${SITE_URL}/icon.png`, sameAs: profiles },
+  ],
+});
+
+/** Google ke result mein "Movies › Iron Man" wali patti. Kram: [naam, path] upar se neeche */
+export const breadcrumbs = (...items: [string, string][]) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [["Home", "/"] as [string, string], ...items].map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${SITE_URL}${path === "/" ? "" : path}` })),
+});
+
+/** Peeche ki badi dhundhli image: phone pe thodi chhoti chalti hai (opacity kam hai), 2x phone ko 1280 ki jagah 640 milti hai */
+export const BACKDROP_SIZES = "(max-width: 640px) 75vw, 100vw";
+
 export function pageMeta({
   title,
   description,

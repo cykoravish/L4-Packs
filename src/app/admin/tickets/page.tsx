@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AdminHeading } from "@/components/admin/admin-bits";
 import { AdminLink as Link } from "@/components/admin/admin-link";
-import { FilterChips, listHref, Pager, parsePage } from "@/components/admin/list-controls";
+import { FilterChips, listHref, ListToolbar, Pager, parsePage } from "@/components/admin/list-controls";
 import { EmptyState } from "@/components/admin/member-list";
 import { listTickets, TICKETS_PER_PAGE } from "@/db/queries/tickets";
 import { parseDbTime } from "@/db/types";
@@ -31,14 +31,17 @@ export default async function TicketsPage({ searchParams }: PageProps<"/admin/ti
   return (
     <>
       <AdminHeading title="Support tickets" text="Opened from #support in Discord. Each one is a private channel; closing it saves the chat here." />
-      <div className="mt-6 grid gap-3">
-        <FilterChips
-          label="Ticket status"
-          items={[
-            { label: "Open", href: PATH, on: status === "open", count: counts.open },
-            { label: "Closed", href: listHref(PATH, { status: "closed" }), on: status === "closed", count: counts.closed },
-          ]}
-        />
+      <ListToolbar
+        chips={
+          <FilterChips
+            label="Ticket status"
+            items={[
+              { label: "Open", href: PATH, on: status === "open", count: counts.open },
+              { label: "Closed", href: listHref(PATH, { status: "closed" }), on: status === "closed", count: counts.closed },
+            ]}
+          />
+        }
+      >
         <FilterChips
           label="Topic"
           items={[
@@ -46,7 +49,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/admin/ti
             ...ticketTopics.map((t) => ({ label: t.label, href: listHref(PATH, { ...keep, topic: t.id }), on: topic === t.id })),
           ]}
         />
-      </div>
+      </ListToolbar>
       <div className="mt-5">
         {items.length ? (
           <ul className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-white/[0.02]">

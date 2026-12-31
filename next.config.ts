@@ -49,7 +49,7 @@ const nextConfig: NextConfig = {
     // Kam widths = chhota srcset. Homepage ke 208 images ka srcset hi ~250 KB HTML tha (8 + 7 widths each).
     // Posters 140–252 px ke hain (2x screen pe ~500), backdrops full width.
     deviceSizes: [640, 828, 1080, 1280, 1920],
-    imageSizes: [96, 160, 256, 384],
+    imageSizes: [96, 160, 320],
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
       // Apna R2 media bucket (src/lib/media.ts)

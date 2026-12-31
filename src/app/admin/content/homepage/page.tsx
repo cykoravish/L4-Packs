@@ -15,7 +15,7 @@ export default async function HomepagePage() {
     <>
       <BackLink href="/admin/content">All content</BackLink>
       <AdminHeading title="Homepage" text="Titles you pick here come first in their category on the homepage. The rest are sorted by downloads." />
-      <div className="mt-6 max-w-2xl">
+      <div className="mt-6 max-w-5xl">
         <FeaturedEditor saved={saved} />
       </div>
     </>

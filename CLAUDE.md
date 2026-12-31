@@ -952,10 +952,16 @@
   - **Client's design review (29 Dec evening) is LIVE (29 Dec 14:16 UTC, `d1c5752`; 153 pages 200 twice).** Next deploy: rank / status badge gap on phones. List: the plan, "Client's design review".
     - Page start = `--head`, sticky bars = `--stick` + `.stick-bar` (globals.css / site.css). Never a fixed `top-16`.
     - New card = `data-tilt` outside + `.poster-frame` or `.soft-frame` inside. Photos of people always through `personPhoto()`.
-  - **30 Dec: client's 3 small points + a 404 fix are built. Ravish applied 0035 on live and started the deploy on 30 Dec; the result is not checked yet** → next: check live, then draft the client message (list: the plan, "Client's 29 Dec night points"). He approved the design and the
+  - **30 Dec: client's 3 small points + a 404 fix are built. LIVE 30 Dec 04:41 UTC (`3117cb0`, 0035 applied; 163 pages 200 twice, 0 failures)** (list: the plan, "Client's 29 Dec night points"). He approved the design and the
     YouTube Clipper (original file + trim in the browser). **The Clipper is built too**.
     - ⚠️ Migration `0035_youtube.sql` first (tested on a copy of the live data), then one deploy for both. `deploy.mjs --check` also needs 0035 on live.
     - Pack form method "youtube": `youtube-link.tsx`, `video-trim.tsx`, `lib/mp4-cut.ts` (no re-encode, no package). Details: Batch 5 in the plan.
+    - Tested 30 Dec: 180 random cuts byte-exact, 5.3 GB file, QuickTime file, same output in Chrome / Firefox / WebKit. **Firefox ignores the exact start** (plays from the
+      keyframe before it, 0.4 s extra in the test). Not tested: a real upload on live, a camera MOV, Safari playback, Premiere / After Effects / CapCut.
+  - **31 Dec: the client's 30 Dec list + security audit are built, NOT deployed. ⚠️ Migration `0036_source_credit.sql` first (`npm run db:migrate:remote`), then
+    one deploy.** List, results and what is left (Search Console, big files on live): the plan, "Client's 30 Dec points".
+    - Better Auth: only the paths in `ALLOWED` (`app/api/auth/[...all]/route.ts`) answer. New `authClient` call = add its path there.
+    - New admin list page: `ListToolbar`. New thing that waits for a person: `waitingCounts` (`db/queries/admin.ts`).
   - **Batch 2 (new look, navigation, homepage), no migration.** Centred pill header, phone bottom nav
     (`site/bottom-nav.tsx`, height in `--bottom-nav`; every fixed bottom bar must sit on it), particles + cursor (`site/effects.tsx`),
     Performance Mode (`html[data-perf]`, `useMotion()`), home = titles only, no characters (`site/home.tsx`), admin "spotlight" removed.

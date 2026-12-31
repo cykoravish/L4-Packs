@@ -8,12 +8,13 @@ import { typeLabel, typePlural } from "@/lib/catalog";
 import { frameImage, ImageError, storeImage, type PickedImage } from "@/lib/image-tools";
 import { autoTitle } from "@/lib/pack-meta";
 import { packPreview, storePreview, within } from "@/lib/preview-maker";
-import { belowMinimum, castName, formatLength, fpsOptions, PACK_TITLE_MAX, parseLength, qualities, type PackKind, type Quality } from "@/lib/pack-rules";
+import { belowMinimum, castName, formatLength, fpsOptions, originProblem, PACK_TITLE_MAX, parseLength, qualities, type PackKind, type Quality } from "@/lib/pack-rules";
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn, countOf } from "@/lib/utils";
 import { probeVideo, qualityOf, THUMB_W } from "@/lib/video-probe";
 import { FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, DEMO_NOTE, field, Group } from "./form-steps";
+import { OriginField } from "./origin-field";
 import type { Draft } from "./pack-form";
 import { CharacterPick, MoreCharacters, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
@@ -94,7 +95,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
   };
   const list = files.map((item) => ({ item, ...read(item) }));
   const ready = list.filter((r) => !r.todo.length);
-  const shared = [!source && "Pick the title", !draft.fps && "Choose the fps", owner && !draft.credit.trim() && "Type the credit", !files.length && "Add the videos"].filter(Boolean) as string[];
+  const shared = [!source && "Pick the title", !draft.fps && "Choose the fps", owner && !draft.credit.trim() && "Type the credit", draft.origin && originProblem(draft.origin), !files.length && "Add the videos"].filter(Boolean) as string[];
 
   // Jo pehle se L4 pe hain: sab ke liye ek hi faisla (client, 29 Dec), har video pe alag se nahi
   const twins = ready.filter((r) => problems[r.item.id]?.duplicate);
@@ -115,6 +116,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
         const result = await savePack({
           bulk: true,
           youtube: null,
+          origin: draft.origin,
           type: kind,
           title: r.row.title ?? "",
           scenepackType: draft.spType,
@@ -194,6 +196,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
             <input value={draft.credit} onChange={(e) => onChange({ credit: e.target.value })} maxLength={40} className={field} />
           </Field>
         )}
+        <OriginField many value={draft.origin} onChange={(origin) => onChange({ origin })} className="sm:col-span-2" />
         <Field label="Description" className="sm:col-span-2" hint="Used for every video in the list.">
           <textarea value={draft.description} onChange={(e) => onChange({ description: e.target.value })} rows={2} maxLength={400} placeholder="Optional" className={cn(field, "h-auto resize-y py-2.5")} />
         </Field>

@@ -8,7 +8,7 @@ import { CategoryIcon } from "@/components/ui/category-icon";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { getCatalog } from "@/db/queries/site";
 import { catalogIndex } from "@/lib/catalog";
-import { pageMeta } from "@/lib/seo";
+import { BACKDROP_SIZES, metaText, pageMeta } from "@/lib/seo";
 import { countOf, dots, pluralIn } from "@/lib/utils";
 
 // /anime, /movies … (10 fixed categories; ids permissions + routes mein hain, isliye admin badal nahi sakta).
@@ -25,8 +25,8 @@ export async function generateMetadata({ params }: PageProps<"/[category]">): Pr
   const category = await findCategory((await params).category);
   if (!category) return {};
   return pageMeta({
-    title: `${category.plural} scenepacks & clip packs`,
-    description: category.description,
+    title: `${category.label} scenepacks & clip packs`,
+    description: metaText(category.description, `Free ${category.plural} scenepacks and clip packs for video editors. Search a character, preview and download on L4PACKS.`),
     path: category.href,
   });
 }
@@ -49,9 +49,9 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
         {lead && (
           <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[340px] overflow-hidden">
             {category.ambient ? (
-              <Image src={lead.poster} alt="" fill sizes="320px" quality={60} className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
+              <Image src={lead.poster} alt="" fill sizes="160px" quality={60} className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
             ) : (
-              <Image src={lead.backdrop} alt="" fill preload sizes="100vw" quality={60} className="object-cover object-[50%_25%] opacity-45" />
+              <Image src={lead.backdrop} alt="" fill preload sizes={BACKDROP_SIZES} quality={60} className="object-cover object-[50%_25%] opacity-45" />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-[#08090a] via-[#08090a]/65 to-[#08090a]/30" />
           </div>

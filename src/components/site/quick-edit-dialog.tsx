@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { ImageField } from "@/components/admin/image-field";
+import { OriginField } from "@/components/admin/origin-field";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { ActionResult } from "@/lib/admin-action";
 import { ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
@@ -203,6 +204,7 @@ function Form({ id, data, onDone }: { id: string; data: QuickData; onDone: (mess
                 <input value={pack.credit} onChange={(e) => setPack({ ...pack, credit: e.target.value })} maxLength={40} className={field} />
               </Field>
             )}
+            {!data.fromYoutube && <OriginField value={pack.origin} onChange={(origin) => setPack({ ...pack, origin })} className="sm:col-span-2" />}
             <div className="max-w-[280px] sm:col-span-2">
               <ImageField label="Thumbnail" hint="Empty = the title's backdrop." frame="aspect-video w-full" sizes="280px" {...image("thumb")} />
             </div>

@@ -501,3 +501,29 @@ He finishes the remaining functionality tests and reports anything else.
 **YouTube Clipper: yes to our proposal.** Paste the YouTube link → title, channel and thumbnail are filled in. Then upload the authorised original
 video, use the full video or trim it before publishing. Keep the original quality, the YouTube badge and the channel credit. Only ScenePacks and
 Combined Clip Packs. Creator permissions and approval stay as they are.
+
+## Client's reply after the Clipper (30 Dec 2026, 15:28 to 17:22)
+
+Tested and working for him: YouTube Clipper, the 3 small fixes, intro and bulk uploads, creator permissions, approvals, public names,
+Discord notifications, the rest of the admin. "Keep all existing uploads and working features intact." After these points he does the final review.
+
+**Changes** (31 Dec: built + tested locally, NOT deployed; details in the plan, "Client's 30 Dec points")
+- [x] Source credit for scenepacks, clip packs and intros ("one important thing"): someone else's content uploaded with permission. Pick the
+      original platform (Instagram, Discord, Telegram, YouTube, other), type the original creator's name, add the source link where available.
+      Pack page shows a platform badge + original creator credit, like the YouTube badge; the uploader's credit stays separate. Works for regular
+      uploads too. The YouTube Clipper and the approval system don't change
+- [x] Storage page, "Files not used by anything": checkboxes, select all, delete selected. Show the number of files and total size before the
+      confirmation. Only really unused files, never active uploads or published content
+- [x] Genres & folders: a delete option with confirmation and safe handling of existing content
+- [x] L4 logo in the navbar slightly smaller, the navbar itself stays the same
+- [x] Homepage library category cards: posters instead of backdrops
+- [x] Note that the reduced-quality pack preview is not the original download quality
+- [x] Admin panel: polish the UI and placements in all sections, everything keeps working
+- [ ] Technical SEO + Google Search Console: metadata, structured data and lighter images are done; sitemap submission + indexing checks
+      come after the deploy, with Ravish's Google login
+
+**Remaining checks from his document**
+- [x] Existing pack previews (31 Dec: all 102 load; 32 Mega / Drive packs have none yet)
+- [ ] Large ZIP downloads + resume
+- [x] Cloudflare stability (no failed Worker runs in the last night, checked 31 Dec)
+- [x] A proper backend security audit, before Premium is switched on (31 Dec, results in the plan)

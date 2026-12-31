@@ -10,7 +10,7 @@ import { pageMeta } from "@/lib/seo";
 import { formatCount, formatGb, hoursSince } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
-  title: "All packs",
+  title: "All scenepacks & clip packs",
   description: "Every ScenePack, Clip Pack and Intro on L4PACKS: search, filter by category, type and quality.",
   path: "/packs",
 });

@@ -4,6 +4,7 @@ import { IntentLink as Link } from "@/components/ui/intent-link";
 import { posterFrameClass } from "@/components/ui/poster-frame";
 import { StatusBadge } from "@/components/ui/badges";
 import type { Category, Credit, Source } from "@/lib/catalog";
+import { BACKDROP_SIZES } from "@/lib/seo";
 import { personRoles, type PersonRole } from "@/lib/source-info";
 import { cn, formatCount, statLabel } from "@/lib/utils";
 import { CastStrip } from "./cast-strip";
@@ -24,9 +25,9 @@ export function TitleBackdrop({ source, category }: { source: Source; category: 
   return (
     <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[430px] overflow-hidden sm:h-[540px] lg:-top-5">
       {category.ambient ? (
-        <Image src={source.poster} alt="" fill sizes="640px" quality={50} className="scale-125 object-cover opacity-60 blur-2xl saturate-125" />
+        <Image src={source.poster} alt="" fill sizes="160px" quality={50} className="scale-125 object-cover opacity-60 blur-2xl saturate-125" />
       ) : (
-        <Image src={source.backdrop} alt="" fill preload sizes="100vw" quality={70} className="object-cover object-[50%_25%] opacity-75" />
+        <Image src={source.backdrop} alt="" fill preload sizes={BACKDROP_SIZES} quality={70} className="object-cover object-[50%_25%] opacity-75" />
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-[#08090a] via-[#08090a]/55 to-[#08090a]/25" />
       <div className="absolute inset-0 bg-gradient-to-r from-[#08090a]/70 to-transparent to-70%" />
