@@ -6,7 +6,7 @@ import { Check, Download, Expand, Heart, LayoutGrid, SlidersHorizontal, X } from
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { authClient } from "@/lib/auth-client";
 import { packTypes, typeLabel, type Pack, type PackType } from "@/lib/catalog";
-import { hasClipLibrary, processingLabel } from "@/lib/pack-meta";
+import { clipNoun, hasClipLibrary, processingLabel } from "@/lib/pack-meta";
 import { seasonKey } from "@/lib/pack-rules";
 import { filterText } from "@/lib/text-match";
 import { cn, countOf, dots, formatCount, formatGb } from "@/lib/utils";
@@ -366,7 +366,7 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
             </p>
             <p className="mt-1 text-[12px] leading-snug text-white/65 @lg:text-[12.5px] @4xl:hidden">
               <span className="font-semibold text-accent-300">{p.quality} · </span>
-              {dots(p.fps ? `${p.fps} fps` : null, formatGb(p.sizeGb), p.clips ? countOf(p.clips, "clip") : null, extra)}
+              {dots(p.fps ? `${p.fps} fps` : null, formatGb(p.sizeGb), p.clips ? countOf(p.clips, clipNoun(p)) : null, extra)}
             </p>
             <p className="mt-1 truncate text-[12px] text-white/45 @lg:text-[12.5px]">
               {extra && <span className="hidden text-white/65 @4xl:inline">{extra} · </span>}
@@ -377,7 +377,7 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
 
           <Stat value={p.quality} label="Quality" className="[&>span:first-child]:text-accent-300" />
           {/* Clip pack mein clips ki ginti, warna fps. Chaudi jagah na ho toh upar wali line mein */}
-          <Stat value={p.clips ? String(p.clips) : p.fps ? String(p.fps) : "—"} label={p.clips ? (p.clips === 1 ? "Clip" : "Clips") : "FPS"} className="@4xl:w-12" />
+          <Stat value={p.clips ? String(p.clips) : p.fps ? String(p.fps) : "—"} label={p.clips ? (p.type === "intro" ? "Intro" : "Clip") + (p.clips === 1 ? "" : "s") : "FPS"} className="@4xl:w-12" />
           <Stat value={formatGb(p.sizeGb)} label="Size" />
           <Stat value={formatCount(p.downloads)} label={p.downloads === 1 ? "Download" : "Downloads"} />
 
@@ -395,7 +395,7 @@ function PackCard({ p, anchor, saved, onSave, onPreview }: { p: ListPack; anchor
             </button>
             {hasClipLibrary(p) && (
               <Link href={`/pack/${p.id}#clips`} className="inline-flex h-10 items-center justify-center rounded-xl px-3 text-[12.5px] whitespace-nowrap text-white/85 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30 @lg:flex-1">
-                Pick clips
+                Pick {clipNoun(p)}s
               </Link>
             )}
             <button

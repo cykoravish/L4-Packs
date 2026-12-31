@@ -12,7 +12,8 @@ import {
   linkHost,
   MAX_CLIPS,
   MAX_LINK_GB,
-  MIN_CLIPS,
+  minimumClips,
+  shortIntros,
   ORIGIN_MAX,
   originLink,
   originProblem,
@@ -106,8 +107,9 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   const customType = scenepackType === "custom" ? text(raw.customType, "The type name", 32) : null;
   const processing = scenepack ? null : raw.processing;
   if (!scenepack && !isOneOf(processings, processing)) throw invalid("Choose the processing.");
-  const format = clippack ? raw.format : null;
-  if (clippack && format !== "combined" && format !== "separate") throw invalid("Choose how the clips are delivered.");
+  // Intro: null = ek hi intro, warna clip pack ki tarah kai (client, 31 Dec)
+  const format = scenepack ? null : (raw.format ?? null);
+  if (!(format === "combined" || format === "separate" || (format === null && !clippack))) throw invalid(`Choose how the ${clippack ? "clips" : "intros"} are delivered.`);
   const separate = format === "separate";
 
   // ---- Details
@@ -134,9 +136,10 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   let size: number;
   let length: number | null;
   // Link ke separate clips hum nahi gin sakte, isliye ginti wahan bhi likhni padti hai
-  let clips = !clippack || (separate && raw.method !== "link") ? 0 : whole(raw.clipCount, "clip count", 1, 9999);
+  let clips = !format || (separate && raw.method !== "link") ? 0 : whole(raw.clipCount, clippack ? "clip count" : "number of intros", 1, 9999);
   let fileKey: string | null = null;
   let clipRows: { uploadId: string; seconds: number | null; thumb: string | null; preview: string | null }[] = [];
+  const noun = clippack ? "clip" : "intro";
   if (raw.method === "link") {
     link = text(raw.link, "The link", 500);
     const h = linkHost(link);
@@ -152,20 +155,23 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
     length = current.seconds;
     if (separate) clips = current.clips;
   } else if (separate) {
-    if (!Array.isArray(raw.clips) || !raw.clips.length) throw invalid("Add the clip files.");
-    if (raw.clips.length > MAX_CLIPS) throw invalid(`A pack can have up to ${MAX_CLIPS} clips.`);
+    if (!Array.isArray(raw.clips) || !raw.clips.length) throw invalid(`Add the ${noun} files.`);
+    if (raw.clips.length > MAX_CLIPS) throw invalid(`A pack can have up to ${MAX_CLIPS} ${noun}s.`);
     clipRows = raw.clips.map((c) => {
       if (typeof c?.thumb === "string" && !isClipThumb(c.thumb)) throw invalid("A clip image couldn't be used.");
       if (typeof c?.preview === "string" && !isPreview(c.preview)) throw invalid("A clip preview couldn't be used.");
       return { uploadId: String(c?.uploadId), thumb: c.thumb || null, preview: c.preview || null, seconds: c.seconds === null ? null : seconds(c.seconds, "clip lengths") };
     });
-    if (new Set(clipRows.map((c) => c.uploadId)).size !== clipRows.length) throw invalid("The same clip is in the list twice.");
+    if (new Set(clipRows.map((c) => c.uploadId)).size !== clipRows.length) throw invalid(`The same ${noun} is in the list twice.`);
     const files = await readyFiles(db, actor, "clip", clipRows.map((c) => c.uploadId));
     size = files.reduce((n, f) => n + f.size, 0);
     clips = clipRows.length;
     // Wahi clip alag naam se 10 baar: ginti ek hi
     const different = new Set(files.map((f) => `${f.crc32}:${f.size}`)).size;
-    if (!current && different < clips && different < MIN_CLIPS) throw invalid(`A clip pack needs at least ${MIN_CLIPS} different clips. Some of these files are the same.`);
+    const least = minimumClips(raw.type);
+    if (!current && different < clips && different < least) throw invalid(`Add at least ${least} different ${noun}s. Some of these files are the same.`);
+    const tooShort = clippack ? null : shortIntros(clipRows.map((c, i) => ({ name: `Intro ${i + 1}`, seconds: c.seconds })));
+    if (tooShort) throw invalid(tooShort);
     // Ek bhi clip ki length na pata ho toh kul length galat hoti, isliye khaali
     length = clipRows.every((c) => c.seconds !== null) ? clipRows.reduce((n, c) => n + c.seconds!, 0) : null;
   } else {
@@ -199,10 +205,10 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
 
   // ---- Client ke minimums. Purane packs waise hi rehte hain: edit mein sirf tab jab files / numbers badle hon
   const same = current !== null && current.type === raw.type && (raw.edit?.keepFiles || (link !== null && link === current.link && length === current.seconds && clips === current.clips));
-  const short = same ? null : belowMinimum({ type: raw.type, seconds: length, clips });
+  const short = same ? null : belowMinimum({ type: raw.type, format, seconds: length, clips });
   if (short) throw invalid(short);
   // Length / ginti hum khud nahi dekh sakte: seedha publish wale creator ka bhi owner dekhega (client §31)
-  const unverified = link !== null || (!separate && raw.typedLength === true);
+  const unverified = link !== null || (!separate && raw.typedLength === true) || (!clippack && clipRows.some((c) => c.seconds === null));
 
   // ---- Duplicate
   const match: Match = {

@@ -16,6 +16,7 @@ import { parseDiscordSettings, type DiscordSettings } from "./settings";
 import { toAccess } from "../permissions";
 import { packKindLabel } from "../pack-meta";
 import { castName } from "../pack-rules";
+import { avatarUrl, saveAvatars, type DiscordPerson } from "./avatar";
 import { imageUrl, packUrl, SITE, sourceUrl } from "./links";
 import { processDmQueue } from "./notify";
 import { syncRequestForum } from "./forum";
@@ -243,16 +244,19 @@ export async function syncIfAway(env: SyncEnv, discordId: string) {
 
 /**
  * Cron: server ki member list (1000 ek call, 2 calls tak) → jo "away" the par ab server mein hain, unhe queue.
+ * Isi list se badli hui profile photos bhi site pe (koi extra call nahi).
  * Developer Portal → Bot → "Server Members Intent" on hona chahiye, warna Discord mana karta hai (tab chup).
  */
 export async function reconcileMembers(env: SyncEnv, s: DiscordSettings) {
   if (!canSync(env, s)) return 0;
   const ids: string[] = [];
+  const photos: [string, string][] = [];
   let after = "0";
   try {
     for (let page = 0; page < 2; page++) {
-      const list = await discordApi<{ user: { id: string } }[]>(env, "GET", `/guilds/${s.guildId}/members?limit=1000&after=${after}`);
+      const list = await discordApi<{ user: DiscordPerson }[]>(env, "GET", `/guilds/${s.guildId}/members?limit=1000&after=${after}`);
       ids.push(...list.map((m) => m.user.id));
+      photos.push(...list.map((m): [string, string] => [m.user.id, avatarUrl(m.user)]));
       if (list.length < 1000) break;
       after = list[list.length - 1].user.id;
     }
@@ -261,6 +265,7 @@ export async function reconcileMembers(env: SyncEnv, s: DiscordSettings) {
     return 0;
   }
   if (!ids.length) return 0;
+  await saveAvatars(env.DB, photos).catch((e) => console.error("[discord] photos", errorText(e)));
   const moved = await env.DB.prepare(
     `UPDATE discord_members SET sync = 'pending', attempts = 0, error = NULL, next_try = CURRENT_TIMESTAMP, claim = NULL, updated_at = CURRENT_TIMESTAMP
      WHERE sync = 'away' AND user_id IN (SELECT user_id FROM accounts WHERE provider_id = 'discord' AND account_id IN (SELECT value FROM json_each(?1)))`,

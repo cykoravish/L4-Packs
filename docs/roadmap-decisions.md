@@ -527,3 +527,19 @@ Discord notifications, the rest of the admin. "Keep all existing uploads and wor
 - [ ] Large ZIP downloads + resume
 - [x] Cloudflare stability (no failed Worker runs in the last night, checked 31 Dec)
 - [x] A proper backend security audit, before Premium is switched on (31 Dec, results in the plan)
+
+## Client's reply after the 30 Dec batch (31 Dec 2026, 14:10 and 14:17)
+
+- SFX of the LAXY account: he deleted the unsaved files himself and uploads them again. Nothing to do for us
+- [x] Search Console: `l4packs.admin@gmail.com` as an owner (added 31 Dec)
+- [x] Separate and combined clip packs: minimum 5 clips instead of 10
+- [x] Intros: minimum 20 seconds, plus "separate and combined upload options". Our reading: one intro, several intros as separate files, or several
+      intros in one video (details in the plan, "Client's 31 Dec points")
+- [x] Screenshot: a creator's profile photo is not right on the site, logging out and in did not help
+- [ ] "finish the large download test and share the security audit findings and retest results too" (goes into the next message to him)
+- [ ] YouTube Clipper: "add direct link import for authorized content. the creator should paste the link, choose the full video or trim it, and submit
+      it. the video should be imported in the background and saved on our site without manual file upload, wherever permitted. no fixed duration
+      restriction in the clipper. keep the youtube badge, original creator credit and existing approval system. only for scenepacks and combined
+      clip packs". **Not built.** YouTube's terms don't allow downloading and there is no official API for the file. We suggest the same background
+      import from the creator's own Google Drive / Dropbox link. Wait for his answer. Also ask: does the 1-minute ScenePack minimum still apply there?
+- He is reviewing the site and will send any other issues

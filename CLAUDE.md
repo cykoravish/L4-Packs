@@ -964,6 +964,9 @@
       "Block" also blocks Googlebot and Bingbot (403).
     - Better Auth: only the paths in `ALLOWED` (`app/api/auth/[...all]/route.ts`) answer. New `authClient` call = add its path there.
     - New admin list page: `ListToolbar`. New thing that waits for a person: `waitingCounts` (`db/queries/admin.ts`).
+  - **31 Dec: the client's reply (5-clip minimum, intros from 20 s as one / separate / combined, profile photo fix) is LIVE (10:45 UTC, 0037 applied; 471 pages OK).**
+    Details: the plan, "Client's 31 Dec points". The YouTube link import waits for his answer:
+    downloading from YouTube is against its terms, we suggest a Google Drive / Dropbox link import instead.
   - **Batch 2 (new look, navigation, homepage), no migration.** Centred pill header, phone bottom nav
     (`site/bottom-nav.tsx`, height in `--bottom-nav`; every fixed bottom bar must sit on it), particles + cursor (`site/effects.tsx`),
     Performance Mode (`html[data-perf]`, `useMotion()`), home = titles only, no characters (`site/home.tsx`), admin "spotlight" removed.

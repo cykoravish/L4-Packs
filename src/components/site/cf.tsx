@@ -6,6 +6,7 @@ import { posterFrameClass } from "@/components/ui/poster-frame";
 import { typeLabel, type CharacterEntry, type Pack } from "@/lib/catalog";
 
 export type { CharacterEntry };
+import { clipNoun } from "@/lib/pack-meta";
 import { formatCount, formatGb, countOf, dots } from "@/lib/utils";
 
 
@@ -111,7 +112,7 @@ export function PackTicket({ p, href, meta }: { p: Pack; href?: string; meta?: s
           {/* Chhota card: sirf "ScenePack" / "Clip Pack" / "Intro" (poora type source page pe) */}
           <span className="min-w-0 truncate">{typeLabel[p.type]}</span>
           {/* Scenepack ka clip count nahi hota (client spec): uski jagah fps */}
-          <span className="shrink-0">{p.clips ? countOf(p.clips, "clip") : p.fps ? `${p.fps} fps` : p.duration}</span>
+          <span className="shrink-0">{p.clips ? countOf(p.clips, clipNoun(p)) : p.fps ? `${p.fps} fps` : p.duration}</span>
           <span className="shrink-0">{meta ?? formatGb(p.sizeGb)}</span>
         </span>
       </span>

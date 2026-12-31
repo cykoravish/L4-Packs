@@ -109,7 +109,7 @@ function factLine(r: Row) {
           f.fps && `${f.fps} fps`,
           f.season,
           f.audio && (f.audio === "sub" ? "Sub" : "Dub"),
-          f.clips && `${f.clips} ${f.format === "separate" ? "separate clips" : "clips"}`,
+          f.clips && `${f.clips} ${f.format === "separate" ? "separate " : ""}${f.kind === "intro" ? "intros" : "clips"}`,
           size,
           length,
         ]
@@ -297,7 +297,7 @@ export async function getUpload(ref: string, trash = false) {
         ["Audio", f.audio && (f.audio === "sub" ? "Sub" : "Dub")],
         ["Resolution", f.quality],
         ["Fps", f.fps ? String(f.fps) : null],
-        ["Clips", f.clips ? `${f.clips}${f.format === "separate" ? ", separate files" : ", one video"}` : null],
+        [f.kind === "intro" ? "Intros" : "Clips", f.clips ? `${f.clips}${f.format === "separate" ? ", separate files" : ", one video"}` : null],
       ]
     : [
         ["Artist", row.type === "tutorial" ? null : f.artist],

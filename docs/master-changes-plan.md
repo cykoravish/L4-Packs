@@ -254,6 +254,20 @@ His list: end of `docs/roadmap-decisions.md`. Tested on a copy of the live data,
 - Accepted: a started download can resume for 12 h even if the pack is hidden meanwhile
 - Scripts: `.wrangler/qa/sec/` (`act`, `api`, `auth`, `leak`, `limit`)
 
+## Client's 31 Dec points
+
+LIVE 31 Dec 10:45 UTC, migration `0037_intro_sets.sql` applied (it rebuilds `packs`; tested on a copy of the live data: all old rows identical).
+
+- **Minimums** (`lib/pack-rules.ts`): clip packs 5 clips, every intro 20 seconds, several intros = at least 2. The server checks the same rules
+- **Intros:** `packs.format` = NULL (one intro) | `combined` (one video, typed count) | `separate` (files in `pack_clips`, so clip library, single download,
+  selected / full ZIP). `clipNoun(p)` gives "clip" or "intro" for every text. Bulk upload does one intro per video or combined ones
+- **Profile photos:** Better Auth saved the Discord photo only at the first login. Now every login and the 10-minute member check update it
+  (`lib/discord/avatar.ts`), the name stays as it is. Public creator pages show it after the next catalog refresh (up to 6 h)
+- Same deploy: lock screen cover photo fix (`1bd269c`)
+- Tested on a local copy of the live data: one / separate / combined / bulk uploads, 15 server rule cases, pack and download pages at 1440 + 390,
+  ZIP and single intro downloads. Not testable locally: a real Discord login. On live: 471 pages OK, the photo of the creator MN was updated by the member check
+- Open: YouTube import from a link (see the client's reply in `docs/roadmap-decisions.md`)
+
 ## Note for us
 
 On 4 Dec the owner of editpacks complained about copied structure. This document names editpacks again (bottom navigation,

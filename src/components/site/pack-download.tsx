@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Check, Download, Heart, Link2 } from "lucide-react";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { authClient } from "@/lib/auth-client";
-import { cn, countOf, formatGb } from "@/lib/utils";
+import { cn, formatGb } from "@/lib/utils";
 import { toggleSaved, useSavedIds } from "./downloads-client";
 
 type DockInfo = {
@@ -15,8 +15,8 @@ type DockInfo = {
   image: string;
   sizeGb: number;
   quality: string;
-  /** Sirf clip packs (scenepack ka clip count nahi dikhta) */
-  clips?: number;
+  /** "24 separate clips" / "3 intros" (scenepack ka clip count nahi dikhta) */
+  clips?: string;
   /** Main button ka text: "Download video", "Full ZIP", "Get on Mega" (pack type ke hisaab se) */
   action: string;
   /** Download page (sponsor gateway): /download/<id> */
@@ -144,7 +144,7 @@ export function PackDownload({ info }: { info: DockInfo }) {
                 </span>
                 <span className="block truncate font-mono text-[10.5px] text-white/45">
                   {info.quality}
-                  {info.clips ? ` · ${countOf(info.clips, "clip")}` : ""} · {formatGb(info.sizeGb)}
+                  {info.clips ? ` · ${info.clips}` : ""} · {formatGb(info.sizeGb)}
                 </span>
               </span>
               {mainButton(false)}

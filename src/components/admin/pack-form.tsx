@@ -9,7 +9,7 @@ import { checkDuplicates, savePack } from "@/app/admin/upload/actions";
 import { Field, primaryBtn, Segmented } from "@/components/site/form-bits";
 import { typeLabel, typePlural } from "@/lib/catalog";
 import { frameImage, ImageError, savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
-import { autoTitle } from "@/lib/pack-meta";
+import { autoTitle, clipNoun } from "@/lib/pack-meta";
 import { clipPreview, montagePreview, packPreview, storePreview, within } from "@/lib/preview-maker";
 import { youtubeId, youtubeUrl } from "@/lib/kit-rules";
 import {
@@ -22,7 +22,8 @@ import {
   linkHost,
   MAX_CLIPS,
   MAX_LINK_GB,
-  MIN_CLIPS,
+  MIN_INTRO_SECONDS,
+  minimumClips,
   originProblem,
   PACK_TITLE_MAX,
   parseLength,
@@ -30,6 +31,7 @@ import {
   qualities,
   scenepackTypes,
   seasonKey,
+  shortIntros,
   type ClipFormat,
   type DuplicatePack,
   type OriginInput,
@@ -44,7 +46,7 @@ import {
 import { statusName } from "@/lib/review-rules";
 import { addFiles, forgetUploads, removeUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { uploadKinds } from "@/lib/upload-rules";
-import { cn, formatGb, formatSize } from "@/lib/utils";
+import { cn, countOf, formatGb, formatSize } from "@/lib/utils";
 import { probeVideo, qualityOf, randomFrame, THUMB_W } from "@/lib/video-probe";
 import { isYoutubeThumb } from "@/lib/youtube-thumb";
 import { byName, FileUploads } from "./file-uploads";
@@ -60,7 +62,7 @@ import { YoutubeLink, type YoutubeFound } from "./youtube-link";
 
 /**
  * Pack upload form (client spec §5, docs/pack-system-spec.md): sirf wahi steps aur fields jo is pack pe lagte hain.
- * 1 kind → 2 type / processing → 3 (clip pack) combined ya separate → 4 upload ya Mega / Drive link → 5 details.
+ * 1 kind → 2 type / processing → 3 combined ya separate (clip pack; intro mein "One intro" bhi) → 4 upload ya Mega / Drive link → 5 details.
  * Files chunte hi upload shuru ho jaati hain (lib/uploader.ts), save karte waqt sirf unki ids jaati hain.
  */
 
@@ -90,7 +92,8 @@ const start = {
   customType: "",
   title: "",
   processing: null as Processing | null,
-  format: null as ClipFormat | null,
+  /** "single" = ek hi intro (server pe format null) */
+  format: null as ClipFormat | "single" | null,
   method: null as Method | null,
   source: null as UploadSource | null,
   character: null as PickedCharacter | null,
@@ -139,7 +142,7 @@ const fromPack = (p: PackEdit): Draft => ({
   customType: p.customType,
   title: p.title,
   processing: p.processing,
-  format: p.format,
+  format: p.format ?? (p.type === "intro" ? "single" : null),
   method: p.youtube ? "youtube" : p.method,
   source: p.source,
   character: p.character,
@@ -193,7 +196,11 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   };
 
   const { kind, source, character } = draft;
-  const separate = kind === "clippack" && draft.format === "separate";
+  const format = draft.format === "single" ? null : draft.format;
+  const separate = format === "separate";
+  // Kai clips / intros ek pack mein: ginti lagti hai
+  const counted = format !== null;
+  const noun = kind ? clipNoun({ type: kind }) : "clip";
   // Separate clips link se: files unke folder mein hain, isliye ginti aur size likhne padte hain
   const folder = separate && draft.method === "link";
   // Edit ki files alag scope mein: naye pack ke form ki files se na milein
@@ -207,12 +214,12 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   const video = separate ? null : (files[0]?.file ?? null);
   const host = linkHost(draft.link.trim());
   const canBulk = bulk && !edit && !separate;
-  const fromTube = canBeFromYoutube({ type: kind, format: draft.format });
+  const fromTube = canBeFromYoutube({ type: kind, format });
 
   // ---------- Steps
   const styleDone = kind === "scenepack" ? draft.spType !== null && (draft.spType !== "custom" || draft.customType.trim().length > 1) : draft.processing !== null;
   const done: Record<StepId, boolean> = { kind: kind !== null, style: styleDone, format: draft.format !== null, method: draft.method !== null, details: false };
-  const steps: StepId[] = !kind ? ["kind"] : kind === "clippack" ? ["kind", "style", "format", "method", "details"] : ["kind", "style", "method", "details"];
+  const steps: StepId[] = !kind ? ["kind"] : kind === "scenepack" ? ["kind", "style", "method", "details"] : ["kind", "style", "format", "method", "details"];
   const firstOpen = steps.find((s) => !done[s]) ?? "details";
   const open = editing ?? firstOpen;
   const choose = (next: Partial<Draft>) => {
@@ -296,7 +303,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   // ---------- Client ke minimums (§31), server bhi yahi check karta hai. Purane pack ki wahi file ho toh nahi
   const clipCount = separate && !folder ? files.length : Number(draft.clipCount);
   const untouched = edit !== undefined && edit.type === kind && (keep || (draft.method === "link" && draft.link.trim() === edit.link && seconds === edit.seconds && clipCount === edit.clipCount));
-  const short = kind && !untouched && (kind !== "clippack" || clipCount > 0) ? belowMinimum({ type: kind, seconds, clips: clipCount }) : null;
+  const short = kind && !untouched && (!counted || clipCount > 0) ? belowMinimum({ type: kind, format, seconds, clips: clipCount }) : null;
 
   // ---------- Kahan jaayega: live ya approval. Jo hum khud check nahi kar sakte woh owner dekhta hai
   const checkBy = draft.method === "link" ? "The owner checks packs behind a link first." : typedLength ? "The owner checks the length first." : twins.length ? "The owner checks duplicates first." : source && !source.published ? "This title waits for the owner's approval." : null;
@@ -312,20 +319,20 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
     !twinsOk && (owner ? "Confirm the duplicate" : "Say why the duplicate should be added"),
     !quality && !fromFile && "Choose the resolution",
     !draft.fps && "Choose the fps",
-    kind === "clippack" && (folder || !separate) && !(Number(draft.clipCount) > 0) && "Type the clip count",
+    counted && (folder || !separate) && !(Number(draft.clipCount) > 0) && (kind === "intro" ? "Type how many intros" : "Type the clip count"),
     youtube && (!draft.ytLink.trim() ? "Paste the YouTube link" : !youtubeId(draft.ytLink) ? "Fix the YouTube link" : draft.ytFound?.info.id !== youtubeId(draft.ytLink) && "Wait for the YouTube video, or use another link"),
     youtube && !draft.ytRights && "Confirm that you may use this video",
     youtube && !keep && draft.ytFile && !files.length && "Choose the full video or a cut",
     measured && !measured.quality && "Use a video in 1080p or higher",
-    (draft.method === "upload" || (youtube && !draft.ytFile)) && !keep && !files.length && (separate ? "Add the clip files" : youtube ? "Add the original video file" : "Add the video file"),
-    separate && files.length > MAX_CLIPS && `Remove clips, the limit is ${MAX_CLIPS}`,
+    (draft.method === "upload" || (youtube && !draft.ytFile)) && !keep && !files.length && (separate ? `Add the ${noun} files` : youtube ? "Add the original video file" : "Add the video file"),
+    separate && files.length > MAX_CLIPS && `Remove ${noun}s, the limit is ${MAX_CLIPS}`,
     unsent.some((f) => f.state === "error") && "Fix or remove the failed files",
     unsent.length > 0 && !unsent.some((f) => f.state === "error") && `Wait for the upload (${Math.floor((sent / total) * 100)}%)`,
     draft.method === "link" && !host && "Paste a Mega or Google Drive link",
     draft.method === "link" && (!(linkGb(draft) > 0) ? "Type the size" : linkGb(draft) > MAX_LINK_GB && `${formatGb(linkGb(draft))} is too big for one pack. Is it MB?`),
     video !== null && seen?.file !== video && "Reading the video",
     askLength && !seconds && (!folder || draft.length !== "") && (folder ? "Fix the length" : "Type the length"),
-    short && (kind === "clippack" ? `Add at least ${MIN_CLIPS} clips` : "Use a longer video, at least 1 minute"),
+    short && (counted && clipCount < minimumClips(kind!) ? `Add at least ${minimumClips(kind!)} ${noun}s` : `Use a longer video, at least ${kind === "intro" ? `${MIN_INTRO_SECONDS} seconds` : "1 minute"}`),
     owner && !draft.credit.trim() && "Type the credit",
     !youtube && draft.origin && originProblem(draft.origin),
   ].filter(Boolean) as string[];
@@ -342,7 +349,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
       const photo = await storeNewPhoto(character);
       if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
       const list = byName(files);
-      const clips = separate && !folder ? await clipDetails(list, setBusy) : [];
+      const clips = separate && !folder ? await clipDetails(list, noun, setBusy) : [];
       if (previewJob) setBusy("Finishing the preview");
       const preview = previewJob ? await storePreview(await within(previewJob, 90_000)) : draft.preview;
       setBusy("Saving");
@@ -352,7 +359,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         scenepackType: draft.spType,
         customType: draft.customType,
         processing: draft.processing,
-        format: draft.format,
+        format,
         method: draft.method === "link" ? "link" : "upload",
         sourceId: source.id,
         characterId: character.id,
@@ -431,14 +438,14 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
   const many = draft.method === "many";
   return (
     <>
-    <PackNotes kind={kind} format={kind === "clippack" ? draft.format : null} youtube={youtube} />
+    <PackNotes kind={kind} format={draft.format} youtube={youtube} />
     <fieldset disabled={busy !== null} className={cn("grid min-w-0 items-start gap-4", !(many && open === "details") && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
       <ol className="min-w-0 space-y-3">
         <Step {...step("kind")} title="What are you uploading?" summary={kind && typeLabel[kind]}>
           <div className="grid gap-2.5 sm:grid-cols-3">
             <Choice on={kind === "scenepack"} icon={<Film />} title="ScenePack" text="One complete video of a character's scenes. Always raw footage." onClick={() => choose({ kind: "scenepack", format: null, processing: null })} />
-            <Choice on={kind === "clippack"} icon={<Scissors />} title="Clip Pack" text="Short clips, raw or processed, as one video or as separate files." onClick={() => choose({ kind: "clippack", spType: null, ...(draft.kind !== "clippack" && { method: null }) })} />
-            <Choice on={kind === "intro"} icon={<Clapperboard />} title="Intro" text="One opening or intro video. Raw, upscaled or interpolated." onClick={() => choose({ kind: "intro", format: null, spType: null, ...(youtube && { method: null }) })} />
+            <Choice on={kind === "clippack"} icon={<Scissors />} title="Clip Pack" text="Short clips, raw or processed, as one video or as separate files." onClick={() => choose({ kind: "clippack", spType: null, ...(draft.kind !== "clippack" && { method: null }), ...(draft.format === "single" && { format: null }) })} />
+            <Choice on={kind === "intro"} icon={<Clapperboard />} title="Intro" text="Opening or intro videos, one or several. Raw, upscaled or interpolated." onClick={() => choose({ kind: "intro", spType: null, ...(youtube && { method: null }) })} />
           </div>
         </Step>
 
@@ -483,10 +490,11 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         )}
 
         {reached("format") && (
-          <Step {...step("format")} title="How are the clips delivered?" summary={separate ? "Separate clips" : "One combined video"}>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <Choice on={draft.format === "combined"} icon={<FileVideo />} title="One combined video" text="All clips in one file. Editors download the whole video." onClick={() => choose({ format: "combined" })} />
-              <Choice on={separate} icon={<Layers />} title="Separate clips" text="Each clip is its own file, on L4 or in a Mega / Drive folder." onClick={() => choose({ format: "separate", ...((youtube || draft.method === "many") && { method: null }) })} />
+          <Step {...step("format")} title={kind === "intro" ? "How many intros?" : "How are the clips delivered?"} summary={draft.format === "single" ? "One intro" : separate ? `Separate ${noun}s` : "One combined video"}>
+            <div className={cn("grid gap-2.5 sm:grid-cols-2", kind === "intro" && "lg:grid-cols-3")}>
+              {kind === "intro" && <Choice on={draft.format === "single"} icon={<Clapperboard />} title="One intro" text="One video with one intro." onClick={() => choose({ format: "single" })} />}
+              <Choice on={draft.format === "combined"} icon={<FileVideo />} title="One combined video" text={`${kind === "intro" ? "Several intros" : "All clips"} in one file. Editors download the whole video.`} onClick={() => choose({ format: "combined" })} />
+              <Choice on={separate} icon={<Layers />} title={`Separate ${noun}s`} text={`Each ${noun} is its own file, on L4 or in a Mega / Drive folder.`} onClick={() => choose({ format: "separate", ...((youtube || draft.method === "many") && { method: null }) })} />
             </div>
           </Step>
         )}
@@ -494,12 +502,12 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         {reached("method") && (
           <Step {...step("method")} title="Where are the files?" summary={draft.method === "link" ? "Mega or Google Drive link" : youtube ? "YouTube video, with the original file" : many ? "Several videos at once" : "Upload to L4"}>
             <div className={cn("grid gap-2.5 sm:grid-cols-2", canBulk !== fromTube && "lg:grid-cols-3")}>
-              <Choice on={draft.method === "upload"} icon={<CloudUpload />} title="Upload to L4" text={separate ? "Editors pick clips on L4, grab one, or get a ZIP." : "Files go to our storage, in original quality."} onClick={() => choose({ method: "upload" })} />
+              <Choice on={draft.method === "upload"} icon={<CloudUpload />} title="Upload to L4" text={separate ? `Editors pick ${noun}s on L4, grab one, or get a ZIP.` : "Files go to our storage, in original quality."} onClick={() => choose({ method: "upload" })} />
               <Choice
                 on={draft.method === "link"}
                 icon={<Link2 />}
                 title="Mega or Google Drive link"
-                text={separate ? "Editors get your folder link on our download page. No clip picker or ZIP on L4." : "The files stay where they are. Editors still go through our download page."}
+                text={separate ? "Editors get your folder link on our download page. No picker or ZIP on L4." : "The files stay where they are. Editors still go through our download page."}
                 onClick={() => choose({ method: "link" })}
               />
               {fromTube && <Choice on={youtube} icon={<MonitorPlay />} title="YouTube video" text="Paste the link, add the original file, use all of it or trim it. The channel gets the credit." onClick={() => choose({ method: "youtube", ...(!edit && { quality: null, qualityFrom: null }) })} />}
@@ -666,9 +674,9 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
               <Group label={draft.processing?.includes("interpolated") ? "Fps after interpolation" : "Fps"}>
                 <Segmented value={String(draft.fps ?? "")} options={fpsOptions(draft.processing).map((f) => [String(f), String(f)])} onChange={(v) => set({ fps: Number(v) })} />
               </Group>
-              {kind === "clippack" && (folder || !separate) && (
-                <Field label="Clip count">
-                  <input inputMode="numeric" value={draft.clipCount} onChange={(e) => set({ clipCount: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="40" className={field} />
+              {counted && (folder || !separate) && (
+                <Field label={kind === "intro" ? "Number of intros" : "Clip count"}>
+                  <input inputMode="numeric" value={draft.clipCount} onChange={(e) => set({ clipCount: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder={kind === "intro" ? "5" : "40"} className={field} />
                 </Field>
               )}
               {owner && (
@@ -710,8 +718,8 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
                 quality,
                 draft.fps && `${draft.fps} fps`,
                 separate && !folder
-                  ? (keep ? edit.clipCount : files.length) > 0 && `${keep ? edit.clipCount : files.length} separate clips`
-                  : Number(draft.clipCount) > 0 && kind === "clippack" && `${draft.clipCount} ${folder ? "separate clips" : "clips"}`,
+                  ? (keep ? edit.clipCount : files.length) > 0 && countOf(keep ? edit.clipCount : files.length, `separate ${noun}`)
+                  : Number(draft.clipCount) > 0 && counted && countOf(Number(draft.clipCount), `${folder ? "separate " : ""}${noun}`),
                 draft.method === "link" ? linkGb(draft) > 0 && formatGb(linkGb(draft)) : (keep ? edit.size : total) > 0 && formatSize(keep ? edit.size : total),
                 seconds && formatLength(seconds),
               ]
@@ -769,16 +777,19 @@ function PickVideo({ onPick }: { onPick: (f: File) => void }) {
 const sentThumbs = new WeakMap<File, string>();
 
 /** Har clip ki length + chhota thumbnail. Jo browser na padh paaye uska null, pack phir bhi banta hai. */
-async function clipDetails(list: UploadItem[], progress: (text: string) => void) {
+async function clipDetails(list: UploadItem[], noun: string, progress: (text: string) => void) {
   let read = 0;
-  progress(`Reading clips: 0 of ${list.length}`);
+  progress(`Reading ${noun}s: 0 of ${list.length}`);
   const probes = await Promise.all(
     list.map(async ({ file }) => {
       const p = await probeVideo(file, CLIP_W);
-      progress(`Reading clips: ${++read} of ${list.length}`);
+      progress(`Reading ${noun}s: ${++read} of ${list.length}`);
       return p;
     }),
   );
+  // Chhota intro yahin rok do, previews banane se pehle (server bhi yahi check karta hai)
+  const tooShort = noun === "intro" ? shortIntros(list.map(({ file }, i) => ({ name: file.name, seconds: probes[i].seconds }))) : null;
+  if (tooShort) throw new ImageError(tooShort);
   const todo = list.flatMap(({ file }, i) => (probes[i].frame && !sentThumbs.has(file) ? [{ file, frame: probes[i].frame }] : []));
   for (let i = 0; i < todo.length; i += 20) {
     progress(`Saving previews: ${i} of ${todo.length}`);
@@ -787,20 +798,20 @@ async function clipDetails(list: UploadItem[], progress: (text: string) => void)
     for (const { frame } of group) form.append("clip", frame, "clip");
     const res = await fetch("/api/admin/media", { method: "POST", body: form }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { srcs?: string[]; message?: string } | null;
-    if (body?.srcs?.length !== group.length) throw new ImageError(body?.message ?? "The clip previews didn't upload. Check your connection and try again.");
+    if (body?.srcs?.length !== group.length) throw new ImageError(body?.message ?? "The previews didn't upload. Check your connection and try again.");
     group.forEach(({ file }, n) => sentThumbs.set(file, body.srcs![n]));
   }
   // Clip previews: jo 90 second mein taiyaar na hon woh reh jaate hain (All content → Make previews)
   const end = Date.now() + 90_000;
   const previews: (string | null)[] = list.map(() => null);
   let ready = 0, next = 0;
-  progress(`Finishing clip previews: 0 of ${list.length}`);
+  progress(`Finishing previews: 0 of ${list.length}`);
   await Promise.all(
     [0, 1, 2, 3].map(async () => {
       while (next < list.length) {
         const n = next++;
         previews[n] = await storePreview(await within(clipPreview(list[n].file), Math.max(0, end - Date.now())));
-        progress(`Finishing clip previews: ${++ready} of ${list.length}`);
+        progress(`Finishing previews: ${++ready} of ${list.length}`);
       }
     }),
   );

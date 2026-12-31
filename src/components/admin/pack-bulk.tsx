@@ -71,7 +71,8 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
   }, [files]);
 
   const { source } = draft;
-  const clippack = kind === "clippack";
+  // Har video mein kai clips / intros: ginti bhi likhni hai
+  const counted = draft.format === "combined";
   const read = (item: UploadItem) => {
     const row = rows[item.id] ?? {};
     const video = seen.get(item.file);
@@ -81,13 +82,13 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
     const extras = row.extras ?? (row.character === undefined ? draft.extras : []);
     const quality = row.quality ?? video?.quality ?? draft.quality;
     const clips = Number(row.clips) || 0;
-    const short = clippack ? (clips ? belowMinimum({ type: kind, seconds, clips }) : null) : belowMinimum({ type: kind, seconds, clips: 0 });
+    const short = counted && !clips ? null : belowMinimum({ type: kind, format: counted ? "combined" : null, seconds, clips });
     const todo = [
       item.state === "error" ? "The upload failed" : item.state !== "done" && "Uploading",
       !video && "Reading the video",
       short,
       !character && (source?.people ? "Name the role or moment" : "Pick the character"),
-      clippack && !clips && "Type the clip count",
+      counted && !clips && (kind === "intro" ? "Type how many intros" : "Type the clip count"),
       typed && !seconds && "Type the length",
       video && !quality && "Choose the resolution",
     ].filter(Boolean) as string[];
@@ -122,7 +123,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
           scenepackType: draft.spType,
           customType: draft.customType,
           processing: draft.processing,
-          format: clippack ? "combined" : null,
+          format: counted ? "combined" : null,
           method: "upload",
           sourceId: source.id,
           characterId: c.id,
@@ -218,7 +219,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
               lead: <Thumb image={r.video?.thumb ?? null} busy={now === item.id} />,
               body: (
                 <div className="space-y-2">
-                  <div className={cn("grid items-start gap-2", clippack ? "sm:grid-cols-[minmax(0,1fr)_110px_80px_110px]" : "sm:grid-cols-[minmax(0,1fr)_110px_110px]")}>
+                  <div className={cn("grid items-start gap-2", counted ? "sm:grid-cols-[minmax(0,1fr)_110px_80px_110px]" : "sm:grid-cols-[minmax(0,1fr)_110px_110px]")}>
                     <input
                       aria-label={`Title of ${name}`}
                       value={r.row.title ?? ""}
@@ -228,8 +229,8 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
                       className={cn(field, "h-10")}
                     />
                     <input aria-label={`Season or episode of ${name}`} value={r.row.season ?? ""} onChange={(e) => edit(item.id, { season: e.target.value })} maxLength={24} placeholder="S1 EP2" className={cn(field, "h-10")} />
-                    {clippack && (
-                      <input aria-label={`Clip count of ${name}`} inputMode="numeric" value={r.row.clips ?? ""} onChange={(e) => edit(item.id, { clips: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Clips" className={cn(field, "h-10")} />
+                    {counted && (
+                      <input aria-label={`${kind === "intro" ? "Number of intros in" : "Clip count of"} ${name}`} inputMode="numeric" value={r.row.clips ?? ""} onChange={(e) => edit(item.id, { clips: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder={kind === "intro" ? "Intros" : "Clips"} className={cn(field, "h-10")} />
                     )}
                     <select aria-label={`Resolution of ${name}`} value={r.quality ?? ""} onChange={(e) => edit(item.id, { quality: e.target.value as Quality })} className={cn(field, "h-10 px-2.5")}>
                       <option value="" disabled>

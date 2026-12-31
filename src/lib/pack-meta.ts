@@ -37,12 +37,15 @@ export function packKindLabel(p: Pick<Pack, "type" | "scenepackType" | "customTy
 /** "Captain America - ScenePack": uploader ne naam na likha ho toh (client, 27 Dec) */
 export const autoTitle = (character: string, p: Pick<Pack, "type" | "scenepackType" | "customType">) => `${character} - ${packKindLabel(p)}`;
 
+/** "clip", intros mein "intro" */
+export const clipNoun = (p: Pick<Pack, "type">) => (p.type === "intro" ? "intro" : "clip");
+
 /**
  * Alag-alag clip files wala pack: sirf isi mein clip library milti hai (select, ek clip, ZIP).
  * Mega / Drive link packs mein library nahi hoti (client spec §4).
  */
 export const hasClipLibrary = (p: Pick<Pack, "type" | "format" | "host">) =>
-  p.type === "clippack" && p.format === "separate" && p.host === "r2";
+  p.type !== "scenepack" && p.format === "separate" && p.host === "r2";
 
 /** Google / link preview ka text jab uploader ne description na likha ho */
 export function describePack(p: Pack, title: string) {
@@ -51,15 +54,15 @@ export function describePack(p: Pack, title: string) {
   return `${p.character} ${packKindLabel(p)} from ${from}: ${details}. Preview it and download it free on L4PACKS.`;
 }
 
-/** Clips ka chhota text: "24 clips" / "24 separate clips". Scenepack pe kuch nahi */
-export function clipsLabel(p: Pick<Pack, "clips" | "format">) {
+/** Clips ka chhota text: "24 clips" / "24 separate clips" / "3 intros". Scenepack aur akele intro pe kuch nahi */
+export function clipsLabel(p: Pick<Pack, "type" | "clips" | "format">) {
   if (!p.clips) return undefined;
-  return countOf(p.clips, p.format === "separate" ? "separate clip" : "clip");
+  return countOf(p.clips, `${p.format === "separate" ? "separate " : ""}${clipNoun(p)}`);
 }
 
 /**
  * Preview popup / pack page ki spec tiles. Scenepack: Type + koi clip count nahi.
- * Clip pack: Clips + Processing.
+ * Clip pack (aur kai intros): Clips + Processing. Akela intro: Processing + Downloads.
  */
 export function packSpecs(p: Pack, opts: { downloads: string }): [label: string, value: string][] {
   const tail: [string, string][] = [
@@ -70,9 +73,9 @@ export function packSpecs(p: Pack, opts: { downloads: string }): [label: string,
   ];
   if (p.type === "scenepack") return [["Type", scenepackTypeLabel(p)], ...tail, ["Downloads", opts.downloads]];
   return [
-    ...(p.type === "clippack" ? ([["Clips", `${p.clips ?? 0}`]] as [string, string][]) : []),
+    ...(p.format ? ([[p.type === "intro" ? "Intros" : "Clips", `${p.clips ?? 0}`]] as [string, string][]) : []),
     ["Processing", processingLabel(p, true) ?? "Raw"],
     ...tail,
-    ...(p.type === "intro" ? ([["Downloads", opts.downloads]] as [string, string][]) : []),
+    ...(!p.format ? ([["Downloads", opts.downloads]] as [string, string][]) : []),
   ];
 }

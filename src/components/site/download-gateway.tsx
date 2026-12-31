@@ -41,6 +41,8 @@ export type GatewayPack = {
   /** Mega / Google Drive (sirf external) */
   hostName?: string;
   clipCount?: number;
+  /** "clip" ya "intro" */
+  noun?: string;
   /** Creator Kit file (`/download/kit-<id>`): resource id, wapas jaane ka page, size text */
   kitId?: number;
   back?: string;
@@ -367,7 +369,7 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
                   ) : pack.kind === "external"
                       ? `This pack is hosted on ${pack.hostName}. It opens there in a new tab.`
                       : pack.kind === "library" && picked.length > 1
-                        ? "Your clips come as one ZIP with the original files, no re-encoding."
+                        ? `Your ${pack.noun ?? "clip"}s come as one ZIP with the original files, no re-encoding.`
                         : "Original quality, straight from our storage."}
                 </p>
               </>
@@ -433,16 +435,17 @@ function describe(pack: GatewayPack, picked: Clip[]) {
     return { icon: <ExternalLink className="size-3" />, label: `${pack.hostName} link`, detail: null, size: formatGb(pack.sizeGb) };
   }
   if (pack.kind === "library") {
+    const noun = pack.noun ?? "clip", Noun = noun === "intro" ? "Intro" : "Clip";
     if (picked.length === 1) {
-      return { icon: <Film className="size-3" />, label: `Clip ${pad(picked[0].n)}`, detail: "One original clip file.", size: formatMb(picked[0].sizeMb) };
+      return { icon: <Film className="size-3" />, label: `${Noun} ${pad(picked[0].n)}`, detail: `One original ${noun} file.`, size: formatMb(picked[0].sizeMb) };
     }
     if (picked.length > 1) {
       const mb = picked.reduce((s, c) => s + c.sizeMb, 0);
       const list = picked.map((c) => pad(c.n));
       const shown = list.length > 12 ? `${list.slice(0, 12).join(", ")} +${list.length - 12} more` : list.join(", ");
-      return { icon: <FileArchive className="size-3" />, label: `${countOf(picked.length, "clip")} · ZIP`, detail: `Clips ${shown}`, size: formatMb(mb) };
+      return { icon: <FileArchive className="size-3" />, label: `${countOf(picked.length, noun)} · ZIP`, detail: `${Noun}s ${shown}`, size: formatMb(mb) };
     }
-    return { icon: <FileArchive className="size-3" />, label: `Full ZIP · ${countOf(pack.clipCount ?? 0, "clip")}`, detail: null, size: formatGb(pack.sizeGb) };
+    return { icon: <FileArchive className="size-3" />, label: `Full ZIP · ${countOf(pack.clipCount ?? 0, noun)}`, detail: null, size: formatGb(pack.sizeGb) };
   }
   return { icon: <Film className="size-3" />, label: "Full video", detail: null, size: formatGb(pack.sizeGb) };
 }

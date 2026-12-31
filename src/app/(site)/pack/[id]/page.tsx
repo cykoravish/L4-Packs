@@ -16,7 +16,7 @@ import { getCatalog, getPackClips } from "@/db/queries/site";
 import { catalogIndex, prebuiltPacks, typeLabel, type Pack } from "@/lib/catalog";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
-import { clipsLabel, describePack, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
+import { clipNoun, clipsLabel, describePack, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
 import { BACKDROP_SIZES, breadcrumbs, metaText, ogImage, pageMeta } from "@/lib/seo";
 import { cn, countOf, dots, formatCount, formatGb, pluralIn } from "@/lib/utils";
 import { CreditLink } from "@/components/site/creator-bits";
@@ -89,7 +89,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
     { text: typeLabel[pack.type], lime: true },
     // Scenepack hamesha raw footage; clip pack apni processing batata hai
     { text: pack.type === "scenepack" ? "Raw footage" : (processingLabel(pack) ?? "Raw") },
-    ...(hasClipLibrary(pack) ? [{ text: "Separate clips" }] : pack.type === "clippack" ? [{ text: "One video" }] : []),
+    ...(hasClipLibrary(pack) ? [{ text: `Separate ${clipNoun(pack)}s` }] : pack.format ? [{ text: "One video" }] : []),
     ...(pack.audio ? [{ text: pack.audio }] : []),
     ...(external ? [{ text: `${external} link` }] : []),
   ];
@@ -156,7 +156,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
             image: pack.thumb,
             sizeGb: pack.sizeGb,
             quality: pack.quality,
-            clips: pack.clips,
+            clips: clipsLabel(pack),
             action: actionFor(pack),
             href: `/download/${pack.id}`,
             packId: Number(pack.id),
@@ -215,7 +215,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
               {library ? (
                 // Separate clips (client, 12 Dec): bada preview nahi. Library left, info + downloads right.
                 <div className="mt-6">
-                  <ClipLibrary packId={pack.id} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={rowTitle(pack)} aside={panel} />
+                  <ClipLibrary packId={pack.id} noun={clipNoun(pack)} clips={clips} thumb={pack.thumb} packSizeGb={pack.sizeGb} label={rowTitle(pack)} aside={panel} />
                 </div>
               ) : (
                 // Scenepack / combined: chhota preview (≈60%) | info panel (≈40%), dono ki height barabar

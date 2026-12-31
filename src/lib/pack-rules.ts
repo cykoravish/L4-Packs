@@ -25,14 +25,27 @@ export const MAX_CLIPS = 500;
 /** Link wale pack ka sabse bada size. 700.6 MB galti se 700.6 GB likha gaya tha (29 Dec), isliye had */
 export const MAX_LINK_GB = 100;
 
-/** Client ke minimums (27 Dec): ScenePack 60 second, clip pack 10 clips, Intro kitna bhi chhota (29 Dec). Pehle se pade packs pe nahi lagte */
+/** Client ke minimums (31 Dec): ScenePack 60 second, clip pack 5 clips, har Intro 20 second. Pehle se pade packs pe nahi lagte */
 export const MIN_SECONDS = 60;
-export const MIN_CLIPS = 10;
+export const MIN_CLIPS = 5;
+export const MIN_INTRO_SECONDS = 20;
+/** Kai intros ek upload mein (alag files ya ek video): do se kam ho toh woh "ek intro" hai */
+export const MIN_INTROS = 2;
+export const minimumClips = (type: PackKind) => (type === "intro" ? MIN_INTROS : MIN_CLIPS);
 /** Kya kam hai, form aur server dono yahi dikhate hain. null = theek (length pata na ho toh owner dekhta hai) */
-export function belowMinimum(p: { type: PackKind; seconds: number | null; clips: number }): string | null {
+export function belowMinimum(p: { type: PackKind; format: ClipFormat | null; seconds: number | null; clips: number }): string | null {
   if (p.type === "clippack") return p.clips < MIN_CLIPS ? `A clip pack needs at least ${MIN_CLIPS} clips. This one has ${p.clips}.` : null;
-  if (p.type === "intro" || p.seconds === null || p.seconds >= MIN_SECONDS) return null;
-  return `A ScenePack must be at least 1 minute long. This one is ${formatLength(Math.floor(p.seconds))}.`;
+  if (p.type === "intro" && p.format && p.clips < MIN_INTROS) return `Add at least ${MIN_INTROS} intros, or choose "One intro".`;
+  const min = p.type === "intro" ? MIN_INTRO_SECONDS : MIN_SECONDS;
+  if (p.seconds === null || p.seconds >= min) return null;
+  return `${p.type === "intro" ? `An Intro must be at least ${MIN_INTRO_SECONDS} seconds` : "A ScenePack must be at least 1 minute"} long. This one is ${formatLength(Math.floor(p.seconds))}.`;
+}
+/** Alag-alag files wale intros: har ek ki apni length. Khaali = sab theek (jiski length pata nahi woh owner dekhta hai) */
+export function shortIntros(list: { name: string; seconds: number | null }[]): string | null {
+  const short = list.filter((i) => i.seconds !== null && i.seconds < MIN_INTRO_SECONDS);
+  if (!short.length) return null;
+  const names = short.slice(0, 3).map((i) => `${i.name} (${formatLength(Math.floor(i.seconds!))})`).join(", ");
+  return `Every Intro must be at least ${MIN_INTRO_SECONDS} seconds long. Too short: ${names}${short.length > 3 ? ` and ${short.length - 3} more` : ""}.`;
 }
 
 export const PACK_TITLE_MAX = 80;

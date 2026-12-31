@@ -178,8 +178,8 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       ...kind,
       quality: r.quality,
       sizeGb: gb(r.size),
-      ...(r.type === "clippack" && { clips: r.clips, processing: r.processing ?? "raw", format: r.format ?? "combined" }),
-      ...(r.type === "intro" && { processing: r.processing ?? "raw" }),
+      // format nahi = scenepack ya ek akela intro: wahan ginti nahi hoti
+      ...(r.type !== "scenepack" && { processing: r.processing ?? "raw", ...(r.format && { clips: r.clips, format: r.format }) }),
       downloads: r.downloads,
       week: r.week,
       ago: formatAgo(now - published),

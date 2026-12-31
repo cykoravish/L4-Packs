@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { MAX_CLIPS, MIN_CLIPS, type ClipFormat, type PackKind } from "@/lib/pack-rules";
+import { MAX_CLIPS, MIN_CLIPS, MIN_INTRO_SECONDS, MIN_INTROS, type ClipFormat, type PackKind } from "@/lib/pack-rules";
 import { groupName, isGroupedKit, kits, type FileKit } from "@/lib/kit-rules";
 import { uploadKinds } from "@/lib/upload-rules";
 
@@ -12,7 +12,7 @@ const types = (k: keyof typeof uploadKinds) => uploadKinds[k].types.map((t) => t
 const RIGHTS = "Only upload what you are allowed to share.";
 const CREDIT = "Made by someone else? Get their permission and credit them in the details.";
 
-function packNotes(kind: PackKind | null, format: ClipFormat | null, youtube: boolean): string[] {
+function packNotes(kind: PackKind | null, format: ClipFormat | "single" | null, youtube: boolean): string[] {
   if (youtube)
     return [
       "Only use a YouTube video that is yours, or that the channel allowed you to use.",
@@ -23,7 +23,7 @@ function packNotes(kind: PackKind | null, format: ClipFormat | null, youtube: bo
     ];
   if (!kind)
     return [
-      "ScenePack: at least 1 minute. Intro: any length.",
+      `ScenePack: at least 1 minute. Intro: at least ${MIN_INTRO_SECONDS} seconds.`,
       `Clip Pack: at least ${MIN_CLIPS} clips, as separate files or in one combined video.`,
       "No watermarks, no burned-in subtitles.",
       RIGHTS,
@@ -31,7 +31,15 @@ function packNotes(kind: PackKind | null, format: ClipFormat | null, youtube: bo
     ];
   const files = `Files: ${types("pack-video")}. Files behind a Mega or Google Drive link are checked by the owner first.`;
   if (kind === "scenepack") return ["At least 1 minute long.", "Raw footage of the character you pick, no watermarks or burned-in subtitles.", files, RIGHTS, CREDIT];
-  if (kind === "intro") return ["Any length works.", "Each video becomes its own Intro, they are never joined into a pack.", "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS, CREDIT];
+  if (kind === "intro")
+    return [
+      `Every Intro is at least ${MIN_INTRO_SECONDS} seconds long.`,
+      format === "separate" ? `Add ${MIN_INTROS} to ${MAX_CLIPS} intro files. Editors pick the ones they want, or take them all as a ZIP.` : format === "combined" ? "Several intros in one video. Type how many, it is checked during the review." : "One intro, several as separate files, or several in one video.",
+      "Choose Raw, Upscaled or Interpolated honestly.",
+      files,
+      RIGHTS,
+      CREDIT,
+    ];
   if (format === "separate") return [`At least ${MIN_CLIPS} different clips in the pack, up to ${MAX_CLIPS}.`, "Clips are numbered by file name.", files, RIGHTS, CREDIT];
   if (format === "combined") return [`At least ${MIN_CLIPS} clips in the video.`, "Type the real clip count. It is checked during the review.", files, RIGHTS, CREDIT];
   return [`At least ${MIN_CLIPS} clips, as separate files or in one combined video.`, "Choose Raw, Upscaled or Interpolated honestly.", files, RIGHTS, CREDIT];
@@ -46,7 +54,7 @@ const kitNotes: Record<FileKit | "tutorial", string[]> = {
   tutorial: ["Link one public YouTube video.", "Set the app, topic and level yourself, so editors find it with the filters."],
 };
 
-export function PackNotes({ kind, format, youtube }: { kind: PackKind | null; format: ClipFormat | null; youtube: boolean }) {
+export function PackNotes({ kind, format, youtube }: { kind: PackKind | null; format: ClipFormat | "single" | null; youtube: boolean }) {
   return <Notes lines={packNotes(kind, format, youtube)} />;
 }
 export function KitNotes({ kind, bulk }: { kind: FileKit | "tutorial"; bulk: boolean }) {

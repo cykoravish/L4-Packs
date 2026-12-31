@@ -132,7 +132,7 @@ const PACK_SQL = `SELECT p.id, p.type, p.scenepack_type AS spType, p.scenepack_c
 
 /** "Scenepack · 4K · 60 fps · S1 EP2 · 3.2 GB" */
 function packText(p: PackLine) {
-  return [packKindLabel({ type: p.type as "scenepack", scenepackType: p.spType as "normal", customType: p.custom ?? undefined }), p.quality, p.fps && `${p.fps} fps`, p.season, p.type === "clippack" && p.clips && plural(p.clips, "clip"), p.size && formatSize(p.size)]
+  return [packKindLabel({ type: p.type as "scenepack", scenepackType: p.spType as "normal", customType: p.custom ?? undefined }), p.quality, p.fps && `${p.fps} fps`, p.season, p.clips && plural(p.clips, p.type === "intro" ? "intro" : "clip"), p.size && formatSize(p.size)]
     .filter(Boolean)
     .join(" · ");
 }

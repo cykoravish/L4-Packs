@@ -9,7 +9,7 @@ import { catalogIndex, prebuiltPacks } from "@/lib/catalog";
 import { kitPages } from "@/lib/kit-pages";
 import type { FileKit } from "@/lib/kit-rules";
 import { getGatewaySponsors } from "@/db/queries/promos";
-import { hasClipLibrary } from "@/lib/pack-meta";
+import { clipNoun, hasClipLibrary } from "@/lib/pack-meta";
 import { DownloadSkeleton } from "@/components/ui/skeleton";
 
 // Download page (client spec §6): har request ek baar sponsor gateway se guzarti hai.
@@ -97,6 +97,7 @@ export default async function DownloadPage({ params }: PageProps<"/download/[id]
     kind: pack.host !== "r2" ? "external" : library ? "library" : "video",
     hostName: pack.host === "mega" ? "Mega" : pack.host === "drive" ? "Google Drive" : undefined,
     clipCount: pack.clips,
+    noun: clipNoun(pack),
   };
 
   return (

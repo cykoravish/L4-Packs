@@ -7,6 +7,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { toAccess } from "./permissions";
+import { avatarUrl, saveAvatars } from "./discord/avatar";
 import { afterLogin } from "./discord/sync";
 
 /**
@@ -45,7 +46,16 @@ function createAuth(env: CloudflareEnv) {
     onAPIError: { errorURL: `${env.BETTER_AUTH_URL}/account` },
 
     socialProviders: {
-      discord: { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET },
+      discord: {
+        clientId: env.DISCORD_CLIENT_ID,
+        clientSecret: env.DISCORD_CLIENT_SECRET,
+        // Better Auth photo sirf pehle login pe save karta hai. Uska "overrideUserInfoOnSignIn" naam aur email bhi badal deta (naam
+        // purane uploads ke credit mein hai), isliye har login pe sirf photo yahan. Fail ho toh login nahi rukta
+        mapProfileToUser: async (profile) => {
+          await saveAvatars(env.DB, [[profile.id, avatarUrl(profile)]]).catch((e) => console.error("[auth] photo", e));
+          return {};
+        },
+      },
     },
 
     // Table / column naam hamare snake_case style mein (0008_auth.sql)

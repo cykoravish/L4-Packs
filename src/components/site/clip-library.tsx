@@ -6,7 +6,7 @@ import { Check, CheckSquare, ChevronLeft, ChevronRight, Download, Expand, FileAr
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import type { Clip } from "@/lib/clips";
 import { formatMb } from "@/lib/clips";
-import { cn } from "@/lib/utils";
+import { cn, countOf } from "@/lib/utils";
 import { PreviewFrame, PreviewNote } from "./preview-frame";
 
 const CLIP_PAGE = 24;
@@ -21,6 +21,7 @@ const CLIP_PAGE = 24;
 
 export function ClipLibrary({
   packId,
+  noun = "clip",
   clips,
   thumb,
   packSizeGb,
@@ -28,6 +29,8 @@ export function ClipLibrary({
   aside,
 }: {
   packId: string;
+  /** "clip", intros mein "intro" */
+  noun?: "clip" | "intro";
   clips: Clip[];
   thumb: string;
   packSizeGb: number;
@@ -82,10 +85,10 @@ export function ClipLibrary({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 id="clips-title" className="font-display text-[1.6rem] leading-none font-bold tracking-[-0.025em]">
-              Clip library
+              {cap(noun)} library
             </h2>
             <p className="mt-2 text-[13.5px] text-white/50">
-              {clips.length} clips, each its own file. Tick the ones you need, or take the full ZIP.
+              {clips.length} {noun}s, each its own file. Tick the ones you need, or take the full ZIP.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -116,7 +119,7 @@ export function ClipLibrary({
                   <button
                     type="button"
                     onClick={() => setPreviewN(c.n)}
-                    aria-label={`Preview clip ${pad(c.n)}`}
+                    aria-label={`Preview ${noun} ${pad(c.n)}`}
                     suppressHydrationWarning
                     className={cn(
                       "img-skeleton relative block aspect-video w-full overflow-hidden rounded-xl bg-ink-800 ring-1 transition-[box-shadow] duration-300",
@@ -147,7 +150,7 @@ export function ClipLibrary({
                     type="button"
                     role="checkbox"
                     aria-checked={on}
-                    aria-label={`Select clip ${pad(c.n)}`}
+                    aria-label={`Select ${noun} ${pad(c.n)}`}
                     onClick={(e) => toggle(c.n, e.shiftKey)}
                     className={cn(
                       "group/tick absolute top-0 right-0 grid size-11 place-items-center",
@@ -161,14 +164,14 @@ export function ClipLibrary({
                 </div>
                 <div className="mt-2 flex items-center gap-2 px-0.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-medium text-white">Clip {pad(c.n)}</span>
+                    <span className="block text-[13px] font-medium text-white">{cap(noun)} {pad(c.n)}</span>
                     <span className="block text-[11.5px] text-white/50">{formatMb(c.sizeMb)}</span>
                   </span>
                   <Link
                     href={clipsHref([c.n])}
                     prefetch={false}
-                    aria-label={`Download clip ${pad(c.n)}`}
-                    title="Download this clip"
+                    aria-label={`Download ${noun} ${pad(c.n)}`}
+                    title={`Download this ${noun}`}
                     className="grid size-10 shrink-0 place-items-center rounded-lg text-white/70 ring-1 ring-white/12 transition-colors hover:bg-accent-400 hover:text-on-accent hover:ring-accent-400"
                   >
                     <Download className="size-4" />
@@ -203,6 +206,7 @@ export function ClipLibrary({
           <aside className="cfh-in min-w-0 space-y-3 self-start [animation-delay:120ms] no-scrollbar lg:sticky lg:top-(--stick) lg:order-2 lg:max-h-[calc(100svh-var(--stick)-16px)] lg:overflow-y-auto">
             {aside}
             <SelectionCard
+              noun={noun}
               count={selected.size}
               sizeMb={selectedMb}
               numbers={[...selected].sort((a, b) => a - b)}
@@ -221,7 +225,7 @@ export function ClipLibrary({
         <div className="mx-auto flex max-w-[760px] items-center gap-3 rounded-2xl border border-white/10 bg-[#111213]/95 p-2 pl-4 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.95)] backdrop-blur-xl">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-semibold text-white" aria-live="polite">
-              {selected.size} {selected.size === 1 ? "clip" : "clips"} selected
+              {countOf(selected.size, noun)} selected
               <span className="font-normal text-white/50"> · {formatMb(selectedMb)}</span>
             </span>
             <span className="block truncate text-[11.5px] text-white/50">
@@ -237,12 +241,13 @@ export function ClipLibrary({
             Clear
           </button>
           <Link href={selectedHref} prefetch={false} tabIndex={selected.size ? undefined : -1} className={cn(primary, "h-10 px-4 text-[13.5px]")}>
-            <Download className="size-4" /> <span className="max-sm:hidden">Download</span> {selected.size === 1 ? "clip" : "ZIP"}
+            <Download className="size-4" /> <span className="max-sm:hidden">Download</span> {selected.size === 1 ? noun : "ZIP"}
           </Link>
         </div>
       </div>
 
       <ClipDialog
+        noun={noun}
         clip={preview}
         total={clips.length}
         thumb={thumb}
@@ -258,11 +263,13 @@ export function ClipLibrary({
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-accent-400 font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-300";
 
 /* ---------------- Ek clip ka preview (native <dialog>, source page ke popup jaisa) ---------------- */
 
 function ClipDialog({
+  noun,
   clip,
   total,
   thumb,
@@ -273,6 +280,7 @@ function ClipDialog({
   onClose,
   downloadHref,
 }: {
+  noun: string;
   clip: Clip | null;
   total: number;
   thumb: string;
@@ -299,7 +307,7 @@ function ClipDialog({
   return (
     <dialog
       ref={ref}
-      aria-label={clip ? `${label}, clip ${pad(clip.n)}` : "Clip preview"}
+      aria-label={clip ? `${label}, ${noun} ${pad(clip.n)}` : `${cap(noun)} preview`}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       onKeyDown={(e) => {
@@ -314,16 +322,16 @@ function ClipDialog({
           <span aria-hidden className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent-400/60 to-transparent" />
           <div className="flex items-center gap-3 px-4 pt-4 sm:px-5">
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] leading-tight font-semibold">Clip {pad(clip.n)}</p>
+              <p className="text-[15px] leading-tight font-semibold">{cap(noun)} {pad(clip.n)}</p>
               <p className="truncate text-[12px] text-white/45">{label}</p>
             </div>
             <span className="mr-1 font-mono text-[11px] text-white/40">
               {clip.n} / {total}
             </span>
-            <RoundButton label="Previous clip" disabled={clip.n <= 1} onClick={() => onStep(-1)}>
+            <RoundButton label={`Previous ${noun}`} disabled={clip.n <= 1} onClick={() => onStep(-1)}>
               <ChevronLeft className="size-4" />
             </RoundButton>
-            <RoundButton label="Next clip" disabled={clip.n >= total} onClick={() => onStep(1)}>
+            <RoundButton label={`Next ${noun}`} disabled={clip.n >= total} onClick={() => onStep(1)}>
               <ChevronRight className="size-4" />
             </RoundButton>
             <RoundButton label="Close preview" onClick={() => ref.current?.close()}>
@@ -332,7 +340,7 @@ function ClipDialog({
           </div>
 
           <div key={clip.n} className="cfs-swap p-4 sm:p-5">
-            <PreviewFrame image={clip.thumb ?? thumb} video={clip.preview} label={`clip ${pad(clip.n)}`} duration={clip.duration} imageClass={clip.thumb ? undefined : "scale-[1.6]"} position={clip.thumb ? undefined : clip.crop} sizes="(min-width: 900px) 820px, 100vw" />
+            <PreviewFrame image={clip.thumb ?? thumb} video={clip.preview} label={`${noun} ${pad(clip.n)}`} duration={clip.duration} imageClass={clip.thumb ? undefined : "scale-[1.6]"} position={clip.thumb ? undefined : clip.crop} sizes="(min-width: 900px) 820px, 100vw" />
             <PreviewNote video={clip.preview} />
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -352,7 +360,7 @@ function ClipDialog({
                 {selected ? "Selected" : "Select"}
               </button>
               <Link href={downloadHref} prefetch={false} className={cn(primary, "h-10 px-4 text-[13px]")}>
-                <Download className="size-4" /> Download clip
+                <Download className="size-4" /> Download {noun}
               </Link>
             </div>
           </div>
@@ -381,13 +389,13 @@ function RoundButton({ label, onClick, disabled, children }: { label: string; on
  * Split layout ka right card (lg+; phone pe neeche wala floating bar hi hai): kuch na chuna ho toh
  * hint, chune ho toh numbers + kul size + "Download selected ZIP". Ek request = ek download.
  */
-function SelectionCard({ count, sizeMb, numbers, href, onClear }: { count: number; sizeMb: number; numbers: number[]; href: string; onClear: () => void }) {
+function SelectionCard({ noun, count, sizeMb, numbers, href, onClear }: { noun: string; count: number; sizeMb: number; numbers: number[]; href: string; onClear: () => void }) {
   if (!count) {
     return (
       <div className="flex items-start gap-3 rounded-2xl border border-dashed border-white/12 p-4 text-[12.5px] leading-relaxed text-white/50 max-lg:hidden">
         <CheckSquare className="mt-0.5 size-4 shrink-0 text-accent-300" />
         <p>
-          <span className="text-white/80">Need only a few?</span> Tick clips on the left (shift + click for a range) and get them as one ZIP.
+          <span className="text-white/80">Need only a few?</span> Tick {noun}s on the left (shift + click for a range) and get them as one ZIP.
         </p>
       </div>
     );
@@ -397,7 +405,7 @@ function SelectionCard({ count, sizeMb, numbers, href, onClear }: { count: numbe
     <div className="cfs-swap rounded-2xl border border-accent-400/25 bg-accent-400/[0.05] p-4 max-lg:hidden">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[14px] font-semibold text-white" aria-live="polite">
-          {count} {count === 1 ? "clip" : "clips"} selected
+          {countOf(count, noun)} selected
         </p>
         <span className="font-mono text-[11px] text-white/55">{formatMb(sizeMb)}</span>
       </div>
@@ -411,7 +419,7 @@ function SelectionCard({ count, sizeMb, numbers, href, onClear }: { count: numbe
       </p>
       <div className="mt-3.5 flex items-center gap-2">
         <Link href={href} prefetch={false} className={cn(primary, "h-10 flex-1 px-4 text-[13.5px]")}>
-          <Download className="size-4" /> {count === 1 ? "Download clip" : "Download selected ZIP"}
+          <Download className="size-4" /> {count === 1 ? `Download ${noun}` : "Download selected ZIP"}
         </Link>
         <button type="button" onClick={onClear} className="h-10 rounded-xl px-3 text-[12.5px] text-white/60 ring-1 ring-white/12 transition-colors hover:text-white hover:ring-white/30">
           Clear
