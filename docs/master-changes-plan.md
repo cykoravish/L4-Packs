@@ -238,7 +238,11 @@ His list: end of `docs/roadmap-decisions.md`. Tested on a copy of the live data,
 - [x] Phone speed (slow 4G, 4x CPU), live → new: title page LCP 7.0 → 3.2 s, pack page 5.7 → 3.7 s. Homepage not faster (2.4 to 4 s in both, the numbers jump),
       only lighter (images 1080 → 633 KB). `content-visibility` on its sections cuts the longest freeze by about a third but can break the scroll position on "back": not used
 - [x] Live: all 102 preview videos load; 32 Mega / Drive packs have none (the uploader adds them in the edit form). No failed Worker runs from 30 Dec 18:00 UTC to 31 Dec 04:08
-- [ ] Google Search Console, big ZIP on live (single file of 2.98 GB: OK 31 Dec)
+- [x] Google Search Console (31 Dec): domain property l4packs.com in Ravish's Google account, checked by a DNS TXT record (never delete it), sitemap read by Google
+      (Success, 469 pages), indexing asked for the homepage. The client's Gmail still has to be added as owner.
+- [x] Cloudflare blocked Googlebot and Bingbot with 403 ("Block AI training crawlers"). Security > Settings > AI Crawler and Agent access policies > Training is
+      now "Disallow". **Never set it back to "Block": it removes the site from Google and Bing.** Google's "live test" passes even when Googlebot is blocked.
+- [ ] Big ZIP on live (single file of 2.98 GB: OK 31 Dec)
 
 **Security audit, 31 Dec.** All code paths read, then attacked on a local copy with 8 kinds of users (guest, member, 2 creators, suspended, banned, 2 staff).
 - 93 admin actions called directly by each: only what that role may do worked, the database stayed the same for everyone else

@@ -959,7 +959,9 @@
     - Tested 30 Dec: 180 random cuts byte-exact, 5.3 GB file, QuickTime file, same output in Chrome / Firefox / WebKit. **Firefox ignores the exact start** (plays from the
       keyframe before it, 0.4 s extra in the test). Not tested: a real upload on live, a camera MOV, Safari playback, Premiere / After Effects / CapCut.
   - **31 Dec: the client's 30 Dec list + security audit are LIVE (31 Dec 04:38 UTC, `d06ba08`, 0036 applied;
-    469 pages 200, no failed requests).** List, results and what is left (Search Console, a ZIP > 5 GB on live): the plan, "Client's 30 Dec points".
+    469 pages 200, no failed requests).** List, results and what is left (a ZIP > 5 GB on live): the plan, "Client's 30 Dec points".
+    - Google Search Console is set up (31 Dec, Ravish's Google account, DNS TXT record: keep it). Cloudflare's AI "Training" policy must stay on "Disallow":
+      "Block" also blocks Googlebot and Bingbot (403).
     - Better Auth: only the paths in `ALLOWED` (`app/api/auth/[...all]/route.ts`) answer. New `authClient` call = add its path there.
     - New admin list page: `ListToolbar`. New thing that waits for a person: `waitingCounts` (`db/queries/admin.ts`).
   - **Batch 2 (new look, navigation, homepage), no migration.** Centred pill header, phone bottom nav
