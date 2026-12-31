@@ -507,7 +507,7 @@ Combined Clip Packs. Creator permissions and approval stay as they are.
 Tested and working for him: YouTube Clipper, the 3 small fixes, intro and bulk uploads, creator permissions, approvals, public names,
 Discord notifications, the rest of the admin. "Keep all existing uploads and working features intact." After these points he does the final review.
 
-**Changes** (31 Dec: built + tested locally, NOT deployed; details in the plan, "Client's 30 Dec points")
+**Changes** (LIVE 31 Dec; details in the plan, "Client's 30 Dec points")
 - [x] Source credit for scenepacks, clip packs and intros ("one important thing"): someone else's content uploaded with permission. Pick the
       original platform (Instagram, Discord, Telegram, YouTube, other), type the original creator's name, add the source link where available.
       Pack page shows a platform badge + original creator credit, like the YouTube badge; the uploader's credit stays separate. Works for regular

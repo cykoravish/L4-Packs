@@ -172,7 +172,8 @@ All 4 answered on 28 Dec, see the end of `docs/roadmap-decisions.md`.
 
 - [ ] Confirm in the dashboard that Workers Paid is active (9 requests still hit a resource limit on 28 Dec, 16:00-17:00 UTC, after he wrote)
 - [x] `lib/cloudflare-usage.ts` shows the paid limits (29 Dec)
-- [ ] Then test one big single file (several GB) and a bigger ZIP on live
+- [x] One big single file on live: 31 Dec, 2.98 GB in Chrome, 7 min 45 s, right size, 4 parts compared (also past 2 GB), Range / resume OK
+- [ ] A ZIP over 5 GB on live (no pack that big yet, the biggest clip pack is 736 MB)
 
 Our defaults (tell him, no question): approval = trusted creators publish directly, the global switch turns approval off for all
 creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon" in the menu; Overlays = image or video files.
@@ -207,7 +208,7 @@ His list: end of `docs/roadmap-decisions.md`.
 - [x] No minimum length for intros
 - [x] SFX, overlays, pictures, music: a whole folder can be dropped, sub-folders are matched to our folders by name (`FolderMap`, `lib/file-folders.ts`)
 - [x] Cloudflare page: extra cost instead of a red alarm, warning only for fresh CPU failures. Live 29 Dec: 0 failures in 20,941 requests
-- [ ] Big ZIP + one big single file again on live
+- [ ] Big ZIP again on live (single file: done 31 Dec)
 - [x] YouTube Clipper: his decision (29 Dec, 21:06): yes to our proposal, see Batch 5
 
 ## Client's 29 Dec night points (LIVE 30 Dec, no migration)
@@ -220,9 +221,9 @@ His list: end of `docs/roadmap-decisions.md`.
       page. Tested in the local Worker with the build (control request: 404, with the fix: 200). Real missing pages stay 404
 - Checked 30 Dec: tsc, build with the 68 live packs, Worker 2628 KiB gzip
 
-## Client's 30 Dec points (built 31 Dec, migration 0036, NOT deployed yet)
+## Client's 30 Dec points (LIVE 31 Dec 04:38 UTC, `d06ba08`, migration 0036)
 
-His list: end of `docs/roadmap-decisions.md`. Everything is tested on a copy of the live data only.
+His list: end of `docs/roadmap-decisions.md`. Tested on a copy of the live data, then the public side checked on live.
 
 - [x] Source credit (`origin_*` columns, `admin/origin-field.tsx`, `site/origin-credit.tsx`): platform, creator, optional link, permission tick. Not for Clipper packs
 - [x] Storage: checkboxes, select all, count + size in the confirmation. Only files nothing uses; an unfinished upload counts about an hour after its last part
@@ -237,7 +238,7 @@ His list: end of `docs/roadmap-decisions.md`. Everything is tested on a copy of 
 - [x] Phone speed (slow 4G, 4x CPU), live → new: title page LCP 7.0 → 3.2 s, pack page 5.7 → 3.7 s. Homepage not faster (2.4 to 4 s in both, the numbers jump),
       only lighter (images 1080 → 633 KB). `content-visibility` on its sections cuts the longest freeze by about a third but can break the scroll position on "back": not used
 - [x] Live: all 102 preview videos load; 32 Mega / Drive packs have none (the uploader adds them in the edit form). No failed Worker runs from 30 Dec 18:00 UTC to 31 Dec 04:08
-- [ ] Google Search Console, big ZIP + one big single file on live
+- [ ] Google Search Console, big ZIP on live (single file of 2.98 GB: OK 31 Dec)
 
 **Security audit, 31 Dec.** All code paths read, then attacked on a local copy with 8 kinds of users (guest, member, 2 creators, suspended, banned, 2 staff).
 - 93 admin actions called directly by each: only what that role may do worked, the database stayed the same for everyone else

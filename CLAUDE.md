@@ -958,8 +958,8 @@
     - Pack form method "youtube": `youtube-link.tsx`, `video-trim.tsx`, `lib/mp4-cut.ts` (no re-encode, no package). Details: Batch 5 in the plan.
     - Tested 30 Dec: 180 random cuts byte-exact, 5.3 GB file, QuickTime file, same output in Chrome / Firefox / WebKit. **Firefox ignores the exact start** (plays from the
       keyframe before it, 0.4 s extra in the test). Not tested: a real upload on live, a camera MOV, Safari playback, Premiere / After Effects / CapCut.
-  - **31 Dec: the client's 30 Dec list + security audit are built, NOT deployed. ⚠️ Migration `0036_source_credit.sql` first (`npm run db:migrate:remote`), then
-    one deploy.** List, results and what is left (Search Console, big files on live): the plan, "Client's 30 Dec points".
+  - **31 Dec: the client's 30 Dec list + security audit are LIVE (31 Dec 04:38 UTC, `d06ba08`, 0036 applied;
+    469 pages 200, no failed requests).** List, results and what is left (Search Console, a ZIP > 5 GB on live): the plan, "Client's 30 Dec points".
     - Better Auth: only the paths in `ALLOWED` (`app/api/auth/[...all]/route.ts`) answer. New `authClient` call = add its path there.
     - New admin list page: `ListToolbar`. New thing that waits for a person: `waitingCounts` (`db/queries/admin.ts`).
   - **Batch 2 (new look, navigation, homepage), no migration.** Centred pill header, phone bottom nav
@@ -979,7 +979,7 @@
   - Don't run a local build together with `wrangler d1 --local` or browser tests: the build fails or everything hangs (8 GB laptop).
   - 1102 after the last fix (27 Dec 05:00 UTC to 28 Dec): 3 of 977 requests, no page errors, but hardly any admin use in that time.
   - The real Patreon payment test still waits.
-- **26–27 Dec: launch list** (what is left of it: real payment, video sponsor upload, 7-day deletion, one big single file, account tokens).
+- **26–27 Dec: launch list** (what is left of it: real payment, video sponsor upload, 7-day deletion, account tokens).
   1. **26 Dec 18:29 IST: the client connected his Patreon page.** Checked in live D1: page `patreon.com/L4xyVS`, tier "L4 Premium" ($5) selected,
      tokens + webhook saved, no error, "Premium is open" off.
   2. **Patreon works with the real service (26 Dec, tested by the client without a payment).** Free members have a tier too ("Free", id 26727844),
@@ -1002,7 +1002,7 @@
         always byte-identical (stamp = pack `created_at`) with a strong ETag + Range, so a broken download continues. Links start within 30 min,
         a resume works for 12 h. **Chrome does not resume by itself, the user presses Resume** (hint on the download page).
         The whole ZIP used at most 9.6 ms CPU in one run (limit 10), so ZIPs well over 5 GB can still break on the free plan. The test pack (1163) was deleted for good on 27 Dec.
-        Not tested: a single file of several GB (skipped on 27 Dec, Ravish wanted to finish). If it is cut: presigned R2 links (needs an R2 API key).
+        Single file of 2.98 GB: OK on live 31 Dec (Chrome, 7 min 45 s, parts compared). If a bigger one is ever cut: presigned R2 links (needs an R2 API key).
      c. Error 1102 is not gone on Workers Free: heavy admin pages (/admin/discord, /admin/discord/team, /admin) fail now and then, more after a burst.
         Only Workers Paid removes it. The 504s on `.cache` / `.fetch` paths in `min.mjs` are internal cache misses, not pages.
      c2. Same batch (27 Dec, LIVE): security headers in `next.config.ts`, pack meta description fallback (`describePack`), sponsor video cover
