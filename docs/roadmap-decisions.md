@@ -524,7 +524,7 @@ Discord notifications, the rest of the admin. "Keep all existing uploads and wor
 
 **Remaining checks from his document**
 - [x] Existing pack previews (31 Dec: all 102 load; 32 Mega / Drive packs have none yet)
-- [ ] Large ZIP downloads + resume
+- [x] Large ZIP downloads + resume (1 Jan)
 - [x] Cloudflare stability (no failed Worker runs in the last night, checked 31 Dec)
 - [x] A proper backend security audit, before Premium is switched on (31 Dec, results in the plan)
 
@@ -543,3 +543,12 @@ Discord notifications, the rest of the admin. "Keep all existing uploads and wor
       clip packs". **Not built.** YouTube's terms don't allow downloading and there is no official API for the file. We suggest the same background
       import from the creator's own Google Drive / Dropbox link. Wait for his answer. Also ask: does the 1-minute ScenePack minimum still apply there?
 - He is reviewing the site and will send any other issues
+
+## Client's reply after the 31 Dec batch (1 Jan 2027, 14:06 and 14:09)
+
+- YouTube Clipper stays as it is: **no import from a link** (his 31 Dec request and our Drive / Dropbox idea are both off for now)
+- [x] Clipper minimum is 20 seconds instead of 1 minute. The normal ScenePack upload stays at 1 minute
+- [x] ZIP over 5 GB and the resume of an interrupted download, "when possible" (1 Jan, live: 5.64 GB)
+- [x] Check that the security fixes did not break anything that worked before (local copy, 1 Jan; details in the plan)
+- He reviews the upload rules, intro options, profile sync, source credits, admin changes, the public pages and Search Console himself.
+  After these checks comes the final review

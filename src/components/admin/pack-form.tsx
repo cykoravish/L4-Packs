@@ -23,6 +23,7 @@ import {
   MAX_CLIPS,
   MAX_LINK_GB,
   MIN_INTRO_SECONDS,
+  MIN_YOUTUBE_SECONDS,
   minimumClips,
   originProblem,
   PACK_TITLE_MAX,
@@ -302,8 +303,8 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
 
   // ---------- Client ke minimums (§31), server bhi yahi check karta hai. Purane pack ki wahi file ho toh nahi
   const clipCount = separate && !folder ? files.length : Number(draft.clipCount);
-  const untouched = edit !== undefined && edit.type === kind && (keep || (draft.method === "link" && draft.link.trim() === edit.link && seconds === edit.seconds && clipCount === edit.clipCount));
-  const short = kind && !untouched && (!counted || clipCount > 0) ? belowMinimum({ type: kind, format, seconds, clips: clipCount }) : null;
+  const untouched = edit !== undefined && edit.type === kind && !(edit.youtube && !youtube) && (keep || (draft.method === "link" && draft.link.trim() === edit.link && seconds === edit.seconds && clipCount === edit.clipCount));
+  const short = kind && !untouched && (!counted || clipCount > 0) ? belowMinimum({ type: kind, format, seconds, clips: clipCount, youtube }) : null;
 
   // ---------- Kahan jaayega: live ya approval. Jo hum khud check nahi kar sakte woh owner dekhta hai
   const checkBy = draft.method === "link" ? "The owner checks packs behind a link first." : typedLength ? "The owner checks the length first." : twins.length ? "The owner checks duplicates first." : source && !source.published ? "This title waits for the owner's approval." : null;
@@ -332,7 +333,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
     draft.method === "link" && (!(linkGb(draft) > 0) ? "Type the size" : linkGb(draft) > MAX_LINK_GB && `${formatGb(linkGb(draft))} is too big for one pack. Is it MB?`),
     video !== null && seen?.file !== video && "Reading the video",
     askLength && !seconds && (!folder || draft.length !== "") && (folder ? "Fix the length" : "Type the length"),
-    short && (counted && clipCount < minimumClips(kind!) ? `Add at least ${minimumClips(kind!)} ${noun}s` : `Use a longer video, at least ${kind === "intro" ? `${MIN_INTRO_SECONDS} seconds` : "1 minute"}`),
+    short && (counted && clipCount < minimumClips(kind!) ? `Add at least ${minimumClips(kind!)} ${noun}s` : `Use a longer video, at least ${kind === "intro" ? `${MIN_INTRO_SECONDS} seconds` : youtube ? `${MIN_YOUTUBE_SECONDS} seconds` : "1 minute"}`),
     owner && !draft.credit.trim() && "Type the credit",
     !youtube && draft.origin && originProblem(draft.origin),
   ].filter(Boolean) as string[];

@@ -967,6 +967,8 @@
   - **31 Dec: the client's reply (5-clip minimum, intros from 20 s as one / separate / combined, profile photo fix) is LIVE (10:45 UTC, 0037 applied; 471 pages OK).**
     Details: the plan, "Client's 31 Dec points". The YouTube link import waits for his answer:
     downloading from YouTube is against its terms, we suggest a Google Drive / Dropbox link import instead.
+  - **1 Jan: client's reply** (end of `docs/roadmap-decisions.md`): no link import for the Clipper, Clipper minimum 20 seconds (LIVE 1 Jan 10:07 UTC, no migration),
+    retest after the security fixes (done locally), ZIP over 5 GB + resume on live (passed: 5.64 GB). Details: the plan, "Client's 1 Jan points".
   - **Batch 2 (new look, navigation, homepage), no migration.** Centred pill header, phone bottom nav
     (`site/bottom-nav.tsx`, height in `--bottom-nav`; every fixed bottom bar must sit on it), particles + cursor (`site/effects.tsx`),
     Performance Mode (`html[data-perf]`, `useMotion()`), home = titles only, no characters (`site/home.tsx`), admin "spotlight" removed.

@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { MAX_CLIPS, MIN_CLIPS, MIN_INTRO_SECONDS, MIN_INTROS, type ClipFormat, type PackKind } from "@/lib/pack-rules";
+import { MAX_CLIPS, MIN_CLIPS, MIN_INTRO_SECONDS, MIN_INTROS, MIN_YOUTUBE_SECONDS, type ClipFormat, type PackKind } from "@/lib/pack-rules";
 import { groupName, isGroupedKit, kits, type FileKit } from "@/lib/kit-rules";
 import { uploadKinds } from "@/lib/upload-rules";
 
@@ -17,13 +17,13 @@ function packNotes(kind: PackKind | null, format: ClipFormat | "single" | null, 
     return [
       "Only use a YouTube video that is yours, or that the channel allowed you to use.",
       "Add the original video file. L4 doesn't download from YouTube.",
-      kind === "scenepack" ? "The part you use must be at least 1 minute long." : `At least ${MIN_CLIPS} clips in the video. Type the real clip count.`,
+      kind === "scenepack" ? `The part you use must be at least ${MIN_YOUTUBE_SECONDS} seconds long.` : `At least ${MIN_CLIPS} clips in the video. Type the real clip count.`,
       "The video needs to be 1080p or higher. The channel is credited on the pack, next to your name.",
       `Files: ${types("pack-video")}. MP4 and MOV can be trimmed.`,
     ];
   if (!kind)
     return [
-      `ScenePack: at least 1 minute. Intro: at least ${MIN_INTRO_SECONDS} seconds.`,
+      `ScenePack: at least 1 minute, or ${MIN_YOUTUBE_SECONDS} seconds from a YouTube video. Intro: at least ${MIN_INTRO_SECONDS} seconds.`,
       `Clip Pack: at least ${MIN_CLIPS} clips, as separate files or in one combined video.`,
       "No watermarks, no burned-in subtitles.",
       RIGHTS,

@@ -173,7 +173,7 @@ All 4 answered on 28 Dec, see the end of `docs/roadmap-decisions.md`.
 - [ ] Confirm in the dashboard that Workers Paid is active (9 requests still hit a resource limit on 28 Dec, 16:00-17:00 UTC, after he wrote)
 - [x] `lib/cloudflare-usage.ts` shows the paid limits (29 Dec)
 - [x] One big single file on live: 31 Dec, 2.98 GB in Chrome, 7 min 45 s, right size, 4 parts compared (also past 2 GB), Range / resume OK
-- [ ] A ZIP over 5 GB on live (no pack that big yet, the biggest clip pack is 736 MB)
+- [x] A ZIP over 5 GB on live (1 Jan 2027: 5.64 GB)
 
 Our defaults (tell him, no question): approval = trusted creators publish directly, the global switch turns approval off for all
 creators; statuses New, Working on it, Remaking, Completed; Tools stays as "Soon" in the menu; Overlays = image or video files.
@@ -208,7 +208,7 @@ His list: end of `docs/roadmap-decisions.md`.
 - [x] No minimum length for intros
 - [x] SFX, overlays, pictures, music: a whole folder can be dropped, sub-folders are matched to our folders by name (`FolderMap`, `lib/file-folders.ts`)
 - [x] Cloudflare page: extra cost instead of a red alarm, warning only for fresh CPU failures. Live 29 Dec: 0 failures in 20,941 requests
-- [ ] Big ZIP again on live (single file: done 31 Dec)
+- [x] Big ZIP again on live (single file: 31 Dec, ZIP: 1 Jan)
 - [x] YouTube Clipper: his decision (29 Dec, 21:06): yes to our proposal, see Batch 5
 
 ## Client's 29 Dec night points (LIVE 30 Dec, no migration)
@@ -242,7 +242,7 @@ His list: end of `docs/roadmap-decisions.md`. Tested on a copy of the live data,
       (Success, 469 pages), indexing asked for the homepage. The client's Gmail still has to be added as owner.
 - [x] Cloudflare blocked Googlebot and Bingbot with 403 ("Block AI training crawlers"). Security > Settings > AI Crawler and Agent access policies > Training is
       now "Disallow". **Never set it back to "Block": it removes the site from Google and Bing.** Google's "live test" passes even when Googlebot is blocked.
-- [ ] Big ZIP on live (single file of 2.98 GB: OK 31 Dec)
+- [x] Big ZIP on live (single file of 2.98 GB: OK 31 Dec, ZIP of 5.64 GB: OK 1 Jan)
 
 **Security audit, 31 Dec.** All code paths read, then attacked on a local copy with 8 kinds of users (guest, member, 2 creators, suspended, banned, 2 staff).
 - 93 admin actions called directly by each: only what that role may do worked, the database stayed the same for everyone else
@@ -267,6 +267,24 @@ LIVE 31 Dec 10:45 UTC, migration `0037_intro_sets.sql` applied (it rebuilds `pac
 - Tested on a local copy of the live data: one / separate / combined / bulk uploads, 15 server rule cases, pack and download pages at 1440 + 390,
   ZIP and single intro downloads. Not testable locally: a real Discord login. On live: 471 pages OK, the photo of the creator MN was updated by the member check
 - Open: YouTube import from a link (see the client's reply in `docs/roadmap-decisions.md`)
+
+## Client's 1 Jan points (LIVE 1 Jan 10:07 UTC, no migration)
+
+His text: end of `docs/roadmap-decisions.md`. The Clipper stays, no import from a link.
+
+- [x] ScenePack from the YouTube Clipper: at least 20 seconds (`MIN_YOUTUBE_SECONDS`, `belowMinimum({ youtube })`), normal ScenePack 1 minute, clip packs 5 clips.
+      A short Clipper pack can't be turned into a normal upload in the edit form (the kept file is checked again then)
+- [x] Retest after the security fixes, on a local copy of the live data: login, log out other devices, sign out, upload in parts + continue, approval, private
+      video, download + continue from the middle, meter, requests + votes, save, report, public name, quick edit, views. Everything works.
+      Refusals checked again too (other sites, other people's uploads, hidden packs, limit, countdown, fake Patreon messages)
+- [ ] The same on live after the deploy: Clipper form, a real login
+- [x] ZIP over 5 GB + resume on live (1 Jan): 60 clips, 5.64 GB, 18 min at about 50 Mbit/s. Stopped at 2.0 GB and at 4.7 GB, waited 60 s / 90 s, continued both times
+      (206, same ETag). All 60 CRCs right, ZIP64, no other breaks. Read inside the page (fetch stream), so nothing was written to disk. The Resume button of Chrome's own
+      download list was not pressed in this test
+  - For the next test: a hidden title keeps a pack off the site and the public Discord, but the Team server's #upload-confirmations still posts it
+    (`postTeamFeeds` doesn't check `sources.published`)
+- Scripts: `.wrangler/qa/` `yt38` (server rules, also makes the cookies, run it first), `func38` (normal use), `hid38` (hidden packs), `clip38` (the real form),
+  `defrag` (MediaRecorder MP4 → normal MP4: the trimmer refuses fragmented files)
 
 ## Note for us
 

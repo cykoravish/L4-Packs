@@ -204,8 +204,9 @@ async function cleanPack(db: D1Database, actor: Actor, raw: PackInput, current: 
   }
 
   // ---- Client ke minimums. Purane packs waise hi rehte hain: edit mein sirf tab jab files / numbers badle hon
-  const same = current !== null && current.type === raw.type && (raw.edit?.keepFiles || (link !== null && link === current.link && length === current.seconds && clips === current.clips));
-  const short = same ? null : belowMinimum({ type: raw.type, format, seconds: length, clips });
+  // YouTube wala pack aam pack ban gaya: uska minimum alag hai, wahi file bhi dobara dekho (warna 20 second wala ScenePack aam upload ban jaata)
+  const same = current !== null && current.type === raw.type && !(current.youtube && !youtube) && (raw.edit?.keepFiles || (link !== null && link === current.link && length === current.seconds && clips === current.clips));
+  const short = same ? null : belowMinimum({ type: raw.type, format, seconds: length, clips, youtube: youtube !== null });
   if (short) throw invalid(short);
   // Length / ginti hum khud nahi dekh sakte: seedha publish wale creator ka bhi owner dekhega (client §31)
   const unverified = link !== null || (!separate && raw.typedLength === true) || (!clippack && clipRows.some((c) => c.seconds === null));

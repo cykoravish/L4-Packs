@@ -62,7 +62,7 @@ export function VideoTrim({ file, kind, value, onChange, onUse, onRemove }: { fi
   const several = parts.length > 1;
   const real = mp4 && trim ? parts.map((p) => snapCut(mp4, p, several)) : [];
   const seconds = trim ? real.reduce((n, p) => n + p.end - p.start, 0) : (mp4?.seconds ?? null);
-  const short = seconds !== null && kind === "scenepack" ? belowMinimum({ type: kind, format: null, seconds, clips: 0 }) : null;
+  const short = seconds !== null && kind === "scenepack" ? belowMinimum({ type: kind, format: null, seconds, clips: 0, youtube: true }) : null;
   // Ek hissa: cut frame pe exact hota hai, par kuch apps keyframe se dikhate hain
   const clean = mp4 && trim && parts.length === 1 ? snapCut(mp4, parts[0], true).start : 0;
   const extra = real.length === 1 ? real[0].start - clean : 0;

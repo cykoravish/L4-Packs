@@ -82,7 +82,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
     const extras = row.extras ?? (row.character === undefined ? draft.extras : []);
     const quality = row.quality ?? video?.quality ?? draft.quality;
     const clips = Number(row.clips) || 0;
-    const short = counted && !clips ? null : belowMinimum({ type: kind, format: counted ? "combined" : null, seconds, clips });
+    const short = counted && !clips ? null : belowMinimum({ type: kind, format: counted ? "combined" : null, seconds, clips, youtube: false });
     const todo = [
       item.state === "error" ? "The upload failed" : item.state !== "done" && "Uploading",
       !video && "Reading the video",
