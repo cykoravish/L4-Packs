@@ -552,3 +552,13 @@ Discord notifications, the rest of the admin. "Keep all existing uploads and wor
 - [x] Check that the security fixes did not break anything that worked before (local copy, 1 Jan; details in the plan)
 - He reviews the upload rules, intro options, profile sync, source credits, admin changes, the public pages and Search Console himself.
   After these checks comes the final review
+
+## Client's final review, first points (1 Jan 2027, 16:55 and 17:06)
+
+- [x] Download gateway: the sponsor video has no sound, add a visible sound control (live 1 Jan)
+- [x] Download gateway: the text on the right breaks mid-word, fix the layout without touching the download flow (live 1 Jan)
+- [ ] The real 7-day account deletion test, with a dedicated test account (not started on 1 Jan: no account on live is marked for deletion)
+- [ ] Share the remaining security verification results
+- [ ] He wants to test a real $5 Premium subscription with a separate normal account. Premium is open since 1 Jan 08:57 UTC (he switched it on), tier "L4 Premium"
+      is chosen, webhook and tokens have no error
+- He started his final review and sends more points as he finds them

@@ -290,3 +290,17 @@ His text: end of `docs/roadmap-decisions.md`. The Clipper stays, no import from 
 
 On 4 Dec the owner of editpacks complained about copied structure. This document names editpacks again (bottom navigation,
 quick edit, Clipper). Take the function only, with our own layout.
+
+## Client's final review (1 Jan)
+
+LIVE 1 Jan 13:26 UTC (no migration). Only `download-gateway.tsx` changed.
+
+- **Sound:** his sponsor video uses the normal timer, and the sound button only existed for "unlock when the video ends". Now every sponsor video has a
+  labelled button ("Turn on sound" / "Sound on") in its corner. It still starts muted, browsers only autoplay muted videos
+- **Text:** next to the 779px video only 126px was left for text. Gateway page is 1200px wide now and the text gets about 300px
+- Tested on the local copy with his real video: 320 to 2560px no cut word, sound on / off (mouse + phone tap), both unlock types, countdown, link given.
+  Script `.wrangler/qa/gate39.cjs`, limit rules 23/23 again
+- [x] Live gateway looked at as a guest (1440, 1920, 390px): button there, sound really plays, no cut word. Not done on live: the whole countdown as a member
+- Security, run again 1 Jan on the local copy: 93 admin actions x 8 kinds of users (nobody could do more than their role), limit / countdown / Patreon 23/23, auth paths
+- `npm run deploy`: the last step only opens every page. It took 10+ minutes one by one and looked stuck, now 4 at a time with a counter
+- [ ] 7-day deletion: needs a throwaway Discord account that logs in and presses Account → Settings → Delete account. The cron runs 22:00 UTC

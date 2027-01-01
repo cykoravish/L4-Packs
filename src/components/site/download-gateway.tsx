@@ -179,7 +179,7 @@ export function DownloadGateway({ pack, clips, sponsors, settings }: { pack: Gat
   return (
     // Ek column (client, 27 Dec §13): sponsor upar, pack ki details uske neeche. Stage ki height ki had taaki desktop pe
     // dono ek hi screen mein aayein
-    <div className="shell pt-6 pb-10 [--shell-max:1080px] sm:pt-8">
+    <div className={cn("shell pt-6 pb-10 sm:pt-8", gateway ? "[--shell-max:1200px]" : "[--shell-max:1080px]")}>
       <Link href={pack.back ?? `/pack/${pack.id}`} className="inline-flex items-center gap-1.5 text-[12.5px] text-white/50 transition-colors hover:text-white">
         <ArrowLeft className="size-3.5" /> {pack.kitId ? `Back to ${pack.sourceTitle.toLowerCase()}` : "Back to pack"}
       </Link>
@@ -471,12 +471,16 @@ function Steps({ phase }: { phase: Phase }) {
   );
 }
 
-/** Sponsor ki image / video hamesha poori 16:9. Badi screen pe height ki had: neeche pack ki details bhi usi screen mein aayein */
-const stageSize = "aspect-video w-full lg:h-[min(438px,36vw,max(240px,calc(100svh-460px)))] lg:w-auto";
+/**
+ * Sponsor ki image / video hamesha poori 16:9. Badi screen pe height ki had: neeche pack ki details bhi usi screen mein
+ * aayein, aur bagal wale text ko kam se kam ~300px mile (client, 1 Jan: 126px mein shabd beech se toot rahe the)
+ */
+const stageSize = "aspect-video w-full lg:h-[min(438px,34vw,max(240px,calc(100svh-460px)))] lg:w-auto";
 
 /**
  * Sponsor ka bada hissa. Poora card sponsor ka link (nayi tab, click gina jaata hai). Video sponsor: loop nahi, controls
- * nahi (aage nahi badha sakte), aawaz ka button; countdown video ke time se (`onLeft`). Autoplay ruk jaaye toh "Play".
+ * nahi (aage nahi badha sakte); countdown video ke time se (`onLeft`). Autoplay ruk jaaye toh "Play".
+ * Aawaz ka button har video pe (client, 1 Jan): browser video sirf muted hi apne aap chalata hai.
  * Image / video na ho (L4 ka apna "Advertise" card): L4 mark wala panel.
  */
 function SponsorStage({
@@ -514,6 +518,15 @@ function SponsorStage({
     onLeft(v.ended ? 0 : Math.max(1, Math.ceil(length - v.currentTime)));
   };
 
+  const toggleSound = () => {
+    const v = video.current;
+    if (!v) return;
+    // Seedha element pe bhi: iOS aawaz sirf click ke andar hi kholta hai
+    v.muted = !muted;
+    setMuted(!muted);
+    if (v.paused && !v.ended) v.play().catch(() => {});
+  };
+
   return (
     <div ref={view} className="relative mt-4">
       <a
@@ -545,7 +558,7 @@ function SponsorStage({
               className="absolute inset-0 size-full object-cover"
             />
           ) : sponsor.video ? (
-            <video src={sponsor.video} poster={(sponsor.image && mediaSrc(sponsor.image, 1280)) || sponsor.image || undefined} autoPlay muted loop playsInline className="absolute inset-0 size-full object-cover" />
+            <video ref={video} src={sponsor.video} poster={(sponsor.image && mediaSrc(sponsor.image, 1280)) || sponsor.image || undefined} autoPlay muted={muted} loop playsInline className="absolute inset-0 size-full object-cover" />
           ) : sponsor.image ? (
             <Image src={sponsor.image} alt="" fill preload sizes="(min-width: 1024px) 60vw, 100vw" className="cfs-player-img object-cover" />
           ) : (
@@ -558,7 +571,7 @@ function SponsorStage({
           </span>
         </span>
         {/* Text image ke upar nahi (safed ad pe padha nahi jaata tha): phone pe neeche, badi screen pe bagal mein */}
-        <span className="block p-4 sm:p-6 lg:px-8">
+        <span className="block min-w-0 p-4 sm:p-6">
           <span className="block max-w-xl font-display text-[clamp(1.2rem,1.7vw,1.7rem)] leading-tight break-words font-bold tracking-[-0.025em] text-white">{sponsor.title}</span>
           {sponsor.text && <span className="mt-2 hidden max-w-xl text-[14px] leading-relaxed text-white/65 sm:block">{sponsor.text}</span>}
           <span className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-[13px] font-semibold text-black transition-transform group-hover:-translate-y-0.5 sm:mt-4">
@@ -567,15 +580,19 @@ function SponsorStage({
         </span>
       </a>
 
-      {videoMode && (
-        <button
-          type="button"
-          onClick={() => setMuted((m) => !m)}
-          aria-label={muted ? "Turn sound on" : "Turn sound off"}
-          className="absolute top-2 right-2 z-10 grid size-11 place-items-center rounded-full bg-black/60 text-white/85 transition-colors hover:bg-black/80 hover:text-white lg:right-auto lg:left-2 lg:top-auto lg:bottom-2"
-        >
-          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-        </button>
+      {sponsor.video && (
+        // Video ke upar wali khaali parat: button hamesha video ke kone mein, link ke andar nahi
+        <span className={cn("pointer-events-none absolute top-0 left-0 z-20 flex items-end justify-end p-3", stageSize)}>
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={muted ? "Turn sound on" : "Turn sound off"}
+            className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-black/75 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-black"
+          >
+            {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4 text-accent-300" />}
+            {muted ? "Turn on sound" : "Sound on"}
+          </button>
+        </span>
       )}
       {videoMode && needsTap && (
         <button

@@ -45,12 +45,22 @@ const map = await open("/sitemap.xml");
 const listed = [...map.body.matchAll(/<loc>https:\/\/l4packs\.com([^<]*)<\/loc>/g)].map((m) => m[1] || "/");
 const paths = [...new Set(["/", "/api/search-index", "/search", "/request", ...listed])];
 const failed = [];
-for (const path of paths) {
-  let status = 0;
-  for (let i = 0; i < 2 && status !== 200; i++) {
-    await wait(i ? 4000 : 200);
-    status = (await open(path)).status;
+// Site ab live hai, yahan se sirf jaanch hai. 4 pages ek saath (pages cache se aate hain), aur ginti dikhti rahe: 580 pages
+// ek ek karke 10+ minute lete the aur lagta tha ki deploy atak gaya (1 Jan)
+console.log(`[refresh-catalog] the site is live. Checking ${paths.length} pages, this takes a few minutes`);
+let next = 0;
+let done = 0;
+async function worker() {
+  while (next < paths.length) {
+    const path = paths[next++];
+    let status = 0;
+    for (let i = 0; i < 2 && status !== 200; i++) {
+      await wait(i ? 4000 : 200);
+      status = (await open(path)).status;
+    }
+    if (status !== 200) failed.push(`${path} (${status || "no answer"})`);
+    if (++done % 100 === 0) console.log(`[refresh-catalog] ${done} of ${paths.length}`);
   }
-  if (status !== 200) failed.push(`${path} (${status || "no answer"})`);
 }
+await Promise.all([worker(), worker(), worker(), worker()]);
 console.log(`[refresh-catalog] opened ${paths.length - failed.length} of ${paths.length} pages${failed.length ? `, not ready: ${failed.join(", ")}` : ""}`);
