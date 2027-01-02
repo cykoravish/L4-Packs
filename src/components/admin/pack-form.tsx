@@ -57,7 +57,7 @@ import { PackBulk } from "./pack-bulk";
 import { OriginField } from "./origin-field";
 import { PackNotes } from "./upload-notes";
 import { PreviewField } from "./preview-field";
-import { CharacterPick, MoreCharacters, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
+import { CharacterPick, MoreCharacters, SourcePick, storeExtras, storeNewPhoto, type PickedCharacter } from "./title-pick";
 import { noTrim, VideoTrim, type TrimState, type VideoFacts } from "./video-trim";
 import { YoutubeLink, type YoutubeFound } from "./youtube-link";
 
@@ -349,6 +349,8 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
       if (thumb) setDraft((d) => ({ ...d, thumb: { kind: "saved", src: thumb } })); // dobara save pe phir upload na ho
       const photo = await storeNewPhoto(character);
       if (photo) setDraft((d) => ({ ...d, character: d.character && { ...d.character, photo: savedImage(photo) } }));
+      const extras = await storeExtras(draft.extras);
+      if (extras !== draft.extras) setDraft((d) => ({ ...d, extras }));
       const list = byName(files);
       const clips = separate && !folder ? await clipDetails(list, noun, setBusy) : [];
       if (previewJob) setBusy("Finishing the preview");
@@ -366,7 +368,7 @@ export function PackForm({ owner, direct, bulk, edit, back = "/admin/uploads" }:
         characterId: character.id,
         newCharacter: character.name,
         newCharacterImage: photo,
-        extras: draft.extras.map(({ id, name }) => ({ id, name })),
+        extras: extras.map(({ id, name, image }) => ({ id, name, image: id === null ? image : null })),
         season: draft.season,
         audio: draft.audio || null,
         quality,

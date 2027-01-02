@@ -304,3 +304,17 @@ LIVE 1 Jan 13:26 UTC (no migration). Only `download-gateway.tsx` changed.
 - Security, run again 1 Jan on the local copy: 93 admin actions x 8 kinds of users (nobody could do more than their role), limit / countdown / Patreon 23/23, auth paths
 - `npm run deploy`: the last step only opens every page. It took 10+ minutes one by one and looked stuck, now 4 at a time with a counter
 - [ ] 7-day deletion: needs a throwaway Discord account that logs in and presses Account → Settings → Delete account. The cron runs 22:00 UTC
+
+## Client's 1 Jan evening point: characters from TMDB in the upload form
+
+LIVE 2 Jan 04:00 UTC, migration `0038_extra_character_photo.sql` applied (`pack_characters.new_character_image`). 743 of 743 public pages open.
+
+- The character box of every upload and edit form (packs, several videos, voice lines, pictures) shows "Already on L4" and then "From TMDB" (movies, series) or
+  "From AniList" (anime, manga) with photos. Picking one keeps the photo. Typing a name by hand still works. Games and real people have no list
+- It is saved like a typed new name: a creator's character appears on the site after the approval, the owner's at once
+- Duplicates (`lib/character-match.ts`): word order, accents, spaces, a leading "The" and "Tony Stark / Iron Man" count as the same name, in the form and on the
+  server. "Levi" next to "Levi Ackerman" stays in the list with "Maybe the same as". Batman = Bruce Wayne can't be detected by name
+- Titles without a saved TMDB / AniList id are found by name + year (`findSameTitle`): all 45 old titles on the copy of the live data match
+- AniList gives up to 25 characters, TMDB up to 60
+- Tested on the local copy: `.wrangler/qa/cast40.cjs` (look, phone, others, flow, edit, bulk, voice)
+- [x] Live form looked at (Ramayana, Frieren, The Dark Knight, Hunter x Hunter: lists with photos). Not done on live: a real upload with an imported character

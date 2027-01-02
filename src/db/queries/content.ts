@@ -246,7 +246,8 @@ export async function purgeContent(actor: Actor, raw: string[] | null): Promise<
   const { results: previews } = await db
     .prepare(
       `SELECT preview_url AS src FROM packs WHERE preview_url IS NOT NULL AND deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?1))
-       UNION ALL SELECT c.preview_url FROM pack_clips c JOIN packs p ON p.id = c.pack_id WHERE c.preview_url IS NOT NULL AND p.deleted_at IS NOT NULL AND p.id IN (SELECT value FROM json_each(?1))`,
+       UNION ALL SELECT c.preview_url FROM pack_clips c JOIN packs p ON p.id = c.pack_id WHERE c.preview_url IS NOT NULL AND p.deleted_at IS NOT NULL AND p.id IN (SELECT value FROM json_each(?1))
+       UNION ALL SELECT e.new_character_image FROM pack_characters e JOIN packs p ON p.id = e.pack_id WHERE e.new_character_image IS NOT NULL AND p.deleted_at IS NOT NULL AND p.id IN (SELECT value FROM json_each(?1))`,
     )
     .bind(idsOf(found.pack))
     .all<{ src: string }>();
@@ -284,6 +285,7 @@ export async function purgeContent(actor: Actor, raw: string[] | null): Promise<
 const IMAGE_COLUMNS = [
   ["packs", "thumb_url"],
   ["packs", "new_character_image"],
+  ["pack_characters", "new_character_image"],
   ["pack_clips", "thumb_url"],
   ["packs", "preview_url"],
   ["pack_clips", "preview_url"],

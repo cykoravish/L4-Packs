@@ -1,7 +1,7 @@
 // Sources ke auto info ke shared types (server: lookup.ts, browser: anilist.ts). Yahan koi fetch nahi.
 
-/** Bahar se mila ek title. `ref` = sources.external_ref */
-export type FoundTitle = { ref: string; title: string; year: number | null; description: string; poster: string | null; backdrop: string | null };
+/** Bahar se mila ek title. `ref` = sources.external_ref, `also` = doosre naam (AniList) */
+export type FoundTitle = { ref: string; title: string; also?: string[]; year: number | null; description: string; poster: string | null; backdrop: string | null };
 export type FoundCharacter = { name: string; image: string | null };
 export type Lookup<T> = { ok: true; items: T[] } | { ok: false; message: string };
 
@@ -54,3 +54,15 @@ export const sameTitle = (a: string, b: string) => {
   const key = (s: string) => s.normalize("NFKD").toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, "");
   return key(a) !== "" && key(a) === key(b);
 };
+
+/**
+ * Purane titles mein bahar ki id nahi: search ke results mein wahi title dhoondo, warna null (kisi aur film ke log na aa jaayein).
+ * Poora naam, ya saal wahi ho toh doosra naam / naam ka ek hissa: "Frieren" = "Frieren: Beyond Journey's End".
+ */
+export function findSameTitle(items: readonly FoundTitle[], title: string, year: number | null) {
+  const near = year ? items.filter((t) => t.year === year) : items;
+  const exact = near.find((t) => sameTitle(t.title, title));
+  if (exact || !year) return exact ?? null;
+  const names = (t: FoundTitle) => [t.title, ...(t.also ?? [])].map((n) => n.replace(/\s*\(\d{4}\)$/, ""));
+  return near.find((t) => names(t).some((n) => sameTitle(n, title))) ?? near.find((t) => names(t).some((n) => n.split(":").some((part) => sameTitle(part, title)))) ?? null;
+}

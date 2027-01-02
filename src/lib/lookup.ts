@@ -61,7 +61,7 @@ export async function searchTmdb(q: string, kind: "movie" | "tv" | "person"): Pr
 }
 
 /** Movie / series ke characters (cast). Photo actor ki hoti hai, TMDB ke paas wahi hai. */
-export async function tmdbCharacters(ref: string): Promise<Lookup<FoundCharacter>> {
+export async function tmdbCharacters(ref: string, max = 25): Promise<Lookup<FoundCharacter>> {
   const [, kind, id] = ref.split(":");
   if (kind === "person") return { ok: true, items: [] };
   type Cast = { character?: string; roles?: { character: string }[]; profile_path: string | null };
@@ -75,7 +75,7 @@ export async function tmdbCharacters(ref: string): Promise<Lookup<FoundCharacter
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
     items.push({ name, image: image(c.profile_path, "w780") });
-    if (items.length === 25) break;
+    if (items.length === max) break;
   }
   return { ok: true, items };
 }

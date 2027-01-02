@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { findUploadCharacters, findUploadSources } from "@/app/admin/upload/actions";
+import { findCast, findUploadCharacters, findUploadSources } from "@/app/admin/upload/actions";
 import { MAX_EXTRAS, type SourceMatches, type UploadCharacter, type UploadFor, type UploadSource } from "@/lib/pack-rules";
+import { aniListCharacters, searchAniList } from "@/lib/anilist";
+import { sameCharacter, sameName, similarCharacter } from "@/lib/character-match";
 import { savedImage, storeImage, type PickedImage } from "@/lib/image-tools";
+import { findSameTitle, providerName, type FoundCharacter } from "@/lib/source-info";
+import { matchRank, parseQuery } from "@/lib/text-match";
 import { AdminLink as Link } from "./admin-link";
 import { ImageField } from "./image-field";
 import { PickBox, Picked, type PickItem } from "./pick-box";
@@ -17,6 +21,18 @@ export type PickedCharacter = { id: number | null; name: string; image: string |
 const photoOf = (c: PickedCharacter): PickedImage => (c.photo === undefined ? savedImage(c.image) : c.photo);
 /** Naye character ki photo upload karke uska link. Maujooda character ki photo yahan se nahi badalti. */
 export const storeNewPhoto = (c: PickedCharacter | null) => (c && c.id === null ? storeImage(photoOf(c)) : Promise.resolve(null));
+
+/** "Add another character" ke naye naam: TMDB / AniList wali photo apne aap. Photo na mile toh bina photo ke, upload na ruke */
+export async function storeExtras(list: PickedCharacter[]): Promise<PickedCharacter[]> {
+  if (!list.some((c) => c.id === null && c.photo)) return list;
+  return Promise.all(
+    list.map(async (c) => {
+      if (c.id !== null || !c.photo) return c;
+      const image = await storeImage(c.photo).catch(() => null);
+      return { id: null, name: c.name, image };
+    }),
+  );
+}
 
 const sourceItem = (s: UploadSource): PickItem => ({
   key: String(s.id),
@@ -96,6 +112,33 @@ function characterList(use: UploadFor, id: number) {
   return list;
 }
 
+type Cast = { from: "tmdb" | "anilist"; items: FoundCharacter[]; failed: boolean };
+/** Title ke characters TMDB (movies, series) ya AniList (anime, manga) se. null = is title ke liye list nahi hoti */
+const casts = new Map<string, { at: number; cast: Promise<Cast | null> }>();
+function castList(use: UploadFor, id: number) {
+  const key = `${use}:${id}`, old = casts.get(key);
+  if (old && Date.now() - old.at < 600_000) return old.cast;
+  const cast = (async (): Promise<Cast | null> => {
+    const r = await findCast(use, id);
+    if (!r.ok) return { from: "tmdb", items: [], failed: true };
+    const c = r.value;
+    if (!c || c.from === "tmdb") return c ?? null;
+    let ref = c.ref;
+    if (!ref) {
+      // Purane titles mein AniList ki id nahi: naam aur saal se dhoondo
+      const found = await searchAniList(c.title, c.kind);
+      if (!found.ok) return { from: "anilist", items: [], failed: true };
+      ref = findSameTitle(found.items, c.title, c.year)?.ref ?? null;
+    }
+    if (!ref) return null;
+    const list = await aniListCharacters(ref);
+    return { from: "anilist", items: list.ok ? list.items : [], failed: !list.ok };
+  })();
+  casts.set(key, { at: Date.now(), cast });
+  cast.then((c) => c?.failed && casts.delete(key), () => casts.delete(key));
+  return cast;
+}
+
 /** Usi video ke baaki characters (client, 29 Dec): ek pack sab ke packs mein dikhta hai, dobara upload nahi */
 export function MoreCharacters({ source, owner, main, value, onChange }: { source: UploadSource; owner: boolean; main: PickedCharacter; value: PickedCharacter[]; onChange: (list: PickedCharacter[]) => void }) {
   const [adding, setAdding] = useState(false);
@@ -123,7 +166,7 @@ export function MoreCharacters({ source, owner, main, value, onChange }: { sourc
             value={null}
             onPick={(c) => {
               setAdding(false);
-              const same = (x: PickedCharacter) => x.name.toLowerCase() === c?.name.toLowerCase();
+              const same = (x: PickedCharacter) => c !== null && sameCharacter(x.name, c.name);
               if (c && !same(main) && !value.some(same)) onChange([...value, c]);
             }}
           />
@@ -147,6 +190,8 @@ export function CharacterPick({ use, source, owner, value, optional, onPick }: {
   const [query, setQuery] = useState("");
   const [all, setAll] = useState<UploadCharacter[] | null>(null);
   const [failed, setFailed] = useState(false);
+  // undefined = abhi aa raha hai. Iska intezaar nahi: apni list aur haath se likhna turant chalte hain
+  const [cast, setCast] = useState<Cast | null | undefined>(undefined);
   // Title abhi chuna hai (ya Change dabaya): seedha likhna shuru. Page pe wapas aane pe character pehle se hota hai
   useEffect(() => {
     let live = true;
@@ -157,6 +202,9 @@ export function CharacterPick({ use, source, owner, value, optional, onPick }: {
         if (r?.ok) setAll(r.value ?? []);
         else setFailed(true);
       });
+    castList(use, source.id)
+      .catch((): Cast => ({ from: "tmdb", items: [], failed: true }))
+      .then((c) => live && setCast(c));
     return () => {
       live = false;
     };
@@ -180,22 +228,43 @@ export function CharacterPick({ use, source, owner, value, optional, onPick }: {
     );
 
   const typed = query.trim().replace(/\s+/g, " ");
-  const q = typed.toLowerCase();
-  const matches = (all ?? []).filter((c) => c.name.toLowerCase().includes(q));
-  const items: PickItem[] = matches.map((c) => ({ key: String(c.id), title: c.name, image: c.image }));
-  if (typed.length > 1 && all && !all.some((c) => c.name.toLowerCase() === q)) items.push({ key: "new", title: `Add “${typed}”`, sub: "Not in the list yet", add: true });
+  const q = parseQuery(typed);
+  const fits = (c: { name: string }) => !q || matchRank(c.name, q, false) !== null;
+  const provider = cast ? providerName[cast.from] : "";
+  // Jo pehle se hai woh bahar wali list mein nahi: ek character do baar na bane
+  const more = all && cast ? cast.items.filter((c) => !all.some((x) => sameCharacter(x.name, c.name))) : [];
+  const items: PickItem[] = (all ?? []).filter(fits).map((c) => ({ key: String(c.id), title: c.name, image: c.image, group: more.length ? "Already on L4" : undefined }));
+  const wanted = more.filter(fits);
+  for (const c of wanted) {
+    const like = similarCharacter(c.name, all ?? []);
+    items.push({ key: `cast:${more.indexOf(c)}`, title: c.name, image: c.image, sub: like && `Maybe the same as “${like.name}”`, group: `From ${provider}` });
+  }
+  if (typed.length > 1 && all && ![...all, ...more].some((c) => sameName(c.name, typed))) items.push({ key: "new", title: `Add “${typed}”`, sub: wanted.length ? "None of these? Add this name" : "Not in the list yet", add: true, group: more.length ? "Something else" : undefined });
+  const help = failed
+    ? null
+    : !all || cast === undefined
+      ? "Loading more characters. You can already type a name."
+      : cast?.failed
+        ? `${provider} didn't answer. Type the name to add it by hand.`
+        : more.length
+          ? `${more.length} more from ${provider} with photo. Not there? Type the name to add it.`
+          : "Not in the list? Type the name to add it.";
   return (
     <PickBox
       label={label}
       placeholder={source.people ? "Search or type a new one" : "Search or type a new name"}
       query={query}
       onQuery={setQuery}
-      hint={optional && use === "picture" ? "Optional. Leave it empty for pictures of the whole title." : undefined}
+      hint={[optional && use === "picture" && "Optional. Leave it empty for pictures of the whole title.", !source.people && help].filter(Boolean).join(" ") || undefined}
       autoFocus={!optional}
       loading={!all && !failed}
       items={items}
       empty={failed ? "The list didn't load. Pick the title again." : "Type a name to add it."}
       onPick={(key) => {
+        if (key.startsWith("cast:")) {
+          const c = more[Number(key.slice(5))];
+          return onPick({ id: null, name: c.name.slice(0, 80), image: null, photo: c.image ? { kind: "remote", url: c.image } : null });
+        }
         const c = all?.find((x) => String(x.id) === key);
         onPick(c ?? { id: null, name: typed, image: null });
       }}

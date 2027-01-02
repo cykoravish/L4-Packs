@@ -1,12 +1,12 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { LoaderCircle, Plus } from "lucide-react";
 import { input } from "@/components/site/form-bits";
 import { cn } from "@/lib/utils";
 
-export type PickItem = { key: string; title: string; sub?: string; image?: string | null; add?: boolean };
+export type PickItem = { key: string; title: string; sub?: string; image?: string | null; add?: boolean; /** List mein iske upar chhoti heading (pehle wale se alag ho tab) */ group?: string };
 
 /** 2:3 poster ya 3:4 photo, na ho toh pehla akshar */
 export function PickThumb({ item, className }: { item: Pick<PickItem, "title" | "image" | "add">; className?: string }) {
@@ -50,7 +50,7 @@ export function PickBox({
 
   const move = (to: number) => {
     setAt(to);
-    list.current?.children[to]?.scrollIntoView({ block: "nearest" });
+    list.current?.querySelector(`[data-at="${to}"]`)?.scrollIntoView({ block: "nearest" });
   };
   const pick = (i: PickItem) => {
     setOpen(false);
@@ -98,8 +98,14 @@ export function PickBox({
           {items.length > 0 ? (
             <ul ref={list} id={`${id}-list`} role="listbox" aria-label={label} className={cn("max-h-72 overflow-y-auto overscroll-contain p-1.5", loading && "opacity-50")}>
               {items.map((i, n) => (
+                <Fragment key={i.key}>
+                {i.group && i.group !== items[n - 1]?.group && (
+                  <li role="presentation" className="px-2 pt-2 pb-1 text-[11.5px] font-medium text-white/50">
+                    {i.group}
+                  </li>
+                )}
                 <li
-                  key={i.key}
+                  data-at={n}
                   id={`${id}-${n}`}
                   role="option"
                   aria-selected={n === on}
@@ -115,6 +121,7 @@ export function PickBox({
                     {i.sub && <span className="block truncate text-[12px] text-white/50">{i.sub}</span>}
                   </span>
                 </li>
+                </Fragment>
               ))}
             </ul>
           ) : (

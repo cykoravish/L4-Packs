@@ -124,11 +124,11 @@ async function newExtras(db: D1Database, packs: { id: number; sourceId: number |
   if (!packs.length) return "[]";
   const { results } = await db
     .prepare(
-      `SELECT p.source_id AS sourceId, e.new_character AS name FROM pack_characters e JOIN packs p ON p.id = e.pack_id
+      `SELECT p.source_id AS sourceId, e.new_character AS name, max(e.new_character_image) AS image FROM pack_characters e JOIN packs p ON p.id = e.pack_id
        WHERE e.new_character IS NOT NULL AND e.pack_id IN (SELECT value FROM json_each(?1)) GROUP BY p.source_id, lower(e.new_character) ORDER BY e.pack_id, e.position`,
     )
     .bind(JSON.stringify(packs.map((p) => p.id)))
-    .all<{ sourceId: number; name: string }>();
+    .all<{ sourceId: number; name: string; image: string | null }>();
   return JSON.stringify(results.map((n) => ({ ...n, slug: slugify(n.name) || `c-${crypto.randomUUID().slice(0, 8)}` })));
 }
 
@@ -484,9 +484,9 @@ export async function approveUploads(actor: Actor, raw: Pick[], allow: boolean):
         statements.push(
           db
             .prepare(
-              `INSERT INTO characters (source_id, slug, name, sort_order)
-               SELECT n.source, n.slug, n.name, (SELECT coalesce(max(sort_order), -1) + 1 FROM characters WHERE source_id = n.source) + n.key
-               FROM (SELECT key, json_extract(value, '$.sourceId') AS source, json_extract(value, '$.slug') AS slug, json_extract(value, '$.name') AS name FROM json_each(?1)) AS n
+              `INSERT INTO characters (source_id, slug, name, image_url, sort_order)
+               SELECT n.source, n.slug, n.name, n.image, (SELECT coalesce(max(sort_order), -1) + 1 FROM characters WHERE source_id = n.source) + n.key
+               FROM (SELECT key, json_extract(value, '$.sourceId') AS source, json_extract(value, '$.slug') AS slug, json_extract(value, '$.name') AS name, json_extract(value, '$.image') AS image FROM json_each(?1)) AS n
                WHERE EXISTS (SELECT 1 FROM pack_characters e JOIN packs p ON p.id = e.pack_id WHERE p.id IN (${now}) AND p.source_id = n.source AND lower(e.new_character) = lower(n.name))
                  AND NOT EXISTS (SELECT 1 FROM characters c WHERE c.source_id = n.source AND lower(c.name) = lower(n.name))
                ON CONFLICT (source_id, slug) DO NOTHING`,
@@ -494,7 +494,7 @@ export async function approveUploads(actor: Actor, raw: Pick[], allow: boolean):
             .bind(names, stamp),
           db
             .prepare(
-              `UPDATE OR IGNORE pack_characters SET new_character = NULL, character_id = (
+              `UPDATE OR IGNORE pack_characters SET new_character = NULL, new_character_image = NULL, character_id = (
                  SELECT c.id FROM characters c JOIN packs p ON p.source_id = c.source_id
                  WHERE p.id = pack_characters.pack_id AND (lower(c.name) = lower(pack_characters.new_character)
                    OR c.slug = (SELECT json_extract(value, '$.slug') FROM json_each(?1) WHERE json_extract(value, '$.sourceId') = p.source_id AND lower(json_extract(value, '$.name')) = lower(pack_characters.new_character)))
@@ -637,7 +637,7 @@ export async function getPackEdit(actor: Actor, id: number, quick = false): Prom
               x.clips, x.title, x.description, x.credit, x.thumb_url AS thumb, x.preview_url AS preview, x.duration_seconds AS seconds, x.external_url AS link, x.size_bytes AS size, x.host,
               CASE WHEN x.youtube_id IS NOT NULL THEN json_object('id', x.youtube_id, 'title', x.youtube_title, 'channel', x.youtube_channel, 'channelUrl', x.youtube_channel_url) END AS youtube,
               CASE WHEN x.origin_platform IS NOT NULL THEN json_object('platform', x.origin_platform, 'creator', x.origin_creator, 'link', x.origin_link) END AS origin,
-              (SELECT json_group_array(json_object('id', e.character_id, 'name', coalesce(k.name, e.new_character), 'image', k.image_url))
+              (SELECT json_group_array(json_object('id', e.character_id, 'name', coalesce(k.name, e.new_character), 'image', coalesce(k.image_url, e.new_character_image)))
                FROM (SELECT * FROM pack_characters WHERE pack_id = x.id ORDER BY position) AS e LEFT JOIN characters k ON k.id = e.character_id) AS extras
        FROM packs x ${EDIT_JOINS}`,
     )

@@ -22,6 +22,7 @@ const failed = { ok: false, message: "AniList didn't answer. Wait a minute and t
 type Media = {
   id: number;
   title: { english: string | null; romaji: string | null };
+  synonyms: string[];
   startDate: { year: number | null };
   description: string | null;
   coverImage: { extraLarge: string | null };
@@ -31,7 +32,7 @@ type Media = {
 export async function searchAniList(q: string, kind: "anime" | "manga"): Promise<Lookup<FoundTitle>> {
   const data = await ask<{ Page: { media: Media[] } }>(
     `query($q:String,$t:MediaType){Page(perPage:8){media(search:$q,type:$t,isAdult:false,sort:SEARCH_MATCH){
-      id title{english romaji} startDate{year} description(asHtml:false) coverImage{extraLarge} bannerImage}}}`,
+      id title{english romaji} synonyms startDate{year} description(asHtml:false) coverImage{extraLarge} bannerImage}}}`,
     { q, t: kind === "anime" ? "ANIME" : "MANGA" },
   );
   if (!data) return failed;
@@ -40,6 +41,7 @@ export async function searchAniList(q: string, kind: "anime" | "manga"): Promise
     items: data.Page.media.map((m) => ({
       ref: `anilist:${m.id}`,
       title: m.title.english ?? m.title.romaji ?? "Untitled",
+      also: [m.title.romaji, ...m.synonyms].filter((n) => n !== null),
       year: m.startDate.year,
       description: plainText(m.description),
       poster: m.coverImage.extraLarge,

@@ -16,7 +16,7 @@ import { FileUploads } from "./file-uploads";
 import { APPROVAL_NOTE, DEMO_NOTE, field, Group } from "./form-steps";
 import { OriginField } from "./origin-field";
 import type { Draft } from "./pack-form";
-import { CharacterPick, MoreCharacters, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
+import { CharacterPick, MoreCharacters, SourcePick, storeExtras, storeNewPhoto, type PickedCharacter } from "./title-pick";
 
 /**
  * Kai videos ek saath, har ek apna pack / intro (client §20, §31; "Upload in bulk" permission). Title, processing, fps sab ek baar;
@@ -108,12 +108,14 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
     setReport(null);
     let live = 0, waiting = 0, failed = 0;
     const photos = new Map<PickedCharacter, string | null>();
+    const extrasOf = new Map<PickedCharacter[], PickedCharacter[]>(); // saare rows mein ek hi list: photo ek baar jaaye
     for (const [n, r] of batch.entries()) {
       setBusy(`Saving ${n + 1} of ${batch.length}`);
       setNow(r.item.id);
       try {
         const c = r.character!;
         if (!photos.has(c)) photos.set(c, await storeNewPhoto(c));
+        if (!extrasOf.has(r.extras)) extrasOf.set(r.extras, await storeExtras(r.extras));
         const result = await savePack({
           bulk: true,
           youtube: null,
@@ -129,7 +131,7 @@ export function PackBulk({ draft, kind, scope, owner, direct, onChange, onDone }
           characterId: c.id,
           newCharacter: c.name,
           newCharacterImage: photos.get(c) ?? null,
-          extras: r.extras.filter((x) => x.name.toLowerCase() !== c.name.toLowerCase()).map(({ id, name }) => ({ id, name })),
+          extras: extrasOf.get(r.extras)!.filter((x) => x.name.toLowerCase() !== c.name.toLowerCase()).map(({ id, name, image }) => ({ id, name, image: id === null ? image : null })),
           season: r.row.season ?? draft.season,
           audio: draft.audio || null,
           quality: r.quality!,

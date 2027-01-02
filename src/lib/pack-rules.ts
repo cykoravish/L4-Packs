@@ -161,6 +161,10 @@ export type UploadSource = {
   pending: boolean;
 };
 export type UploadCharacter = { id: number; name: string; image: string | null };
+/** Title ke characters bahar se (db/queries/cast.ts). AniList browser khud poochta hai: `ref` na ho toh naam + saal se */
+export type CastList =
+  | { from: "tmdb"; items: { name: string; image: string | null }[]; failed: boolean }
+  | { from: "anilist"; ref: string | null; title: string; year: number | null; kind: "anime" | "manga" };
 /** `blocked`: title hai, par is category ki permission nahi */
 export type SourceMatches = { items: UploadSource[]; blocked: { title: string; category: string } | null };
 
@@ -182,7 +186,7 @@ export type PackInput = {
   /** Naye naam ki photo (optional) */
   newCharacterImage: string | null;
   /** Usi video ke baaki characters, main wale ke baad */
-  extras: { id: number | null; name: string }[];
+  extras: { id: number | null; name: string; /** Sirf naye naam ki photo */ image?: string | null }[];
   season: string;
   audio: "sub" | "dub" | null;
   quality: Quality;

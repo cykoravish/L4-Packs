@@ -1,12 +1,13 @@
 "use server";
 
 import { addKitGroup, createKitItems, createTutorial, findKitDuplicates, readTutorial, removeKitGroup, renameKitGroup } from "@/db/queries/kit";
+import { castFor } from "@/db/queries/cast";
 import { createPack, findDuplicates } from "@/db/queries/packs";
 import { searchUploadSources, uploadCharacters } from "@/db/queries/upload-common";
 import { lookUpYoutube } from "@/db/queries/youtube";
 import { runAction, type ActionResult } from "@/lib/admin-action";
 import type { GroupKind, KitDuplicate, KitDuplicateQuery, KitGroup, KitInput, KitSaved, TutorialInfo, TutorialInput } from "@/lib/kit-rules";
-import type { DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCharacter, UploadFor, YoutubeCredit } from "@/lib/pack-rules";
+import type { CastList, DuplicatePack, DuplicateQuery, PackInput, SourceMatches, UploadCharacter, UploadFor, YoutubeCredit } from "@/lib/pack-rules";
 
 // Upload forms ke server actions. Kaun kya kar sakta hai: db/queries/{packs,kit,upload-common}.ts check karte hain.
 
@@ -20,6 +21,11 @@ export async function findUploadSources(use: UploadFor, q: string): Promise<Acti
 
 export async function findUploadCharacters(use: UploadFor, sourceId: number): Promise<ActionResult<UploadCharacter[]>> {
   return runAction<UploadCharacter[]>("upload/characters", read, async (actor) => ({ message: "", value: await uploadCharacters(actor, use, sourceId) }));
+}
+
+/** Title ke characters TMDB / AniList se, character box mein dikhane ko */
+export async function findCast(use: UploadFor, sourceId: number): Promise<ActionResult<CastList | null>> {
+  return runAction<CastList | null>("upload/cast", read, async (actor) => ({ message: "", value: await castFor(actor, use, sourceId) }));
 }
 
 /* ---------------- Packs ---------------- */

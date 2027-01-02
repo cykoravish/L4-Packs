@@ -562,3 +562,10 @@ Discord notifications, the rest of the admin. "Keep all existing uploads and wor
 - [ ] He wants to test a real $5 Premium subscription with a separate normal account. Premium is open since 1 Jan 08:57 UTC (he switched it on), tier "L4 Premium"
       is chosen, webhook and tokens have no error
 - He started his final review and sends more points as he finds them
+
+## Client, 1 Jan 2027, 21:55
+
+- [x] "add an option to import characters directly from TMDB within the creator upload form after selecting a title, without leaving the upload page.
+      prevent duplicates and keep manual addition as a fallback if the character isn't available" (a creator could not find how to add characters for
+      "Ramayana: Rise of a Legend"). LIVE 2 Jan: the plan, "Client's 1 Jan evening point"
+- He runs his remaining tests (Premium payment and so on) on 2 Jan

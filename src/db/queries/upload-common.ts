@@ -2,6 +2,7 @@ import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ActionError, type Actor } from "@/lib/guard";
 import { MAX_EXTRAS, type PackStatus, type SourceMatches, type UploadCharacter, type UploadFor, type UploadSource } from "@/lib/pack-rules";
+import { sameName } from "@/lib/character-match";
 import { can, canUploadAnyPack, canUploadPack, isOwner, packPermissions, resourcePermissions } from "@/lib/permissions";
 import { purgeUploads, UNUSED } from "@/lib/upload-core";
 import type { UploadKind } from "@/lib/upload-rules";
@@ -19,7 +20,7 @@ const seesHidden = (actor: Actor) => (can(actor, "content.manage") ? 1 : 0);
 function canUse(actor: Actor, use: UploadFor, categoryId: string) {
   return use === "pack" ? canUploadPack(actor, categoryId) : can(actor, `upload.${use}`);
 }
-function mustUse(actor: Actor, use: unknown): UploadFor {
+export function mustUse(actor: Actor, use: unknown): UploadFor {
   if (use !== "pack" && use !== "voice-line" && use !== "picture") throw invalid("Invalid request.");
   const ok = use === "pack" ? canUploadAnyPack(actor) : can(actor, `upload.${use}`);
   if (!ok) throw forbidden(`You don't have permission to upload ${use === "pack" ? "packs" : resourcePermissions[`upload.${use}`].toLowerCase()}.`);
@@ -85,9 +86,9 @@ export const uploadRights = async (actor: Actor) => ({ direct: await publishesDi
 /** Title jismein yeh banda upload kar sakta hai, warna error */
 export async function uploadSource(db: D1Database, actor: Actor, use: UploadFor, id: unknown) {
   const s = await db
-    .prepare(`SELECT ${sourceColumns}, s.slug FROM sources s JOIN categories c ON c.id = s.category_id WHERE s.id = ?1 AND (${OPEN} OR ?2 = 1)`)
+    .prepare(`SELECT ${sourceColumns}, s.slug, s.external_ref AS ref FROM sources s JOIN categories c ON c.id = s.category_id WHERE s.id = ?1 AND (${OPEN} OR ?2 = 1)`)
     .bind(Number(id) || 0, seesHidden(actor))
-    .first<SourceRow & { slug: string }>();
+    .first<SourceRow & { slug: string; ref: string | null }>();
   if (!s) throw invalid("This title was removed. Pick another one.");
   if (!canUse(actor, use, s.categoryId)) throw forbidden(`You don't have permission to upload in ${s.category}.`);
   return s;
@@ -110,11 +111,16 @@ export type CharacterChoice = { id: number | null; name: string; slug: string; /
 export async function chosenCharacter(db: D1Database, sourceId: number, rawId: unknown, rawName: unknown, rawImage: unknown): Promise<CharacterChoice> {
   const name = rawId === null ? text(rawName, "The character", 80) : "";
   const slug = slugify(name) || `c-${crypto.randomUUID().slice(0, 8)}`;
-  const found = await db
+  let found = await db
     .prepare("SELECT id, name FROM characters WHERE source_id = ?1 AND (id = ?2 OR (?3 <> '' AND (slug = ?4 OR lower(name) = lower(?3))))")
     .bind(sourceId, Number(rawId) || 0, name, slug)
     .first<{ id: number; name: string }>();
   if (!found && !name) throw invalid("This character was removed. Pick another one.");
+  // "Gojo Satoru" jab "Satoru Gojo" pehle se hai: wahi character, doosra nahi
+  if (!found) {
+    const { results } = await db.prepare("SELECT id, name FROM characters WHERE source_id = ?1").bind(sourceId).all<{ id: number; name: string }>();
+    found = results.find((c) => sameName(c.name, name)) ?? null;
+  }
   return { id: found?.id ?? null, name: found?.name ?? name, slug, image: found ? null : imageUrl(rawImage) };
 }
 
@@ -132,9 +138,9 @@ export const addCharacter = (db: D1Database, sourceId: number, c: CharacterChoic
 export async function chosenExtras(db: D1Database, sourceId: number, main: CharacterChoice, raw: unknown): Promise<CharacterChoice[]> {
   if (!Array.isArray(raw)) return [];
   if (raw.length > MAX_EXTRAS) throw invalid(`A pack can have up to ${MAX_EXTRAS + 1} characters.`);
-  const all = await Promise.all(raw.map((x) => chosenCharacter(db, sourceId, x?.id ?? null, x?.name, null)));
+  const all = await Promise.all(raw.map((x) => chosenCharacter(db, sourceId, x?.id ?? null, x?.name, x?.image)));
   const seen = [main];
-  for (const c of all) if (!seen.some((s) => s.slug === c.slug || s.name.toLowerCase() === c.name.toLowerCase())) seen.push(c);
+  for (const c of all) if (!seen.some((s) => s.slug === c.slug || sameName(s.name, c.name))) seen.push(c);
   return seen.slice(1);
 }
 
@@ -146,13 +152,14 @@ export const saveExtras = (db: D1Database, packId: number, sourceId: number, lis
     ? [
         db
           .prepare(
-            `INSERT OR IGNORE INTO pack_characters (pack_id, position, character_id, new_character)
+            `INSERT OR IGNORE INTO pack_characters (pack_id, position, character_id, new_character, new_character_image)
              SELECT ?1, j.key + 1,
                coalesce(json_extract(j.value, '$.id'), CASE WHEN ?4 = 1 THEN (SELECT id FROM characters WHERE source_id = ?2 AND slug = json_extract(j.value, '$.slug')) END),
-               CASE WHEN json_extract(j.value, '$.id') IS NULL AND ?4 = 0 THEN json_extract(j.value, '$.name') END
+               CASE WHEN json_extract(j.value, '$.id') IS NULL AND ?4 = 0 THEN json_extract(j.value, '$.name') END,
+               CASE WHEN json_extract(j.value, '$.id') IS NULL AND ?4 = 0 THEN json_extract(j.value, '$.image') END
              FROM json_each(?3) AS j WHERE EXISTS (SELECT 1 FROM packs WHERE id = ?1 AND (?5 IS NULL OR updated_at = ?5))`,
           )
-          .bind(packId, sourceId, JSON.stringify(list.map(({ id, slug, name }) => ({ id, slug, name }))), live ? 1 : 0, stamp),
+          .bind(packId, sourceId, JSON.stringify(list.map(({ id, slug, name, image }) => ({ id, slug, name, image }))), live ? 1 : 0, stamp),
       ]
     : []),
 ];
