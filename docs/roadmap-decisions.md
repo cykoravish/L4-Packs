@@ -593,9 +593,24 @@ Premium role, priority requests). He already cancelled on Patreon, access ends o
 - [ ] Handover: complete latest deployed source code, database backup and deployment instructions in a private repository or backup that he owns. They
       must be able to rebuild and restore the site alone. Confirm all infrastructure access is theirs, review temporary owner permissions after that
       → Guide written: `docs/handover.md`. Still open: where the client gets the code
-- [ ] Verify that files deleted on the site are really removed from R2 once nothing uses them: test with a throwaway file. Check unused / orphaned
+- [x] Verify that files deleted on the site are really removed from R2 once nothing uses them: test with a throwaway file. Check unused / orphaned
       files and their total size before any cleanup. Never delete active or shared files
       → Read on live 2 Jan: uploads 1612 files / 77.9 GB, 0 orphans, 0 missing. Images: 226 unused files, 18 MB, nothing deleted. Delete test passed on a
-      local copy (file, row and unshared image gone, shared image kept). Still to do on live with a throwaway file
+      local copy (file, row and unshared image gone, shared image kept). On live too (2 Jan): test sound uploaded, deleted for good, file and rows gone
 - [ ] The rest of the security verification goes into the final review
 - 7-day account deletion test: on hold, he has no spare account
+
+## Client's reply, 2 Jan 2027, 19:17
+
+Works: Premium cancel status, backdrops, bulk music upload.
+
+- [x] Some new tracks still get no cover by themselves (live: "repeat" by DJ ZUP RAIii, "SMAKDWN" by HXG)
+      → Not a bug: "repeat" is not in the music database, "SMAKDWN" is there under the artist "Homixide Gang". They need "Add a cover" by hand.
+      Found on the way: the same song twice in one upload was not noticed ("Sweater Weather" 1402 / 1403, "SMAKDWN" 1404 / 1405). Fixed in the form
+      and on the server, tested locally, LIVE 2 Jan about 15:35 UTC (no migration; 752 pages and 50 guest checks OK). The two extra copies on live are still there
+- [ ] Private repository handover to his GitHub `l4xyvs`, with ownership and backup documentation
+      → Ready outside the project in `../l4packs-handover`: `code/` (no git history, no internal notes), guide PDF, security PDF. Made by
+      `.wrangler/qa/handover.mjs`. Not sent and not pushed yet. Installed and built from zero without `.dev.vars`: needed two fixes (`src/secrets.d.ts`, `headers()` first in `getActor` / `getSession`), now passes. Restore test repeated 2 Jan: 51 tables, 7,150 rows, OK
+- [x] Final security audit + proof that deleted files are gone from R2
+      → 2 Jan: 50 guest checks on live, 96 actions x 8 kinds of users, 23 limit checks, login paths, leak scan: nothing open. Report: the security PDF
+- Leave the 226 unused images for now

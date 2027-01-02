@@ -13,7 +13,7 @@ export const MEDIA_WIDTHS = [320, 640, 1280] as const;
 export const MEDIA_FILES = [...MEDIA_WIDTHS.map((w) => `${w}.webp`), "og.jpg"];
 
 /**
- * R2 bucket `l4packs-media` ka custom domain (Ravish ne 4 Dec ko dashboard se joda, TLS 1.2+).
+ * R2 bucket `l4packs-media` ka custom domain (Cloudflare dashboard se juda, TLS 1.2+).
  * `NEXT_PUBLIC_MEDIA_URL=` (khali) set karo toh images seedha TMDB / AniList / Steam se aati hain.
  */
 export const MEDIA_URL = process.env.NEXT_PUBLIC_MEDIA_URL ?? "https://media.l4packs.com";

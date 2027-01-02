@@ -1,6 +1,6 @@
 # Database backups and restore
 
-How the L4Packs database (Cloudflare D1 `l4packs`) is backed up and brought back. Phase 7, 21 Dec 2026.
+How the L4Packs database (Cloudflare D1 `l4packs`) is backed up and brought back.
 
 ## What runs on its own
 
@@ -47,7 +47,7 @@ so delete it when done.
 - The script outputs: PRAGMA → all tables → all rows → `sqlite_sequence` + indexes.
 - **Always restore from the `.restore.sql` file, never the raw download.**
 
-Last test: 21 Dec 2026. 33 tables, 887 rows, quick_check ok, 0 foreign key problems, every table matched live.
+Last test: 2 Jan 2027, with the nightly copy from 1 Jan. 51 tables, 7,150 rows, integrity ok, 0 foreign key problems.
 
 ## Restoring for real
 

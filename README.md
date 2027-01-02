@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# L4Packs
 
-## Getting Started
+The code of [l4packs.com](https://l4packs.com): the website, the admin panel and the Discord bot.
 
-First, run the development server:
+It runs on Cloudflare: Workers (site and bot), D1 (database) and R2 (files). Built with Next.js 16, React 19, TypeScript and Tailwind CSS.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Start here
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **[docs/handover.md](docs/handover.md)**: accounts, secrets, publishing a change, backups, rebuilding everything in a new account
+- **[docs/backup-restore.md](docs/backup-restore.md)**: how the database backup works and how to restore it
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Commands
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `npm ci` | Installs the packages |
+| `npm run dev` | Runs the site on this computer, with an empty local database (`npm run db:migrate` first) |
+| `npm run cf-typegen`, `npx next typegen`, then `npx tsc --noEmit` | Checks the types |
+| `npm run db:migrate:remote` | Applies new database changes to the live site |
+| `npm run deploy` | Builds, checks and publishes the live site. Don't publish any other way |
+| `npm run db:restore-test` | Tests a database backup |
 
-## Learn More
+## Where things are
 
-To learn more about Next.js, take a look at the following resources:
+| Folder | What is inside |
+|---|---|
+| `src/app/(site)` | Public pages |
+| `src/app/admin` | Admin panel |
+| `src/app/api` | API routes |
+| `src/components` | Parts of the pages |
+| `src/db/migrations-d1` | Database structure, in numbered files |
+| `src/db/queries` | Everything that reads or writes the database |
+| `src/lib` | Rules, downloads, uploads, backups, Patreon |
+| `src/lib/discord` | Discord bot |
+| `worker.ts` | Entry point on Cloudflare: big uploads, downloads, nightly jobs, bot |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Most code comments are in Hinglish. Every text on the site is in English.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Passwords and tokens are never in this repository. They are stored in Cloudflare, see section 3 of the handover guide.

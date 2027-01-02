@@ -14,11 +14,14 @@ Never put a password, token or secret in this file, in the repository or in a ch
 | Posters, photos, covers, previews | Cloudflare R2, public at `media.l4packs.com` | `l4packs-media` |
 | Built pages (made again on every deploy) | Cloudflare R2 | `l4packs-cache` |
 | Domain `l4packs.com` | Registered at GoDaddy, DNS on Cloudflare | |
-| Code | GitHub, private repository | |
+| Code | GitHub, a private repository in the owner's account | |
 
 There is also an unused test copy, `l4packs-staging` (Worker, database, 3 buckets).
 
-## 2. Access checklist
+## 2. Ownership and access
+
+The website, the database, the uploaded files and the domain are in the owner's own accounts. Nothing on the live site runs from
+the developer's computer.
 
 The owner should be able to log in to each of these without the developer. Tick it after trying it.
 
@@ -29,7 +32,7 @@ The owner should be able to log in to each of these without the developer. Tick 
 - [ ] Both Discord servers, as server owner
 - [ ] Patreon page and the Patreon app (API client)
 - [ ] TMDB account (the token that loads titles and cast)
-- [ ] The GitHub repository with the code
+- [ ] The GitHub repository with the code (in the owner's own GitHub account)
 - [ ] Google Search Console for l4packs.com
 - [ ] Two-factor login is on for Cloudflare, GoDaddy, Gmail, Discord, Patreon and GitHub
 
@@ -66,6 +69,17 @@ Settings that are not secret (owner Discord id, database id, buckets) are in `wr
 3. Run `npm ci`.
 4. Run `npx wrangler login` and choose the L4Packs Cloudflare account.
 
+This is enough to publish. Only to log in on a local copy (`npm run dev`), also make a file named `.dev.vars` in the folder. It is never
+uploaded to GitHub:
+
+```
+BETTER_AUTH_URL="http://localhost:3000"
+BETTER_AUTH_SECRET="any random 32+ characters"
+DISCORD_CLIENT_ID="1578311832077205594"
+DISCORD_CLIENT_SECRET="from the Discord Developer Portal"
+OWNER_DISCORD_IDS="your Discord user id"
+```
+
 ## 5. Publish a change
 
 ```
@@ -80,6 +94,9 @@ npm run deploy
 - Undo the last publish: `npx wrangler rollback`. This brings back the code, not the database.
 
 ## 6. Backups
+
+**Once a month (5 minutes):** open Admin → System → Backups, check that the newest copy is from last night, and download one copy to
+a safe place outside Cloudflare.
 
 - **Database:** a copy is saved every night. Admin → System → Backups lists them and has Download. Restore steps:
   `docs/backup-restore.md`.
@@ -116,5 +133,7 @@ A downloaded database backup holds member emails and logins. Store it like a pas
 7. Run `npm run deploy`, then set every secret from section 3.
 8. Check: open the site, log in with Discord, play a preview, download one pack, open Admin → Backups.
 
-**What has been tested:** importing a live backup into an empty local database (21 Dec 2026).
+**What has been tested:** the nightly backup of 1 Jan 2027 was imported into an empty database on a computer (2 Jan 2027). All 51 tables and
+7,150 rows came back with no errors.
+A fresh copy of the code, without any secret, was installed and built on a computer (2 Jan 2027).
 **Not tested yet:** the full rebuild above in a separate Cloudflare account.

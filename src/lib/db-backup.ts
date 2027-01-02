@@ -18,7 +18,7 @@ export const KEEP_MONTHS = 12;
 /** Itne ghante se purana aakhri backup = admin ko chetavni (cron roz chalta hai, thoda margin) */
 export const STALE_HOURS = 36;
 /** `npm run db:restore-test` ke baad yahan tareekh badlo (admin ke Backups page pe dikhti hai) */
-export const RESTORE_TESTED = "27 Dec 2026, every table and row came back";
+export const RESTORE_TESTED = "2 Jan 2027, every table and row came back";
 
 export type BackupTrigger = "nightly" | "manual";
 export type BackupFile = { key: string; size: number; at: string; trigger: BackupTrigger; by: string | null };

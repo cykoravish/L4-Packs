@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 import { CF_ACCOUNT_ID, planLimits, r2Class, usageLevel, type CloudflareReport, type TrafficTop, type UsageKey } from "@/lib/cloudflare-usage";
 
 // Website traffic (Cloudflare Web Analytics) + Cloudflare ka kharcha / hadein, ek hi GraphQL request mein.
-// Token: CF_ANALYTICS_TOKEN, sirf "Account Analytics: Read" (21 Dec, Ravish ke profile ka token, L4 account tak seemit).
+// Token: CF_ANALYTICS_TOKEN, sirf "Account Analytics: Read" (L4 account tak seemit).
 // Live: `npx wrangler secret put CF_ANALYTICS_TOKEN`, local: .dev.vars. Launch pe client ka account token isse badlega.
 // 15 min cache: admin page baar-baar khule toh bhi Cloudflare ko kam bulate hain (aur woh numbers waise bhi der se aate hain).
 

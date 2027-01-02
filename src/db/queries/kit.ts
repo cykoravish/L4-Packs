@@ -257,8 +257,16 @@ export async function createKitItems(actor: Actor, raw: KitInput): Promise<KitSa
     items: items.map((i) => ({ title: i.title, artist: i.artist ?? "", uploadId: i.uploadId })),
   };
   const twins = new Set((await duplicates(db, actor, match)).map((d) => d.item));
+  // Isi list mein wahi naam do baar (title / character / folder sabka ek hi hai). Picture aur overlay: sirf file dekhi jaati hai
+  const names = new Set<string>();
+  if (kind !== "picture" && kind !== "overlay")
+    match.items.forEach((i, n) => {
+      const name = JSON.stringify([i.title.toLowerCase(), i.artist.toLowerCase()]);
+      if (names.has(name)) twins.add(n);
+      names.add(name);
+    });
   const note = text(raw.duplicateNote, "The reason", 300, false);
-  if (twins.size && !(owner ? raw.allowDuplicate === true : note)) throw invalid("Some of these are already on L4. See the note about duplicates.");
+  if (twins.size && !(owner ? raw.allowDuplicate === true : note)) throw invalid("Some of these are already on L4 or in the list twice. See the note about duplicates.");
   // Duplicate, ya title jo owner ne approve nahi kiya: bharosemand creator ka bhi owner dekhega
   const status = await statusFor(db, actor, twins.size > 0 || source?.published === 0);
 

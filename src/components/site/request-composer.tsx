@@ -24,7 +24,7 @@ type Draft = { query: string; title: string; category: CategoryId | null; kind: 
 
 
 /**
- * Request composer (naya flow, 12 Dec; editpacks wale form + board se alag):
+ * Request composer:
  * 1. "Who do you need?" likho → turant dikhta hai ki woh L4 pe pehle se hai, ya kisi ne already
  *    maanga hai (+1 karo). Isse duplicate requests kam hoti hain.
  * 2. Nahi mila → card khulta hai: title, category, pack type, note.

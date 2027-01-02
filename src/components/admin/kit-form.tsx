@@ -261,7 +261,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
     rows.length && settled && (!looking || skip)
       ? JSON.stringify([source?.id ?? null, character?.id ?? null, character?.name ?? "", rows.map((r) => [r.title.trim(), r.artist.trim(), r.item.state === "done" ? r.item.uploadId : "", groupOf(r.item)])])
       : null;
-  const [checked, setChecked] = useState<{ query: string; list: KitDuplicate[] } | null>(null);
+  const [checked, setChecked] = useState<{ query: string; list: (KitDuplicate & { inList?: boolean })[] } | null>(null);
   const [checkAgain, setCheckAgain] = useState(0);
   /** Jawab yaad: ek naam badalne pe sirf wahi file dobara poochhi jaaye */
   const answers = useRef(new Map<string, KitDuplicate | null>());
@@ -287,9 +287,14 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
         for (const d of r.value ?? []) known.set(keys[mine[d.item]], d);
       }
       if (!live) return;
-      const list = items.flatMap((_, n) => {
+      // Isi list mein wahi naam do baar (client, 2 Jan: "Song (audio).mp3" aur "Song (audio) (1).mp3"). Pehli wali theek, baaki duplicate
+      const names = new Set<string>();
+      const list = items.flatMap(([title, artist, , groupId], n) => {
         const d = known.get(keys[n]);
-        return d ? [{ ...d, item: n }] : [];
+        const name = JSON.stringify([title.toLowerCase(), artist.toLowerCase(), kind === "sfx" ? groupId : null]);
+        const again = !picture && title !== "" && names.has(name);
+        names.add(name);
+        return d ? [{ ...d, item: n }] : again ? [{ item: n, inList: true, sameFile: false, title, status: "pending" as const, credit: "", when: "" }] : [];
       });
       setChecked({ query, list });
     }, 500);
@@ -297,7 +302,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
       live = false;
       clearTimeout(timer);
     };
-  }, [kind, query, checkAgain]);
+  }, [kind, picture, query, checkAgain]);
   // Naya jawab aane tak purana hi dikhe, warna har akshar pe warning jhapakti
   const twins = new Map((query && checked ? checked.list : []).flatMap((d) => (rows[d.item] ? [[rows[d.item].item.id, d] as const] : [])));
   const twinsOk = !twins.size || (owner ? draft.allow : draft.note.trim().length > 4);
@@ -624,8 +629,14 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
                     )}
                     {twin && (
                       <p className="mt-2 text-[12px] leading-snug text-amber-200">
-                        {twin.sameFile ? "The same file is already on L4" : "Already on L4"} as “{twin.title}”, by {twin.credit}, {twin.when}
-                        {twin.status === "pending" && ", waiting for approval"}.
+                        {twin.inList ? (
+                          "The same name is in this list twice."
+                        ) : (
+                          <>
+                            {twin.sameFile ? "The same file is already on L4" : "Already on L4"} as “{twin.title}”, by {twin.credit}, {twin.when}
+                            {twin.status === "pending" && ", waiting for approval"}.
+                          </>
+                        )}
                       </p>
                     )}
                   </>

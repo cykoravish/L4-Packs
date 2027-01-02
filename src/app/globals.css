@@ -79,7 +79,7 @@
   --line: rgb(255 255 255 / 0.08);
   --line-strong: rgb(255 255 255 / 0.14);
 
-  /* Full-width layout: content spans the screen with a side gutter (like editpacks),
+  /* Full-width layout: content spans the screen with a side gutter,
      capped only on very wide monitors. */
   --gutter: 1rem;
   --shell-max: 2400px;

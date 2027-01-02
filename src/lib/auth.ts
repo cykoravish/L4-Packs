@@ -169,8 +169,9 @@ export async function getAuth(): Promise<Auth> {
  * Kuch karne ki permission check karni ho toh lib/guard.ts use karo.
  */
 export const getSession = cache(async () => {
+  const h = await headers(); // pehle, wajah lib/guard.ts mein
   const auth = await getAuth();
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers: h });
   if (!session) return null;
   return { user: { ...session.user, ...toAccess(session.user) }, session: session.session };
 });

@@ -23,8 +23,10 @@ export { ActionError };
  * permission hatate hi agla hi action ruk jaaye. Ek request mein ek hi baar chalta hai.
  */
 export const getActor = cache(async (): Promise<Actor | null> => {
+  // headers() pehle: build ke waqt page yahin "dynamic" ho jaata hai. Warna bina .dev.vars wale computer pe auth secret maangta aur build rukta
+  const h = await headers();
   const auth = await getAuth();
-  const session = await auth.api.getSession({ headers: await headers(), query: { disableCookieCache: true } });
+  const session = await auth.api.getSession({ headers: h, query: { disableCookieCache: true } });
   if (!session) return null;
   const access = toAccess(session.user);
   // Ban ke waqt sessions delete hote hain; yeh doosri rok hai
