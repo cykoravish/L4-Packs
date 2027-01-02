@@ -569,3 +569,33 @@ Discord notifications, the rest of the admin. "Keep all existing uploads and wor
       prevent duplicates and keep manual addition as a fallback if the character isn't available" (a creator could not find how to add characters for
       "Ramayana: Rise of a Legend"). LIVE 2 Jan: the plan, "Client's 1 Jan evening point"
 - He runs his remaining tests (Premium payment and so on) on 2 Jan
+
+## Client's replies, 2 Jan 2027, 16:14 and 16:24
+
+Works: character import, gateway sound + layout, a real $5 Premium payment with his test account "DANTE" (activation, sponsor skip, Discord
+Premium role, priority requests). He already cancelled on Patreon, access ends on 2 Feb.
+
+- [x] Verify the payment and membership events of that test on our side
+      → One Patreon link on live: L4 Premium, active, next charge 2 Feb 2027. The last webhook (`members:pledge:delete`, 2 Jan 10:29 UTC)
+      arrived and was accepted. Only the last webhook is stored, so the payment event itself can't be looked up.
+- [x] Bulk music upload: detect the correct song name, artist and cover artwork, with an option to correct them by hand. Names are wrong and covers
+      don't load now. Keep existing uploads. (16:24: only 1 of 24 cards on /music has a cover; "After Dark" and "Do I Wanna Know" have song and
+      artist swapped)
+      → LIVE 2 Jan 12:06 UTC: `lib/song-lookup.ts` (MusicBrainz + Cover Art Archive), swap + edit by hand. 16 of 20 real file names found, 15 with a
+      cover. 27 of the 28 tracks on live corrected, 23 with a cover (not found: HIPFIRE, Effed Up Jeans, Lovers From The Past, HEARD OF M; 1397 unchanged)
+- [x] Source pages don't load cast / director photos, character photos are fine. (16:24: Iron Man 1 of 8, Harry Potter all 8)
+      → LIVE 2 Jan 12:06 UTC: the save refused TMDB / AniList photos since 29 Dec. 382 missing photos filled on live, 3 people have none online
+- [x] A new or replaced source backdrop doesn't show on the public source page
+      → LIVE 2 Jan 12:06 UTC: K-Pop, actors, celebrities, sports, streamers and manga always showed the blurred poster. Now an uploaded backdrop shows
+- [x] After a cancel on Patreon the site still says "next payment 2 Feb". It should say "cancelled, access expires on 2 Feb", and remove Premium +
+      the Premium Discord role after that date, without touching other roles
+      → LIVE 2 Jan 12:06 UTC: migration `0039`. Expiry tested on a local copy: Premium ends, the role sync is queued, only the Premium role goes. Live: the test member is marked cancelled, Premium ends 2 Feb (read from Patreon itself)
+- [ ] Handover: complete latest deployed source code, database backup and deployment instructions in a private repository or backup that he owns. They
+      must be able to rebuild and restore the site alone. Confirm all infrastructure access is theirs, review temporary owner permissions after that
+      → Guide written: `docs/handover.md`. Still open: where the client gets the code
+- [ ] Verify that files deleted on the site are really removed from R2 once nothing uses them: test with a throwaway file. Check unused / orphaned
+      files and their total size before any cleanup. Never delete active or shared files
+      → Read on live 2 Jan: uploads 1612 files / 77.9 GB, 0 orphans, 0 missing. Images: 226 unused files, 18 MB, nothing deleted. Delete test passed on a
+      local copy (file, row and unshared image gone, shared image kept). Still to do on live with a throwaway file
+- [ ] The rest of the security verification goes into the final review
+- 7-day account deletion test: on hold, he has no spare account

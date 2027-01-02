@@ -94,6 +94,7 @@ type MemberRow = {
   tier: string | null;
   status: string | null;
   active: number | null;
+  cancelled: number | null;
   nextCharge: string | null;
   gift: number;
   giftUntil: string | null;
@@ -107,7 +108,7 @@ export async function listPremium({ view, q, page }: { view: PremiumView; q: str
   const { results } = await db
     .prepare(
       `SELECT * , count(*) OVER () AS total FROM (
-         SELECT u.id, u.name, u.image, l.name AS patreon, l.tier, l.status, l.active, l.next_charge AS nextCharge,
+         SELECT u.id, u.name, u.image, l.name AS patreon, l.tier, l.status, l.active, l.cancelled, l.next_charge AS nextCharge,
                 g.user_id IS NOT NULL AS gift, g.until AS giftUntil, ${PREMIUM_SQL("u.id")} AS premium
          FROM users u LEFT JOIN patreon_links l ON l.user_id = u.id LEFT JOIN premium_grants g ON g.user_id = u.id
          WHERE (l.user_id IS NOT NULL OR g.user_id IS NOT NULL)
@@ -142,16 +143,16 @@ export async function premiumState(userId: string): Promise<PremiumState & { gif
   const db = await getDb();
   const row = await db
     .prepare(
-      `SELECT ${PREMIUM_SQL("?1")} AS premium, l.user_id AS linked, l.name, l.tier, l.status, l.active, l.next_charge AS nextCharge,
+      `SELECT ${PREMIUM_SQL("?1")} AS premium, l.user_id AS linked, l.name, l.tier, l.status, l.active, l.cancelled, l.next_charge AS nextCharge,
               g.user_id AS gift, g.until, g.note
        FROM (SELECT 1) LEFT JOIN patreon_links l ON l.user_id = ?1
        LEFT JOIN premium_grants g ON g.user_id = ?1 AND (g.until IS NULL OR g.until > CURRENT_TIMESTAMP)`,
     )
     .bind(userId)
-    .first<{ premium: number; linked: string | null; name: string; tier: string; status: string; active: number; nextCharge: string | null; gift: string | null; until: string | null; note: string }>();
+    .first<{ premium: number; linked: string | null; name: string; tier: string; status: string; active: number; cancelled: number; nextCharge: string | null; gift: string | null; until: string | null; note: string }>();
   return {
     premium: row?.premium === 1,
-    patreon: row?.linked ? { name: row.name, tier: row.tier, status: row.status, active: row.active === 1, nextCharge: iso(row.nextCharge) } : null,
+    patreon: row?.linked ? { name: row.name, tier: row.tier, status: row.status, active: row.active === 1, cancelled: row.cancelled === 1, nextCharge: iso(row.nextCharge) } : null,
     gift: row?.gift ? { until: iso(row.until), note: row.note } : null,
   };
 }

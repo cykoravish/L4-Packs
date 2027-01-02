@@ -72,6 +72,7 @@ export default function PrivacyPage() {
                 <li><strong>Cloudflare</strong> hosts the site, its database, files and email forwarding.</li>
                 <li><strong>Discord</strong> handles the login.</li>
                 <li><strong>Patreon</strong> handles Premium payments.</li>
+                <li><strong>MusicBrainz</strong> is asked for song names and covers when a creator uploads music. It gets the song name, not your account.</li>
                 <li><strong>Google</strong> hosts the inbox where your messages to us arrive.</li>
               </ul>
               <p>

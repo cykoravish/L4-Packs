@@ -2,7 +2,7 @@ import "server-only";
 import { ActionError, type Actor } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { isPersonRef, MAX_PEOPLE, personRoles, uniquePeople, type PersonRole, type TitlePerson } from "@/lib/source-info";
-import { personPhoto } from "@/lib/media";
+import { isPersonPhoto, personPhoto } from "@/lib/media";
 import { slugify } from "@/lib/utils";
 import { getDb } from "../d1";
 import { auditAfterChange } from "./audit";
@@ -20,7 +20,8 @@ export function cleanPeople(raw: unknown): TitlePerson[] {
     if (!p?.role || !Object.hasOwn(personRoles, p.role)) throw invalid(`Choose what ${name} did.`);
     let image: string | null = null;
     try {
-      image = imageUrl(p.image);
+      // Yeh photos R2 pe nahi hoti, imageUrl inhe mana karta hai (29 Dec se 2 Jan tak isi wajah se cast ki photo save nahi hui)
+      image = typeof p.image === "string" && isPersonPhoto(p.image) ? p.image : imageUrl(p.image);
     } catch {}
     return [{ ref: typeof p.ref === "string" && isPersonRef(p.ref) ? p.ref : null, name, role: p.role, character: String(p.character ?? "").replace(/\s+/g, " ").trim().slice(0, 80), image }];
   });
@@ -87,6 +88,13 @@ export async function writePeople(db: D1Database, sourceSlug: string, people: Ti
             .bind(JSON.stringify([...missing.values()])),
         ]
       : []),
+    // Pehle se maujood insaan jiski photo khaali hai
+    db
+      .prepare(
+        `UPDATE people SET image_url = (SELECT json_extract(value, '$.image') FROM json_each(?1) WHERE json_extract(value, '$.ref') = people.ref LIMIT 1)
+         WHERE image_url IS NULL AND ref IN (SELECT json_extract(value, '$.ref') FROM json_each(?1))`,
+      )
+      .bind(JSON.stringify(people.flatMap((p) => (p.ref && p.image ? [{ ref: p.ref, image: p.image }] : [])))),
     clear,
     db
       .prepare(

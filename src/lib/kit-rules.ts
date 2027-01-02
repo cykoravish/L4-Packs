@@ -63,20 +63,11 @@ const cleanName = (name: string) =>
     .trim();
 export const titleFromFile = (name: string) => cleanName(name).slice(0, 120);
 /**
- * File ke naam mein kaun pehle hai. Naam se pata nahi chal sakta, isliye form mein choice hai. Default title pehle
- * (client ki files: "Boombastic - Shaggy.mp3").
+ * File ke naam mein kaun pehle hai ("Boombastic - Shaggy" ya "TV Girl - It Almost Worked"). Form khud pehchaanta hai
+ * (lib/song-lookup.ts), yeh choice sirf un gaanon ke liye hai jo online na milein.
  */
 export type TrackOrder = "title-first" | "artist-first";
 export const trackOrders: Record<TrackOrder, string> = { "title-first": "Song - Artist", "artist-first": "Artist - Song" };
-
-/** "Boombastic - Shaggy.mp3" → title + artist. Kai dash hon toh artist ek hi hissa hai, baaki sab title */
-export function trackFromFile(name: string, order: TrackOrder): { title: string; artist: string } {
-  // Kaatna baad mein: lamba title artist ko na kaate
-  const parts = cleanName(name).split(/\s+[-–—]\s+/);
-  if (parts.length < 2) return { title: parts[0].slice(0, 120), artist: "" };
-  const artist = (order === "title-first" ? parts.pop() : parts.shift())!;
-  return { title: parts.join(" - ").trim().slice(0, 120), artist: artist.trim().slice(0, 80) };
-}
 
 const versions: [string, RegExp][] = [
   ["Sped up", /\b(sped|speed)[\s-]?up\b|\bnightcore\b/i],

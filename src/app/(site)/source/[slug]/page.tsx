@@ -9,7 +9,7 @@ import { PromoRail } from "@/components/site/promo-rail";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { getCatalog, getCredits } from "@/db/queries/site";
-import { catalogIndex, characterSlug, describeSource, sourceMeta } from "@/lib/catalog";
+import { catalogIndex, characterSlug, describeSource, sourceMeta, wideArt } from "@/lib/catalog";
 import { breadcrumbs, ogImage, pageMeta } from "@/lib/seo";
 import { formatCount, hoursSince, pluralIn } from "@/lib/utils";
 
@@ -36,12 +36,12 @@ export async function generateMetadata({ params }: PageProps<"/source/[slug]">):
   if (!data) return {};
   const { source, category } = data;
   // preview image: wide backdrop (people / manga ke paas nahi, toh poster)
-  const wide = !category.ambient && source.backdrop;
+  const wide = wideArt(source, category);
   return pageMeta({
     title: `${source.title} scenepacks & clips`,
     description: sourceMeta(source, data.index.packsForSource(source.slug)),
     path: `/source/${source.slug}`,
-    image: ogImage(wide ? source.backdrop : source.poster, `${source.title} scenepacks on L4PACKS`),
+    image: ogImage(wide ?? source.poster, `${source.title} scenepacks on L4PACKS`),
   });
 }
 

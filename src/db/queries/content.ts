@@ -294,6 +294,9 @@ const IMAGE_COLUMNS = [
   ["characters", "image_url"],
   ["sources", "poster_url"],
   ["sources", "backdrop_url"],
+  ["people", "image_url"],
+  ["site_promos", "image"],
+  ["gateway_sponsors", "image"],
 ] as const;
 
 /** Thumbnails bhi, agar kahin aur nahi lage. Fail ho toh sirf chhoti images bachti hain, isliye error nahi dikhate. */

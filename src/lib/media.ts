@@ -31,6 +31,10 @@ const baseFor = (key: string) => (key.startsWith("img/") ? UPLOADS_URL : MEDIA_U
  */
 export const personPhoto = (url: string | null) => url?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+\//, "$1h632/") ?? null;
 
+/** Cast / crew ki photo jo import deta hai: TMDB ki h632 ya AniList ki staff photo. mediaKey inhe jaan-bujh ke nahi maanta (R2 pe nahi hain) */
+export const isPersonPhoto = (src: string) =>
+  /^https:\/\/image\.tmdb\.org\/t\/p\/h632\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(src) || /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/staff\/[\w/.-]+\.(jpg|jpeg|png|webp)$/.test(src);
+
 export function mediaKey(src: string): string | null {
   let m = src.match(/^\/media\/(img\/[\w-]+)$/);
   if (m) return m[1];

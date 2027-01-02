@@ -246,7 +246,7 @@ async function findMemberIds(token: string, campaignId: string, patreonUserId: s
   return ids;
 }
 
-type Member = { id: string; userId: string; status: string; tiers: { id: string; title: string }[]; nextCharge: number | null };
+type Member = { id: string; userId: string; status: string; tiers: { id: string; title: string }[]; nextCharge: number | null; /** Agla payment hoga hi nahi */ noCharge: boolean };
 
 /** Client ke token se ek membership. null = ab hai hi nahi (404) */
 async function fetchMember(token: string, memberId: string): Promise<Member | null> {
@@ -255,7 +255,7 @@ async function fetchMember(token: string, memberId: string): Promise<Member | nu
     doc = await api(
       token,
       "GET",
-      `/members/${encodeURIComponent(memberId)}?include=currently_entitled_tiers,user&fields%5Bmember%5D=patron_status,next_charge_date&fields%5Btier%5D=title`,
+      `/members/${encodeURIComponent(memberId)}?include=currently_entitled_tiers,user&fields%5Bmember%5D=patron_status,next_charge_date,will_pay_amount_cents,is_gifted&fields%5Btier%5D=title`,
     );
   } catch (e) {
     if (e instanceof PatreonError && e.status === 404) return null;
@@ -270,6 +270,7 @@ async function fetchMember(token: string, memberId: string): Promise<Member | nu
     status: String(m.attributes?.patron_status ?? ""),
     tiers: [m.relationships?.currently_entitled_tiers?.data ?? []].flat().map((x) => ({ id: x.id, title: title.get(x.id) ?? "" })),
     nextCharge: Number.isFinite(next) ? next : null,
+    noCharge: m.attributes?.will_pay_amount_cents === 0 && m.attributes?.is_gifted !== true,
   };
 }
 
@@ -279,13 +280,28 @@ async function fetchMember(token: string, memberId: string): Promise<Member | nu
  */
 const isActive = (m: Member, s: PremiumSettings) => m.status !== "declined_patron" && m.tiers.some((t) => s.tierIds.includes(t.id));
 
-async function saveMember(env: PatreonEnv, s: PremiumSettings, userId: string, m: Member | null) {
+/** saveMember ki query mein do jagah: ?10 = naya nishaan (null = pata nahi), ?7 = agli tareekh */
+const CANCELLED = "(CASE WHEN ?10 IS NOT NULL THEN ?10 WHEN next_charge IS NOT ?7 THEN 0 ELSE cancelled END)";
+
+/**
+ * Cancel ke baad bhi Patreon "active_patron" aur wahi next_charge_date deta hai (client ka test, 2 Jan), cancel sirf event ya zero
+ * amount se pata chalta hai. null = is jawab se pata nahi: purana nishaan rahe, jab tak agli tareekh na badle.
+ */
+function cancelMark(m: Member | null, active: boolean, event: string) {
+  if (!m || !active) return 0;
+  if (m.noCharge || event === "members:pledge:delete") return 1;
+  return event === "members:pledge:create" || event === "members:pledge:update" ? 0 : null;
+}
+
+async function saveMember(env: PatreonEnv, s: PremiumSettings, userId: string, m: Member | null, event = "") {
   const now = Date.now();
   const active = m ? isActive(m, s) : false;
   const shown = m?.tiers.find((t) => s.tierIds.includes(t.id)) ?? m?.tiers[0];
   await env.DB.batch([
     env.DB.prepare(
-      `UPDATE patreon_links SET member_id = ?2, status = ?3, tier_ids = ?4, tier = ?5, active = ?6, next_charge = ?7, valid_until = ?8, next_check = ?9,
+      // Cancel: Premium theek us tareekh ko khatam, uske upar ke 7 din nahi
+      `UPDATE patreon_links SET member_id = ?2, status = ?3, tier_ids = ?4, tier = ?5, active = ?6, next_charge = ?7, next_check = ?9,
+              cancelled = ${CANCELLED}, valid_until = CASE WHEN ${CANCELLED} = 1 AND ?7 IS NOT NULL THEN ?7 ELSE ?8 END,
               checked_at = CURRENT_TIMESTAMP WHERE user_id = ?1`,
     ).bind(
       userId,
@@ -297,6 +313,7 @@ async function saveMember(env: PatreonEnv, s: PremiumSettings, userId: string, m
       m?.nextCharge ? sqlTime(m.nextCharge) : null,
       sqlTime(Math.max(now, m?.nextCharge ?? 0) + GRACE),
       active ? sqlTime(now + DAY) : null,
+      cancelMark(m, active, event),
     ),
     // Discord ka L4 Premium role (bot thodi der mein laga / hata deta hai)
     queueSync(env.DB, userId),
@@ -372,7 +389,7 @@ export async function handleWebhook(env: PatreonEnv, body: string, signature: st
     return 200;
   }
   try {
-    await note((await refreshMember(env, link, m.id)) ? "updated" : "other-member");
+    await note((await refreshMember(env, link, m.id, event)) ? "updated" : "other-member");
   } catch (e) {
     // Patreon ko dobara bhejne ki zarurat nahi, cron 10 min mein khud poochta hai
     console.error("[patreon] webhook", errorText(e));
@@ -383,13 +400,13 @@ export async function handleWebhook(env: PatreonEnv, body: string, signature: st
 }
 
 /** false = yeh membership is account ki nahi (ya purani wali hai), kuch nahi badla */
-async function refreshMember(env: PatreonEnv, link: LinkRow, memberId: string): Promise<boolean> {
+async function refreshMember(env: PatreonEnv, link: LinkRow, memberId: string, event = ""): Promise<boolean> {
   const [s, token] = [await readPremium(env.DB), await creatorToken(env)];
   const m = await fetchMember(token, memberId);
   if (m && m.userId !== link.patreon_user_id) return false;
   // Chhod ke dobara join kiya = nayi membership id. Purani wali ka der se aaya event nayi ko na mitaye
   if (link.member_id && link.member_id !== memberId && !(m && isActive(m, s))) return false;
-  await saveMember(env, s, link.user_id, m);
+  await saveMember(env, s, link.user_id, m, event);
   return true;
 }
 

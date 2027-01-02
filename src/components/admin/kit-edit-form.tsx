@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { editKit } from "@/app/admin/uploads/actions";
 import { Field, Segmented } from "@/components/site/form-bits";
 import type { KitEdit } from "@/db/queries/review";
-import { ImageError, savedImage, storeImage } from "@/lib/image-tools";
+import { frameImage, ImageError, savedImage, storeImage } from "@/lib/image-tools";
 import { groupName, isGroupedKit, kits, tutorialLevels, type KitGroup, type TutorialLevel } from "@/lib/kit-rules";
 import { formatLength, parseLength } from "@/lib/pack-rules";
+import { findSong, readTrackName, retrySongs } from "@/lib/song-lookup";
 import { cn } from "@/lib/utils";
 import { field, Group, LengthField, SaveBox } from "./form-steps";
+import { smallButton } from "./character-panel";
 import { GroupPick } from "./group-pick";
 import { ImageField } from "./image-field";
 import { CharacterPick, SourcePick, storeNewPhoto, type PickedCharacter } from "./title-pick";
@@ -43,6 +45,16 @@ export function KitEditForm({ item, owner, direct, groups, topics, canManage, ba
     setDraft((d) => ({ ...d, ...next }));
     setError(null);
   };
+
+  const [finding, setFinding] = useState<"busy" | "none" | "found" | null>(null);
+  /** Purane galat naam bhi ("TV Girl - It Almost Worked" + artist "niot"): dono khaane jodo, sahi jod khud milta hai */
+  async function findDetails() {
+    setFinding("busy");
+    retrySongs();
+    const song = await findSong(readTrackName(`${draft.title} - ${draft.artist}`)).catch(() => null);
+    if (song) set({ title: song.title, artist: song.artist, ...(song.cover && { thumb: frameImage(song.cover) }) });
+    setFinding(song ? "found" : "none");
+  }
 
   const titled = kind === "voice-line" || kind === "picture" ? kind : null;
   const tutorial = kind === "tutorial";
@@ -118,6 +130,14 @@ export function KitEditForm({ item, owner, direct, groups, topics, canManage, ba
               <input type="checkbox" checked={draft.transparent} onChange={(e) => set({ transparent: e.target.checked })} className="size-4.5 accent-accent-400" />
               Transparent background
             </label>
+          )}
+          {kind === "music" && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px] text-white/60">
+              <button type="button" onClick={findDetails} disabled={finding === "busy" || !draft.title.trim() || !draft.artist.trim()} className={smallButton}>
+                {finding === "busy" ? "Searching…" : "Find name, artist and cover"}
+              </button>
+              <span role="status">{finding === "found" ? "Found on MusicBrainz. Check it, then save." : finding === "none" ? "Not found. Fill it in by hand, or try again." : ""}</span>
+            </div>
           )}
           {kind === "music" && (
             <div className="max-w-[180px]">

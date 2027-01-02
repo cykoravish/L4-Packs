@@ -167,7 +167,7 @@ export function PatreonPanel({ state, onChange }: { state: PremiumState | null; 
           <p className="text-[13.5px] font-medium wrap-anywhere">{patreon.name || "Patreon connected"}</p>
           <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
             {patreon.active
-              ? `${patreon.tier || "Premium"}${patreon.nextCharge ? `, next payment ${formatDay(patreon.nextCharge)}` : ""}${patreon.status === "former_patron" ? ". You cancelled, so Premium stays until your paid time ends." : ""}`
+              ? `${patreon.tier || "Premium"}${patreon.cancelled ? `. Cancelled, access expires ${patreon.nextCharge ? `on ${formatDay(patreon.nextCharge)}` : "when your paid time ends"}.` : patreon.nextCharge ? `, next payment ${formatDay(patreon.nextCharge)}` : ""}`
               : patreon.status === "declined_patron"
                 ? "Your last payment was declined. Update your card on Patreon and Premium comes back by itself."
                 : "Not on the Premium tier yet."}

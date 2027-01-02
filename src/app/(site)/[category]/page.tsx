@@ -7,7 +7,7 @@ import { TitleLibrary } from "@/components/site/title-library";
 import { CategoryIcon } from "@/components/ui/category-icon";
 import { IntentLink as Link } from "@/components/ui/intent-link";
 import { getCatalog } from "@/db/queries/site";
-import { catalogIndex } from "@/lib/catalog";
+import { catalogIndex, wideArt } from "@/lib/catalog";
 import { BACKDROP_SIZES, metaText, pageMeta } from "@/lib/seo";
 import { countOf, dots, pluralIn } from "@/lib/utils";
 
@@ -41,6 +41,7 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
 
   const titles = index.sourcesByCategory(category.id).sort((a, b) => b.downloads - a.downloads);
   const lead = titles[0];
+  const wide = lead && wideArt(lead, category);
 
   return (
     <div className="pt-14">
@@ -48,10 +49,10 @@ export default async function CategoryPage({ params }: PageProps<"/[category]">)
         {/* Peeche sabse zyada download hone wale title ki art (people / manga: blurred poster) */}
         {lead && (
           <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[340px] overflow-hidden">
-            {category.ambient ? (
+            {!wide ? (
               <Image src={lead.poster} alt="" fill sizes="160px" quality={60} className="scale-125 object-cover opacity-40 blur-3xl saturate-150" />
             ) : (
-              <Image src={lead.backdrop} alt="" fill preload sizes={BACKDROP_SIZES} quality={60} className="object-cover object-[50%_25%] opacity-45" />
+              <Image src={wide} alt="" fill preload sizes={BACKDROP_SIZES} quality={60} className="object-cover object-[50%_25%] opacity-45" />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-[#08090a] via-[#08090a]/65 to-[#08090a]/30" />
           </div>

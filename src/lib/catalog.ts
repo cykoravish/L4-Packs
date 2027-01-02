@@ -277,6 +277,13 @@ export function rankWeekly<T extends Ranked>(list: readonly T[], nameOf: (item: 
 /** Asli photo wale characters pehle (cards achhe dikhte hain), baaki unke baad: order downloads ka hi rehta hai */
 export const portraitFirst = (list: CharacterEntry[]) => [...list.filter((c) => c.portrait), ...list.filter((c) => !c.portrait)];
 
+/**
+ * Header ke peeche ki wide image, null = blurred poster. Asli logon / manga mein import ki "backdrop" aksar poster hi ya patla
+ * banner hoti hai, isliye wahan sirf admin ki upload ki hui dikhti hai (client, 2 Jan: nayi backdrop dikhti hi nahi thi).
+ */
+export const wideArt = (s: Pick<Source, "backdrop" | "poster">, c?: Pick<Category, "ambient">) =>
+  !c?.ambient || (s.backdrop.startsWith("/media/") && s.backdrop !== s.poster) ? s.backdrop : null;
+
 /** Category ki tasveer: uske sabse zyada download hone wale title ka wide art (asli logon / manga mein poster). `poster`: hamesha poster (homepage ke khade cards, client 30 Dec) */
 export function categoryArt(c: Pick<Catalog, "categories" | "sources">, poster = false): Map<CategoryId, string> {
   const top = new Map<CategoryId, Source>();
@@ -284,7 +291,7 @@ export function categoryArt(c: Pick<Catalog, "categories" | "sources">, poster =
     const best = top.get(s.category);
     if (s.packs > 0 && (!best || s.downloads > best.downloads)) top.set(s.category, s);
   }
-  return new Map([...top].map(([id, s]) => [id, poster || c.categories.find((k) => k.id === id)?.ambient ? s.poster : s.backdrop]));
+  return new Map([...top].map(([id, s]) => [id, (!poster && wideArt(s, c.categories.find((k) => k.id === id))) || s.poster]));
 }
 
 /**

@@ -138,7 +138,7 @@ export function PremiumControls({ userId, name, state, fresh }: { userId: string
           <p className="wrap-anywhere">
             Patreon: {patreon.name || "connected"}, {patreon.tier || "no tier"}
             {patreon.status === "declined_patron" && ", payment declined"}
-            {patreon.active && patreon.nextCharge && `, next payment ${formatDay(patreon.nextCharge)}`}
+            {patreon.active && patreon.nextCharge && `, ${patreon.cancelled ? "cancelled, access expires on" : "next payment"} ${formatDay(patreon.nextCharge)}`}
           </p>
         )}
         {gift && (

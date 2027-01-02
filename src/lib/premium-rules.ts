@@ -100,7 +100,7 @@ export const planOf = (s: PremiumSettings): PremiumPlan => ({
 /** Account → Subscription ka haal (/api/patreon/status) */
 export type PremiumState = {
   premium: boolean;
-  patreon: { name: string; tier: string; status: string; active: boolean; nextCharge: string | null } | null;
+  patreon: { name: string; tier: string; status: string; active: boolean; /** Cancel kar diya: nextCharge pe payment nahi, Premium khatam */ cancelled: boolean; nextCharge: string | null } | null;
   /** Owner ne diya: until null = koi end date nahi */
   gift: { until: string | null } | null;
 };

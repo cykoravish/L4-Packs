@@ -14,7 +14,6 @@ import {
   kits,
   MAX_KIT,
   titleFromFile,
-  trackFromFile,
   trackOrders,
   type FileKit,
   type KitDuplicate,
@@ -24,6 +23,7 @@ import {
   type TrackOrder,
 } from "@/lib/kit-rules";
 import { formatLength, parseLength, type UploadSource } from "@/lib/pack-rules";
+import { dropEnding, findSong, nameToSong, readTrackName, retrySongs, sharedEnding, type Song, type TrackName } from "@/lib/song-lookup";
 import { probeOverlay, probePicture, type PictureProbe } from "@/lib/picture-probe";
 import { forgetUploads, useUploads, type UploadItem } from "@/lib/uploader";
 import { cn } from "@/lib/utils";
@@ -62,7 +62,8 @@ const start = {
   source: null as UploadSource | null,
   character: null as PickedCharacter | null,
   artist: "",
-  order: "title-first" as TrackOrder,
+  /** null = khud pehchano */
+  order: null as TrackOrder | null,
   credit: "L4 Team",
   edits: {} as Record<string, Edit>,
   allow: false,
@@ -102,6 +103,23 @@ function useProbes<T>(files: readonly UploadItem[], probe: (f: File) => Promise<
     }
   }, [files, probe]);
   return read;
+}
+
+/** Har gaane ka naam, artist, cover online (lib/song-lookup.ts). undefined = abhi dhoondh rahe hain, null = nahi mila */
+function useSongs(tracks: readonly TrackName[]) {
+  const [found, setFound] = useState<ReadonlyMap<string, Song | null>>(new Map());
+  const asked = useRef(new Set<string>());
+  const wanted = JSON.stringify(tracks);
+  useEffect(() => {
+    for (const t of JSON.parse(wanted) as TrackName[]) {
+      const key = JSON.stringify(t);
+      if (asked.current.has(key)) continue;
+      if (!asked.current.size) retrySongs();
+      asked.current.add(key);
+      findSong(t).catch(() => null).then((song) => setFound((m) => new Map(m).set(key, song)));
+    }
+  }, [wanted]);
+  return (t: TrackName) => found.get(JSON.stringify(t));
 }
 
 // Save fail hoke phir dabaya: jo preview ja chuka woh dobara na jaaye
@@ -172,6 +190,29 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
   /** Har file folder se aayi: upar ka ek folder chunna bekaar */
   const allFromFolders = files.length > 0 && [...counts.values()].reduce((n, c) => n + c, 0) === files.length;
 
+  // ---------- Music: file ke andar sab likha ho toh wahi, warna naam ke hisson se online dhoondo
+  const names = kind === "music" ? files.map((f) => readTrackName(titleFromFile(f.file.name))) : [];
+  const ending = sharedEnding(names);
+  const tracks = new Map<string, TrackName>();
+  const lookups: TrackName[] = [];
+  files.forEach((f, n) => {
+    if (kind !== "music") return;
+    const own = dropEnding(names[n], ending);
+    tracks.set(f.id, own);
+    const tags = (read.get(f.file) as AudioProbe | undefined)?.tags;
+    if (!tags || (tags.title && tags.artist && tags.cover)) return;
+    const asked = tags.title && tags.artist ? { ...readTrackName(tags.title), parts: [tags.artist, readTrackName(tags.title).parts.join(" - ")] } : own;
+    if (asked.parts.length < 2) return;
+    tracks.set(f.id, asked);
+    lookups.push(asked);
+  });
+  const songOf = useSongs(lookups);
+  const [skip, setSkip] = useState(false);
+  const looking = lookups.filter((t) => songOf(t) === undefined).length;
+  // Jo gaane mile unse pata chala ki is batch ke naam kaise likhe hain: baaki pe wahi order
+  const votes = lookups.reduce((n, t) => n + (songOf(t)?.order === "title-first" ? 1 : songOf(t)?.order === "artist-first" ? -1 : 0), 0);
+  const order: TrackOrder = draft.order ?? (votes > 0 ? "title-first" : "artist-first");
+
   // ---------- Har file ki details: haath ka likha, warna file se
   const rows = files.map((item, n) => {
     const e = draft.edits[item.id] ?? {};
@@ -187,24 +228,27 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
       return { item, probed: probe !== undefined, size, image, title: e.title ?? auto, artist: "", seconds: size?.seconds ?? null, peaks: null, look: p === null, askLength: false, length: "", transparent: e.transparent ?? size?.alpha ?? false, tagged: false };
     }
     const audio = probe as AudioProbe | undefined;
-    const fromFile = kind === "music" ? trackFromFile(item.file.name, draft.order) : { title: titleFromFile(item.file.name), artist: "" };
+    const fromFile = kind === "music" ? nameToSong(dropEnding(readTrackName(titleFromFile(item.file.name)), ending), order) : { title: titleFromFile(item.file.name), artist: "" };
     // Pehle file ke andar ke tags, phir file ka naam (client, 27 Dec)
     const tags = kind === "music" ? audio?.tags : undefined;
+    const track = tracks.get(item.id);
+    const song = track && audio ? songOf(track) : undefined;
     const askLength = audio !== undefined && audio.seconds === null;
     return {
       item,
       probed: probe !== undefined,
       size: undefined,
-      image: e.image !== undefined ? e.image : coverImage(tags?.cover),
-      title: e.title ?? (tags?.title || fromFile.title),
-      artist: e.artist ?? (tags?.artist || fromFile.artist || draft.artist),
+      image: e.image !== undefined ? e.image : coverImage(tags?.cover ?? song?.cover),
+      title: e.title ?? (tags?.title || song?.title || fromFile.title),
+      artist: e.artist ?? (tags?.artist || song?.artist || fromFile.artist || draft.artist),
       transparent: false,
       tagged: Boolean(tags?.title || tags?.artist),
+      online: song,
       seconds: askLength ? parseLength(e.length ?? "") : (audio?.seconds ?? null),
       peaks: audio?.peaks ?? null,
       askLength,
       /** Haath se kuch bharna hai: lambi list mein upar */
-      look: askLength || (kind === "music" && audio !== undefined && !(tags?.artist || fromFile.artist || draft.artist)),
+      look: askLength || (kind === "music" && audio !== undefined && !(tags?.artist || song?.artist || fromFile.artist || draft.artist)),
       length: e.length ?? "",
     };
   });
@@ -214,7 +258,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
   // Bahut saari files: upload poora hone pe ek hi baar, warna har pahunchi file pe saari dobara poochhi jaati
   const settled = rows.length <= MAX_KIT || files.every((f) => f.state === "done" || f.state === "error" || f.state === "paused");
   const query =
-    rows.length && settled
+    rows.length && settled && (!looking || skip)
       ? JSON.stringify([source?.id ?? null, character?.id ?? null, character?.name ?? "", rows.map((r) => [r.title.trim(), r.artist.trim(), r.item.state === "done" ? r.item.uploadId : "", groupOf(r.item)])])
       : null;
   const [checked, setChecked] = useState<{ query: string; list: KitDuplicate[] } | null>(null);
@@ -272,6 +316,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
     failed && "Fix or remove the failed files",
     unsent.length > 0 && !failed && `Wait for the upload (${percent}%)`,
     rows.some((r) => !r.probed) && !unsent.length && "Reading the files",
+    looking > 0 && !skip && `Finding the song details (${lookups.length - looking} of ${lookups.length})`,
     rows.some((r) => r.size === null) && (overlay ? "Add a preview picture where the file can't be opened" : "Remove the pictures that can't be opened"),
     rows.some((r) => !r.title.trim()) && `Name every ${kits[kind].one}`,
     kind === "music" && rows.some((r) => !r.artist.trim()) && "Type the artist of every track",
@@ -287,6 +332,7 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
   async function save() {
     if (busy || todo.length) return;
     player.stop();
+    setSkip(false);
     setError(null);
     setRefused({});
     setBusy("Saving");
@@ -433,11 +479,19 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
         <div className="border-t border-white/[0.06] pt-5">
           {kind === "music" && (
             <div className="mb-4 max-w-sm">
-              <p className="mb-1.5 text-[12.5px] font-medium text-white/75">How are your files named? Used when a track has no details inside.</p>
-              <Segmented value={draft.order} options={Object.entries(trackOrders)} onChange={(v) => set({ order: v as TrackOrder })} />
+              <p className="mb-1.5 text-[12.5px] font-medium text-white/75">How are your files named? Used when a track isn&apos;t found.</p>
+              <Segmented value={draft.order ?? "auto"} options={[["auto", "Detect"], ...Object.entries(trackOrders)]} onChange={(v) => set({ order: v === "auto" ? null : (v as TrackOrder) })} />
             </div>
           )}
           <p className="mb-1.5 text-[12.5px] font-medium text-white/75">Files</p>
+          {looking > 0 && !skip && (
+            <p role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-white/60">
+              Finding names, artists and covers: {lookups.length - looking} of {lookups.length} done. You can type while it runs.
+              <button type="button" onClick={() => setSkip(true)} className="min-h-9 text-white/85 underline-offset-2 hover:underline">
+                Save without waiting
+              </button>
+            </p>
+          )}
           <FileUploads
             scope={scope}
             kind={kind}
@@ -535,7 +589,13 @@ export function KitForm({ kind, owner, direct, bulk, groups, canManage }: { kind
                             <X className="size-3.5" /> Remove cover
                           </button>
                         )}
-                        {r.tagged && <span>Song details read from the file</span>}
+                        {r.tagged ? (
+                          <span>Song details read from the file</span>
+                        ) : r.online ? (
+                          <span>Found on MusicBrainz, check that it&apos;s right</span>
+                        ) : r.online === null ? (
+                          <span>Not found online, so the name comes from the file</span>
+                        ) : null}
                       </p>
                     )}
                     {r.size && !(overlay && r.seconds !== null) && (

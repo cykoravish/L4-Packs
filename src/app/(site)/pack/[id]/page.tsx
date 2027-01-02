@@ -13,7 +13,7 @@ import { QuickEditPack } from "@/components/site/quick-edit-button";
 import { JsonLd } from "@/components/site/json-ld";
 import { PromoRail } from "@/components/site/promo-rail";
 import { getCatalog, getPackClips } from "@/db/queries/site";
-import { catalogIndex, prebuiltPacks, typeLabel, type Pack } from "@/lib/catalog";
+import { catalogIndex, prebuiltPacks, typeLabel, wideArt, type Pack } from "@/lib/catalog";
 import { getSitePromos } from "@/db/queries/promos";
 import { placesFor } from "@/lib/promo-rules";
 import { clipNoun, clipsLabel, describePack, hasClipLibrary, packSpecs, processingLabel } from "@/lib/pack-meta";
@@ -52,13 +52,13 @@ export async function generateMetadata({ params }: PageProps<"/pack/[id]">): Pro
   const data = await load((await params).id);
   if (!data) return {};
   const { pack, source, category } = data;
-  const wide = !category.ambient && source.backdrop;
+  const wide = wideArt(source, category);
   return pageMeta({
     title: `${rowTitle(pack)} — ${source.title} [${pack.quality}]`,
     description: metaText(pack.description, describePack(pack, source.title)),
     path: `/pack/${pack.id}`,
     // preview: title ki wide backdrop (people / manga: character ka portrait)
-    image: ogImage(wide ? source.backdrop : pack.image, `${pack.character} — ${source.title} pack on L4PACKS`),
+    image: ogImage(wide ?? pack.image, `${pack.character} — ${source.title} pack on L4PACKS`),
   });
 }
 
@@ -188,7 +188,7 @@ export default async function PackPage({ params }: PageProps<"/pack/[id]">) {
       <div className="relative isolate">
         {/* Backdrop: title page jaisa, saaf dikhe (client, 27 Dec) */}
         <div aria-hidden className="absolute inset-x-0 -top-14 lg:-top-19 -z-10 h-[420px] overflow-hidden sm:h-[520px]">
-          {category.ambient ? (
+          {!wideArt(source, category) ? (
             <Image src={source.poster} alt="" fill sizes="160px" quality={50} className="scale-125 object-cover opacity-55 blur-2xl saturate-125" />
           ) : (
             <Image src={source.backdrop} alt="" fill sizes={BACKDROP_SIZES} quality={60} className="object-cover object-[50%_25%] opacity-60" />

@@ -23,8 +23,8 @@ What to know:
 - **Trusted creators** (`publish.direct`) go live by themselves, except: duplicate, link or typed length, title not approved yet.
   Settings → "Upload approval" sends everyone to approval. **Bulk** (`upload.bulk`) is a separate switch: existing creators can add only
   one file at a time until it is turned on for them.
-- **Music details** come only from inside the file (`lib/audio-tags.ts`), else from the file name. No online cover lookup: iTunes artwork
-  is only for promoting the store, MusicBrainz was down. The cover can be added by hand.
+- **Music details** come only from inside the file (`lib/audio-tags.ts`), else from the file name. Since 2 Jan also online:
+  `lib/song-lookup.ts` (MusicBrainz + Cover Art Archive, no key). iTunes artwork is only for promoting the store. By hand still works.
 - **Cast data**: `people`, `source_people`, `person_aliases` (merged profiles don't come back). Not shown on the site until Batch 3.
 - **Advertise** (`db/queries/audience.ts`): Cloudflare "visits" are not unique people, so the label is "Visits".
 - **Worker start (29 Dec):** the first deploy was refused, "Script startup exceeded CPU time limit" (10021). `minify` made the start slower:

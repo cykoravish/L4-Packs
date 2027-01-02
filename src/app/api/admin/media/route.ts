@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (!sameOrigin(req)) return Response.json({ message: "Open this from l4packs.com." }, { status: 403 });
   try {
     const actor = await requireUser();
-    const ok = canAddTitles(actor) || can(actor, "upload.tutorial");
+    const ok = canAddTitles(actor) || (["upload.tutorial", "upload.music", "upload.overlay"] as const).some((p) => can(actor, p)); // music ka cover, overlay ka preview bhi
     if (!ok) throw new ActionError("forbidden", "You don't have permission to do this.");
   } catch (e) {
     if (e instanceof ActionError) return Response.json({ message: e.message }, { status: e.status });

@@ -138,7 +138,7 @@ function Step({ ok, title, text }: { ok: boolean; title: string; text: string })
 
 function Row({ m }: { m: PremiumMember }) {
   const lines = [
-    m.patreon !== null && [m.tier || "No tier", m.status === "declined_patron" && "payment declined", m.active === 1 && m.nextCharge && `next payment ${formatDay(m.nextCharge)}`].filter(Boolean).join(", "),
+    m.patreon !== null && [m.tier || "No tier", m.status === "declined_patron" && "payment declined", m.active === 1 && m.nextCharge && `${m.cancelled ? "cancelled, access expires on" : "next payment"} ${formatDay(m.nextCharge)}`].filter(Boolean).join(", "),
     m.gift === 1 && (m.giftUntil ? `Given by you until ${formatDay(m.giftUntil)}` : "Given by you, no end date"),
   ].filter(Boolean);
   return (
